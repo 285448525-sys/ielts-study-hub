@@ -9,22 +9,32 @@
 #routeOverlay .rt-top strong{font-size:16px}
 #routeOverlay .rt-x{width:44px;height:44px;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;border-radius:var(--radius-sm);cursor:pointer}
 #routeOverlay .rt-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px}
-#routeOverlay .rt-footer{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:14px 18px;background:var(--surface);border-top:1px solid var(--line);padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+#routeOverlay .rt-footer{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:14px 16px;background:var(--surface);border-top:1px solid var(--line);padding-bottom:calc(14px + env(safe-area-inset-bottom))}
 #routeOverlay .rt-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow)}
 #routeOverlay .rt-start h2{margin:0 0 8px;font-size:22px}
-#routeOverlay .rt-start p{margin:0 0 22px;color:var(--muted);font-size:13px;line-height:1.8}
+#routeOverlay .rt-start p{margin:0 0 20px;color:var(--muted);font-size:13px;line-height:1.8}
 #routeOverlay .rt-actions{display:grid;gap:10px;margin-top:18px}
-#routeOverlay .rt-footer .rt-actions{margin-top:0}
+#routeOverlay .rt-footer .rt-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:0;flex-wrap:wrap}
 #routeOverlay .rt-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;text-decoration:none;transition:background var(--ds-fast) ease,color var(--ds-fast) ease,border-color var(--ds-fast) ease,box-shadow var(--ds-fast) ease,transform .12s ease}
 #routeOverlay .rt-btn:hover{border-color:var(--primary);color:var(--primary)}
 #routeOverlay .rt-btn:focus-visible{outline:none;box-shadow:0 0 0 3.5px var(--primary-soft);border-color:var(--primary)}
 #routeOverlay .rt-btn:active{transform:translateY(0) scale(.97)}
 #routeOverlay .rt-btn.primary{background:var(--primary-700);border-color:var(--primary-700);color:var(--on-primary)}
+#routeOverlay .rt-btn.primary:hover{background:var(--primary-800);border-color:var(--primary-800);color:var(--on-primary)}
 html[data-theme="dark"] #routeOverlay .rt-btn.primary{background:var(--primary);border-color:var(--primary);color:#123f3a}
+html[data-theme="dark"] #routeOverlay .rt-btn.primary:hover{background:var(--primary-600);border-color:var(--primary-600);color:#123f3a}
+#routeOverlay .rt-btn[disabled],#routeOverlay .rt-btn[disabled]:hover,
+html[data-theme="dark"] #routeOverlay .rt-btn.primary[disabled],
+html[data-theme="dark"] #routeOverlay .rt-btn.primary[disabled]:hover{background:var(--n-100);color:var(--n-500);border-color:var(--line);cursor:not-allowed;box-shadow:none;transform:none;opacity:.85}
 #routeOverlay .rt-btn-vip{border-style:dashed;color:var(--muted)}
 #routeOverlay .rt-btn-vip.primary{background:var(--surface);border-color:var(--line);color:var(--muted)}
+html[data-theme="dark"] #routeOverlay .rt-btn-vip.primary{background:var(--surface);border-color:var(--line);color:var(--muted)}
+/* 需会员按钮是「说明态」不是可点态：hover 必须连背景一起锁回浅底，否则会漏出 .rt-btn.primary:hover 的深绿底，
+   灰字压在深绿上几乎看不见（深色档更糟，会变成亮青实底像可点）。 */
+#routeOverlay .rt-btn-vip:hover,#routeOverlay .rt-btn-vip.primary:hover{background:var(--surface);border-color:var(--line);color:var(--muted)}
+html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] #routeOverlay .rt-btn-vip.primary:hover{background:var(--surface);border-color:var(--line);color:var(--muted)}
 #routeOverlay .rt-vip-tag{font-size:11px;font-weight:700;color:var(--muted);background:var(--surface-2);padding:2px 8px;border-radius:999px}
-#routeOverlay .rt-note{margin:18px 0 0;color:var(--muted);font-size:12px;line-height:1.7}
+#routeOverlay .rt-note{margin:16px 0 0;color:var(--muted);font-size:12px;line-height:1.7}
 #routeOverlay .rt-form{display:grid;gap:16px}
 #routeOverlay .rt-section{padding-bottom:16px;border-bottom:1px solid var(--line)}
 #routeOverlay .rt-section:last-child{border-bottom:0;padding-bottom:0}
@@ -39,14 +49,14 @@ html[data-theme="dark"] #routeOverlay .rt-btn.primary{background:var(--primary);
 #routeOverlay textarea{height:auto;min-height:88px;padding:12px 14px;line-height:1.6;resize:vertical}
 #routeOverlay .rt-score{display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px;font-size:13px}
 #routeOverlay .rt-locked{text-align:center}
-#routeOverlay .rt-locked .rt-btn{width:100%}
 @media (min-width:861px){
   #routeOverlay .rt-page{max-width:900px}
   #routeOverlay .rt-top{padding:20px 24px}
   #routeOverlay .rt-body{padding:20px 24px}
+  #routeOverlay .rt-footer{padding-left:24px;padding-right:24px}
   #routeOverlay .rt-start{padding:32px 36px}
   #routeOverlay .rt-form{grid-template-columns:1fr 1fr}
-  #routeOverlay .rt-section{border-bottom:0;padding-bottom:0}
+  #routeOverlay .rt-form .rt-section{border-bottom:0;padding-bottom:0}
 }
 @media (max-width:480px){
   #routeOverlay .rt-fields,#routeOverlay .rt-fields.four{grid-template-columns:1fr}
@@ -56,15 +66,15 @@ html[data-theme="dark"] #routeOverlay .rt-btn.primary{background:var(--primary);
 #routeOverlay .rt-preview-head{margin-bottom:6px}
 #routeOverlay .rt-tag{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--primary-50);color:var(--primary-700);font-size:12px;font-weight:700}
 #routeOverlay .rt-preview-head h2{margin:10px 0 6px;font-size:22px}
-#routeOverlay .rt-lead{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.7}
-#routeOverlay .rt-diff{margin:0 0 18px;padding:14px 16px;border:1px solid var(--primary-200);border-radius:var(--radius-sm);background:var(--primary-50)}
+#routeOverlay .rt-lead{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.7}
+#routeOverlay .rt-diff{margin:0 0 16px;padding:14px 16px;border:1px solid var(--primary-200);border-radius:var(--radius-sm);background:var(--primary-50)}
 #routeOverlay .rt-diff h3{margin:0 0 8px;font-size:13px;color:var(--primary-700)}
 #routeOverlay .rt-diff-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;font-size:13px;border-bottom:1px solid var(--primary-200)}
 #routeOverlay .rt-diff-item:last-child{border-bottom:0}
 #routeOverlay .rt-diff-item span{color:var(--muted)}
 #routeOverlay .rt-diff-item b{font-weight:600;color:var(--ink)}
 #routeOverlay .rt-kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
-#routeOverlay .rt-kv span{color:var(--muted)}
+#routeOverlay .rt-kv span{color:var(--muted);flex:none}
 #routeOverlay .rt-kv strong{font-weight:600}
 #routeOverlay .rt-score-list{margin-top:6px}
 #routeOverlay .rt-score-row{display:grid;grid-template-columns:54px minmax(0,1fr) 24px minmax(0,1fr);align-items:center;gap:8px;padding:8px 0;font-size:13px;border-bottom:1px solid var(--line)}
@@ -84,15 +94,17 @@ html[data-theme="dark"] #routeOverlay .rt-btn.primary{background:var(--primary);
 #routeOverlay .rt-week-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;font-size:13px;border-bottom:1px solid var(--line)}
 #routeOverlay .rt-week-row:last-child{border-bottom:0}
 #routeOverlay .rt-week-row .rt-pct{color:var(--muted);font-size:12px;font-weight:400}
-#routeOverlay .rt-route{padding:20px}
-#routeOverlay .rt-route > .rt-actions{grid-template-columns:1fr 1fr}
+#routeOverlay .rt-route{padding:24px}
 #routeOverlay .rt-route .rt-section .rt-actions{margin-top:14px}
+@media (min-width:601px){
+  #routeOverlay .rt-route .rt-section .rt-actions{display:flex;justify-content:flex-end;flex-wrap:wrap}
+}
 #routeOverlay .rt-ms{margin:0;color:var(--ink);font-size:13px;line-height:1.7}
 #routeOverlay .rt-empty{margin:0;color:var(--muted);font-size:13px}
-#routeOverlay .rt-sync{padding:20px}
+#routeOverlay .rt-sync{padding:24px}
 #routeOverlay .rt-sync-head{margin-bottom:6px}
 #routeOverlay .rt-sync-head h2{margin:0 0 6px;font-size:22px}
-#routeOverlay .rt-sync-head .rt-lead{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.7}
+#routeOverlay .rt-sync-head .rt-lead{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.7}
 #routeOverlay .rt-sync-warn{margin:0 0 16px;font-size:12px;line-height:1.7;color:var(--warn-ink);background:var(--warn-soft);border:1px solid var(--warn);border-radius:var(--radius-sm);padding:10px 12px}
 #routeOverlay .rt-sync-group{display:grid;grid-template-columns:88px minmax(0,1fr);gap:18px;padding:20px 0;border-bottom:1px solid var(--line)}
 #routeOverlay .rt-sync-group:last-of-type{border-bottom:0}
@@ -104,11 +116,16 @@ html[data-theme="dark"] #routeOverlay .rt-btn.primary{background:var(--primary);
 #routeOverlay .rt-sync-group.keep .rt-sync-item:before{background:var(--n-400)}
 #routeOverlay .rt-sync-item.muted{color:var(--muted)}
 #routeOverlay .rt-sync-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+@media (max-width:600px){
+  #routeOverlay .rt-footer .rt-actions{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%}
+  #routeOverlay .rt-footer .rt-actions .rt-btn{width:100%}
+  #routeOverlay .rt-footer .rt-sync-actions{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%}
+  #routeOverlay .rt-footer .rt-sync-actions .rt-btn{width:100%}
+}
 @media (max-width:480px){
   #routeOverlay .rt-score-row{grid-template-columns:46px minmax(0,1fr) 20px minmax(0,1fr)}
   #routeOverlay .rt-preview{padding:18px}
-  #routeOverlay .rt-route{padding:16px}
-  #routeOverlay .rt-route .rt-actions{grid-template-columns:1fr}
-  #routeOverlay .rt-sync{padding:16px}
+  #routeOverlay .rt-route{padding:18px}
+  #routeOverlay .rt-sync{padding:18px}
   #routeOverlay .rt-sync-group{grid-template-columns:1fr;gap:10px}
 }
