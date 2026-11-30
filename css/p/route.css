@@ -11,8 +11,8 @@
 #routeOverlay .rt-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:18px}
 #routeOverlay .rt-footer{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:14px 18px;background:var(--surface);border-top:1px solid var(--line);padding-bottom:calc(14px + env(safe-area-inset-bottom))}
 #routeOverlay .rt-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
-#routeOverlay .rt-start h2{margin:0 0 8px;font-size:26px}
-#routeOverlay .rt-start p{margin:0 0 22px;color:var(--muted);font-size:13.5px;line-height:1.8}
+#routeOverlay .rt-start h2{margin:0 0 8px;font-size:22px}
+#routeOverlay .rt-start p{margin:0 0 22px;color:var(--muted);font-size:13px;line-height:1.8}
 #routeOverlay .rt-actions{display:grid;gap:10px;margin-top:18px}
 #routeOverlay .rt-footer .rt-actions{margin-top:0}
 #routeOverlay .rt-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:44px;padding:0 20px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;text-decoration:none;transition:background var(--ds-fast) ease,color var(--ds-fast) ease,border-color var(--ds-fast) ease,box-shadow var(--ds-fast) ease,transform .12s ease}
@@ -28,10 +28,10 @@ html[data-theme="dark"] #routeOverlay .rt-btn.primary{background:var(--primary);
 #routeOverlay .rt-form{display:grid;gap:16px}
 #routeOverlay .rt-section{padding-bottom:16px;border-bottom:1px solid var(--line)}
 #routeOverlay .rt-section:last-child{border-bottom:0;padding-bottom:0}
-#routeOverlay .rt-section h3{margin:0 0 12px;font-size:14px}
+#routeOverlay .rt-section h3{margin:0 0 12px;font-size:14.5px}
 #routeOverlay .rt-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #routeOverlay .rt-fields.four{grid-template-columns:repeat(4,minmax(0,1fr))}
-#routeOverlay label{display:grid;gap:6px;color:var(--muted);font-size:12px}
+#routeOverlay label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
 #routeOverlay input,#routeOverlay select,#routeOverlay textarea{width:100%;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font-family:inherit;font-size:14.5px;box-sizing:border-box;transition:border-color var(--ds-fast) ease,box-shadow var(--ds-fast) ease,background var(--ds-fast) ease}
 #routeOverlay input:focus,#routeOverlay select:focus,#routeOverlay textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3.5px var(--primary-soft);background:var(--surface)}
 #routeOverlay input:hover,#routeOverlay select:hover,#routeOverlay textarea:hover{border-color:var(--neutral)}
@@ -62,16 +62,16 @@ html[data-theme="dark"] #routeOverlay .rt-btn.primary{background:var(--primary);
 #routeOverlay .rt-diff-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;font-size:13px;border-bottom:1px solid var(--primary-200)}
 #routeOverlay .rt-diff-item:last-child{border-bottom:0}
 #routeOverlay .rt-diff-item span{color:var(--muted)}
-#routeOverlay .rt-diff-item b{font-weight:650;color:var(--ink)}
-#routeOverlay .rt-kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+#routeOverlay .rt-diff-item b{font-weight:600;color:var(--ink)}
+#routeOverlay .rt-kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
 #routeOverlay .rt-kv span{color:var(--muted)}
-#routeOverlay .rt-kv strong{font-weight:650}
+#routeOverlay .rt-kv strong{font-weight:600}
 #routeOverlay .rt-score-list{margin-top:6px}
-#routeOverlay .rt-score-row{display:grid;grid-template-columns:54px minmax(0,1fr) 24px minmax(0,1fr);align-items:center;gap:8px;padding:8px 0;font-size:13.5px;border-bottom:1px solid var(--line)}
+#routeOverlay .rt-score-row{display:grid;grid-template-columns:54px minmax(0,1fr) 24px minmax(0,1fr);align-items:center;gap:8px;padding:8px 0;font-size:13px;border-bottom:1px solid var(--line)}
 #routeOverlay .rt-sub{color:var(--muted)}
 #routeOverlay .rt-cur{color:var(--ink)}
 #routeOverlay .rt-arrow{color:var(--muted);text-align:center}
-#routeOverlay .rt-tgt{font-weight:650}
+#routeOverlay .rt-tgt{font-weight:600}
 #routeOverlay .rt-stage{padding:14px 0;border-bottom:1px solid var(--line)}
 #routeOverlay .rt-stage:last-child{border-bottom:0}
 #routeOverlay .rt-stage-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
@@ -79,27 +79,27 @@ html[data-theme="dark"] #routeOverlay .rt-btn.primary{background:var(--primary);
 #routeOverlay .rt-stage-time{color:var(--muted);font-size:12px}
 #routeOverlay .rt-stage-focus{margin:6px 0 0;color:var(--ink);font-size:13px;line-height:1.7}
 #routeOverlay .rt-stage-alloc{margin-top:6px;color:var(--muted);font-size:12px}
-#routeOverlay .rt-stage-std{margin:6px 0 0;color:var(--muted);font-size:12.5px;line-height:1.7}
+#routeOverlay .rt-stage-std{margin:6px 0 0;color:var(--muted);font-size:12px;line-height:1.7}
 #routeOverlay .rt-week-list{display:grid}
-#routeOverlay .rt-week-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;font-size:13.5px;border-bottom:1px solid var(--line)}
+#routeOverlay .rt-week-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;font-size:13px;border-bottom:1px solid var(--line)}
 #routeOverlay .rt-week-row:last-child{border-bottom:0}
 #routeOverlay .rt-week-row .rt-pct{color:var(--muted);font-size:12px;font-weight:400}
 #routeOverlay .rt-route{padding:24px}
 #routeOverlay .rt-route > .rt-actions{grid-template-columns:1fr 1fr}
 #routeOverlay .rt-route .rt-section .rt-actions{margin-top:14px}
-#routeOverlay .rt-ms{margin:0;color:var(--ink);font-size:13.5px;line-height:1.7}
+#routeOverlay .rt-ms{margin:0;color:var(--ink);font-size:13px;line-height:1.7}
 #routeOverlay .rt-empty{margin:0;color:var(--muted);font-size:13px}
 #routeOverlay .rt-sync{padding:24px}
 #routeOverlay .rt-sync-head{margin-bottom:6px}
 #routeOverlay .rt-sync-head h2{margin:0 0 6px;font-size:22px}
 #routeOverlay .rt-sync-head .rt-lead{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.7}
-#routeOverlay .rt-sync-warn{margin:0 0 16px;font-size:12.5px;line-height:1.7;color:var(--warn-ink);background:var(--warn-soft);border:1px solid var(--warn);border-radius:10px;padding:10px 12px}
+#routeOverlay .rt-sync-warn{margin:0 0 16px;font-size:12px;line-height:1.7;color:var(--warn-ink);background:var(--warn-soft);border:1px solid var(--warn);border-radius:10px;padding:10px 12px}
 #routeOverlay .rt-sync-group{display:grid;grid-template-columns:88px minmax(0,1fr);gap:18px;padding:20px 0;border-bottom:1px solid var(--line)}
 #routeOverlay .rt-sync-group:last-of-type{border-bottom:0}
-#routeOverlay .rt-sync-group h3{margin:0;font-size:14px}
+#routeOverlay .rt-sync-group h3{margin:0;font-size:14.5px}
 #routeOverlay .rt-sync-group h3 span{color:var(--muted);font-size:11px;font-weight:400;margin-left:5px}
 #routeOverlay .rt-sync-items{display:grid;gap:9px}
-#routeOverlay .rt-sync-item{font-size:12.5px;color:var(--ink-2);display:flex;align-items:flex-start;gap:9px}
+#routeOverlay .rt-sync-item{font-size:12px;color:var(--ink-2);display:flex;align-items:flex-start;gap:9px}
 #routeOverlay .rt-sync-item:before{content:"";width:5px;height:5px;border-radius:50%;background:var(--primary);margin-top:8px;flex:none}
 #routeOverlay .rt-sync-group.keep .rt-sync-item:before{background:var(--n-400)}
 #routeOverlay .rt-sync-item.muted{color:var(--muted)}
