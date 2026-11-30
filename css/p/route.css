@@ -32,8 +32,11 @@ html[data-theme="dark"] #routeOverlay .rt-btn.primary{background:var(--primary);
 #routeOverlay .rt-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #routeOverlay .rt-fields.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 #routeOverlay label{display:grid;gap:6px;color:var(--muted);font-size:12px}
-#routeOverlay input,#routeOverlay select,#routeOverlay textarea{width:100%;min-height:42px;padding:9px 11px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;box-sizing:border-box}
-#routeOverlay textarea{min-height:64px;resize:vertical}
+#routeOverlay input,#routeOverlay select,#routeOverlay textarea{width:100%;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font-family:inherit;font-size:14.5px;box-sizing:border-box;transition:border-color var(--ds-fast) ease,box-shadow var(--ds-fast) ease,background var(--ds-fast) ease}
+#routeOverlay input:focus,#routeOverlay select:focus,#routeOverlay textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3.5px var(--primary-soft);background:var(--surface)}
+#routeOverlay input:hover,#routeOverlay select:hover,#routeOverlay textarea:hover{border-color:var(--neutral)}
+#routeOverlay input::placeholder,#routeOverlay textarea::placeholder{color:var(--neutral)}
+#routeOverlay textarea{height:auto;min-height:88px;padding:12px 14px;line-height:1.6;resize:vertical}
 #routeOverlay .rt-score{display:grid;grid-template-columns:54px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px;font-size:13px}
 #routeOverlay .rt-locked{text-align:center}
 #routeOverlay .rt-locked .rt-btn{width:100%}
