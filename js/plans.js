@@ -13,6 +13,1128 @@ var SUB = {
   mix:       { name:'综合', tpl:['阅读半篇 + 听力半套','DeepSeek 口语 10min','词库复习 20 词'] },
 };
 var WEEK = ['周日','周一','周二','周三','周四','周五','周六'];
+
+/* ---------- 路线入口与填写稿（T-06）----------
+   开始页只给两个选择；AI 填写与自建共用同一份编辑器数据。结果先写本机草稿，
+   当前路线和本周任务均不动。T-07 再接 AI 结果预览。 */
+var ROUTE_SUBJECTS = [['listening','听力'], ['reading','阅读'], ['writing','写作'], ['speaking','口语']];
+var ROUTE_SYNC_ACTIONS = { listening:'听力 精听', reading:'阅读 限时练习', writing:'写作 练习', speaking:'口语 练习' };
+var ROUTE_SCORE_KEY = 'ielts_route_form_v1';
+var ROUTE_FORM_DEFAULT = {
+  source:'ai', examDate:'', targetOverall:'6.5',
+  targets:{ listening:'6.0', reading:'6.5', writing:'5.5', speaking:'5.5' },
+  scores:{ listening:'尚未评估', reading:'尚未评估', writing:'尚未评估', speaking:'尚未评估' },
+  sources:{ listening:'', reading:'', writing:'', speaking:'' },
+  weekday:'', weekend:'', focus:'', difficulty:'',
+  stage:'', pass:'', milestone:'',
+  weekly:{ listening:'', reading:'', writing:'', speaking:'' }
+};
+
+function routeEnsureState(){
+  if(!DATA.route || typeof DATA.route !== 'object'){
+    DATA.route = { current:null, draft:null, taskSources:[], syncRecords:[], version:0, updatedAt:0, lastSyncedRouteVersion:null, syncPending:null, migration:{ done:false, migratedAt:null, missing:[] } };
+  }
+  if(typeof DATA.route.draft !== 'object' || DATA.route.draft === null) DATA.route.draft = null;
+  return DATA.route;
+}
+function routeFormDefault(){ return JSON.parse(JSON.stringify(ROUTE_FORM_DEFAULT)); }
+function routeLoadForm(){
+  var form = routeFormDefault();
+  try{
+    var raw = sessionStorage.getItem(ROUTE_SCORE_KEY);
+    if(raw){
+      var saved = JSON.parse(raw);
+      if(saved && typeof saved === 'object') Object.keys(form).forEach(function(k){
+        var v = saved[k];
+        if(v == null) return;
+        form[k] = (v && typeof v === 'object' && !Array.isArray(v)) ? Object.assign({}, v) : v;
+      });
+    }
+  }catch(e){}
+  return form;
+}
+function routeSaveForm(form){
+  try{ sessionStorage.setItem(ROUTE_SCORE_KEY, JSON.stringify(form)); }catch(e){}
+}
+function routeHtmlEsc(value){
+  return String(value == null ? '' : value).replace(/[&<>"']/g, function(c){
+    return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+  });
+}
+function routeScoreOptions(selected){
+  var values = ['尚未评估','4.5','5.0','5.5','6.0','6.5','7.0','7.5','8.0'];
+  return values.map(function(v){ return '<option' + (v === selected ? ' selected' : '') + '>' + v + '</option>'; }).join('');
+}
+function routeSourceOptions(selected){
+  var values = [['','选择来源'], ['mock','模考记录'], ['exam','考试成绩'], ['writing','写作批改'], ['practice','口语练习'], ['ref','成绩换算'], ['manual','手动填写'], ['other','其他']];
+  return values.map(function(p){ return '<option value="' + p[0] + '"' + (p[0] === selected ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('');
+}
+function routeOverlayRoot(){ return document.getElementById('routeOverlay'); }
+function routeCloseOverlay(){
+  var root = routeOverlayRoot();
+  if(!root) return;
+  root.hidden = true;
+  root.innerHTML = '';
+}
+function routeShell(title, body){
+  var root = routeOverlayRoot();
+  if(!root) return;
+  root.hidden = false;
+  root.innerHTML = '<div class="rt-page"><div class="rt-top"><strong>' + routeHtmlEsc(title) + '</strong><button type="button" class="rt-x" id="rtClose" aria-label="关闭">×</button></div><div class="rt-body">' + body + '</div></div>';
+  var close = document.getElementById('rtClose');
+  if(close) close.addEventListener('click', routeCloseOverlay);
+}
+function routeOpenStart(){
+  var st = routeEnsureState();
+  /* T-13：有旧诊断、且还没有当前路线/草稿时，给「迁移已有诊断」入口；迁移不覆盖已有任务和记录。 */
+  var canMigrate = !!(DATA.settings && DATA.settings.diagnosis) && !st.current && !st.draft;
+  var actions = canMigrate
+    ? '<button type="button" class="rt-btn primary" id="rtStartMigrate">迁移已有诊断</button>'
+      + '<button type="button" class="rt-btn" id="rtStartAi">开始规划</button>'
+      + '<button type="button" class="rt-btn" id="rtStartSelf">自己制定</button>'
+    : '<button type="button" class="rt-btn primary" id="rtStartAi">开始规划</button><button type="button" class="rt-btn" id="rtStartSelf">自己制定</button>';
+  routeShell('规划路线', '<div class="rt-card rt-start"><h2>规划路线</h2><p>从目标出发，安排好每个阶段和每周时间。路线保存后长期有效，本周任务由你决定何时同步。</p><div class="rt-actions">' + actions + '</div><p class="rt-note">AI 给的方案仅供参考，可修改后再保存。</p></div>');
+  var mig = document.getElementById('rtStartMigrate');
+  if(mig) mig.addEventListener('click', async function(){
+    if(!(await routeWriteAllowed())) return;
+    routeMigrateDiag();
+  });
+  var ai = document.getElementById('rtStartAi');
+  var self = document.getElementById('rtStartSelf');
+  if(ai) ai.addEventListener('click', async function(){
+    if(!(await routeWriteAllowed())) return;
+    routeOpenForm('ai');
+  });
+  if(self) self.addEventListener('click', async function(){
+    if(!(await routeWriteAllowed())) return;
+    routeOpenEditor();
+  });
+}
+function routeOpenLocked(){
+  routeShell('权限说明', '<div class="rt-card rt-locked"><h2>路线功能需要会员</h2><p>已有路线仍可查看，新建、自建、生成、编辑和同步需要有效会员。</p><div class="rt-actions"><a class="rt-btn primary" href="vip.html">查看会员</a><button type="button" class="rt-btn" id="rtLockedBack">返回</button></div></div>');
+  var back = document.getElementById('rtLockedBack');
+  if(back) back.addEventListener('click', routeCloseOverlay);
+}
+/* T-14：权限未知（查询失败/超时）的诚实说明。不谎报要充值，给出「重新检测」出路，并已安排自动复查。 */
+function routeOpenVipUnknown(){
+  routeShell('权限说明', '<div class="rt-card rt-locked"><h2>暂时没查到会员状态</h2><p>网络没连上，没法确认你的会员状态。稍等几秒会自动重试；也可以手动重新检测。</p><div class="rt-actions"><button type="button" class="rt-btn primary" id="rtUnknownRecheck">重新检测</button><button type="button" class="rt-btn" id="rtUnknownBack">返回</button></div></div>');
+  var back = document.getElementById('rtUnknownBack');
+  if(back) back.addEventListener('click', routeCloseOverlay);
+  var recheck = document.getElementById('rtUnknownRecheck');
+  if(recheck) recheck.addEventListener('click', async function(){
+    recheck.disabled = true;
+    recheck.textContent = '检测中…';
+    routeVipRetryTries = 0;
+    var g = await routeWriteGate();
+    recheck.disabled = false;
+    recheck.textContent = '重新检测';
+    if(g === 'ok'){ routeCloseOverlay(); }                 // 会员：关掉说明，回到原页重新操作
+    else if(g === 'lock'){ routeOpenLocked(); }             // 确认非会员：转正常权限说明
+    else { routeScheduleVipRecheck(); toast('还没查到，稍等会自动再试'); }
+  });
+}
+function routeCaptureForm(){
+  var form = routeFormDefault();
+  var el = function(id){ return document.getElementById(id); };
+  var setText = function(key, id){ var node = el(id); if(node) form[key] = node.value; };
+  setText('examDate', 'rtExamDate');
+  setText('targetOverall', 'rtTargetOverall');
+  setText('weekday', 'rtWeekday');
+  setText('weekend', 'rtWeekend');
+  setText('focus', 'rtFocus');
+  setText('difficulty', 'rtDifficulty');
+  ROUTE_SUBJECTS.forEach(function(pair){
+    var target = el('rtTarget_' + pair[0]), score = el('rtScore_' + pair[0]), source = el('rtSource_' + pair[0]);
+    if(target) form.targets[pair[0]] = target.value;
+    if(score) form.scores[pair[0]] = score.value;
+    if(source) form.sources[pair[0]] = source.value;
+  });
+  return form;
+}
+function routeOpenForm(source){
+  var form = routeLoadForm();
+  form.source = source === 'self' ? 'self' : 'ai';
+  var rows = ROUTE_SUBJECTS.map(function(pair){
+    var key = pair[0], label = pair[1];
+    return '<div class="rt-score"><b>' + label + '</b><select id="rtScore_' + key + '" aria-label="' + label + '当前成绩">' + routeScoreOptions(form.scores[key]) + '</select><select id="rtSource_' + key + '" aria-label="' + label + '成绩来源">' + routeSourceOptions(form.sources[key]) + '</select></div>';
+  }).join('');
+  var targets = ROUTE_SUBJECTS.map(function(pair){
+    var key = pair[0];
+    return '<label>' + pair[1] + '目标<select id="rtTarget_' + key + '">' + routeScoreOptions(form.targets[key]).replace('尚未评估', '') + '</select></label>';
+  }).join('');
+  var isSelf = form.source === 'self';
+  var body = '<div class="rt-card"><div class="rt-form">'
+    + '<section class="rt-section"><h3>目标</h3><div class="rt-fields"><label>目标总分<select id="rtTargetOverall"><option>6.0</option><option>6.5</option><option>7.0</option><option>7.5</option></select></label><label>考试日期<input type="date" id="rtExamDate"></label></div>' + (isSelf ? '' : '<div class="rt-fields four" style="margin-top:12px">' + targets + '</div>') + '</section>'
+    + (isSelf ? '' : '<section class="rt-section"><h3>现状</h3>' + rows + '</section>')
+    + '<section class="rt-section"><h3>时间</h3><div class="rt-fields"><label>工作日每天<input type="number" id="rtWeekday" min="0" max="12" step="0.5" inputmode="decimal"></label><label>周末每天<input type="number" id="rtWeekend" min="0" max="12" step="0.5" inputmode="decimal"></label></div><div class="rt-fields" style="margin-top:12px"><label>希望侧重<input type="text" id="rtFocus"></label><label>实际困难<input type="text" id="rtDifficulty"></label></div></section>'
+    + '</div><div class="rt-actions">' + (isSelf ? '' : '<button type="button" class="rt-btn" id="rtBackStart">返回</button>') + '<button type="button" class="rt-btn primary" id="rtContinue">' + (isSelf ? '保存路线' : '生成参考路线') + '</button></div><p class="rt-note" id="rtFormStatus">内容会保留在本机，返回或刷新后继续。</p></div>';
+  routeShell(isSelf ? '自己制定' : '填写信息', body);
+  document.getElementById('rtTargetOverall').value = form.targetOverall;
+  document.getElementById('rtExamDate').value = form.examDate;
+  document.getElementById('rtWeekday').value = form.weekday;
+  document.getElementById('rtWeekend').value = form.weekend;
+  document.getElementById('rtFocus').value = form.focus;
+  document.getElementById('rtDifficulty').value = form.difficulty;
+  var back = document.getElementById('rtBackStart');
+  if(back) back.addEventListener('click', routeOpenStart);
+  var cont = document.getElementById('rtContinue');
+  if(cont) cont.addEventListener('click', function(){
+    var next = routeCaptureForm();
+    routeSaveForm(next);
+    if(isSelf){
+      var status = document.getElementById('rtFormStatus');
+      if(status) status.textContent = '填写已留在本机；路线保存将在下一步接入。';
+    } else {
+      routeGenAiRoute(next, cont);
+    }
+  });
+  ['rtTargetOverall','rtExamDate','rtWeekday','rtWeekend','rtFocus','rtDifficulty'].forEach(function(id){
+    var node = document.getElementById(id);
+    if(node) node.addEventListener('input', function(){ routeSaveForm(routeCaptureForm()); });
+  });
+  ROUTE_SUBJECTS.forEach(function(pair){
+    ['rtTarget_','rtScore_','rtSource_'].forEach(function(prefix){
+      var node = document.getElementById(prefix + pair[0]);
+      if(node) node.addEventListener('change', function(){ routeSaveForm(routeCaptureForm()); });
+    });
+  });
+}
+function routeOpenEditor(){
+  var form = routeLoadForm();
+  var body = '<div class="rt-card"><div class="rt-form">'
+    + '<section class="rt-section"><h3>目标</h3><div class="rt-fields"><label>目标总分<input type="text" id="rtSelfTarget" value="' + routeHtmlEsc(form.targetOverall) + '"></label><label>考试日期<input type="date" id="rtSelfDate" value="' + routeHtmlEsc(form.examDate) + '"></label></div></section>'
+    + '<section class="rt-section"><h3>阶段</h3><div class="rt-fields"><label>阶段重点<input type="text" id="rtSelfStage"></label><label>达成标准<input type="text" id="rtSelfPass"></label></div></section>'
+    + '<section class="rt-section"><h3>里程碑</h3><div class="rt-fields"><label>下一里程碑<input type="text" id="rtSelfMilestone"></label></div></section>'
+    + '<section class="rt-section"><h3>每周时间</h3><div class="rt-fields four">' + ROUTE_SUBJECTS.map(function(pair){
+        return '<label>' + pair[1] + '<input type="number" min="0" step="0.5" id="rtSelf_' + pair[0] + '"></label>';
+      }).join('') + '</div></section>'
+    + '</div><div class="rt-actions"><button type="button" class="rt-btn" id="rtSelfBack">返回</button><button type="button" class="rt-btn primary" id="rtSelfContinue">保存路线</button></div><p class="rt-note" id="rtSelfStatus">内容会保留在本机，返回或刷新后继续。</p></div>';
+  routeShell('自己制定', body);
+  /* 回填编辑器值（修改自己制定的路线时，从当前路线副本带入）。 */
+  var stageNode = document.getElementById('rtSelfStage');
+  if(stageNode) stageNode.value = form.stage || '';
+  var passNode = document.getElementById('rtSelfPass');
+  if(passNode) passNode.value = form.pass || '';
+  var msNode = document.getElementById('rtSelfMilestone');
+  if(msNode) msNode.value = form.milestone || '';
+  ROUTE_SUBJECTS.forEach(function(pair){
+    var node = document.getElementById('rtSelf_' + pair[0]);
+    if(node) node.value = (form.weekly && form.weekly[pair[0]]) != null ? form.weekly[pair[0]] : '';
+  });
+  var back = document.getElementById('rtSelfBack');
+  if(back) back.addEventListener('click', routeOpenStart);
+  var cont = document.getElementById('rtSelfContinue');
+  if(cont) cont.addEventListener('click', function(){
+    var target = document.getElementById('rtSelfTarget');
+    var date = document.getElementById('rtSelfDate');
+    var stage = document.getElementById('rtSelfStage');
+    var pass = document.getElementById('rtSelfPass');
+    var milestone = document.getElementById('rtSelfMilestone');
+    form.source = 'self';
+    form.targetOverall = target ? target.value : form.targetOverall;
+    form.examDate = date ? date.value : form.examDate;
+    form.stage = stage ? stage.value : '';
+    form.pass = pass ? pass.value : '';
+    form.milestone = milestone ? milestone.value : '';
+    form.weekly = {};
+    ROUTE_SUBJECTS.forEach(function(pair){
+      var node = document.getElementById('rtSelf_' + pair[0]);
+      form.weekly[pair[0]] = node ? node.value : '';
+    });
+    routeSaveForm(form);
+    var status = document.getElementById('rtSelfStatus');
+    var candidate = routeBuildSelfRoute(form);
+    if(!candidate){
+      if(status) status.textContent = '请先填写阶段重点，再保存路线。';
+      return;
+    }
+    routeEnsureState().draft = candidate;
+    hubSave();
+    routeOpenPreview();
+  });
+}
+/* ---------- T-07：AI 路线结果与预览 ----------
+   AI 结果先写 DATA.route.draft 预览草稿；保存前不覆盖 current、不动本周任务。
+   校验铁律：不补默认日期、分数、时长；无考试日期不采信具体日期；结果不完整整份拒绝。 */
+function routeNum(v){
+  var n = parseFloat(v);
+  return (isFinite(n) && n > 0) ? n : null;
+}
+/* ---------- T-10：修改与重新生成 ----------
+   修改/重新生成都在「副本」上产出新候选，先进新路线预览（带对比），确认后才替换当前路线；
+   取消只关预览，当前路线、本周任务、同步记录一律不动。 */
+function routeWeekSum(route){
+  return ROUTE_SUBJECTS.reduce(function(a, pair){
+    var v = (route.weekly && route.weekly[pair[0]]) != null ? Number(route.weekly[pair[0]]) : 0;
+    return a + (isFinite(v) ? v : 0);
+  }, 0);
+}
+/* 把已保存路线回填成填写稿（修改 AI 路线 / 重新生成的输入）。 */
+function routeSeedFormFromRoute(route){
+  var form = routeFormDefault();
+  form.source = 'ai';
+  var t = route.target || {};
+  form.examDate = t.examDate || '';
+  form.targetOverall = (t.overall != null) ? String(t.overall) : '6.5';
+  ROUTE_SUBJECTS.forEach(function(pair){
+    var key = pair[0];
+    form.targets[key] = (t[key] != null) ? String(t[key]) : '6.0';
+    var a = (route.assessment && route.assessment[key]) || {};
+    form.scores[key] = (a.score != null) ? String(a.score) : '尚未评估';
+    form.sources[key] = a.source || '';
+  });
+  var cap = route.capacity || {};
+  form.weekday = (cap.weekdayHours != null) ? String(cap.weekdayHours) : '';
+  form.weekend = (cap.weekendHours != null) ? String(cap.weekendHours) : '';
+  var notes = route.notes || {};
+  form.focus = notes.focus || '';
+  form.difficulty = notes.difficulty || '';
+  routeSaveForm(form);
+  return form;
+}
+/* 把已保存路线回填成自建编辑器稿（修改自己制定的路线）。 */
+function routeSeedEditorFromRoute(route){
+  var form = routeFormDefault();
+  form.source = 'self';
+  var t = route.target || {};
+  form.targetOverall = (t.overall != null) ? String(t.overall) : '6.5';
+  form.examDate = t.examDate || '';
+  var st0 = (route.stages && route.stages[0]) || {};
+  form.stage = st0.focus || '';
+  form.pass = st0.standard || '';
+  var ms0 = (route.milestones && route.milestones[0]) || {};
+  form.milestone = ms0.name || '';
+  ROUTE_SUBJECTS.forEach(function(pair){
+    form.weekly[pair[0]] = (route.weekly && route.weekly[pair[0]] != null) ? String(route.weekly[pair[0]]) : '';
+  });
+  routeSaveForm(form);
+  return form;
+}
+/* 自建编辑器稿 → 路线候选（source:'self'）。无阶段重点时返回 null（不编阶段）。 */
+function routeBuildSelfRoute(form){
+  if(!form.stage) return null;
+  var weekly = {};
+  ROUTE_SUBJECTS.forEach(function(pair){
+    weekly[pair[0]] = routeNum(form.weekly && form.weekly[pair[0]]);
+  });
+  var allocation = {};
+  ROUTE_SUBJECTS.forEach(function(pair){ allocation[pair[0]] = weekly[pair[0]]; });
+  var stages = [{ name:'学习阶段', start:'', end:'', focus:form.stage || '', allocation:allocation, standard:form.pass || '' }];
+  var milestones = form.milestone ? [{ name:form.milestone, due:'', note:null }] : [];
+  var target = { overall:routeNum(form.targetOverall), listening:null, reading:null, writing:null, speaking:null, examDate:form.examDate || null };
+  var assessment = {};
+  ROUTE_SUBJECTS.forEach(function(pair){ assessment[pair[0]] = { score:null, source:null }; });
+  return {
+    id:'rt_' + uid(), version:(DATA.route && DATA.route.version) || 0, source:'self',
+    savedAt:0, _ts:Date.now(), target:target, assessment:assessment,
+    capacity:{ weekdayHours:null, weekendHours:null, slots:[] },
+    weekly:weekly, stages:stages, milestones:milestones,
+    notes:{ focus:form.stage || '', difficulty:'' }
+  };
+}
+/* T-14：会员状态三态查询（与开始页、写作页、诊断页同源同口径）。
+   返回 true（会员）/ false（非会员）/ null（权限未知，查询失败或超时，绝不等同于非会员）。 */
+async function routeVipCheck(){
+  try{ return await authVipCheck(); }catch(e){ return null; }
+}
+/* T-14：写操作闸。返回 'ok'（会员放行）/ 'lock'（非会员，开权限说明）/ 'unknown'（权限未知，
+   暂锁并自动复查自愈，不谎报要充值、也不放行 —— 避免一次网络抖动把真会员误判为非会员造成假权限，
+   或让非会员凭未知态蒙混过写操作。与 writing.js / 诊断页同源口径。 */
+var routeVipRetryTries = 0;
+function routeScheduleVipRecheck(){
+  if(routeVipRetryTries >= 3) return;
+  routeVipRetryTries++;
+  setTimeout(async function(){
+    try{ await authVipCheck(true); }catch(e){}   // 直查刷新缓存，下次操作读到最新值，自愈
+  }, 3000);
+}
+async function routeWriteGate(){
+  var v = await routeVipCheck();
+  if(v === true) return 'ok';
+  if(v === false) return 'lock';
+  routeScheduleVipRecheck();
+  return 'unknown';
+}
+/* 写操作统一入口：会员放行返回 true；非会员开权限说明；未知开「没查到」说明并安排复查，均返回 false。 */
+async function routeWriteAllowed(){
+  var g = await routeWriteGate();
+  if(g === 'ok') return true;
+  if(g === 'lock'){ routeOpenLocked(); return false; }
+  routeOpenVipUnknown();
+  return false;
+}
+/* 组装 routeplan 提示词：只规划路线本身（阶段/每周分配/里程碑），不输出每日任务。 */
+function routePlanMessages(form){
+  var payload = {
+    examDate: form.examDate || '',
+    targetOverall: form.targetOverall || '',
+    targets: form.targets || {},
+    scores: form.scores || {},
+    weekday: form.weekday || '',
+    weekend: form.weekend || '',
+    focus: form.focus || '',
+    difficulty: form.difficulty || ''
+  };
+  var sys = '你是一位雅思备考规划老师。根据考生填写的信息，规划一条从当前情况到目标分数的学习路线。'
+    + '只输出一个 JSON 对象，不要任何解释、注释或多余文字。JSON 字段如下：\n'
+    + '{\n'
+    + '  "weekly": { "listening": 数字, "reading": 数字, "writing": 数字, "speaking": 数字 },\n'
+    + '  "stages": [ { "name": "阶段名", "start": "YYYY-MM-DD或空", "end": "YYYY-MM-DD或空", "focus": "阶段重点", "allocation": { "listening": 数字, "reading": 数字, "writing": 数字, "speaking": 数字 }, "standard": "达成标准" } ],\n'
+    + '  "milestones": [ { "name": "里程碑", "due": "YYYY-MM-DD或空", "note": "说明或空" } ]\n'
+    + '}\n'
+    + '硬性规则：\n'
+    + '- 每周时长合计不能超过考生可投入时间（工作日每天小时数×5 + 周末每天小时数×2）。超出视为不合理，整份会被拒绝。\n'
+    + '- 考生没填考试日期时，阶段 start/end 与里程碑 due 一律留空，用「起步/强化/冲刺」等弹性阶段名，绝不编造日期或倒计时。\n'
+    + '- 考生成绩为「尚未评估」时，不要编造当前分数，路线侧重评估任务与基础建议。\n'
+    + '- 阶段 allocation 四科之和不超过该阶段可投入时间；无法精确分配时在 standard 里说明，不硬塞数字。\n'
+    + '- 只规划路线本身（阶段、每周分配、里程碑），不要输出每日任务清单。';
+  return [
+    { role:'system', content:sys },
+    { role:'user', content:'请按约定的 JSON 格式为下面这位考生规划路线：\n' + JSON.stringify(payload) }
+  ];
+}
+/* AI JSON → 可预览的草稿路线。任何不合规整份返回 null（调用方不采信、不落库）。 */
+function routeApplyAi(json, form){
+  if(!json || typeof json !== 'object' || Array.isArray(json)) return null;
+  if(!Array.isArray(json.stages) || !json.stages.length) return null;
+
+  var examDate = form.examDate || '';
+  var weekday = routeNum(form.weekday);
+  var weekend = routeNum(form.weekend);
+  var capTotal = (weekday || 0) * 5 + (weekend || 0) * 2;
+
+  /* 每周时长：采信 AI，但合计不能超用户可投入时间（AI 没合理给时长则整份拒绝） */
+  var weekly = {};
+  ROUTE_SUBJECTS.forEach(function(pair){
+    weekly[pair[0]] = routeNum(json.weekly && json.weekly[pair[0]]);
+  });
+  if(capTotal > 0){
+    var sum = ROUTE_SUBJECTS.reduce(function(a, pair){ return a + (weekly[pair[0]] || 0); }, 0);
+    if(sum > capTotal + 0.01) return null;
+  }
+
+  /* 阶段：过滤无 name；无考试日期时不采信具体日期（避免编造倒计时） */
+  var stages = [];
+  json.stages.forEach(function(st){
+    if(!st || typeof st !== 'object') return;
+    var name = String(st.name == null ? '' : st.name).trim();
+    if(!name) return;
+    var stage = {
+      name: name,
+      start: examDate ? String(st.start || '').trim() : '',
+      end: examDate ? String(st.end || '').trim() : '',
+      focus: String(st.focus == null ? '' : st.focus).trim(),
+      allocation: {},
+      standard: String(st.standard == null ? '' : st.standard).trim()
+    };
+    ROUTE_SUBJECTS.forEach(function(pair){
+      stage.allocation[pair[0]] = routeNum(st.allocation && st.allocation[pair[0]]);
+    });
+    stages.push(stage);
+  });
+  if(!stages.length) return null;
+
+  /* 里程碑：无考试日期时 due 置空 */
+  var milestones = [];
+  if(Array.isArray(json.milestones)){
+    json.milestones.forEach(function(ms){
+      if(!ms || typeof ms !== 'object') return;
+      var name = String(ms.name == null ? '' : ms.name).trim();
+      if(!name) return;
+      milestones.push({
+        name: name,
+        due: examDate ? String(ms.due || '').trim() : '',
+        note: String(ms.note == null ? '' : ms.note).trim() || null
+      });
+    });
+  }
+
+  /* 现状：完全从表单构建，不采信 AI 给的分数（没有成绩就不编分） */
+  var assessment = {};
+  ROUTE_SUBJECTS.forEach(function(pair){
+    var key = pair[0];
+    var src = (form.sources && form.sources[key]) || '';
+    assessment[key] = { score: routeNum(form.scores && form.scores[key]), source: src || null };
+  });
+
+  var target = {
+    overall: routeNum(form.targetOverall),
+    listening: routeNum(form.targets && form.targets.listening),
+    reading: routeNum(form.targets && form.targets.reading),
+    writing: routeNum(form.targets && form.targets.writing),
+    speaking: routeNum(form.targets && form.targets.speaking),
+    examDate: examDate || null
+  };
+
+  var route = {
+    id: 'rt_' + uid(),
+    version: (DATA.route && DATA.route.version) || 0,
+    source: 'ai',
+    savedAt: 0,
+    _ts: Date.now(),
+    target: target,
+    assessment: assessment,
+    capacity: { weekdayHours: weekday, weekendHours: weekend, slots: [] },
+    weekly: weekly,
+    stages: stages,
+    milestones: milestones,
+    notes: { focus: form.focus || '', difficulty: form.difficulty || '' }
+  };
+  return route;
+}
+/* 生成参考路线：先存填写稿（失败也保留）→ 调 AI → 校验 → 写草稿 → 开预览。失败保留表单可重试。 */
+async function routeGenAiRoute(form, btn){
+  var status = document.getElementById('rtFormStatus');
+  if(status) status.textContent = '正在生成参考路线，通常十几秒…';
+  if(btn) btn.disabled = true;
+  try{
+    if(window.AiTask) window.AiTask.start('routeplan');
+    var raw = await callRelay('routeplan', routePlanMessages(form), 0.4, { max_tokens:4000, json_mode:true });
+    var ai = routeApplyAi(aiJson(raw), form);
+    if(!ai){
+      if(status) status.textContent = 'AI 这次给的路线没过本地校验（时长或阶段不合规），没有生成预览；填写内容已保留，可重试。';
+      return;
+    }
+    routeEnsureState().draft = ai;
+    hubSave();
+    routeOpenPreview();
+  }catch(e){
+    var msg = (typeof aiErrMsg === 'function') ? aiErrMsg(e) : '生成没成功，填写内容已保留，可重试。';
+    if(status) status.textContent = msg;
+  }finally{
+    if(btn) btn.disabled = false;
+    if(window.AiTask) window.AiTask.end();
+  }
+}
+/* 保存路线（T-08）：只把草稿提升为当前路线，不动本周任务、不增删任务。
+   幂等：无草稿时已有 current 视为已保存；草稿不完整或写入异常返回 false，保留草稿可重试。 */
+function routeSaveRoute(){
+  var st = routeEnsureState();
+  if(!st.draft) return !!st.current;
+  var d = st.draft;
+  /* T-13：迁移路线可能还没有阶段（诊断不含阶段），允许保存；AI/自建路线仍要求有阶段。 */
+  var migDraft = !!(d && d.source === 'migration');
+  if(!d || !d.target || (!migDraft && (!Array.isArray(d.stages) || !d.stages.length))) return false;
+  var prevCurrent = st.current, prevVersion = st.version, prevUpdatedAt = st.updatedAt, prevDraft = st.draft;
+  try{
+    var now = Date.now();
+    var nextVersion = (Number(st.version) || 0) + 1;
+    var saved = JSON.parse(JSON.stringify(d));   // 深拷贝，避免草稿与当前路线共享引用
+    saved.version = nextVersion;
+    saved.savedAt = now;
+    saved._ts = now;
+    st.current = saved;
+    st.version = nextVersion;
+    st.updatedAt = now;
+    st.draft = null;
+    hubSave();
+    return true;
+  }catch(e){
+    /* 落盘失败：回退内存状态，草稿与旧路线原样保留，可重试，不产生半份路线。 */
+    st.current = prevCurrent;
+    st.version = prevVersion;
+    st.updatedAt = prevUpdatedAt;
+    st.draft = prevDraft;
+    return false;
+  }
+}
+/* 预览/已保存页：未保存时标「尚未保存」给保存动作；已保存时显示「已保存」，只留完成。 */
+function routeOpenPreview(){
+  var st = routeEnsureState();
+  var draft = st.draft;
+  var current = st.current;
+  var replacing = !!(draft && current);          // 有候选且已有当前路线：新路线预览（确认后替换）
+  var route = draft || current;
+  var saved = !draft && !!current;                // 只展示已保存的当前路线
+  if(!route){ routeOpenStart(); return; }
+  routeShell(replacing ? '新路线预览' : (saved ? '已保存路线' : '参考路线'), routePreviewHtml(route, saved, replacing, current));
+  var save = document.getElementById('rtPreviewSave');
+  if(save) save.addEventListener('click', function(){
+    if(replacing){
+      if(routeSaveRoute()){ toast('已替换为新路线，本周任务未改动'); routeOpenRoute(); }
+      else toast('替换没成功，草稿还在本机，可重试');
+    } else if(routeSaveRoute()){
+      toast('路线已保存'); routeOpenPreview();
+    } else toast('保存没成功，草稿还在本机，可重试');
+  });
+  var done = document.getElementById('rtPreviewDone');
+  if(done) done.addEventListener('click', routeCloseOverlay);
+  var edit = document.getElementById('rtPreviewEdit');
+  if(edit) edit.addEventListener('click', function(){
+    if(route.source === 'self'){ routeSeedEditorFromRoute(route); routeOpenEditor(); }
+    else { routeSeedFormFromRoute(route); routeOpenForm('ai'); }
+  });
+  var cancel = document.getElementById('rtPreviewCancel');
+  if(cancel) cancel.addEventListener('click', function(){
+    // 取消替换：当前路线不动，候选草稿保留，回到我的路线详情。
+    toast('已取消，当前路线未改动');
+    routeOpenRoute();
+  });
+  var drop = document.getElementById('rtPreviewDrop');
+  if(drop) drop.addEventListener('click', function(){
+    routeEnsureState().draft = null;
+    hubSave();
+    routeOpenStart();
+  });
+}
+/* ---------- T-13：旧数据迁移 ----------
+   把已有诊断（DATA.settings.diagnosis）能读出的内容迁入新路线，不覆盖已有任务和记录，
+   缺失内容留空并提示确认。迁移是一次性、幂等、可重复执行的动作，状态只用于提示确认，不写成路线状态。 */
+/* 诊断 → 路线候选：只迁可读内容，缺失留空，不用默认值冒充用户填写。 */
+function routeDiagToRoute(){
+  var d = DATA.settings && DATA.settings.diagnosis;
+  if(!d || typeof d !== 'object') return null;
+  var s = DATA.settings || {};
+  var tg = s.targets || {};
+  var target = {
+    overall: routeNum(tg.overall),
+    listening: routeNum(tg.listening),
+    reading: routeNum(tg.reading),
+    writing: routeNum(tg.writing),
+    speaking: routeNum(tg.speaking),
+    examDate: (s.examDate ? String(s.examDate) : null)
+  };
+  var assessment = {};
+  ROUTE_SUBJECTS.forEach(function(pair){
+    var k = pair[0];
+    var band = (d.bands && d.bands[k] != null) ? d.bands[k] : null;
+    var src = (d.bandSrc && d.bandSrc[k] && d.bandSrc[k].s) ? d.bandSrc[k].s : null;
+    assessment[k] = { score: band, source: src };
+  });
+  var cap = {};
+  cap.weekdayHours = (d.wdHours != null && d.wdHours > 0) ? d.wdHours : null;
+  cap.weekendHours = (d.weHours != null && d.weHours > 0) ? d.weHours : null;
+  cap.slots = (d.slots || []).slice();
+  var weekly = {};
+  ROUTE_SUBJECTS.forEach(function(pair){ weekly[pair[0]] = null; });   // 诊断没有每周分配，留空不伪造
+  return {
+    id:'rt_' + uid(), version:(DATA.route && DATA.route.version) || 0, source:'migration',
+    savedAt:0, _ts:Date.now(), target:target, assessment:assessment,
+    capacity:cap, weekly:weekly, stages:[], milestones:[], notes:{ focus:'', difficulty:'' }
+  };
+}
+/* 迁移缺哪些内容：只列旧数据里确实没有、需要用户确认的字段。 */
+function routeDiagMissing(){
+  var s = DATA.settings || {};
+  var tg = s.targets || {};
+  var d = s.diagnosis;
+  var missing = [];
+  if(!s.examDate) missing.push('target.examDate');
+  if(routeNum(tg.overall) == null) missing.push('target.overall');
+  ROUTE_SUBJECTS.forEach(function(pair){
+    var k = pair[0];
+    if(routeNum(tg[k]) == null) missing.push('target.' + k);
+    if(!d || !d.bands || d.bands[k] == null) missing.push('assessment.' + k + '.score');
+  });
+  if(!d || !(d.wdHours > 0)) missing.push('capacity.weekdayHours');
+  if(!d || !(d.weHours > 0)) missing.push('capacity.weekendHours');
+  if(!d || !(d.slots && d.slots.length)) missing.push('capacity.slots');
+  missing.push('stages');   // 诊断不含阶段，迁移后由用户补充
+  missing.push('weekly');
+  return missing;
+}
+/* 已落库的诊断生成任务 → 登记任务来源记录（旧任务一律保护，不覆盖、不当作可替换项）。 */
+function routeRegisterDiagTaskSources(route){
+  var st = routeEnsureState();
+  var baselineVersion = route.version || 1;
+  var opId = 'mig_' + uid();
+  var now = Date.now();
+  var registered = 0;
+  st.taskSources = st.taskSources || [];
+  (DATA.plans || []).forEach(function(p){
+    if(!p || !Array.isArray(p.items)) return;
+    p.items.forEach(function(it){
+      if(!it || it.gen !== PLAN_GEN_TAG || !it.module) return;   // 只登记诊断生成的任务
+      var exists = st.taskSources.some(function(s){ return s.taskId === it.id; });
+      if(exists) return;                                         // 幂等：不重复登记
+      st.taskSources.push({
+        id: uid(), taskId: it.id, planDate: p.date, routeId: route.id, routeVersion: baselineVersion,
+        suggestion: { text: it.text, module: it.module, min: (typeof it.min === 'number' ? it.min : null) },
+        syncedContent: { text: it.text, done: !!it.done, updatedAt: now },
+        protected: true, origin: 'migration', opId: opId, _ts: now
+      });
+      registered++;
+    });
+  });
+  return registered;
+}
+/* 执行迁移：建路线候选 → 登记任务来源（幂等）→ 写迁移状态 → 进预览待用户确认保存。 */
+function routeMigrateDiag(){
+  var st = routeEnsureState();
+  var route = routeDiagToRoute();
+  if(!route) return;
+  if(!st.migration || !st.migration.done){
+    routeRegisterDiagTaskSources(route);
+    st.migration = { done:true, migratedAt:Date.now(), missing: routeDiagMissing() };
+  }
+  st.draft = route;
+  hubSave();
+  routeOpenPreview();
+}
+/* 目标与现状：四科「现状 → 目标」。无成绩显示「尚未评估」，不编分。 */
+function routeScoreRows(route){
+  var t = route.target || {};
+  return ROUTE_SUBJECTS.map(function(pair){
+    var key = pair[0];
+    var a = (route.assessment && route.assessment[key]) || {};
+    var score = (a.score != null) ? a.score : '尚未评估';
+    var tgt = (t[key] != null) ? t[key] : '—';
+    return '<div class="rt-score-row"><span class="rt-sub">' + pair[1] + '</span><span class="rt-cur">' + routeHtmlEsc(score) + '</span><span class="rt-arrow">→</span><span class="rt-tgt">' + routeHtmlEsc(tgt) + '</span></div>';
+  }).join('');
+}
+/* 阶段安排：按时间顺序展示，无具体日期时显示「弹性阶段」，不编造倒计时。 */
+function routeStagesHtml(route){
+  return (route.stages || []).map(function(st){
+    var alloc = st.allocation || {};
+    var allocText = ROUTE_SUBJECTS.map(function(pair){
+      var v = alloc[pair[0]];
+      return v != null ? pair[1] + ' ' + v + 'h' : null;
+    }).filter(Boolean).join(' · ');
+    var timeText = (st.start && st.end) ? st.start + ' – ' + st.end : '弹性阶段';
+    return '<div class="rt-stage"><div class="rt-stage-head"><b>' + routeHtmlEsc(st.name) + '</b><span class="rt-stage-time">' + routeHtmlEsc(timeText) + '</span></div>'
+      + (st.focus ? '<p class="rt-stage-focus">' + routeHtmlEsc(st.focus) + '</p>' : '')
+      + (allocText ? '<div class="rt-stage-alloc">' + routeHtmlEsc(allocText) + '</div>' : '')
+      + (st.standard ? '<p class="rt-stage-std">' + routeHtmlEsc(st.standard) + '</p>' : '')
+      + '</div>';
+  }).join('');
+}
+function routePreviewHtml(route, saved, replacing, current){
+  var t = route.target || {};
+  var examText = t.examDate ? t.examDate : '还没定';
+  var overallText = (t.overall != null) ? t.overall + ' 分' : '还没定';
+  var scoreRows = routeScoreRows(route);
+  var stagesHtml = routeStagesHtml(route);
+  var weekHtml = ROUTE_SUBJECTS.map(function(pair){
+    var v = (route.weekly && route.weekly[pair[0]]) != null ? route.weekly[pair[0]] : null;
+    return '<div class="rt-week-row"><span class="rt-sub">' + pair[1] + '</span><b>' + (v != null ? v + 'h' : '未给') + '</b></div>';
+  }).join('');
+  var ms = (route.milestones && route.milestones[0]) || null;
+  var msText = ms ? (ms.due ? ms.name + '（' + ms.due + '）' : ms.name) : '暂无';
+  var actions;
+  if(replacing){
+    actions = '<button type="button" class="rt-btn" id="rtPreviewCancel">取消</button>'
+      + '<button type="button" class="rt-btn" id="rtPreviewEdit">修改信息</button>'
+      + '<button type="button" class="rt-btn primary" id="rtPreviewSave">用新路线替换</button>';
+  } else if(saved){
+    actions = '<button type="button" class="rt-btn primary" id="rtPreviewDone">完成</button>';
+  } else {
+    actions = '<button type="button" class="rt-btn" id="rtPreviewDrop">放弃草稿</button>'
+      + '<button type="button" class="rt-btn" id="rtPreviewEdit">修改信息</button>'
+      + '<button type="button" class="rt-btn primary" id="rtPreviewSave">保存路线</button>';
+  }
+  var tagText = replacing ? '确认后替换' : (saved ? '已保存' : '尚未保存');
+  var titleText = replacing ? '新路线预览' : (saved ? '已保存路线' : '参考路线');
+  var leadText = replacing ? '确认后替换当前路线；替换不会改动本周任务。'
+    : (saved ? '路线已保存，可随时查看。保存不会改动本周任务。' : '预览看到的内容，保存后就是你的路线。现在还没有改动本周任务。');
+  /* 对比面板：标出与当前路线在目标、时长、阶段、里程碑上的变化。 */
+  var diffHtml = '';
+  if(replacing && current){
+    var oldT = current.target || {};
+    var oldOverall = (oldT.overall != null) ? oldT.overall : '还没定';
+    var newOverall = (t.overall != null) ? t.overall : '还没定';
+    var oldSum = routeWeekSum(current);
+    var newSum = routeWeekSum(route);
+    var oldStages = (current.stages || []).length;
+    var newStages = (route.stages || []).length;
+    var oldMs = (current.milestones || []).length;
+    var newMs = (route.milestones || []).length;
+    diffHtml = '<section class="rt-section rt-diff"><h3>与当前路线的变化</h3>'
+      + '<div class="rt-diff-item"><span>目标</span><b>' + routeHtmlEsc(oldOverall) + ' → ' + routeHtmlEsc(newOverall) + ' 分</b></div>'
+      + '<div class="rt-diff-item"><span>每周时间</span><b>' + oldSum + ' → ' + newSum + ' 小时</b></div>'
+      + '<div class="rt-diff-item"><span>阶段</span><b>' + oldStages + ' → ' + newStages + ' 个阶段</b></div>'
+      + '<div class="rt-diff-item"><span>里程碑</span><b>' + oldMs + ' → ' + newMs + ' 个</b></div>'
+      + '</section>';
+  }
+  /* T-13：迁移草稿缺的内容留空，提示用户保存后可补充。 */
+  var migNote = (route.source === 'migration' && !saved)
+    ? '<p class="rt-note">旧诊断已迁入；留空的部分保存后可点「修改路线」补充。</p>' : '';
+  return '<div class="rt-card rt-preview">'
+    + '<div class="rt-preview-head"><span class="rt-tag">' + tagText + '</span><h2>' + titleText + '</h2>'
+    + '<p class="rt-lead">' + leadText + '</p></div>'
+    + migNote
+    + diffHtml
+    + '<section class="rt-section"><h3>目标与现状</h3>'
+    + '<div class="rt-kv"><span>考试日期</span><strong>' + routeHtmlEsc(examText) + '</strong></div>'
+    + '<div class="rt-kv"><span>目标总分</span><strong>' + routeHtmlEsc(overallText) + '</strong></div>'
+    + '<div class="rt-score-list">' + scoreRows + '</div></section>'
+    + '<section class="rt-section"><h3>阶段安排</h3>' + (stagesHtml || '<p class="rt-empty">暂无阶段</p>') + '</section>'
+    + '<section class="rt-section"><h3>每周分配</h3><div class="rt-week-list">' + weekHtml + '</div></section>'
+    + '<section class="rt-section"><h3>下一里程碑</h3><p class="rt-ms">' + routeHtmlEsc(msText) + '</p></section>'
+    + '<div class="rt-actions">' + actions + '</div></div>';
+}
+/* ---------- T-11：同步范围预览 ----------
+   保存路线后，同步前先显示未来七天的新增、调整、保留范围，确认后才执行。
+   默认只同步未来七天；考试不足七天时到考前一天为止，不在考试日后造任务。
+   已完成任务、手动任务、用户改过的任务永远保留；只有仍保持原样且未完成的生成任务可调整。 */
+/* 计算同步日期范围：默认未来七天；有考试日期且不足七天时到考前一天为止。 */
+function routeSyncRange(route){
+  var today = todayKey();
+  var examDate = (route.target && route.target.examDate) || '';
+  var endDay;
+  if(examDate){
+    var diff = Math.round((new Date(examDate + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000);
+    if(diff >= 0 && diff < 7){
+      endDay = addDays(examDate, -1);   // 到考前一天为止，不在考试日后造任务
+    } else {
+      endDay = addDays(today, 6);        // 未来七天
+    }
+  } else {
+    endDay = addDays(today, 6);
+  }
+  var days = [];
+  var cap = route.capacity || {};
+  var wd = (cap.weekdayHours != null) ? Number(cap.weekdayHours) : null;
+  var we = (cap.weekendHours != null) ? Number(cap.weekendHours) : null;
+  var cur = today;
+  var guard = 0;
+  while(cur <= endDay && guard < 30){
+    var dow = new Date(cur + 'T00:00:00').getDay();
+    var isWeekend = (dow === 0 || dow === 6);
+    var capacity = isWeekend ? we : wd;
+    days.push({ key: cur, isWeekend: isWeekend, capacity: (capacity != null && capacity > 0) ? capacity : 0 });
+    cur = addDays(cur, 1);
+    guard++;
+  }
+  return days;
+}
+/* 生成建议任务：把路线每周四科时长摊到各天，尊重每日容量，超出则减少建议不硬塞。 */
+function routeSyncSuggestedTasks(route){
+  var days = routeSyncRange(route);
+  if(!days.length) return [];
+  var weekly = route.weekly || {};
+  var numDays = days.length;
+  var tasks = [];
+  ROUTE_SUBJECTS.forEach(function(pair){
+    var subject = pair[0], label = pair[1];
+    var total = routeNum(weekly[subject]);
+    if(total == null) return;
+    var perDay = total / numDays;
+    days.forEach(function(day){
+      if(perDay <= 0) return;
+      tasks.push({
+        day: day.key, subject: subject, label: label,
+        hours: perDay,
+        text: ROUTE_SYNC_ACTIONS[subject] || label
+      });
+    });
+  });
+  /* 按天汇总，超过当日容量就按比例缩减（不硬塞）。 */
+  var byDay = {};
+  tasks.forEach(function(t){ (byDay[t.day] = byDay[t.day] || []).push(t); });
+  Object.keys(byDay).forEach(function(dayKey){
+    var dayInfo = days.filter(function(d){ return d.key === dayKey; })[0];
+    var cap = dayInfo ? dayInfo.capacity : 0;
+    var list = byDay[dayKey];
+    var sum = list.reduce(function(a, t){ return a + t.hours; }, 0);
+    if(cap > 0 && sum > cap){
+      var scale = cap / sum;
+      list.forEach(function(t){ t.hours = t.hours * scale; });
+    } else if(cap <= 0){
+      list.forEach(function(t){ t.hours = 0; });
+    }
+  });
+  return tasks.filter(function(t){ return t.hours > 0; });
+}
+/* T-12：用户改过某条任务（改文本 / 勾选 / 移动 / 删除）时，把对应任务来源记录置为保护，
+   后续同步不再覆盖。没有来源记录的旧任务默认按用户已改过保护（见 routeSyncScope）。 */
+function routeMarkTaskProtected(taskId){
+  if(taskId == null) return false;
+  var st = routeEnsureState();
+  var src = (st.taskSources || []).filter(function(s){ return s.taskId === taskId; })[0];
+  if(src && !src.protected){ src.protected = true; src._ts = Date.now(); return true; }
+  return false;
+}
+/* 对比建议任务与 DATA.plans 现有任务，分类新增 / 调整 / 保留。 */
+function routeSyncScope(route){
+  var st = routeEnsureState();
+  var suggested = routeSyncSuggestedTasks(route);
+  var sources = {};
+  (st.taskSources || []).forEach(function(s){ sources[s.taskId] = s; });
+  var added = [];
+  var adjusted = [];
+  var keptDone = 0;
+  var keptManual = 0;
+  suggested.forEach(function(task){
+    var plan = getPlan(task.day);
+    var items = (plan && plan.items) ? plan.items : [];
+    var match = items.filter(function(it){ return it.module === task.subject; })[0];
+    if(!match){ added.push(task); return; }
+    var src = sources[match.id];
+    /* 已完成 / 无来源记录（手动或旧任务）/ 被保护 → 保留，不调整。 */
+    if(match.done || !src || src.protected){ return; }
+    var srcHours = (src.suggestion && typeof src.suggestion.min === 'number') ? src.suggestion.min / 60 : null;
+    if(srcHours != null && Math.abs(srcHours - task.hours) > 0.01){
+      adjusted.push({ task: task, item: match });
+    }
+  });
+  /* 统计保留：同步范围内的已完成与手动/改过任务。 */
+  var rangeDays = routeSyncRange(route).map(function(d){ return d.key; });
+  rangeDays.forEach(function(day){
+    var plan = getPlan(day);
+    if(!plan || !plan.items) return;
+    plan.items.forEach(function(it){
+      var src = sources[it.id];
+      if(it.done){ keptDone++; return; }
+      if(!src || src.protected){ keptManual++; return; }
+    });
+  });
+  return {
+    added: added, adjusted: adjusted,
+    kept: { done: keptDone, manual: keptManual },
+    counts: { added: added.length, adjusted: adjusted.length, kept: keptDone + keptManual }
+  };
+}
+/* 同步范围预览页。 */
+function routeSyncHtml(scope, unconfirmed){
+  var addedItems = scope.added.map(function(t){
+    return '<div class="rt-sync-item">' + routeHtmlEsc(t.text) + '</div>';
+  }).join('');
+  var adjustedItems = scope.adjusted.map(function(a){
+    return '<div class="rt-sync-item">' + routeHtmlEsc(a.task.text) + '</div>';
+  }).join('');
+  var keepItems = '';
+  if(scope.kept.done > 0) keepItems += '<div class="rt-sync-item">已完成的任务</div>';
+  if(scope.kept.manual > 0) keepItems += '<div class="rt-sync-item">手动添加和你改过的任务</div>';
+  if(!keepItems) keepItems = '<div class="rt-sync-item muted">没有需要保留的任务</div>';
+  if(!addedItems) addedItems = '<div class="rt-sync-item muted">没有需要新增的任务</div>';
+  if(!adjustedItems) adjustedItems = '<div class="rt-sync-item muted">没有需要调整的任务</div>';
+  /* T-12：重复同步没有新增也没有调整时，明确说明路线没有新变化，不复制任务。 */
+  var noChange = (scope.counts.added === 0 && scope.counts.adjusted === 0);
+  var lead = noChange ? '路线没有新变化，本次不会改动本周任务。' : '只处理未来七天，确认后才会改动任务。';
+  var notice = unconfirmed ? '<p class="rt-sync-warn">上次同步没有完成，本周未确认，可重试。</p>' : '';
+  return '<div class="rt-card rt-sync">'
+    + '<div class="rt-sync-head"><h2>同步到本周</h2><p class="rt-lead">' + lead + '</p></div>'
+    + notice
+    + '<section class="rt-sync-group"><h3>新增 <span>' + scope.counts.added + ' 项</span></h3><div class="rt-sync-items">' + addedItems + '</div></section>'
+    + '<section class="rt-sync-group"><h3>调整 <span>' + scope.counts.adjusted + ' 项</span></h3><div class="rt-sync-items">' + adjustedItems + '</div></section>'
+    + '<section class="rt-sync-group keep"><h3>保留 <span>' + scope.counts.kept + ' 项</span></h3><div class="rt-sync-items">' + keepItems + '</div></section>'
+    + '<div class="rt-sync-actions"><button type="button" class="rt-btn" id="rtSyncCancel">取消</button><button type="button" class="rt-btn primary" id="rtSyncConfirm">确认同步</button></div>'
+    + '</div>';
+}
+/* 打开同步范围预览（会员闸在入口已过）。 */
+function routeOpenSync(){
+  var route = routeEnsureState().current;
+  if(!route){ routeOpenRoute(); return; }
+  var scope = routeSyncScope(route);
+  var st = routeEnsureState();
+  var unconfirmed = !!(st.syncPending && st.syncPending.routeVersion === route.version);
+  routeShell('同步到本周', routeSyncHtml(scope, unconfirmed));
+  var cancel = document.getElementById('rtSyncCancel');
+  if(cancel) cancel.addEventListener('click', function(){ routeOpenRoute(); });
+  var confirm = document.getElementById('rtSyncConfirm');
+  if(confirm) confirm.addEventListener('click', function(){
+    var ok = routeDoSync(route, scope);
+    if(ok){ toast('已同步到本周'); routeOpenRoute(); }
+    else { toast('同步没完成，本周未确认，可重试'); routeOpenSync(); }
+  });
+}
+/* 执行同步：写入新增/调整任务，记录来源与同步记录，停留路线页显示结果。
+   T-15：同步失败不谎报成功——路线仍已保存；本次操作编号（opId）在重试时复用，
+   已加过的任务不重复添加，未完成的可接着执行；失败记「同步未确认」，由调用方给重试出口。 */
+function routeDoSync(route, scope){
+  var st = routeEnsureState();
+  var now = Date.now();
+  /* 同一路线版本有未确认的同步时，复用其操作编号，保证重试不重复添加。 */
+  var pending = st.syncPending;
+  var resuming = !!(pending && pending.routeVersion === route.version && pending.opId);
+  var opId = resuming ? pending.opId : 'op_' + uid();
+  /* 重试沿用上次未确认的计数，确认记录如实反映本次操作编号累计新增/调整。 */
+  var addedCount = resuming ? (pending.added || 0) : 0;
+  var adjustedCount = resuming ? (pending.adjusted || 0) : 0;
+  var prevSynced = st.lastSyncedRouteVersion;
+  var recId = null, ok = false;
+  try{
+    scope.added.forEach(function(task){
+      /* 幂等：本次操作编号下同一天同科目已加过，跳过，不重复添加。 */
+      var dup = (st.taskSources || []).some(function(s){
+        return s.opId === opId && s.planDate === task.day && s.suggestion && s.suggestion.module === task.subject;
+      });
+      if(dup) return;
+      var plan = ensurePlan(task.day);
+      var min = Math.round(task.hours * 60);
+      var item = { id: uid(), text: task.text, done: false, updatedAt: now, module: task.subject, min: min };
+      plan.items.push(item);
+      st.taskSources.push({
+        id: uid(), taskId: item.id, planDate: task.day, routeId: route.id, routeVersion: route.version,
+        suggestion: { text: task.text, module: task.subject, min: min },
+        syncedContent: { text: item.text, done: false, updatedAt: now },
+        protected: false, origin: 'sync', opId: opId, _ts: now
+      });
+      addedCount++;
+    });
+    scope.adjusted.forEach(function(a){
+      var plan = getPlan(a.task.day);
+      if(!plan) return;
+      var item = plan.items.filter(function(it){ return it.id === a.item.id; })[0];
+      if(!item) return;
+      var min = Math.round(a.task.hours * 60);
+      item.text = a.task.text; item.module = a.task.subject; item.min = min; item.updatedAt = now;
+      var src = (st.taskSources || []).filter(function(s){ return s.taskId === item.id; })[0];
+      if(src){
+        src.suggestion = { text: item.text, module: item.module, min: min };
+        src.syncedContent = { text: item.text, done: item.done, updatedAt: now };
+      }
+      adjustedCount++;
+    });
+    recId = uid();
+    st.syncRecords = st.syncRecords || [];
+    st.syncRecords.push({
+      id: recId, opId: opId, routeId: route.id, routeVersion: route.version,
+      startedAt: now, finishedAt: now,
+      added: addedCount, adjusted: adjustedCount, kept: scope.counts.kept,
+      status: 'confirmed', _ts: now
+    });
+    st.lastSyncedRouteVersion = route.version;
+    st.syncPending = null;      // 确认完成，清除未确认标记
+    hubSave();                  // 落盘失败会抛到 catch
+    ok = true;
+  }catch(e){
+    /* 同步未完成：路线仍已保存；回退确认标记，记未确认状态，可重试。不显示虚假成功数量。 */
+    if(recId){
+      st.syncRecords = (st.syncRecords || []).filter(function(r){ return r.id !== recId; });
+    }
+    st.lastSyncedRouteVersion = prevSynced;
+    st.syncPending = { opId: opId, routeVersion: route.version, startedAt: now, added: addedCount, adjusted: adjustedCount };
+    try{ hubSave(); }catch(_){}
+  }
+  return ok;
+}
+/* ---------- T-09：我的路线详情 ----------
+   展示目标与现状、路线概要、阶段安排、每周分配、本周衔接；无成绩/无考试日期如实显示，
+   不编造倒计时和题型诊断。修改/重新生成/同步留 T-10/T-11，此处按钮如实说明，不假装功能。 */
+function routeOpenRoute(){
+  var route = routeEnsureState().current;
+  if(!route){ routeOpenStart(); return; }
+  routeShell('我的路线', routeRouteHtml(route));
+  var edit = document.getElementById('rtRouteEdit');
+  if(edit) edit.addEventListener('click', async function(){
+    if(!(await routeWriteAllowed())) return;
+    // 修改：在当前路线副本上改。AI 路线回填填写稿，自己制定的路线回填编辑器。
+    if(route.source === 'self'){ routeSeedEditorFromRoute(route); routeOpenEditor(); }
+    else { routeSeedFormFromRoute(route); routeOpenForm('ai'); }
+  });
+  var regen = document.getElementById('rtRouteRegen');
+  if(regen) regen.addEventListener('click', async function(){
+    if(regen.disabled) return;                 // 防重复点击：生成中不再触发第二次
+    if(!(await routeWriteAllowed())) return;    // 先过闸再禁用，避免被锁时按钮卡在禁用态
+    regen.disabled = true;
+    // 重新生成：取当前路线信息重跑 AI，产出新候选进对比预览，确认后才替换。
+    routeGenAiRoute(routeSeedFormFromRoute(route), regen);
+  });
+  var sync = document.getElementById('rtRouteSync');
+  if(sync) sync.addEventListener('click', async function(){
+    if(!(await routeWriteAllowed())) return;
+    routeOpenSync();
+  });
+  var recheck = document.getElementById('rtRouteRecheck');
+  if(recheck) recheck.addEventListener('click', async function(){
+    if(!(await routeWriteAllowed())) return;
+    routeOpenSync();
+  });
+  var viewWeek = document.getElementById('rtRouteViewWeek');
+  if(viewWeek) viewWeek.addEventListener('click', function(){
+    routeCloseOverlay();
+    setPlanTab('week');
+  });
+  /* T-14：写按钮按会员状态显示明确状态，不出现假权限。 */
+  routeApplyWriteButtonState();
+}
+/* T-14：路线详情写按钮的会员状态。确认非会员时给写按钮标「需会员」，点击仍走权限说明（有明确升级路径），
+   不假装可用；会员 / 未知保持原样。 */
+function routeApplyWriteButtonState(){
+  var ids = ['rtRouteEdit','rtRouteRegen','rtRouteSync','rtRouteRecheck'];
+  routeVipCheck().then(function(v){
+    if(v !== false) return;
+    ids.forEach(function(id){
+      var el = document.getElementById(id);
+      if(!el || el.classList.contains('rt-btn-vip')) return;
+      el.classList.add('rt-btn-vip');
+      if(!el.querySelector('.rt-vip-tag')){
+        var tag = document.createElement('span');
+        tag.className = 'rt-vip-tag';
+        tag.textContent = '需会员';
+        el.appendChild(tag);
+      }
+    });
+  }).catch(function(){});
+}
+function routeRouteHtml(route){
+  var t = route.target || {};
+  var examText = t.examDate ? t.examDate : '还没定';
+  var overallText = (t.overall != null) ? t.overall + ' 分' : '还没定';
+  var scoreRows = routeScoreRows(route);
+  var stagesHtml = routeStagesHtml(route) || '<p class="rt-empty">暂无阶段</p>';
+  /* 路线概要：当前阶段取首个阶段名，无阶段如实显示；下一里程碑无则「暂无」。 */
+  var curStage = (route.stages && route.stages[0]) ? route.stages[0].name : '暂无阶段';
+  var ms = (route.milestones && route.milestones[0]) || null;
+  var msText = ms ? ms.name : '暂无';
+  var wd = route.capacity ? route.capacity.weekdayHours : null;
+  var we = route.capacity ? route.capacity.weekendHours : null;
+  var capTotal = (Number(wd) || 0) * 5 + (Number(we) || 0) * 2;
+  var capText = (wd != null || we != null) ? capTotal + ' 小时' : '未填写';
+  /* 每周分配：四科时长 + 比例（基于四科合计），合计与可投入时间不一致时明确说明。 */
+  var weekRows = ROUTE_SUBJECTS.map(function(pair){
+    var v = (route.weekly && route.weekly[pair[0]]) != null ? route.weekly[pair[0]] : null;
+    return { label: pair[1], v: v };
+  });
+  var weekSum = weekRows.reduce(function(a, r){ return a + (Number(r.v) || 0); }, 0);
+  var weekHtml = weekRows.map(function(r){
+    var pct = (weekSum > 0 && r.v != null) ? Math.round(r.v / weekSum * 100) : null;
+    return '<div class="rt-week-row"><span class="rt-sub">' + r.label + '</span><b>' + (r.v != null ? r.v + 'h' : '未给') + '</b>'
+      + (pct != null ? '<span class="rt-pct">' + pct + '%</span>' : '') + '</div>';
+  }).join('');
+  var weekNote = '';
+  if(wd != null || we != null){
+    if(weekSum > 0 && Math.abs(weekSum - capTotal) > 0.01){
+      weekNote = '<p class="rt-note">四科合计 ' + weekSum + ' 小时，与可投入时间 ' + capTotal + ' 小时不完全一致，可按需微调。</p>';
+    }
+  }
+  /* 本周衔接：按是否已同步到当前路线版本显示不同文案与按钮。 */
+  var st = routeEnsureState();
+  var synced = (st.lastSyncedRouteVersion === route.version);
+  var pending = st.syncPending;
+  var syncSection;
+  if(synced){
+    var lastRec = (st.syncRecords || []).filter(function(r){ return r.routeVersion === route.version && r.status === 'confirmed'; }).pop();
+    var syncText = lastRec ? '已同步到本周：新增 ' + lastRec.added + ' 项，调整 ' + lastRec.adjusted + ' 项，保留 ' + lastRec.kept + ' 项。' : '已同步，可查看本周任务。';
+    syncSection = '<section class="rt-section"><h3>本周衔接</h3>'
+      + '<p class="rt-note">' + syncText + '</p>'
+      + '<div class="rt-actions"><button type="button" class="rt-btn" id="rtRouteRecheck">检查本周变化</button><button type="button" class="rt-btn primary" id="rtRouteViewWeek">查看本周</button></div></section>';
+  } else if(pending && pending.routeVersion === route.version){
+    /* T-15：上次同步未确认，路线仍已保存，给重试出口。 */
+    syncSection = '<section class="rt-section"><h3>本周衔接</h3>'
+      + '<p class="rt-sync-warn">上次同步没有完成，本周未确认，可重试。</p>'
+      + '<div class="rt-actions"><button type="button" class="rt-btn primary" id="rtRouteSync">重新同步</button></div></section>';
+  } else {
+    syncSection = '<section class="rt-section"><h3>本周衔接</h3>'
+      + '<p class="rt-note">保存路线不会改动本周任务；需要时可把路线建议同步到本周。</p>'
+      + '<div class="rt-actions"><button type="button" class="rt-btn primary" id="rtRouteSync">同步到本周</button></div></section>';
+  }
+  /* T-13：迁移路线缺的内容留空，提示用户点「修改路线」补充确认。 */
+  var migNote = '';
+  if(st.migration && st.migration.done && (st.migration.missing || []).length){
+    migNote = '<p class="rt-note">旧诊断已迁入；下面留空的部分，点「修改路线」补充确认。</p>';
+  }
+  return '<div class="rt-card rt-route">'
+    + '<div class="rt-preview-head"><span class="rt-tag">已保存</span><h2>我的路线</h2>'
+    + '<p class="rt-lead">' + routeHtmlEsc(examText) + '起的备考路线，保存后长期有效。</p></div>'
+    + migNote
+    + '<section class="rt-section"><h3>目标与现状</h3>'
+    + '<div class="rt-kv"><span>考试日期</span><strong>' + routeHtmlEsc(examText) + '</strong></div>'
+    + '<div class="rt-kv"><span>目标总分</span><strong>' + routeHtmlEsc(overallText) + '</strong></div>'
+    + '<div class="rt-score-list">' + scoreRows + '</div></section>'
+    + '<section class="rt-section"><h3>路线概要</h3>'
+    + '<div class="rt-kv"><span>当前阶段</span><strong>' + routeHtmlEsc(curStage) + '</strong></div>'
+    + '<div class="rt-kv"><span>下一里程碑</span><strong>' + routeHtmlEsc(msText) + '</strong></div>'
+    + '<div class="rt-kv"><span>每周可投入</span><strong>' + routeHtmlEsc(capText) + '</strong></div></section>'
+    + '<section class="rt-section"><h3>阶段安排</h3>' + stagesHtml + '</section>'
+    + '<section class="rt-section"><h3>每周分配</h3><div class="rt-week-list">' + weekHtml + '</div>' + weekNote + '</section>'
+    + syncSection
+    + '<div class="rt-actions">'
+    + '<button type="button" class="rt-btn" id="rtRouteEdit">修改路线</button>'
+    + '<button type="button" class="rt-btn" id="rtRouteRegen">重新生成</button>'
+    + '</div></div>';
+}
 var DAILY = ['词库复习 / 生词复盘 20 词','服专注达：把最难的任务放在药效前 6 小时'];
 /* 9/26 她拍板：阅读/听力任务名必须写清是哪一篇（她的冲刺计划按 part + 篇号排，如「阅读 P2 16–19」「听力 P4 1–6」）。
    旧口径「阅读不写 P1/P2/P3、听力不写 S1/S2」会把她写进输入框的 part 与篇号全抹掉，
@@ -324,6 +1446,14 @@ function setPlanTab(name){
 
 /* ---------- 每日计划 ---------- */
 ready(() => {
+  var routeEntry = document.getElementById('routeEntry');
+  if(routeEntry) routeEntry.addEventListener('click', function(){
+    var st = routeEnsureState();
+    if(st.draft){ routeOpenPreview(); return; }   // 有未保存候选：回到预览继续（草稿恢复）
+    if(st.current){ routeOpenRoute(); return; }                               // 已保存路线：进入我的路线详情
+    routeOpenStart();
+  });
+  if(routeLoadForm().source) routeEnsureState();
   // 软导航重新进入本页时，重置上次遗留的周计划状态（模块级全局），
   // 否则 currentWeek 会残留上一次生成的建议在内存里，与已清空的 DOM 不一致（f 类：跨页状态隔离）。
   currentWeek = null;
@@ -589,7 +1719,9 @@ function skeletonEdit(row, item, date){
     var cur = (typeof getPlan === 'function') ? getPlan(date) : null;
     var it = cur && cur.items ? cur.items.filter(function(x){ return x.id === item.id; })[0] : null;
     if(save && v && it && v !== it.text){
-      it.text = v; it.updatedAt = Date.now(); hubSave();
+      it.text = v; it.updatedAt = Date.now();
+      routeMarkTaskProtected(item.id);   // T-12：用户改过文本 → 保护
+      hubSave();
     }
     backT.textContent = (it ? it.text : v) || '';
     input.replaceWith(back);
@@ -1269,12 +2401,17 @@ function toggleItem(id){
   const it = p.items.find(i => i.id === id); if(!it) return;
   it.done = !it.done;
   it.updatedAt = Date.now();   // design/84：勾选/取消都戳时间戳——合并按新者整项胜，取消勾选才能传到另一端
+  routeMarkTaskProtected(id);  // T-12：用户改过（勾选/取消）→ 保护，后续同步不覆盖
   hubSave(); render();
 }
 
 function deleteItem(id){
   const p = getPlan(currentDate()); if(!p) return;
   p.items = p.items.filter(i => i.id !== id);
+  /* T-12：任务删除时，对应任务来源记录一并移除（来源与任务同寿命，T05 口径），
+     避免留下指向不存在任务的脏记录，也避免删后重同步又把它复活。 */
+  var st = routeEnsureState();
+  st.taskSources = (st.taskSources || []).filter(function(s){ return s.taskId !== id; });
   // 登记墓碑：同步合并(_mergePlans)靠 DATA.deletedIds 识别「已删除项」，
   // 否则云端/另一设备仍含该项的旧副本会在下次拉取时复活（表现为「删了又回来」）。
   // 其他模块(corpus/dictation/scores/meds/speaking/words/writing 等)删除点都已 push 墓碑，计划模块此前漏了。
@@ -1300,7 +2437,7 @@ function startEdit(id){
   let cancelled = false;
   function finish(save){
     const v = input.value.trim();
-    if(save && v && v !== it.text){ it.text = v; it.updatedAt = Date.now(); hubSave(); }
+    if(save && v && v !== it.text){ it.text = v; it.updatedAt = Date.now(); routeMarkTaskProtected(id); hubSave(); }
     render();
   }
   input.addEventListener('blur', () => { if(!cancelled) finish(true); }, {once:true});

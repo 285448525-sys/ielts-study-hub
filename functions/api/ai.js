@@ -80,6 +80,7 @@ const QUOTA_LIMITS = {
   remap: { limit: 5, period: 'month', label: '换季重映射' },
   studyplan: { limit: 5, period: 'month', label: '完整备考计划' },
   diagpro: { limit: 5, period: 'month', label: '深度诊断' },
+  routeplan: { limit: 5, period: 'month', label: '路线规划' },
 };
 const SERVICE_PRIORITY = {
   p3_followup: 5,
@@ -134,6 +135,7 @@ const SERVICE_RULES = {
   material_remap: { max: 8192, quota: 'remap' },
   studyplan: { max: 4000, quota: 'studyplan' },
   diagpro: { max: 3000, quota: 'diagpro' },
+  routeplan: { max: 4000, quota: 'routeplan' },
 };
 
 function quotaSuffix(period, now) {

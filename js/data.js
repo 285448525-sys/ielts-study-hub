@@ -331,6 +331,16 @@ let DATA = {
   meds: [],
   words: [],
   plans: [],
+  route: {
+    current: null,
+    draft: null,
+    taskSources: [],
+    syncRecords: [],
+    version: 0,
+    updatedAt: 0,
+    lastSyncedRouteVersion: null,
+    migration: { done: false, migratedAt: null, missing: [] }
+  },
   materials: null,   // 万能素材 store：null=未迁移；迁移后 {persona, materials:[], gaps:[], answers:{}}
   corpus: [],
   activeTimer: null,   // 进行中计时的跨设备镜像：{moduleId,...,startTs,paused,pauseStart,pauseAccum,targetSec,mode,updatedAt}；结束后为 {ended:true,updatedAt}

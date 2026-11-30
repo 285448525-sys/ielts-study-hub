@@ -23,6 +23,7 @@ var AI_TASK_GROUPS = {
   remap: /^material_remap$/,
   studyplan: /^studyplan$/,
   diagpro: /^diagpro$/,
+  routeplan: /^routeplan$/,
 };
 window.AiTask = window.AiTask || {
   start: function(group){ AI_TASK_GROUP = group || ''; AI_TASK_ID = ''; },

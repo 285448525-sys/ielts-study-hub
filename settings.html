@@ -19,8 +19,8 @@ setTimeout(__rvRescue,2500);
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
 <title>设置 · 雅思备考 Hub</title>
-<link rel="stylesheet" href="css/common.css?v=20261127a" />
-<link rel="stylesheet" href="css/p/settings.css?v=20261120a" />
+<link rel="stylesheet" href="css/common.css?v=20261129b" />
+<link rel="stylesheet" href="css/p/settings.css?v=20261129b" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7" />
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=7">
 <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=7">
@@ -262,7 +262,7 @@ setTimeout(__rvRescue,2500);
 .set-topbar>*{position:relative;z-index:1}
 .set-topbar.set-profile{width:100%;max-width:none;min-height:100px;padding:16px 20px;gap:14px;justify-content:space-between}
 #setMe .acct-avatar-in{border-color:var(--primary-200)}
-.set-profile-status{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px;font-size:12px;line-height:1.55;color:var(--muted)}
+.set-profile-status{display:flex;align-items:center;gap:6px;margin-top:7px;font-size:12px;line-height:1.55;color:var(--muted)}
 .set-profile-status .set-sync-dot{width:6px;height:6px;box-shadow:none;background:var(--primary);flex:none}
 .set-profile-status .status-sep{color:var(--n-400)}
 [data-theme="dark"] .set-profile-status .status-sep{color:var(--n-600)}
@@ -356,19 +356,47 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
      改法：选择器提到 #setMe / .set-topbar .me-name，让 44px 头像与 15px 名字真正生效；
      同时去掉 min-height:100px 的人工撑高、收紧 padding/gap，卡片回到内容自然高度。 */
   .set-topbar.set-profile{padding:14px;gap:10px;min-height:0}
-  #setMe .acct-avatar{width:44px;height:44px;border-radius:13px}
+  /* 11-26：头像从「整块居中」改顶对齐——原 align-items:center 让头像对整块
+     （名字+状态）居中，名字在顶部时头像下坠约 25px。改 align-self:flex-start
+     后头像与名字顶对齐，回到标准「头像贴名字」形态。 */
+  #setMe .acct-avatar{width:44px;height:44px;border-radius:13px;align-self:flex-start}
   .set-topbar .me-name{font-size:15px}
-  .set-profile-status{margin-top:5px}
+  .set-profile-status{margin-top:4px;flex-wrap:wrap;gap:2px 6px;font-size:11px;line-height:1.35}
+  /* 11-26：syncState 从 flex:1 1 100% 改 1 1 auto——100% 强制占满整行，把
+     lastSyncTs 永远挤到下一行并留 14px 怪缩进。改 auto 后能和 lastSyncTs 同排
+     就同排、放不下再自然折行，折行也顶对齐无缩进。 */
+  .set-profile-status #syncState{overflow:visible;text-overflow:clip;min-width:0;flex:1 1 auto;white-space:nowrap}
+  .set-profile-status .status-sep{display:none}
+  .set-profile-status #lastSyncTs{font-size:10.5px;flex:none}
   /* 数据管理三个按钮手机端各自整行占满：文字不被折行、也不溢出，顺带减少误触「清空」 */
   .set-btns .btn-sm{flex:1 1 100%}
 }
 @media(max-width:520px){
-  .set-topbar.set-profile{flex-wrap:wrap}
-  /* 11-23：窄屏不让 acct-main 贪婪占宽——它一撑满，右侧操作按钮就被挤到第二行，
-     卡片翻倍高（320/360 实测 128px）。改 flex:0 1 auto 让按钮留在同一行，
-     卡片回到内容自然高度；状态行自带 flex-wrap，文字窄了会自动折行不溢出。 */
+  .set-topbar.set-profile{flex-wrap:wrap;gap:10px 8px;padding:12px 14px}
+  /* 11-26：恢复 11-23「按钮同行」口径——上一版把按钮改成 flex:0 0 100% 整行，
+     卡片从 ~84px 涨到 147px（卡片太高）。改回 acct-main flex:1 1 0 + 按钮
+     flex:0 0 auto 右置，按钮与头像名字同排，卡片回到内容自然高度；状态行自带
+     flex-wrap，文字窄了自动折行不溢出。 */
   .acct-main{flex:1 1 0;min-width:0}
   .set-profile-actions{flex:0 0 auto;justify-content:flex-end;margin:0 0 0 auto}
+  #setMe .acct-btn{height:32px;padding:0 12px}
+  /* 11-26：登录态窄屏重构——状态行与同步错误从 acct-main 窄列里「破」出来整行下沉。
+     根因：修改密码/退出登录两个按钮约 156px，加 44px 头像把 acct-main 挤到 ~120px
+     （320px 时仅 ~50px），「已登录：camille@example.com」nowrap 溢出被裁，同步错误
+     <p> 折成 6 行，卡片飙到 206px（320px 时 336px）。
+     修法：acct-main 改 display:contents，其子元素升为身份卡的直接 flex 项；order 把
+     按钮拉回第一行（与头像名字同行），状态行、同步错误各自整行。仅登录态生效
+     （#syncGuestBox[hidden]），游客态 79px 紧凑版不动；就地改名/改密表单打开时
+     同样整行，不破坏第一行。按钮再收紧一档，保证 320px 下也不折行。 */
+  #setMe:has(#syncGuestBox[hidden]){justify-content:flex-start}
+  #setMe:has(#syncGuestBox[hidden]) .acct-main{display:contents}
+  #setMe:has(#syncGuestBox[hidden]) .me-name-row{order:1;flex:0 0 auto;align-self:flex-start}
+  #setMe:has(#syncGuestBox[hidden]) .set-profile-actions{order:2}
+  #setMe:has(#syncGuestBox[hidden]) .set-profile-status{order:3;flex:1 1 100%;margin:0}
+  #setMe:has(#syncGuestBox[hidden]) #syncStatus{order:4;flex:1 1 100%;margin:4px 0 0}
+  #setMe:has(#syncGuestBox[hidden]) #editRow{order:1;flex:1 1 100%}
+  #setMe:has(#syncGuestBox[hidden]) #syncChangeForm{order:5;flex:1 1 100%}
+  #setMe:has(#syncGuestBox[hidden]) .acct-btn{font-size:11px;padding:0 9px}
 }
 /* ===== 10-23 T-002 步5：字号三档分段控件 =====
    SET-RE-BRK-1（10/28）：这组已改用 .set-seg/.set-seg-btn（见 :196 一带），
@@ -397,14 +425,14 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
 .set-reset-pop-f{display:flex;gap:8px;margin-top:14px}
 .set-reset-pop-f .btn{flex:1}
 </style>
-<script defer src="js/data.js?v=20261117a"></script>
-  <script defer src="js/common.js?v=20261120a"></script>
-  <script defer src="js/common-ai.js?v=20261120a"></script>
-  <script defer src="js/common-sync.js?v=20261120a"></script>
-  <script defer src="js/common-merge.js?v=20261120a"></script>
-  <script defer src="js/common-cloud.js?v=20261120a"></script>
-  <script defer src="js/common-shell.js?v=20261123a"></script>
-  <script defer src="js/common-pwa.js?v=20261120a"></script>
+<script defer src="js/data.js?v=20261129a"></script>
+  <script defer src="js/common.js?v=20261129b"></script>
+  <script defer src="js/common-ai.js?v=20261129b"></script>
+  <script defer src="js/common-sync.js?v=20261129b"></script>
+  <script defer src="js/common-merge.js?v=20261129b"></script>
+  <script defer src="js/common-cloud.js?v=20261129b"></script>
+  <script defer src="js/common-shell.js?v=20261129b"></script>
+  <script defer src="js/common-pwa.js?v=20261129b"></script>
   <script defer src="js/feedback.js?v=20261111b"></script>
   <!-- 10/3 头像选择（DiceBear CC0 素材；必须在 data.js/common.js 之后 —— 它读 DATA.settings.avatar） -->
   <script defer src="js/av-picker.js?v=20261107d"></script>

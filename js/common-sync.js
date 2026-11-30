@@ -622,6 +622,12 @@ function stripCloudFields(d){
     c.settings = Object.assign({}, c.settings);
     delete c.settings.relayToken;
   }
+  /* 路线草稿只留本机：不同步、不进云端，避免未保存内容覆盖另一台设备的当前路线。 */
+  if(c.route && typeof c.route === 'object'){
+    c.route = Object.assign({}, c.route);
+    delete c.route.draft;
+    delete c.route.migration;
+  }
   return c;
 }
 /* 设置里允许跨设备同步的字段。

@@ -132,6 +132,30 @@ function _mergeArray(local, cloud){
   }
   return { arr: Array.from(byKey.values()), changes };
 }
+/* 路线合并：草稿永不参与；当前路线按保存时间取新，记录按 id 并集。
+   版本号与同步标记跟随胜出的当前路线，避免只搬 current 却把版本留成旧值。 */
+function _mergeRoute(local, cloud){
+  const base = (local && typeof local === 'object') ? local : { current:null, taskSources:[], syncRecords:[], version:0, updatedAt:0, lastSyncedRouteVersion:null };
+  const out = Object.assign({}, base);
+  let changes = 0;
+  if(!cloud || typeof cloud !== 'object') return { data: out, changes };
+  const lc = base.current || null, cc = cloud.current || null;
+  const lt = Number(lc && (lc._ts || lc.savedAt)) || 0;
+  const ct = Number(cc && (cc._ts || cc.savedAt)) || 0;
+  if(cc && ct > lt){
+    out.current = cc;
+    out.version = Number(cloud.version) || 0;
+    out.updatedAt = Number(cloud.updatedAt) || ct;
+    out.lastSyncedRouteVersion = cloud.lastSyncedRouteVersion;
+    changes++;
+  }
+  ['taskSources', 'syncRecords'].forEach(function(field){
+    const arr = _mergeArray(base[field], cloud[field]);
+    if(arr.changes){ out[field] = arr.arr; changes += arr.changes; }
+  });
+  return { data: out, changes };
+}
+
 /* 整体合并：以本机为基准，云端增量并入；不覆盖本机设置与任何独有数据。
    返回 {data, changes}：changes = 实际应用的合并处数（新增 + 更新），用于决定是否写盘/提示 */
 /* 口语题库跨设备合并：以官方 SPEAKING_BANK 为基准（当前 9-12 月版 79 题），本机答案优先、云端补缺。
@@ -295,6 +319,9 @@ function mergeData(local, cloud){
   changes += w.changes;
   // plans：嵌套结构按 date 合并（同一天 items 按 id 并集、done 取或），合并后按墓碑过滤被删 item
   const pl = _mergePlans(local.plans, cloud.plans, deleted); out.plans = pl.arr; changes += pl.changes;
+  // 路线：草稿只留本机；当前路线按保存时间取新，记录按 id 并集。
+  const rt = _mergeRoute(local.route, cloud.route);
+  if(rt.changes){ out.route = rt.data; changes += rt.changes; }
   // checkins：日期字符串数组，Set 去重并集
   const ci = Array.from(new Set([...(local.checkins||[]), ...(cloud.checkins||[])]));
   if(ci.length !== (local.checkins||[]).length){ changes += ci.length - (local.checkins||[]).length; }
