@@ -7,10 +7,10 @@
 #routeOverlay .rt-page{max-width:760px;margin:0 auto;width:100%;flex:1;display:flex;flex-direction:column;min-height:0}
 #routeOverlay .rt-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:var(--surface);border-bottom:1px solid var(--line);flex:none}
 #routeOverlay .rt-top strong{font-size:16px}
-#routeOverlay .rt-x{width:36px;height:36px;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;border-radius:50%;cursor:pointer}
+#routeOverlay .rt-x{width:36px;height:36px;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;border-radius:var(--radius-sm);cursor:pointer}
 #routeOverlay .rt-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:18px}
 #routeOverlay .rt-footer{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:14px 18px;background:var(--surface);border-top:1px solid var(--line);padding-bottom:calc(14px + env(safe-area-inset-bottom))}
-#routeOverlay .rt-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+#routeOverlay .rt-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow)}
 #routeOverlay .rt-start h2{margin:0 0 8px;font-size:22px}
 #routeOverlay .rt-start p{margin:0 0 22px;color:var(--muted);font-size:13px;line-height:1.8}
 #routeOverlay .rt-actions{display:grid;gap:10px;margin-top:18px}
@@ -93,7 +93,7 @@ html[data-theme="dark"] #routeOverlay .rt-btn.primary{background:var(--primary);
 #routeOverlay .rt-sync-head{margin-bottom:6px}
 #routeOverlay .rt-sync-head h2{margin:0 0 6px;font-size:22px}
 #routeOverlay .rt-sync-head .rt-lead{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.7}
-#routeOverlay .rt-sync-warn{margin:0 0 16px;font-size:12px;line-height:1.7;color:var(--warn-ink);background:var(--warn-soft);border:1px solid var(--warn);border-radius:10px;padding:10px 12px}
+#routeOverlay .rt-sync-warn{margin:0 0 16px;font-size:12px;line-height:1.7;color:var(--warn-ink);background:var(--warn-soft);border:1px solid var(--warn);border-radius:var(--radius-sm);padding:10px 12px}
 #routeOverlay .rt-sync-group{display:grid;grid-template-columns:88px minmax(0,1fr);gap:18px;padding:20px 0;border-bottom:1px solid var(--line)}
 #routeOverlay .rt-sync-group:last-of-type{border-bottom:0}
 #routeOverlay .rt-sync-group h3{margin:0;font-size:14.5px}
