@@ -75,9 +75,9 @@
 // 未改任何加载策略/脚本顺序（HANDOFF 铁律：defer 顺序是契约，动它会连带出事）。
 // common.js → 20261013ad（25 页）、index.js → 20261017a（仅 home.html）、
 // bank.js → 20261012ac（仅 bank.html）。上一版 v409。
-// 注记：当前 CACHE v966 除设置页侧栏外，还含 11-16 AI-QUOTA-3（会员重活逐项 5 次、模考周 10 场、7 天卡 1/4）与 11-30 路线功能（route.css 入预缓存）。
+// 注记：当前 CACHE v967 除设置页侧栏外，还含 11-16 AI-QUOTA-3（会员重活逐项 5 次、模考周 10 场、7 天卡 1/4）与 11-30 路线功能（route.css 入预缓存）。
 // 11-16 v884 = BANK-V2：机经五格侧栏（阅读 / 听力 / 记录 / 错题 / 统计），听力中英双行、阅读源数据暂无中文先英文单行、整套收页首、目录扁平化、记录与统计重做空态和数据态、错题本轮只出「即将上线」罩衫、页底「机经是什么？」弹窗；判分与考场零改动。
-const CACHE = 'ielts-hub-v966';  // 11-30 v966 = 路线浮层前端统一第 1 步（结构层）：routeShell 加底部操作栏，操作按钮从正文移到固定底部 footer；#routeOverlay 改 flex 纵向自身不滚动、rt-top 去 sticky、rt-body 独立滚动、rt-footer 贴底；11-30 v965 = 路线收尾：route.css 纳入 IDLE_PRECACHE 离线兜底；11-27 v960 = 深色模式全站低对比修复：主按钮改深墨字，次级字提亮，口语徽标跟随深色底。
+const CACHE = 'ielts-hub-v967';  // 11-30 v967 = 路线浮层前端统一第 2 步（按钮体系）：rt-btn 对齐全站 .btn——高 44px、字号 14.5px、字重 600、补 transition/hover/focus-visible/active，主按钮浅色档 --primary-700+--on-primary、深色档 --primary+深墨字；11-30 v966 = 路线浮层前端统一第 1 步（结构层）：routeShell 加底部操作栏，操作按钮从正文移到固定底部 footer；#routeOverlay 改 flex 纵向自身不滚动、rt-top 去 sticky、rt-body 独立滚动、rt-footer 贴底；11-30 v965 = 路线收尾：route.css 纳入 IDLE_PRECACHE 离线兜底；11-27 v960 = 深色模式全站低对比修复：主按钮改深墨字，次级字提亮，口语徽标跟随深色底。
 const _prevCacheNote200 = 'ielts-hub-v964'; // 11-30 v964 = 路线功能大重构上线（T-06~T-17）：规划路线全链路，AI 规划/自己制定/草稿预览/保存恢复/路线详情/修改重生成/同步预览/任务保护/旧数据迁移/会员三态闸/异常态恢复；sw.js CACHE v962→v964。
 const _prevCacheNote199 = 'ielts-hub-v957'; // 11-26 v957 = AUDIO-PROXY-1：听力音频改走同源 /audio?u= 代理（Cloudflare 边缘回源 static.9fnnn.com），摆脱跨域第三方源单点；bank.js 引用串 20261126c→20261126e。
 const _prevCacheNote198 = 'ielts-hub-v956'; // 11-26 v956 = 批注批次：单词错词快照/空态去重、公告空态删除、会员页轻量、计划三空态统一、听力播放器压缩与报错瘦身。
