@@ -76,14 +76,24 @@ function routeCloseOverlay(){
   root.hidden = true;
   root.innerHTML = '';
 }
-function routeShell(title, body, footer){
+/* 关闭入口：桌面/键盘用 Esc，手机用下滑/返回键；页内不再放顶部标题条。
+   顶栏条（rt-top）已删：它跟卡片里的 h2 重复，且只在 760px 内铺白底、两侧露灰底。 */
+function bindRouteClose(root){
+  if(!root) return;
+  root.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && !root.hidden){ e.preventDefault(); routeCloseOverlay(); }
+  });
+}
+function routeShell(body, footer){
   var root = routeOverlayRoot();
   if(!root) return;
   root.hidden = false;
   var footHtml = footer ? '<div class="rt-footer">' + footer + '</div>' : '';
-  root.innerHTML = '<div class="rt-page"><div class="rt-top"><strong>' + routeHtmlEsc(title) + '</strong><button type="button" class="rt-x" id="rtClose" aria-label="关闭">×</button></div><div class="rt-body">' + body + '</div>' + footHtml + '</div>';
+  root.innerHTML = '<div class="rt-page"><button type="button" class="rt-x" id="rtClose" aria-label="关闭">×</button>'
+    + '<div class="rt-body">' + body + '</div>' + footHtml + '</div>';
   var close = document.getElementById('rtClose');
   if(close) close.addEventListener('click', routeCloseOverlay);
+  bindRouteClose(root);
 }
 function routeOpenStart(){
   var st = routeEnsureState();
@@ -94,7 +104,7 @@ function routeOpenStart(){
       + '<button type="button" class="rt-btn" id="rtStartAi">开始规划</button>'
       + '<button type="button" class="rt-btn" id="rtStartSelf">自己制定</button>'
     : '<button type="button" class="rt-btn primary" id="rtStartAi">开始规划</button><button type="button" class="rt-btn" id="rtStartSelf">自己制定</button>';
-  routeShell('规划路线', '<div class="rt-card rt-start"><h2>规划路线</h2><p>从目标出发，安排好每个阶段和每周时间。路线保存后长期有效，本周任务由你决定何时同步。</p><p class="rt-note">AI 给的方案仅供参考，可修改后再保存。</p></div>', '<div class="rt-actions">' + actions + '</div>');
+  routeShell('<div class="rt-card rt-start"><h2>规划路线</h2><p>从目标出发，安排好每个阶段和每周时间。路线保存后长期有效，本周任务由你决定何时同步。</p><p class="rt-note">AI 给的方案仅供参考，可修改后再保存。</p></div>', '<div class="rt-actions">' + actions + '</div>');
   var mig = document.getElementById('rtStartMigrate');
   if(mig) mig.addEventListener('click', async function(){
     if(!(await routeWriteAllowed())) return;
@@ -112,13 +122,13 @@ function routeOpenStart(){
   });
 }
 function routeOpenLocked(){
-  routeShell('权限说明', '<div class="rt-card rt-locked"><h2>路线功能需要会员</h2><p>已有路线仍可查看，新建、自建、生成、编辑和同步需要有效会员。</p></div>', '<div class="rt-actions"><a class="rt-btn primary" href="vip.html">查看会员</a><button type="button" class="rt-btn" id="rtLockedBack">返回</button></div>');
+  routeShell('<div class="rt-card rt-locked"><h2>路线功能需要会员</h2><p>已有路线仍可查看，新建、自建、生成、编辑和同步需要有效会员。</p></div>', '<div class="rt-actions"><a class="rt-btn primary" href="vip.html">查看会员</a><button type="button" class="rt-btn" id="rtLockedBack">返回</button></div>');
   var back = document.getElementById('rtLockedBack');
   if(back) back.addEventListener('click', routeCloseOverlay);
 }
 /* T-14：权限未知（查询失败/超时）的诚实说明。不谎报要充值，给出「重新检测」出路，并已安排自动复查。 */
 function routeOpenVipUnknown(){
-  routeShell('权限说明', '<div class="rt-card rt-locked"><h2>暂时没查到会员状态</h2><p>网络没连上，没法确认你的会员状态。稍等几秒会自动重试；也可以手动重新检测。</p></div>', '<div class="rt-actions"><button type="button" class="rt-btn primary" id="rtUnknownRecheck">重新检测</button><button type="button" class="rt-btn" id="rtUnknownBack">返回</button></div>');
+  routeShell('<div class="rt-card rt-locked"><h2>暂时没查到会员状态</h2><p>网络没连上，没法确认你的会员状态。稍等几秒会自动重试；也可以手动重新检测。</p></div>', '<div class="rt-actions"><button type="button" class="rt-btn primary" id="rtUnknownRecheck">重新检测</button><button type="button" class="rt-btn" id="rtUnknownBack">返回</button></div>');
   var back = document.getElementById('rtUnknownBack');
   if(back) back.addEventListener('click', routeCloseOverlay);
   var recheck = document.getElementById('rtUnknownRecheck');
@@ -170,7 +180,7 @@ function routeOpenForm(source){
     + '<section class="rt-section"><h3>时间</h3><div class="rt-fields"><label>工作日每天<input type="number" id="rtWeekday" min="0" max="12" step="0.5" inputmode="decimal"></label><label>周末每天<input type="number" id="rtWeekend" min="0" max="12" step="0.5" inputmode="decimal"></label></div><div class="rt-fields" style="margin-top:12px"><label>希望侧重<input type="text" id="rtFocus"></label><label>实际困难<input type="text" id="rtDifficulty"></label></div></section>'
     + '</div><p class="rt-note" id="rtFormStatus">内容会保留在本机，返回或刷新后继续。</p></div>';
   var footer = '<div class="rt-actions">' + (isSelf ? '' : '<button type="button" class="rt-btn" id="rtBackStart">返回</button>') + '<button type="button" class="rt-btn primary" id="rtContinue">' + (isSelf ? '保存路线' : '生成参考路线') + '</button></div>';
-  routeShell(isSelf ? '自己制定' : '填写信息', body, footer);
+  routeShell(body, footer);
   document.getElementById('rtTargetOverall').value = form.targetOverall;
   document.getElementById('rtExamDate').value = form.examDate;
   document.getElementById('rtWeekday').value = form.weekday;
@@ -212,7 +222,7 @@ function routeOpenEditor(){
       }).join('') + '</div></section>'
     + '</div><p class="rt-note" id="rtSelfStatus">内容会保留在本机，返回或刷新后继续。</p></div>';
   var footer = '<div class="rt-actions"><button type="button" class="rt-btn" id="rtSelfBack">返回</button><button type="button" class="rt-btn primary" id="rtSelfContinue">保存路线</button></div>';
-  routeShell('自己制定', body, footer);
+  routeShell(body, footer);
   /* 回填编辑器值（修改自己制定的路线时，从当前路线副本带入）。 */
   var stageNode = document.getElementById('rtSelfStage');
   if(stageNode) stageNode.value = form.stage || '';
@@ -551,7 +561,7 @@ function routeOpenPreview(){
   var saved = !draft && !!current;                // 只展示已保存的当前路线
   if(!route){ routeOpenStart(); return; }
   var html = routePreviewHtml(route, saved, replacing, current);
-  routeShell(replacing ? '新路线预览' : (saved ? '已保存路线' : '参考路线'), html.body, html.footer);
+  routeShell(html.body, html.footer);
   var save = document.getElementById('rtPreviewSave');
   if(save) save.addEventListener('click', function(){
     if(replacing){
@@ -928,7 +938,7 @@ function routeOpenSync(){
   var st = routeEnsureState();
   var unconfirmed = !!(st.syncPending && st.syncPending.routeVersion === route.version);
   var html = routeSyncHtml(scope, unconfirmed);
-  routeShell('同步到本周', html.body, html.footer);
+  routeShell(html.body, html.footer);
   var cancel = document.getElementById('rtSyncCancel');
   if(cancel) cancel.addEventListener('click', function(){ routeOpenRoute(); });
   var confirm = document.getElementById('rtSyncConfirm');
@@ -1016,7 +1026,7 @@ function routeOpenRoute(){
   var route = routeEnsureState().current;
   if(!route){ routeOpenStart(); return; }
   var html = routeRouteHtml(route);
-  routeShell('我的路线', html.body, html.footer);
+  routeShell(html.body, html.footer);
   var edit = document.getElementById('rtRouteEdit');
   if(edit) edit.addEventListener('click', async function(){
     if(!(await routeWriteAllowed())) return;
