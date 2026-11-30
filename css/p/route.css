@@ -2,17 +2,19 @@
 #routeEntry:hover{background:var(--primary-50)}
 #routeEntry svg{width:14px;height:14px}
 .route-entry-wrap{display:flex;justify-content:flex-end;padding:10px 18px 0}
-#routeOverlay{position:fixed;inset:0;z-index:90;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch}
+#routeOverlay{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;flex-direction:column}
 #routeOverlay[hidden]{display:none}
-#routeOverlay .rt-page{max-width:760px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
-#routeOverlay .rt-top{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:var(--surface);border-bottom:1px solid var(--line);z-index:2}
+#routeOverlay .rt-page{max-width:760px;margin:0 auto;width:100%;flex:1;display:flex;flex-direction:column;min-height:0}
+#routeOverlay .rt-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:var(--surface);border-bottom:1px solid var(--line);flex:none}
 #routeOverlay .rt-top strong{font-size:16px}
 #routeOverlay .rt-x{width:36px;height:36px;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;border-radius:50%;cursor:pointer}
-#routeOverlay .rt-body{flex:1;padding:18px}
+#routeOverlay .rt-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:18px}
+#routeOverlay .rt-footer{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:14px 18px;background:var(--surface);border-top:1px solid var(--line);padding-bottom:calc(14px + env(safe-area-inset-bottom))}
 #routeOverlay .rt-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
 #routeOverlay .rt-start h2{margin:0 0 8px;font-size:26px}
 #routeOverlay .rt-start p{margin:0 0 22px;color:var(--muted);font-size:13.5px;line-height:1.8}
 #routeOverlay .rt-actions{display:grid;gap:10px;margin-top:18px}
+#routeOverlay .rt-footer .rt-actions{margin-top:0}
 #routeOverlay .rt-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:46px;padding:0 18px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:650;cursor:pointer;text-decoration:none}
 #routeOverlay .rt-btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
 #routeOverlay .rt-btn-vip{border-style:dashed;color:var(--muted)}
@@ -94,7 +96,7 @@
 #routeOverlay .rt-sync-item:before{content:"";width:5px;height:5px;border-radius:50%;background:var(--primary);margin-top:8px;flex:none}
 #routeOverlay .rt-sync-group.keep .rt-sync-item:before{background:var(--n-400)}
 #routeOverlay .rt-sync-item.muted{color:var(--muted)}
-#routeOverlay .rt-sync-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding-top:20px;border-top:1px solid var(--line)}
+#routeOverlay .rt-sync-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px}
 @media (max-width:480px){
   #routeOverlay .rt-score-row{grid-template-columns:46px minmax(0,1fr) 20px minmax(0,1fr)}
   #routeOverlay .rt-preview{padding:18px}
