@@ -9,13 +9,11 @@
 #routeOverlay .rt-x:hover{background:var(--n-100);color:var(--ink)}
 /* 顶栏条已删，关闭键悬浮在正文上方独立一条带里：body 顶部留 56px（+ 刘海安全区），
    卡片从这条带下面开始，按钮不会压住卡片内容。 */
-#routeOverlay .rt-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(56px + env(safe-area-inset-top)) 16px 16px}
-#routeOverlay .rt-footer{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:14px 16px;background:var(--surface);border-top:1px solid var(--line);padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+#routeOverlay .rt-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(56px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
 #routeOverlay .rt-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow)}
 #routeOverlay .rt-start h2{margin:0 0 8px;font-size:22px}
 #routeOverlay .rt-start p{margin:0 0 20px;color:var(--muted);font-size:13px;line-height:1.8}
 #routeOverlay .rt-actions{display:grid;gap:10px;margin-top:18px}
-#routeOverlay .rt-footer .rt-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:0;flex-wrap:wrap}
 #routeOverlay .rt-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;text-decoration:none;transition:background var(--ds-fast) ease,color var(--ds-fast) ease,border-color var(--ds-fast) ease,box-shadow var(--ds-fast) ease,transform .12s ease}
 #routeOverlay .rt-btn:hover{border-color:var(--primary);color:var(--primary)}
 #routeOverlay .rt-btn:focus-visible{outline:none;box-shadow:0 0 0 3.5px var(--primary-soft);border-color:var(--primary)}
@@ -54,7 +52,6 @@ html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] 
   #routeOverlay .rt-page{max-width:900px}
   #routeOverlay .rt-x{top:calc(12px + env(safe-area-inset-top));right:12px}
   #routeOverlay .rt-body{padding:calc(56px + env(safe-area-inset-top)) 24px 20px}
-  #routeOverlay .rt-footer{padding-left:24px;padding-right:24px}
   #routeOverlay .rt-start{padding:32px 36px}
   #routeOverlay .rt-form{grid-template-columns:1fr 1fr}
   #routeOverlay .rt-form .rt-section{border-bottom:0;padding-bottom:0}
@@ -96,6 +93,7 @@ html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] 
 #routeOverlay .rt-week-row:last-child{border-bottom:0}
 #routeOverlay .rt-week-row .rt-pct{color:var(--muted);font-size:12px;font-weight:400}
 #routeOverlay .rt-route{padding:24px}
+#routeOverlay .rt-route > .rt-actions{grid-template-columns:1fr 1fr}
 #routeOverlay .rt-route .rt-section .rt-actions{margin-top:14px}
 @media (min-width:601px){
   #routeOverlay .rt-route .rt-section .rt-actions{display:flex;justify-content:flex-end;flex-wrap:wrap}
@@ -116,12 +114,12 @@ html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] 
 #routeOverlay .rt-sync-item:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--primary);margin-top:8px;flex:none}
 #routeOverlay .rt-sync-group.keep .rt-sync-item:before{background:var(--n-400)}
 #routeOverlay .rt-sync-item.muted{color:var(--muted)}
-#routeOverlay .rt-sync-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+#routeOverlay .rt-sync-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding-top:20px;border-top:1px solid var(--line)}
 @media (max-width:600px){
-  #routeOverlay .rt-footer .rt-actions{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%}
-  #routeOverlay .rt-footer .rt-actions .rt-btn{width:100%}
-  #routeOverlay .rt-footer .rt-sync-actions{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%}
-  #routeOverlay .rt-footer .rt-sync-actions .rt-btn{width:100%}
+  #routeOverlay .rt-actions{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%}
+  #routeOverlay .rt-actions .rt-btn{width:100%}
+  #routeOverlay .rt-sync-actions{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%}
+  #routeOverlay .rt-sync-actions .rt-btn{width:100%}
 }
 @media (max-width:480px){
   #routeOverlay .rt-score-row{grid-template-columns:46px minmax(0,1fr) 20px minmax(0,1fr)}
