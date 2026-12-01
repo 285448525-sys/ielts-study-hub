@@ -142,6 +142,7 @@ function pcSave(obj){
   if(obj && Object.prototype.hasOwnProperty.call(obj, 'dailyCap')){
     try{ onDailyCapChanged(); }catch(e){}
   }
+  try{ wbOptEvent('word_setting_change', { keys: Object.keys(obj || {}) }); }catch(e){}
 }
 
 /* 背词成品优化 · 只读派生层与今日快照。
@@ -266,6 +267,23 @@ function wbStreakDays(){
   }
   return n;
 }
+
+/* 背词模块本地观察：只记当前页面内存，便于本机查“用户走了哪条路径”。
+   不写词条、不写云端、不写本地存储，也不参与任何学习状态判定。 */
+window.__WB_OPT_EVENTS = window.__WB_OPT_EVENTS || [];
+function wbOptEvent(type, detail){
+  try{
+    if(!window.__WB_OPT_EVENTS) window.__WB_OPT_EVENTS = [];
+    window.__WB_OPT_EVENTS.push({ at: Date.now(), type: String(type), detail: detail || {} });
+    if(window.__WB_OPT_EVENTS.length > 200) window.__WB_OPT_EVENTS.splice(0, window.__WB_OPT_EVENTS.length - 200);
+  }catch(e){}
+}
+function wbOptModuleEnter(){
+  if(window.__WB_OPT_ENTERED) return;
+  window.__WB_OPT_ENTERED = true;
+  wbOptEvent('word_module_enter', { bank: (typeof wbActive === 'function') ? wbActive() : 'custom' });
+}
+
 function renderStudyToday(){
   if(typeof wbTodaySnapshot !== 'function') return;
   try{
@@ -312,7 +330,7 @@ function bindStudyTodayActions(){
   var startBtn = document.getElementById('wdStartBtn');
   if(startBtn && !startBtn.__wbBound){
     startBtn.__wbBound = true;
-    startBtn.addEventListener('click', function(){ pq = null; autoStartSeeWord(); });
+    startBtn.addEventListener('click', function(){ pq = null; wbOptEvent('word_start_today', { mode: pc().questionMode }); autoStartSeeWord(); });
   }
   var weakBtn = document.getElementById('wbWeakBtn');
   if(weakBtn && !weakBtn.__wbBound){
@@ -324,6 +342,7 @@ function bindStudyTodayActions(){
         if(typeof toast === 'function') toast('弱词满 2 个后可集中练');
         return;
       }
+      wbOptEvent('word_weak_entry', { count: ens.length });
       if(typeof startSessionFromPool === 'function') startSessionFromPool(ens);
     });
   }
@@ -2499,6 +2518,7 @@ function finishPractice(){
   const { st: todaySt } = getTodayStats();
   const snap = (typeof wbTodaySnapshot === 'function') ? wbTodaySnapshot() : null;
   const streak = (typeof wbStreakDays === 'function') ? wbStreakDays() : 0;
+  try{ wbOptEvent('word_finish', { words: todayLearned, streak: streak, due: snap ? snap.due : due, weak: snap ? snap.weak : 0 }); }catch(e){}
 
   // 之之 9/9 完成页改版：删三宫格（XP/最高连击按反馈去掉，待学习保留在统计行），勋章+标题+统计行保留
   const medalNum = pq ? (pq.correct || 0) : 0;
@@ -2554,6 +2574,7 @@ function finishPractice(){
   const weakBtn = document.getElementById('reviewWeakBtn');
   if(weakBtn && snap) weakBtn.addEventListener('click', () => {
     const ens = (snap.weakWords || []).map(x => String(x.en || '').trim().toLowerCase()).filter(Boolean);
+    try{ wbOptEvent('word_weak_entry', { count: ens.length }); }catch(e){}
     if(ens.length && typeof startSessionFromPool === 'function') startSessionFromPool(ens);
   });
   const rb = document.getElementById('restartBtn');
@@ -2574,6 +2595,7 @@ function startWrongReview(wrongItems){
     if(live) words.push(live);
   });
   if(words.length === 0){ toast('未找到可重练的单词'); return; }
+  try{ wbOptEvent('word_wrong_review', { count: words.length }); }catch(e){}
   pq = {
     mode:'study',
     queue: shuffle(words.slice()),
@@ -3155,6 +3177,7 @@ function renderPlanPanel(){
 }
 
 function bindWordOptimizationEntry(){
+  wbOptModuleEnter();
   renderStudyToday();
   bindStudyTodayActions();
 }
