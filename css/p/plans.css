@@ -192,10 +192,14 @@
   #mkToday .m-addinput{grid-column:1/-1}
   .pl-week-grid,#mkPast .m-days{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
-@media(max-width:860px){
+@media(max-width:1024px){
   .pl-board-head{display:block;min-height:0;padding:0;border:0;background:transparent}
   .pl-head-copy{display:none}
-  .pl-board-head .plan-tabsbar{display:block;padding:0;margin-bottom:20px}
+  .pl-board-head .plan-tabsbar{display:block;padding:0;margin-bottom:12px}
+  .pl-board-head #planTabs{display:flex!important}
+  main.container:has(> .hub-shell){display:flex;flex-direction:column}
+  body:has(#plBoard) .hub-shell{display:block}
+  body:has(#plBoard) .hub-side{display:none}
   #mkToday .m-summary{padding:22px}
   #mkToday .m-ws{display:block}
   #mkToday .m-side{margin-top:16px}
@@ -242,3 +246,223 @@ html:not([data-theme="dark"]) #mkToday .m-nextbtn,html:not([data-theme="dark"]) 
 html:not([data-theme="dark"]) #mkToday .m-nextbtn:hover,html:not([data-theme="dark"]) #mkToday .m-addbtn.m-pri:hover{background:var(--primary-800);border-color:var(--primary-800)}
 html[data-theme="dark"] #mkToday .m-nextbtn,html[data-theme="dark"] #mkToday .m-addbtn.m-pri{color:#123f3a}
 html[data-theme="dark"] body[data-hub-group] #mkToday .m-addbtn.m-pri{background:var(--primary-700);border-color:var(--primary-700);color:#fff}
+
+/* 12-01 计划页主骨架按 design/UI-UNIFY-1130/计划页骨架.html 落地。
+   只改摆放、密度与空态；任务/添加/诊断/路线沿用既有 DOM 和事件。 */
+body:has(#plBoard) .hub-td-plain{margin:16px 8px 0;padding:12px 0 0;border:0;border-radius:0;background:transparent;border-top:1px solid var(--line)}
+body:has(#plBoard) .hub-td-plain .hub-td-head{padding:0 6px;margin-bottom:5px}
+body:has(#plBoard) .hub-td-plain .hub-td-head b{font-size:12px;font-weight:700}
+body:has(#plBoard) .hub-td-plain .hub-task{padding:6px;gap:8px}
+body:has(#plBoard) .hub-td-plain .hub-tx small{display:none}
+body:has(#plBoard) .hub-td-plain .hub-td-empty{padding:6px;font-size:12px}
+body:has(#plBoard) .hub-td-plain .hub-tx b{display:block;font-size:12px;font-weight:500;overflow:visible}
+#ptabToday[hidden],#ptabWeek[hidden]{display:none!important}
+#mkToday .m-date-control{display:inline-flex;align-items:center;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
+#mkToday .m-date-control .m-daynav-lg{width:44px;height:44px;border:0;border-radius:0;background:transparent;color:var(--muted)}
+#mkToday .m-date-control .m-datemain{display:flex;align-items:baseline;justify-content:center;gap:8px;padding:0 12px;white-space:nowrap}
+#mkToday .m-date-control .m-datetitle{font-size:16px;gap:8px}
+#mkToday .m-date-control .m-datesub{margin:0;font-size:11px}
+#mkToday .m-date-control .m-datesub:before{content:"·";margin-right:8px;color:var(--n-400)}
+#mkToday .m-date-control .m-backtoday{margin:0 8px 0 0}
+#mkToday .m-summary{grid-template-columns:minmax(0,1fr) auto minmax(210px,auto);gap:20px;padding:12px 18px}
+#mkToday .m-nextmain{display:contents}
+#mkToday .m-nextcopy{display:flex;align-items:baseline;gap:12px;min-width:0}
+#mkToday .m-nextlab{display:none}
+#mkToday .m-nexttitle{font-size:20px}
+#mkToday .m-nextmeta{margin:0;white-space:nowrap}
+#mkToday .m-nextbtn{margin:0;min-height:44px;background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+#mkToday .m-nextstats{display:grid;grid-template-columns:auto minmax(76px,1fr);gap:5px 16px;align-items:center;padding-left:20px}
+#mkToday .m-remain{grid-row:1/3}
+#mkToday .m-remain strong{font-size:30px}
+#mkToday .m-statline{margin:0;padding:0;border:0}
+#mkToday .m-summary .m-bar{height:4px;margin:0}
+#mkToday .m-taskhead{padding:8px 12px 6px}
+#mkToday .m-tasklist{gap:8px;padding:0 12px 12px}
+#mkToday .m-tasklist .m-task{padding:12px}
+#mkToday .m-addrow{grid-template-columns:minmax(0,1fr) auto;padding:12px;gap:8px}
+#mkToday .m-addinput{grid-column:1/-1;height:44px}
+#mkToday .m-addbtn.m-pri{grid-column:1;width:100%;min-height:44px}
+#mkToday .m-addbtn.m-aibtn{grid-column:2;width:100%;min-height:44px}
+#mkToday #plManage{margin:0 12px}
+#mkToday .m-sidecol{display:grid;gap:12px;min-width:0}
+#mkToday .m-sidecol>.m-side{display:contents}
+#mkToday .m-side-card{padding:16px}
+#mkToday .m-side-h2{font-size:14px;margin-bottom:12px}
+#mkToday .m-timetotal strong{font-size:24px}
+#mkToday .m-timestack{height:5px;margin-bottom:12px}
+#mkToday .m-timesplit{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+#mkToday .m-trow{gap:8px}
+#ptabWeek .pl-week{display:grid;gap:12px}
+#ptabWeek .pl-week-bar{display:flex;align-items:center;gap:10px}
+#ptabWeek .pl-week-nav{display:inline-flex;align-items:center;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+#ptabWeek .pl-week-step{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:0;background:transparent;color:var(--muted);cursor:pointer}
+#ptabWeek .pl-week-step:hover{background:var(--surface-2);color:var(--ink)}
+#ptabWeek .pl-week-step svg{width:16px;height:16px}
+#ptabWeek .pl-week-range{display:flex;align-items:baseline;gap:8px;padding:0 4px;white-space:nowrap}
+#ptabWeek .pl-week-range b{font-size:14px;color:var(--ink)}
+#ptabWeek .pl-week-range span{font-size:11px;color:var(--muted)}
+#ptabWeek .pl-week-back{margin-left:auto;min-height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--primary-text);font:inherit;font-size:11px;font-weight:650;cursor:pointer}
+#ptabWeek .pl-week-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+#ptabWeek .pl-week-day{min-height:136px;padding:12px;gap:0}
+#ptabWeek .pl-week-date{gap:8px;white-space:nowrap}
+#ptabWeek .pl-week-date b{font-size:12px;font-weight:700;color:var(--muted)}
+#ptabWeek .pl-week-day.is-today .pl-week-date b{color:var(--primary-text)}
+#ptabWeek .pl-week-count{margin-top:10px;font-size:22px;line-height:1.1}
+#ptabWeek .pl-week-count small{margin-left:3px}
+#ptabWeek .pl-week-min{margin-top:2px}
+#ptabWeek .pl-week-open{padding-top:10px}
+#ptabWeek>#plWeekManage{grid-column:1/-1}
+#ptabHistory .m-mcard h4{justify-content:flex-start;min-height:0;margin:0 0 8px;font-size:11px;color:var(--muted);font-weight:650}
+#ptabHistory .m-mcard h4 .m-r{margin-left:auto;font-size:11px}
+#ptabHistory .m-days{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#ptabHistory .m-day{display:flex;align-items:center;gap:12px;min-height:60px;padding:12px 14px}
+#ptabHistory .m-day .m-dh{flex:1;margin:0;gap:10px}
+#ptabHistory .m-day .m-dd{font-size:14px}
+#ptabHistory .m-day .m-dd{font-weight:700}
+#ptabHistory .m-day .m-db{width:100px;flex:none;height:4px}
+#ptabHistory .m-day .m-df{gap:10px;margin:0;white-space:nowrap}
+#plWeekGrid>.plan-empty-unified,#mDays>.plan-empty-unified{min-height:150px}
+
+/* 路线成为侧栏的第三个工作区视图，而不是另罩一层全屏灰底。 */
+#ptabRoute.active{display:flex;flex-direction:column;flex:1;min-height:0}
+#ptabRoute>#routeWorkspace{flex:1;min-height:0;display:flex;flex-direction:column}
+#routeOverlay.rt-inline-shell{position:static;inset:auto;z-index:auto;display:block;background:transparent;min-width:0;flex:none}
+#routeOverlay.rt-inline-shell[hidden]{display:none}
+#routeOverlay.rt-inline-shell{height:100%;flex:1}
+#routeOverlay.rt-inline-shell .rt-body{padding:0;overflow:visible;height:100%;display:flex;flex-direction:column}
+#routeOverlay.rt-inline-shell .rt-page{height:100%;min-height:0;display:flex;flex-direction:column}
+#routeOverlay.rt-inline-shell .rt-card.rt-start{padding:0;border:0;background:transparent;box-shadow:none;min-height:0}
+#routeOverlay.rt-inline-shell .rt-start-intro{margin:0 0 8px;font-size:12px;line-height:1.5}
+#routeOverlay.rt-inline-shell .rt-start{flex:1;display:flex;flex-direction:column;min-height:0}
+#routeOverlay.rt-inline-shell .rt-start-grid{gap:12px;min-height:0;flex:1}
+#routeOverlay.rt-inline-shell .rt-opt{gap:12px;padding:18px 20px}
+#routeOverlay.rt-inline-shell .rt-opt-steps{gap:6px;padding:9px 0}
+#routeOverlay.rt-inline-shell .rt-x{top:-4px;right:-4px}
+.rt-inline-shell{position:static;inset:auto;z-index:auto;display:block;background:transparent;min-width:0}
+.rt-inline-shell[hidden]{display:none}
+.rt-inline-shell .rt-page{max-width:none;margin:0;width:100%;height:100%;min-height:0;display:block}
+.rt-inline-shell .rt-body{padding:0;overflow:visible}
+.rt-inline-shell .rt-x{top:4px;right:4px}
+.rt-inline-shell .rt-page-start{height:auto}
+.rt-inline-shell .rt-page-start .rt-start{min-height:calc(100dvh - 120px)}
+.rt-inline-shell .rt-page-route{max-width:none}
+.rt-inline-shell .rt-page .rt-card:not(.rt-start):not(.rt-route){max-width:900px;margin:0 auto}
+
+@media(min-width:861px){
+  body:has(#plBoard) .hub-shell{grid-template-columns:200px minmax(0,1fr)}
+  body:has(#plBoard) .hub-main{display:flex;flex-direction:column;min-height:0}
+  body:has(#plBoard) .pl-board{flex:1;min-height:0;display:flex;flex-direction:column}
+  body:has(#plBoard) .pl-board-body{flex:1;min-height:0;display:flex;flex-direction:column}
+  body:has(#plBoard) .pl-viewport{flex:1;min-height:0;display:flex;flex-direction:column}
+  #ptabToday.active,#ptabWeek.active,#ptabRoute.active{flex:1;min-height:0}
+  #ptabWeek.active{display:flex;flex-direction:column}
+  #ptabWeek .pl-week{flex:1;min-height:0;align-content:start}
+  body:has(#plBoard) .hub-subs{padding:12px 8px 0}
+  body:has(#plBoard) .hub-sub{min-height:44px;padding:5px 8px;border-radius:10px;gap:10px}
+  body:has(#plBoard) .hub-sub-ic{width:30px;height:30px;border-radius:8px}
+  body:has(#plBoard) .hub-sub-nm{font-size:13px}
+  body:has(#plBoard) .hub-main{padding:12px 20px 16px}
+  .pl-board{max-width:none;margin:0}
+}
+@media(min-width:1025px){
+  #ptabToday.active{display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:40px auto minmax(0,1fr);gap:8px 12px;align-items:start}
+  #ptabToday>.m-page{display:contents}
+  #mkToday{display:contents}
+  #mkToday>.m-datebar{grid-column:1/-1;min-height:40px;margin:0;gap:12px}
+  #mkToday .m-date-control{height:40px}
+  #mkToday .m-date-control .m-daynav-lg{width:40px;height:40px}
+  #mkToday>.m-summary{grid-column:1/-1;margin:0;padding:10px 14px;gap:16px}
+  #mkToday .m-nexttitle{font-size:18px}
+  #mkToday .m-nextstats{min-width:190px}
+  #mkToday .m-remain strong{font-size:26px}
+  #mkToday>.m-ws{display:contents}
+  #mkToday .m-maincol{min-height:0;gap:0;align-self:stretch}
+  #mkToday .m-maincol>.m-plancard{height:100%;display:flex;flex-direction:column}
+  #mkToday .m-maincol>.m-addcard{display:none}
+  #mkToday .m-sidecol{grid-column:2;grid-row:3;gap:8px;align-self:start}
+  #mkToday .m-sidecol>.m-addcard{display:block}
+  #mkToday .m-addrow{padding:10px}
+  #mkToday .m-side-card{padding:12px}
+  #mkToday .m-taskhead{padding:6px 10px}
+  #mkToday .m-tasklist{gap:6px;padding:0 10px 10px}
+  #mkToday .m-tasklist .m-task{min-height:56px;padding:9px 10px}
+  #mkToday .m-empty{min-height:180px}
+  #mkToday .m-maincol>.m-plancard>.m-tasksec{flex:1;display:flex;flex-direction:column;min-height:0}
+  #mkToday .m-empty{flex:1}
+  #ptabToday:not(.pl-has-tasks) #mkToday>.m-ws .m-maincol{grid-column:1;grid-row:3}
+  #ptabToday.pl-has-tasks #mkToday .m-maincol{align-self:start}
+  #ptabToday.pl-has-tasks #mkToday .m-maincol>.m-plancard{height:auto}
+  #ptabWeek .pl-week{gap:10px}
+  #ptabWeek .pl-week-grid{gap:6px}
+  #ptabWeek .pl-week-day{min-height:130px;padding:10px}
+  #ptabWeek .pl-week-count{margin-top:12px}
+  #ptabHistory .m-days{gap:6px}
+  #ptabHistory .m-day{min-height:56px;padding:9px 12px}
+  #ptabHistory .m-day .m-dh{display:grid;gap:1px}
+  #ptabHistory .m-day .m-db{width:88px}
+  .rt-inline-shell .rt-page-start .rt-start{min-height:calc(100dvh - 108px)}
+}
+@media(min-width:861px) and (max-width:1180px){
+  body:has(#plBoard) .hub-main{padding:12px 14px 16px}
+  #ptabToday.active{grid-template-columns:minmax(0,1fr) 280px}
+}
+@media(max-width:1024px){
+  #mkToday .m-ws{display:block}
+  #mkToday .m-maincol>.m-addcard{display:block}
+  #mkToday .m-sidecol{display:grid;grid-template-columns:1fr 1fr;margin-top:12px;gap:12px}
+  #mkToday .m-sidecol>.m-addcard{display:block}
+  #mkToday .m-sidecol .m-side{display:block}
+  #ptabWeek .pl-week-grid{gap:5px}
+  #ptabWeek .pl-week-day{min-width:0;min-height:112px;padding:8px}
+  #ptabWeek .pl-week-date{white-space:nowrap}
+  #ptabWeek .pl-week-date b{font-size:12px}
+  #ptabWeek .pl-week-count{margin-top:10px}
+}
+@media(max-width:860px){
+  #ptabWeek .pl-week-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  #ptabHistory .m-days{grid-template-columns:1fr}
+  #mkToday .m-date-control{flex:1}
+  #mkToday .m-date-control .m-datemain{flex:1}
+  #mkToday .m-phase-chip{padding:7px 11px}
+}
+@media(max-width:560px){
+  #mkToday .m-datebar{display:flex;margin-bottom:8px;min-height:44px;gap:8px}
+  #mkToday .m-date-control{height:44px;min-width:0}
+  #mkToday .m-date-control .m-datemain{padding:0 4px;gap:4px}
+  #mkToday .m-date-control .m-datetitle{font-size:14px}
+  #mkToday .m-date-control .m-datesub{display:none}
+  #mkToday .m-date-control .m-daynav-lg{width:40px;height:44px}
+  #mkToday .m-phase{display:none}
+  #mkToday .m-summary{grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:10px 14px;margin-bottom:8px}
+  #mkToday .m-nextcopy{display:block}
+  #mkToday .m-nexttitle{font-size:18px}
+  #mkToday .m-nextmeta{margin-top:3px;font-size:11px}
+  #mkToday .m-nextbtn{grid-column:1;min-height:44px;padding:0 12px}
+  #mkToday .m-nextstats{display:block;padding:0 0 0 12px;border-left:1px solid var(--line);min-width:86px}
+  #mkToday .m-remain strong{font-size:26px}
+  #mkToday .m-statline{display:grid;gap:1px;margin-top:7px;padding-top:6px;border-top:1px solid var(--line);font-size:10px}
+  #mkToday .m-statline span:last-child{display:none}
+  #mkToday .m-summary .m-bar{margin-top:8px}
+  #mkToday .m-sidecol{display:contents}
+  #mkToday .m-sidecol>.m-addcard{display:none}
+  #mkToday .m-sidecol>.m-side{display:block;margin-top:8px}
+  #mkToday .m-side-card{padding:8px 14px;grid-template-columns:1fr}
+  #mkToday .m-side-h2{display:none}
+  #mkToday .m-timetotal{grid-column:1;grid-row:1;justify-self:center}
+  #mkToday .m-timestack{display:none}
+  #mkToday .m-timesplit{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  #mkToday .m-trow{display:flex;flex-wrap:wrap;justify-content:center;gap:0 5px;font-size:10px}
+  #mkToday .m-tmin{width:100%;padding-left:12px;text-align:center;font-size:10px}
+  #mkToday .m-empty{min-height:200px;padding:24px 16px}
+  #ptabWeek .pl-week-grid{grid-template-columns:1fr;gap:4px}
+  #ptabWeek .pl-week-day{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;min-height:44px;padding:6px 10px}
+  #ptabWeek .pl-week-count,#ptabWeek .pl-week-min{margin:0;font-size:12px;white-space:nowrap}
+  #ptabWeek .pl-week-count small{font-size:10px}
+  #ptabWeek .pl-week-open{display:none}
+  #ptabHistory .m-days{gap:4px}
+  #ptabHistory .m-day{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;min-height:44px;padding:6px 10px}
+  #ptabHistory .m-day .m-dh{display:flex;gap:7px}
+  #ptabHistory .m-day .m-db{display:none}
+  #ptabHistory .m-day .m-df{font-size:11px}
+  .rt-inline-shell .rt-page-start .rt-start{min-height:calc(100dvh - 120px)}
+}

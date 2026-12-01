@@ -95,11 +95,18 @@ function bindRouteClose(root){
 function routeShell(body, pageClass){
   var root = routeOverlayRoot();
   if(!root) return;
+  if(root.classList.contains('rt-inline-shell')){
+    var host = document.getElementById('routeWorkspace');
+    if(host && root.parentNode !== host) host.appendChild(root);
+  }
   root.hidden = false;
   root.innerHTML = '<div class="rt-page' + (pageClass ? ' ' + pageClass : '') + '"><button type="button" class="rt-x" id="rtClose" aria-label="关闭">×</button>'
     + '<div class="rt-body">' + body + '</div></div>';
   var close = document.getElementById('rtClose');
-  if(close) close.addEventListener('click', routeCloseOverlay);
+  if(close) close.addEventListener('click', function(){
+    if(root.classList.contains('rt-inline-shell') && typeof setPlanTab === 'function') setPlanTab('today');
+    else routeCloseOverlay();
+  });
   bindRouteClose(root);
 }
 function routeOpenStart(){
@@ -1474,18 +1481,18 @@ function enrichSpeakingTasks(arr){
       她存过的书签不能变成空页（与 R-2 回顾页同一套做法）。
    三个 panel 始终在 DOM 只显隐，AI 回调里对 planText 的判空逻辑不受影响。
    视图态存 sessionStorage（全站惯例）；软导航重进本页 ready 重跑，恢复上次所在 Tab。 */
-const PLAN_TAB_ALIAS = { plan: 'today', history: 'past', score: 'today' };
+const PLAN_TAB_ALIAS = { plan: 'today', history: 'week', past: 'week', score: 'today', route: 'route' };
 function setPlanTab(name){
   const tabs = document.querySelectorAll('#planTabs .pill-tab');
   if(!tabs.length) return;
   const alias = PLAN_TAB_ALIAS[name] || name;
-  const n = ['today', 'week', 'past'].indexOf(alias) >= 0 ? alias : 'today';
+  const n = ['today', 'week', 'route'].indexOf(alias) >= 0 ? alias : 'today';
   tabs.forEach(b => {
     const active = b.dataset.ptab === n;
     b.classList.toggle('active', active);
     b.setAttribute('aria-selected', active ? 'true' : 'false');
   });
-  ['today', 'week', 'past'].forEach(function(key){
+  ['today', 'week', 'route'].forEach(function(key){
     const id = key === 'past' ? 'ptabHistory' : ('ptab' + key.charAt(0).toUpperCase() + key.slice(1));
     const panel = document.getElementById(id);
     if(panel){
@@ -1497,12 +1504,58 @@ function setPlanTab(name){
   if(board) board.dataset.view = n;
   const title = document.getElementById('plViewTitle');
   const sub = document.getElementById('plViewSub');
-  if(title) title.textContent = n === 'today' ? '今天' : (n === 'week' ? '本周' : '往日');
+  if(title) title.textContent = n === 'today' ? '今天' : (n === 'week' ? '进度' : '路线');
   if(sub) sub.textContent = n === 'today' ? '从第一项开始，做完就打勾。'
-    : (n === 'week' ? '从今天起看七天，点开一天就能安排。' : '按天回看真实记录，不另做一套计划。');
+    : (n === 'week' ? '本周安排与往日记录。' : '规划阶段与每周时间。');
   try{ sessionStorage.setItem('hub_plan_ptab', n); }catch(e){}
-  if(n === 'past') renderDays();
-  if(n === 'week') renderWeekOverview();
+  if(n === 'week'){ renderWeekOverview(); renderDays(); }
+  if(n === 'route'){
+    var st = routeEnsureState();
+    if(st.draft) routeOpenPreview();
+    else if(st.current) routeOpenRoute();
+    else routeOpenStart();
+  }
+  if(n !== 'route'){
+    var overlay = routeOverlayRoot();
+    if(overlay && overlay.classList.contains('rt-inline-shell')){ overlay.hidden = true; overlay.innerHTML = ''; }
+  }
+  if(n !== 'today'){
+    /* 路线与进度隐藏今天面板；用 inline hidden 覆盖通用 .tab-panel.active。 */
+    var todayPanel = document.getElementById('ptabToday');
+    if(todayPanel) todayPanel.hidden = n !== 'today';
+    var weekPanel = document.getElementById('ptabWeek');
+    if(weekPanel) weekPanel.hidden = n !== 'week';
+  }else{
+    var tp = document.getElementById('ptabToday'); if(tp) tp.hidden = false;
+    var wp = document.getElementById('ptabWeek'); if(wp) wp.hidden = true;
+  }
+}
+
+/* 桌面按定稿把「添加任务 / 时间分配」放进右栏；窄屏恢复任务下方的旧顺序。
+   只搬现有 DOM 节点，JS 钩子和功能不变。 */
+function planArrangeWorkspace(){
+  var wide = window.innerWidth > 1024;
+  var today = document.getElementById('ptabToday');
+  if(today) today.classList.toggle('pl-has-tasks', !!(DATA.plans || []).some(function(p){ return p.date === (document.getElementById('planDate') || {}).value && (p.items || []).length; }));
+  var mk = document.getElementById('mkToday');
+  if(!mk) return;
+  var ws = mk.querySelector('.m-ws');
+  var sideCol = mk.querySelector('.m-sidecol');
+  var oldAdd = mk.querySelector('.m-maincol > .m-addcard');
+  if(wide){
+    if(oldAdd && sideCol) sideCol.insertBefore(oldAdd, sideCol.firstChild);
+    mk.classList.add('pl-use-existing-add');
+  }else if(oldAdd && sideCol && oldAdd.parentElement === sideCol){
+    var mainCol = mk.querySelector('.m-maincol');
+    var anchor = document.getElementById('plOldAddToggle');
+    if(mainCol) mainCol.insertBefore(oldAdd, anchor);
+  }
+  var progress = document.querySelector('#ptabWeek .pl-week');
+  var past = document.getElementById('ptabHistory');
+  if(progress && past && past.parentNode !== progress){
+    progress.insertBefore(past, document.getElementById('plWeekManage'));
+  }
+  if(past) past.hidden = false;
 }
 
 /* ---------- 每日计划 ---------- */
@@ -1654,6 +1707,10 @@ ready(() => {
   }
 
   render();
+  planArrangeWorkspace();
+  if(window.__planWorkspaceResize) window.removeEventListener('resize', window.__planWorkspaceResize);
+  window.__planWorkspaceResize = planArrangeWorkspace;
+  window.addEventListener('resize', window.__planWorkspaceResize);
   renderDiagEntry();   // 备考诊断入口卡 / 已诊断概览（规划 Tab）
   renderPhaseBar();    // 路线图4 · 4a：备考阶段条（常驻三 Tab 之上，纯本地）
 
@@ -2165,6 +2222,7 @@ function syncSkeleton(date, isToday, items, done, total, pct){
      按每条任务的 module + min 真算，没有可算的数据就整卡隐藏 —— 不印「0 分钟」这种假统计。
      min 优先取 item.min（AI 生成的项都带），没有再按文字里的「N 分钟」猜（planMinOf）。 */
   renderTimeSplit(items);
+  planArrangeWorkspace();
 
   /* ── ⑤ 诊断卡 ──
      PLANS-REDESIGN-CODE-1（10-31）：新骨架里**不再**放那张手写假诊断卡（.m-dg）。
@@ -2632,9 +2690,36 @@ function planEmptyHtml(title, desc){
 function renderWeekOverview(){
   const box = document.getElementById('plWeekGrid');
   if(!box) return;
-  const start = todayKey();
+  if(!window.__plWeekOffset) window.__plWeekOffset = 0;
+  const start = addDays(todayKey(), window.__plWeekOffset * 7);
   const days = [];
   for(let i = 0; i < 7; i++) days.push(addDays(start, i));
+  const rangeEl = document.getElementById('plWeekRange');
+  if(rangeEl){
+    const a = new Date(start + 'T00:00:00'), b = new Date(days[6] + 'T00:00:00');
+    rangeEl.textContent = (a.getMonth() + 1) + '月' + a.getDate() + '日 — ' + (b.getMonth() + 1) + '月' + b.getDate() + '日';
+  }
+  const srcEl = document.getElementById('plWeekSource');
+  if(srcEl){
+    const route = (typeof routeEnsureState === 'function') ? routeEnsureState() : null;
+    srcEl.textContent = (route && route.current) ? '按当前路线' : '手动安排';
+  }
+  const backEl = document.getElementById('plWeekToday');
+  if(backEl) backEl.hidden = !window.__plWeekOffset;
+  const prevEl = document.getElementById('plWeekPrev');
+  if(prevEl && !prevEl.__bound){
+    prevEl.__bound = true;
+    prevEl.addEventListener('click', function(){ window.__plWeekOffset = (window.__plWeekOffset || 0) - 1; renderWeekOverview(); });
+  }
+  const nextEl = document.getElementById('plWeekNext');
+  if(nextEl && !nextEl.__bound){
+    nextEl.__bound = true;
+    nextEl.addEventListener('click', function(){ window.__plWeekOffset = (window.__plWeekOffset || 0) + 1; renderWeekOverview(); });
+  }
+  if(backEl && !backEl.__bound){
+    backEl.__bound = true;
+    backEl.addEventListener('click', function(){ window.__plWeekOffset = 0; renderWeekOverview(); });
+  }
   const records = (DATA.plans || []).filter(function(p){
     return p && days.indexOf(p.date) >= 0 && Array.isArray(p.items) && p.items.length;
   });
@@ -2653,11 +2738,15 @@ function renderWeekOverview(){
       }, 0);
       const dt = new Date(date + 'T00:00:00');
       const week = ['周日','周一','周二','周三','周四','周五','周六'][dt.getDay()] || '';
-      return '<button type="button" class="pl-week-day' + (date === start ? ' is-today' : '') + '" data-weekdate="' + escapeHtml(date) + '" aria-label="打开 ' + escapeHtml(date) + ' 的任务">'
-        + '<span class="pl-week-date"><b>' + (dt.getMonth() + 1) + ' 月 ' + dt.getDate() + ' 日</b><span>' + (date === start ? '今天' : week) + '</span></span>'
-        + '<span class="pl-week-count">' + (total ? left : '—') + '<small>' + (total ? '项待完成' : '尚未安排') + '</small></span>'
-        + '<span class="pl-week-min">' + (total ? ('共 ' + total + ' 项 · 已完成 ' + done + ' 项' + (left && leftMin ? ' · 剩余约 ' + leftMin + ' 分钟' : '')) : '点开添加任务') + '</span>'
-        + '<span class="pl-week-open">' + (total ? (left ? '继续这一天' : '查看已完成') : '安排这一天') + ' →</span></button>';
+      const isToday = date === start;
+      const mins = items.reduce(function(sum2, it){
+        return sum2 + ((typeof it.min === 'number' && it.min) || (typeof planMinOf === 'function' ? planMinOf(it.text) : 0));
+      }, 0);
+      return '<button type="button" class="pl-week-day' + (isToday ? ' is-today' : '') + '" data-weekdate="' + escapeHtml(date) + '" aria-label="打开 ' + escapeHtml(date) + ' 的任务">'
+        + '<span class="pl-week-date"><b>' + (dt.getMonth() + 1) + '/' + dt.getDate() + ' · ' + week + '</b></span>'
+        + '<span class="pl-week-count">' + total + '<small>项</small></span>'
+        + '<span class="pl-week-min">' + mins + ' 分钟</span>'
+        + '<span class="pl-week-open">查看当天 →</span></button>';
     }).join('');
     box.querySelectorAll('[data-weekdate]').forEach(function(card){
       card.addEventListener('click', function(){
@@ -2743,7 +2832,7 @@ function renderDays(){
   const box = document.getElementById('mDays'); if(!box) return;
   const head = document.getElementById('mDaysHead');
   const days = (DATA.plans || [])
-    .filter(p => p && p.date && Array.isArray(p.items) && p.items.length)
+    .filter(p => p && p.date && p.date < todayKey() && Array.isArray(p.items) && p.items.length)
     .slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   if(!days.length){
     box.innerHTML = planEmptyHtml('还没有计划记录', '在「今天」页添加任务，完成后这里按天汇总。');
@@ -2760,9 +2849,12 @@ function renderDays(){
     /* 日期解析：不能用 new Date('YYYY-MM-DD')（按 UTC 解析，北京 0~8 点会差一天）→ 补 T00:00:00 走本地 */
     const dt = new Date(dstr + 'T00:00:00');
     const wd = isNaN(dt) ? '' : (WEEK[dt.getDay()] || '');
+    const mins = p.items.reduce(function(sum2, it){
+      return sum2 + ((typeof it.min === 'number' && it.min) || (typeof planMinOf === 'function' ? planMinOf(it.text) : 0));
+    }, 0);
     return '<div class="m-day' + (pct === 100 ? ' m-full' : '') + '" data-open="' + escapeHtml(dstr) + '" title="打开编辑这天">'
-      + '<div class="m-dh"><span class="m-dd">' + escapeHtml(dstr.slice(8, 10)) + '</span>'
-      + '<span class="m-dm">' + escapeHtml(dstr.slice(5, 7)) + ' 月 · ' + escapeHtml(wd) + '</span></div>'
+      + '<div class="m-dh"><span class="m-dd">' + escapeHtml(dstr.slice(5, 7)) + '/' + escapeHtml(dstr.slice(8, 10)) + '</span>'
+      + '<span class="m-dm">' + escapeHtml(wd) + (mins ? ' · ' + mins + ' 分钟' : '') + '</span></div>'
       + '<div class="m-db"><i style="width:' + pct + '%"></i></div>'
       + '<div class="m-df">' + (pct === 100 ? '<span>全部完成</span><span>' + done + '/' + total + '</span>'
                                             : '<span>' + done + '/' + total + '</span><span>' + pct + '%</span>')

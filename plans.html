@@ -30,7 +30,7 @@
 </script>
 <title>计划 · 雅思备考 Hub</title>
 <link rel="stylesheet" href="css/common.css?v=20261129b" />
-  <link rel="stylesheet" href="css/p/plans.css?v=20261129b" />
+  <link rel="stylesheet" href="css/p/plans.css?v=20261201e" />
 <link rel="stylesheet" href="css/p/route.css?v=20261201d" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7" />
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=7">
@@ -50,7 +50,7 @@
   <script defer src="js/common-shell.js?v=20261129b"></script>
   <script defer src="js/common-pwa.js?v=20261129b"></script>
   <script defer src="js/feedback.js?v=20261111b"></script>
-<script src="js/plans.js?v=20261201d" defer></script>
+<script src="js/plans.js?v=20261201e" defer></script>
 <style id="bootLoaderStyle">
 #bootLoader{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(1100px 560px at 100% -8%,rgba(58,154,147,.05),transparent 60%),var(--bg,#f6f9fb);opacity:1;pointer-events:auto;transition:opacity .18s ease}
 #bootLoader.hide{opacity:0;pointer-events:none}
@@ -60,7 +60,7 @@
 /* ===== 10-23 2-1d 批 B：撤页内小 tab（桌面 ≥861）。手机 ≤860 保留（顶栏隐藏时的唯一入口）。
    依据：交接\方案\T-001c-下拉重做与撤小tab-2026-10-23.md §三。不删 DOM：JS 靠 data-* 认分栏，
    sub= 交接（tbSubPending）照常工作；页内二级筛选控件不受影响。 ===== */
-@media (min-width:861px){ #planTabs{display:none} }
+@media (min-width:1025px){ #planTabs{display:none} }
 </style>
 <!-- ===== 备考诊断样式（第三十三批）=====
      铁律：common.css:438 全站表单重置权重 (0,2,1)，故本页新 input/select 的可样式化属性
@@ -575,12 +575,11 @@
     <aside class="hub-side">
       <div class="hub-side-scroll">
         <div class="hub-subs" id="hubSubs"></div>
-        <div class="hub-side-div"></div>
-        <section class="hub-td" id="hubTd" aria-label="今日任务">
-          <div class="hub-td-head"><b>今日任务</b><span class="hub-td-count" id="hubTdCount" hidden>0/0</span></div>
+        <div class="hub-side-div" hidden></div>
+        <section class="hub-td hub-td-plain" id="hubTd" aria-label="今日任务">
+          <div class="hub-td-head"><b>今日任务</b></div>
           <div class="hub-td-list" id="hubTdList"></div>
           <div class="hub-td-empty" id="hubTdEmpty" hidden>今天还没有任务</div>
-          <a class="hub-td-more" href="plans.html">去计划页查看全部<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
         </section>
       </div>
     </aside>
@@ -619,14 +618,14 @@
       <div class="plan-tabsbar">
         <div class="pill-tabs" id="planTabs" role="tablist" aria-label="计划视图">
           <button data-ptab="today" class="pill-tab active" role="tab" aria-selected="true">今天</button>
-          <button data-ptab="week" class="pill-tab" role="tab" aria-selected="false">本周</button>
-          <button data-ptab="past" class="pill-tab" role="tab" aria-selected="false">往日</button>
+          <button data-ptab="week" class="pill-tab" role="tab" aria-selected="false">进度</button>
+          <button data-ptab="route" class="pill-tab" role="tab" aria-selected="false">路线</button>
         </div>
       </div>
       <button class="pl-add-entry" id="plAddEntry" type="button">添加任务</button>
     </header>
     <div class="pl-board-body">
-      <div class="route-entry-wrap"><button class="route-entry" id="routeEntry" type="button">规划路线<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
+      <button class="route-entry" id="routeEntry" type="button" hidden>规划路线</button>
       <div class="pl-viewport">
   <!-- Tab 1 今天（P-1：原「今日」+ 原「历史」合并；备考诊断改成本页下端固定入口卡） -->
   <div class="tab-panel active" id="ptabToday">
@@ -658,7 +657,7 @@
            mk.querySelector('.m-phase') 取节点再填「阶段名 / 距考天数」，断了钩子首帧就被
            try/catch 静默吞掉、页面变空壳。所以它整块搬到下面日期条右侧（连同「去设置 →」）。 -->
     <!-- 日期条：‹ 日期 · 星期 今天 ›，副行报本周重点；非今天露「回到今天」 -->
-    <div class="m-datebar">
+    <div class="m-datebar"><div class="m-date-control">
       <button type="button" class="m-daybtn m-daynav-lg" id="mkDayPrev" aria-label="前一天"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg></button>
       <div class="m-datemain">
         <div class="m-datetitle" id="mkDateRow"><span class="m-datetext"></span><span class="m-todaytag" hidden>今天</span></div>
@@ -666,6 +665,7 @@
         <button type="button" class="m-backtoday" id="mkDayToday" hidden>回到今天</button>
       </div>
       <button type="button" class="m-daybtn m-daynav-lg" id="mkDayNext" aria-label="后一天"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10 6 6 6-6 6"/></svg></button>
+      </div>
       <div class="m-phase m-phase-row">
         <div class="m-phase-chip">
           <span class="m-chip"></span>
@@ -679,10 +679,10 @@
          数字、标题、按钮全部由 syncSkeleton() 按当天 items 真填，不做假交互。 -->
     <div class="m-summary" id="mkSumCard">
       <div class="m-nextmain">
-        <div class="m-nextlab">先做这一项</div>
+      <div class="m-nextcopy"><div class="m-nextlab">先做这一项</div>
         <div class="m-nexttitle" id="mkNextTitle"></div>
         <div class="m-nextmeta" id="mkNextMeta"></div>
-        <button type="button" class="m-nextbtn" id="mkNextBtn" hidden>
+      </div><button type="button" class="m-nextbtn" id="mkNextBtn" hidden>
           <span id="mkNextBtnText">开始练习</span>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7"/></svg>
         </button>
@@ -741,8 +741,10 @@
           <div id="plManageBody"></div>
         </details>
       </section>
+      <button type="button" class="m-old-add-toggle" id="plOldAddToggle" hidden aria-hidden="true"></button>
       </div>
 
+      <div class="m-sidecol">
         <aside class="m-side" aria-label="时间分配" id="mkSide">
           <section class="m-side-card m-timecard" id="mkTimeCard" hidden>
             <h2 class="m-side-h2">时间分配</h2>
@@ -751,6 +753,7 @@
             <div class="m-timesplit" id="mkTimeSplit"></div>
           </section>
         </aside>
+      </div>
 
     </div>
   </div>
@@ -824,6 +827,14 @@
   <!-- 本周：真实 DATA.plans 的七天总览；完整生成/诊断仍用 #diagRoot -->
   <div class="tab-panel" id="ptabWeek">
     <div class="pl-week">
+      <div class="pl-week-bar">
+        <div class="pl-week-nav">
+          <button type="button" class="pl-week-step" id="plWeekPrev" aria-label="上一周"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg></button>
+          <div class="pl-week-range"><b id="plWeekRange"></b><span id="plWeekSource"></span></div>
+          <button type="button" class="pl-week-step" id="plWeekNext" aria-label="下一周"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10 6 6 6-6 6"/></svg></button>
+        </div>
+        <button type="button" class="pl-week-back" id="plWeekToday" hidden>回到本周</button>
+      </div>
       <div class="pl-week-grid" id="plWeekGrid"></div>
       <details class="pl-manage" id="plWeekManage">
         <summary>生成 / 调整计划<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></summary>
@@ -832,16 +843,16 @@
     </div>
   </div>
 
-  <!-- Tab 3 往日 -->
-  <div class="tab-panel" id="ptabHistory">
-  <div class="m-page">
+  <!-- Tab 3 往日（节点并入进度页，原 id 与渲染钩子保留） -->
+  <div id="ptabHistory" hidden>
+  <div class="m-page pl-past-embedded">
     <div class="m-mk" id="mkPast">
 
       <div class="m-mk-body">
         <div class="m-mcard">
           <!-- PLAN-DAYS-1（10-27）：头部统计改成真算 —— id 挂这里，由 renderDays() 填；
                0 天有记录时留空（不印「共 0 天 · 平均完成 0%」这种假统计）。 -->
-          <h4>往日一览 <span class="m-r" id="mDaysHead"></span></h4>
+          <h4>往日 <span class="m-r" id="mDaysHead"></span></h4>
           <!-- PLAN-DAYS-1（10-27 她：「这个页面也有毛病」）：往日页签原来是静态演示壳 ——
                头部统计与 4 张日期卡（日期 / 进度条 / 百分比）全是写死的假值，站上不许有
                写死的演示数据冒充真实状态 → 整块换成空容器，由 js/plans.js 的 renderDays()
@@ -860,6 +871,11 @@
       </div>
     </div>
   </div><!-- /.m-page (往日) -->
+  </div><!-- /#ptabHistory -->
+
+  <div class="tab-panel pl-route-panel" id="ptabRoute" aria-label="规划路线">
+    <div id="routeWorkspace"></div>
+  </div>
 
   <!-- 🔴 P-1R：旧的「往日」卡片整块隐藏（节点保留，#histPlans 还被 plans.js 用着）。 -->
   <section class="card" hidden>
@@ -872,12 +888,12 @@
   </div><!-- /.hub-shell -->
 
 <div id="diagOverlay" hidden></div>
-<div id="routeOverlay" hidden></div>
+<div id="routeOverlay" class="rt-inline-shell" hidden></div>
 </main>
 
 
 <link rel="stylesheet" href="css/p/hub-shell.css?v=20261129b" />
-<script defer src="js/hub-side-shell.js?v=20261106b"></script>
+<script defer src="js/hub-side-shell.js?v=20261201a"></script>
 </body>
 </html>
 

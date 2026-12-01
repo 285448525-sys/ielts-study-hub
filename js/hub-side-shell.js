@@ -78,7 +78,7 @@
     };
     if($('planTabs')) return {
       tabSel:'#planTabs .pill-tab[data-ptab]', tabAttr:'data-ptab', tabRoot:'planTabs',
-      subs:[{id:'today',nm:'今天',ic:'book'},{id:'week',nm:'本周',ic:'cal'},{id:'past',nm:'往日',ic:'chat'}]
+      subs:[{id:'today',nm:'今天',ic:'book'},{id:'week',nm:'进度',ic:'cal'},{id:'route',nm:'路线',ic:'target'}]
     };
     if($('reviewMain')) return {
       /* 回顾页左栏由 rv-tabs.js 的 #rvNav 负责（总览/趋势/记录），这里不再重复渲染一份。 */
@@ -186,7 +186,7 @@
     var items = todayItems().filter(function(x){ return !!x; });
     var a = items.filter(function(x){ return !x.done; });
     var b = items.filter(function(x){ return x.done; });
-    box.innerHTML = a.concat(b).map(taskHtml).join('');
+    box.innerHTML = a.concat(b).slice(0,4).map(taskHtml).join('');
     var cnt = $('hubTdCount');
     if(cnt){
       cnt.textContent = b.length + '/' + items.length;
