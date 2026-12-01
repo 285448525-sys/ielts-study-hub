@@ -267,3 +267,61 @@ html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] 
   #routeOverlay .rt-score-row:nth-last-child(2){border-bottom:1px solid var(--line)}
   #routeOverlay .rt-route-side .rt-week-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* 自建路线：四步在同一工作区完成，右侧摘要沿用路线详情。 */
+#routeOverlay .rt-self-wizard{display:grid;grid-template-columns:144px minmax(0,1fr) 260px;gap:16px;min-height:0;flex:1}
+#routeOverlay .rt-self-steps{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+#routeOverlay .rt-self-step{display:grid;grid-template-columns:30px minmax(0,1fr);gap:1px 10px;align-items:center;width:100%;min-height:64px;padding:10px;border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;color:var(--muted);font:inherit;text-align:left;cursor:pointer}
+#routeOverlay .rt-self-step>span{grid-row:1/3;display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--line);border-radius:50%;background:var(--surface);font-size:11px;font-weight:700}
+#routeOverlay .rt-self-step b{font-size:13px;line-height:1.5}
+#routeOverlay .rt-self-step small{font-size:10px;line-height:1.5}
+#routeOverlay .rt-self-step.active{border-color:var(--primary-200);background:var(--primary-50);color:var(--primary-text)}
+#routeOverlay .rt-self-step.active>span{border-color:var(--primary);background:var(--primary);color:var(--on-primary)}
+#routeOverlay .rt-self-step:disabled{cursor:default;opacity:.65}
+#routeOverlay .rt-self-editor{display:flex;flex-direction:column;min-width:0;min-height:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--sh-1);overflow:hidden}
+#routeOverlay .rt-self-editor>header{flex:none;padding:18px 22px 12px;border-bottom:1px solid var(--line)}
+#routeOverlay .rt-self-editor h2{margin:0;font-size:20px;line-height:1.4}
+#routeOverlay .rt-self-form{flex:1;min-height:0;padding:16px 22px;overflow:auto}
+#routeOverlay .rt-self-editor>footer{display:flex;justify-content:space-between;gap:8px;flex:none;padding:12px 22px;border-top:1px solid var(--line)}
+#routeOverlay .rt-self-status{flex:none;min-height:19px;margin:0;padding:0 22px;font-size:11px;color:var(--warn-ink)}
+#routeOverlay .rt-self-section h3,#routeOverlay .rt-self-summary h3,#routeOverlay .rt-self-day-head h3{margin:0 0 12px;font-size:13px}
+#routeOverlay .rt-self-subscores{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+#routeOverlay .rt-self-subscores .rt-note{margin:10px 0 0;font-size:11px}
+#routeOverlay .rt-self-stage-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#routeOverlay .rt-self-stage{min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2)}
+#routeOverlay .rt-self-stage-top{display:grid;grid-template-columns:24px minmax(0,1fr) 28px;align-items:center;gap:6px;margin-bottom:8px}
+#routeOverlay .rt-self-stage-top>span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--primary-50);color:var(--primary-text);font-size:10px;font-weight:700}
+#routeOverlay .rt-self-stage-top input{height:36px;padding:0 8px;font-weight:600}
+#routeOverlay .rt-self-icon{display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-size:20px;cursor:pointer}
+#routeOverlay .rt-self-icon:hover{background:var(--n-100);color:var(--warn-ink)}
+#routeOverlay .rt-self-add{width:100%;min-height:40px;margin-top:10px;border-style:dashed;font-size:12px}
+#routeOverlay .rt-self-capacity{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+#routeOverlay .rt-self-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:14px}
+#routeOverlay .rt-self-day{min-width:0;min-height:50px;padding:5px 2px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--muted);font:inherit;font-size:10px;line-height:1.5;cursor:pointer}
+#routeOverlay .rt-self-day b{display:block;color:var(--ink-2);font-size:12px}
+#routeOverlay .rt-self-day.active{border-color:var(--primary);background:var(--primary-50);color:var(--primary-text)}
+#routeOverlay .rt-self-day-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+#routeOverlay .rt-self-day-head h3{margin:0}
+#routeOverlay .rt-self-day-head>span{color:var(--muted);font-size:11px}
+#routeOverlay .rt-self-task-list{display:grid;gap:8px}
+#routeOverlay .rt-self-task{display:grid;grid-template-columns:minmax(0,1fr) 72px 80px 32px;align-items:center;gap:7px;padding:9px;border:1px solid var(--line);border-radius:var(--radius-sm)}
+#routeOverlay .rt-self-task>input{height:36px;font-size:12px}
+#routeOverlay .rt-self-duration{display:flex;align-items:center;gap:3px;margin:0;font-size:11px}
+#routeOverlay .rt-self-duration input{width:52px;height:36px;padding:0 5px;font-size:12px;text-align:center}
+#routeOverlay .rt-self-task select{height:36px;padding:0 5px;font-size:12px}
+#routeOverlay .rt-self-add{width:100%;min-height:40px;margin-top:10px;border-style:dashed;font-size:12px}
+#routeOverlay .rt-self-summary{display:flex;flex-direction:column;min-width:0;min-height:0;padding:14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--sh-1);overflow:hidden}
+#routeOverlay .rt-self-summary>.rt-kv{padding:5px 0;border-bottom:0;font-size:11px}
+#routeOverlay .rt-self-summary section{padding:8px 0;border-top:1px solid var(--line)}
+#routeOverlay .rt-self-summary section h3{margin-bottom:5px;font-size:12px}
+#routeOverlay .rt-self-summary-scores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:5px 0 8px}
+#routeOverlay .rt-self-summary-scores>span{padding:5px 2px;border:1px solid var(--line);border-radius:7px;text-align:center;color:var(--muted);font-size:10px}
+#routeOverlay .rt-self-summary-scores b{display:block;margin-top:2px;color:var(--ink);font-size:12px}
+#routeOverlay .rt-self-summary-stage{display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:11px}
+#routeOverlay .rt-self-summary-stage span{color:var(--muted);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#routeOverlay .rt-self-save-note{margin:auto 0 0;padding:8px 10px;border-radius:9px;background:var(--primary-50);color:var(--primary-text);font-size:11px;line-height:1.5}
+#routeOverlay .rt-self-summary .rt-ai-note{margin-top:6px;font-size:10px}
+@media(min-width:1025px){#routeOverlay .rt-page-self .rt-body{overflow:hidden}}
+@media(max-width:1100px) and (min-width:1025px){#routeOverlay .rt-self-wizard{grid-template-columns:124px minmax(0,1fr) 228px;gap:12px}#routeOverlay .rt-self-stage-list{grid-template-columns:1fr}}
+@media(max-width:1024px){#routeOverlay .rt-self-wizard{grid-template-columns:124px minmax(0,1fr);gap:12px}#routeOverlay .rt-self-stage-list{grid-template-columns:1fr}#routeOverlay .rt-self-summary{grid-column:1/-1;overflow:visible}#routeOverlay .rt-self-save-note{margin-top:8px}}
+@media(max-width:560px){#routeOverlay .rt-self-wizard{display:flex;flex-direction:column;gap:8px}#routeOverlay .rt-self-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}#routeOverlay .rt-self-step{display:flex;flex-direction:column;justify-content:center;gap:4px;min-height:62px;padding:6px 2px;border-color:var(--line);background:var(--surface);text-align:center}#routeOverlay .rt-self-step>span{width:24px;height:24px;font-size:10px}#routeOverlay .rt-self-step b{font-size:11px}#routeOverlay .rt-self-step small{display:none}#routeOverlay .rt-self-editor{overflow:visible}#routeOverlay .rt-self-editor>header{padding:14px}#routeOverlay .rt-self-editor h2{font-size:18px}#routeOverlay .rt-self-form{padding:14px;overflow:visible}#routeOverlay .rt-self-form .rt-fields.four{grid-template-columns:repeat(2,minmax(0,1fr))}#routeOverlay .rt-self-editor>footer{padding:10px 14px}#routeOverlay .rt-self-editor>footer .rt-btn{padding:0 12px}#routeOverlay .rt-self-task{grid-template-columns:minmax(0,1fr) 58px 32px;gap:6px;padding:8px}#routeOverlay .rt-self-task>input{grid-column:1/-1;height:44px;font-size:16px}#routeOverlay .rt-self-task select{height:44px;font-size:14px}#routeOverlay .rt-self-duration input{width:48px;height:44px;font-size:16px}#routeOverlay .rt-self-task .rt-self-icon{width:32px;height:44px}#routeOverlay .rt-self-days{gap:3px}#routeOverlay .rt-self-day{min-height:52px;font-size:9px}}

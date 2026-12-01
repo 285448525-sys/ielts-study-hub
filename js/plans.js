@@ -49,6 +49,8 @@ function routeLoadForm(){
         if(v == null) return;
         form[k] = (v && typeof v === 'object' && !Array.isArray(v)) ? Object.assign({}, v) : v;
       });
+      if(Array.isArray(saved.selfTasks)) form.selfTasks = saved.selfTasks;
+      if(Array.isArray(saved.stages)) form.stages = saved.stages;
     }
   }catch(e){}
   return form;
@@ -147,7 +149,7 @@ function routeOpenStart(){
   var selfCard = '<button type="button" class="rt-opt" id="rtStartSelf">'
     + '<span class="rt-opt-head"><span class="rt-opt-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h5M8 17h3"/></svg></span>'
     + '<span class="rt-opt-copy"><b>自己制定路线</b><span>已有节奏就直接建，按自己的安排推进。</span></span>' + arrow + '</span>'
-    + '<span class="rt-opt-steps"><span><i>01</i>填写目标与考试日期</span><span><i>02</i>设定阶段重点与达成标准</span><span><i>03</i>安排每周四科时间</span><span><i>04</i>保存后按需同步本周</span></span>'
+    + '<span class="rt-opt-steps"><span><i>01</i>填写目标与考试日期</span><span><i>02</i>设定阶段重点与达成标准</span><span><i>03</i>安排每周四科时间</span><span><i>04</i>确认任务并保存同步</span></span>'
     + '<span class="rt-opt-foot">完全按个人节奏 · 不受 AI 建议限制</span></button>';
   var railRows = [
     ['01','阶段划分','基础、强化、冲刺的时间边界'],
@@ -321,62 +323,233 @@ function routeOpenForm(source){
     });
   });
 }
-function routeOpenEditor(){
-  var form = routeLoadForm();
-  var body = '<div class="rt-card"><div class="rt-form">'
-    + '<section class="rt-section"><h3>目标</h3><div class="rt-fields"><label>目标总分<input type="text" id="rtSelfTarget" value="' + routeHtmlEsc(form.targetOverall) + '"></label><label>考试日期<input type="date" id="rtSelfDate" value="' + routeHtmlEsc(form.examDate) + '"></label></div></section>'
-    + '<section class="rt-section"><h3>阶段</h3><div class="rt-fields"><label>阶段重点<input type="text" id="rtSelfStage"></label><label>达成标准<input type="text" id="rtSelfPass"></label></div></section>'
-    + '<section class="rt-section"><h3>里程碑</h3><div class="rt-fields"><label>下一里程碑<input type="text" id="rtSelfMilestone"></label></div></section>'
-    + '<section class="rt-section"><h3>每周时间</h3><div class="rt-fields four">' + ROUTE_SUBJECTS.map(function(pair){
-        return '<label>' + pair[1] + '<input type="number" min="0" step="0.5" id="rtSelf_' + pair[0] + '"></label>';
-      }).join('') + '</div></section>'
-    + '</div><div class="rt-actions"><button type="button" class="rt-btn" id="rtSelfBack">返回</button><button type="button" class="rt-btn primary" id="rtSelfContinue">保存路线</button></div>'
-    + routeAiNote('plain', true)
-    + '<p class="rt-note" id="rtSelfStatus">内容会保留在本机，返回或刷新后继续。</p></div>';
-  routeShell(body);
-  /* 回填编辑器值（修改自己制定的路线时，从当前路线副本带入）。 */
-  var stageNode = document.getElementById('rtSelfStage');
-  if(stageNode) stageNode.value = form.stage || '';
-  var passNode = document.getElementById('rtSelfPass');
-  if(passNode) passNode.value = form.pass || '';
-  var msNode = document.getElementById('rtSelfMilestone');
-  if(msNode) msNode.value = form.milestone || '';
+var routeSelfState = null;
+var ROUTE_SELF_STAGES = [
+  { name:'基础', focus:'补词汇语法', standard:'基础题达标' },
+  { name:'强化', focus:'弱项专项练', standard:'限时练习达标' },
+  { name:'冲刺', focus:'模考与复盘', standard:'模考稳定达标' }
+];
+function routeSelfNumber(value, min, max){
+  var n = Number(value);
+  return isFinite(n) && n >= min && n <= max ? n : null;
+}
+function routeSelfBand(value){ return routeSelfNumber(value, 4, 9); }
+function routeSelfMinutes(value){ return routeSelfNumber(value, 5, 480); }
+function routeSelfSeed(form){
+  var targets = (DATA.settings && DATA.settings.targets) || {};
+  var seeded = form || routeFormDefault();
+  var selfTasks = Array.isArray(seeded.selfTasks) ? seeded.selfTasks : null;
+  seeded.source = 'self';
+  seeded.targetOverall = targets.overall ? String(targets.overall) : (seeded.targetOverall || '');
+  seeded.examDate = (DATA.settings && DATA.settings.examDate) || seeded.examDate || '';
+  seeded.targets = seeded.targets || {};
   ROUTE_SUBJECTS.forEach(function(pair){
-    var node = document.getElementById('rtSelf_' + pair[0]);
-    if(node) node.value = (form.weekly && form.weekly[pair[0]]) != null ? form.weekly[pair[0]] : '';
+    if(targets[pair[0]] != null) seeded.targets[pair[0]] = String(targets[pair[0]]);
   });
-  var back = document.getElementById('rtSelfBack');
-  if(back) back.addEventListener('click', routeOpenStart);
-  var cont = document.getElementById('rtSelfContinue');
-  if(cont) cont.addEventListener('click', function(){
-    var target = document.getElementById('rtSelfTarget');
-    var date = document.getElementById('rtSelfDate');
-    var stage = document.getElementById('rtSelfStage');
-    var pass = document.getElementById('rtSelfPass');
-    var milestone = document.getElementById('rtSelfMilestone');
-    form.source = 'self';
-    form.targetOverall = target ? target.value : form.targetOverall;
-    form.examDate = date ? date.value : form.examDate;
-    form.stage = stage ? stage.value : '';
-    form.pass = pass ? pass.value : '';
-    form.milestone = milestone ? milestone.value : '';
-    form.weekly = {};
-    ROUTE_SUBJECTS.forEach(function(pair){
-      var node = document.getElementById('rtSelf_' + pair[0]);
-      form.weekly[pair[0]] = node ? node.value : '';
-    });
-    routeSaveForm(form);
-    var status = document.getElementById('rtSelfStatus');
-    var candidate = routeBuildSelfRoute(form);
-    if(!candidate){
-      if(status) status.textContent = '请先填写阶段重点，再保存路线。';
+  if(!Array.isArray(seeded.stages) || !seeded.stages.length) seeded.stages = JSON.parse(JSON.stringify(ROUTE_SELF_STAGES));
+  seeded.weekly = seeded.weekly || {};
+  if(selfTasks) seeded.selfTasks = selfTasks;
+  else delete seeded.selfTasks;
+  return seeded;
+}
+function routeSelfGoalHtml(){
+  var form = routeSelfState.form;
+  return '<div class="rt-self-section"><h3>目标</h3><div class="rt-fields"><label>目标总分<input id="rtSelfTarget" type="number" min="4" max="9" step="0.5" inputmode="decimal" value="' + routeHtmlEsc(form.targetOverall) + '"></label><label>考试日期<input id="rtSelfDate" type="date" value="' + routeHtmlEsc(form.examDate) + '"></label></div>'
+    + '<div class="rt-self-subscores"><h3>四科目标小分</h3><div class="rt-fields four">' + ROUTE_SUBJECTS.map(function(pair){
+      return '<label>' + pair[1] + '<input type="number" min="4" max="9" step="0.5" inputmode="decimal" data-self-target="' + pair[0] + '" value="' + routeHtmlEsc(form.targets[pair[0]]) + '"></label>';
+    }).join('') + '</div><p class="rt-note">与设置页的目标和考试日期同步。</p></div></div>';
+}
+function routeSelfStagesHtml(){
+  return '<div class="rt-self-stage-list">' + routeSelfState.form.stages.map(function(stage, i){
+    return '<section class="rt-self-stage"><div class="rt-self-stage-top"><span>' + String(i + 1).padStart(2, '0') + '</span><input aria-label="阶段名称" maxlength="16" data-self-stage="' + i + '" data-field="name" value="' + routeHtmlEsc(stage.name) + '"><button type="button" class="rt-self-icon" data-self-remove-stage="' + i + '" aria-label="删除阶段">×</button></div><label>阶段重点<input maxlength="120" data-self-stage="' + i + '" data-field="focus" placeholder="如：补词汇语法" value="' + routeHtmlEsc(stage.focus) + '"></label><label>达成标准<input maxlength="120" data-self-stage="' + i + '" data-field="standard" placeholder="如：基础题达标" value="' + routeHtmlEsc(stage.standard) + '"></label></section>';
+  }).join('') + '</div><button type="button" class="rt-btn rt-self-add" id="rtSelfAddStage">＋ 添加阶段</button>';
+}
+function routeSelfWeeklyHtml(){
+  var form = routeSelfState.form;
+  return '<div class="rt-self-section"><h3>每周四科时间</h3><div class="rt-fields four">' + ROUTE_SUBJECTS.map(function(pair){
+    return '<label>' + pair[1] + '<input type="number" min="0" max="40" step="0.5" inputmode="decimal" data-self-weekly="' + pair[0] + '" value="' + routeHtmlEsc(form.weekly[pair[0]]) + '"></label>';
+  }).join('') + '</div></div><div class="rt-self-section rt-self-capacity"><h3>每天可投入</h3><div class="rt-fields"><label>工作日每天<input id="rtSelfWeekday" type="number" min="0" max="12" step="0.5" inputmode="decimal" value="' + routeHtmlEsc(form.weekday) + '"></label><label>周末每天<input id="rtSelfWeekend" type="number" min="0" max="12" step="0.5" inputmode="decimal" value="' + routeHtmlEsc(form.weekend) + '"></label></div></div>';
+}
+function routeSelfTasksHtml(){
+  var days = routeSelfState.form.selfTasks || [];
+  var active = days[routeSelfState.activeDay] || days[0];
+  if(!active) return '<p class="rt-empty">按当前每日可投入时间，未来 7 天没有生成任务。可返回上一步增加时间。</p>';
+  var total = active.tasks.reduce(function(sum, task){ return sum + (Number(task.min) || 0); }, 0);
+  return '<div class="rt-self-days" role="tablist" aria-label="未来 7 天">' + days.map(function(day, i){
+    var date = new Date(day.day + 'T12:00:00');
+    return '<button type="button" role="tab" aria-selected="' + (i === routeSelfState.activeDay) + '" class="rt-self-day' + (i === routeSelfState.activeDay ? ' active' : '') + '" data-self-day="' + i + '"><b>' + (date.getMonth() + 1) + '/' + date.getDate() + '</b>' + (i === 0 ? '今天' : ['周日','周一','周二','周三','周四','周五','周六'][date.getDay()]) + '</button>';
+  }).join('') + '</div><div class="rt-self-day-head"><h3>' + active.day + (routeSelfState.activeDay === 0 ? ' · 今天' : '') + '</h3><span>' + active.tasks.length + ' 项 · ' + total + ' 分钟</span></div>'
+    + '<div class="rt-self-task-list">' + active.tasks.map(function(task, i){
+      return '<div class="rt-self-task"><input aria-label="任务内容" data-self-task="' + i + '" data-field="text" value="' + routeHtmlEsc(task.text) + '"><label class="rt-self-duration"><input aria-label="任务分钟数" type="number" min="5" max="480" step="5" data-self-task="' + i + '" data-field="min" value="' + routeHtmlEsc(task.min) + '">分</label><select aria-label="任务科目" data-self-task="' + i + '" data-field="subject">' + ROUTE_SUBJECTS.map(function(pair){ return '<option value="' + pair[0] + '"' + (task.subject === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>'; }).join('') + '</select><button type="button" class="rt-self-icon" data-self-remove-task="' + i + '" aria-label="删除任务">×</button></div>';
+    }).join('') + '</div><button type="button" class="rt-btn rt-self-add" id="rtSelfAddTask">＋ 添加当天任务</button>';
+}
+function routeSelfSummaryHtml(){
+  var form = routeSelfState.form;
+  var tasks = form.selfTasks || [];
+  var count = tasks.reduce(function(sum, day){ return sum + day.tasks.length; }, 0);
+  var minutes = tasks.reduce(function(sum, day){ return sum + day.tasks.reduce(function(n, task){ return n + (Number(task.min) || 0); }, 0); }, 0);
+  var total = ROUTE_SUBJECTS.reduce(function(sum, pair){ return sum + (Number(form.weekly[pair[0]]) || 0); }, 0);
+  return '<aside class="rt-self-summary" aria-label="路线摘要"><h3>路线概要</h3><div class="rt-kv"><span>目标总分</span><strong>' + routeHtmlEsc(form.targetOverall || '未填写') + (form.targetOverall ? ' 分' : '') + '</strong></div><div class="rt-self-summary-scores">' + ROUTE_SUBJECTS.map(function(pair){ return '<span>' + pair[1] + '<b>' + routeHtmlEsc(form.targets[pair[0]] || '—') + '</b></span>'; }).join('') + '</div><div class="rt-kv"><span>考试日期</span><strong>' + routeHtmlEsc(form.examDate || '未填写') + '</strong></div><div class="rt-kv"><span>当前阶段</span><strong>' + routeHtmlEsc(form.stages[0] ? form.stages[0].name : '暂无阶段') + '</strong></div><section><h3>阶段安排</h3>' + form.stages.map(function(stage){ return '<div class="rt-self-summary-stage"><b>' + routeHtmlEsc(stage.name || '未命名') + '</b><span>' + routeHtmlEsc(stage.focus || '未填写重点') + '</span></div>'; }).join('') + '</section><section><h3>每周分配</h3>' + ROUTE_SUBJECTS.map(function(pair){ return '<div class="rt-kv"><span>' + pair[1] + '</span><strong>' + (Number(form.weekly[pair[0]]) || 0) + 'h</strong></div>'; }).join('') + '<div class="rt-kv"><span>四科合计</span><strong>' + total + ' 小时 / 周</strong></div><div class="rt-kv"><span>每日可投入</span><strong>工作日 ' + (Number(form.weekday) || 0) + 'h · 周末 ' + (Number(form.weekend) || 0) + 'h</strong></div></section>' + (routeSelfState.step === 3 ? '<div class="rt-kv"><span>未来 7 天</span><strong>' + count + ' 项 · ' + minutes + ' 分钟</strong></div>' : '') + '<p class="rt-self-save-note">保存后自动同步到今天和本周，已完成或手动改过的任务保持不变。</p>' + routeAiNote('plain', true) + '</aside>';
+}
+function routeSelfRefreshSummary(){
+  var current = document.querySelector('.rt-self-summary');
+  if(current) current.outerHTML = routeSelfSummaryHtml();
+}
+function routeSelfCapture(){
+  var form = routeSelfState && routeSelfState.form;
+  if(!form) return;
+  var value = function(id){ var node = document.getElementById(id); return node ? node.value : null; };
+  if(routeSelfState.step === 0){
+    form.targetOverall = value('rtSelfTarget') || '';
+    form.examDate = value('rtSelfDate') || '';
+    ROUTE_SUBJECTS.forEach(function(pair){ var node = document.querySelector('[data-self-target="' + pair[0] + '"]'); if(node) form.targets[pair[0]] = node.value; });
+  }else if(routeSelfState.step === 1){
+    document.querySelectorAll('[data-self-stage]').forEach(function(node){ form.stages[Number(node.dataset.selfStage)][node.dataset.field] = node.value; });
+  }else if(routeSelfState.step === 2){
+    ROUTE_SUBJECTS.forEach(function(pair){ var node = document.querySelector('[data-self-weekly="' + pair[0] + '"]'); if(node) form.weekly[pair[0]] = node.value; });
+    form.weekday = value('rtSelfWeekday') || '';
+    form.weekend = value('rtSelfWeekend') || '';
+  }else if(routeSelfState.step === 3){
+    if(!Array.isArray(form.selfTasks) || !form.selfTasks.length) return;
+    var tasks = form.selfTasks[routeSelfState.activeDay].tasks;
+    document.querySelectorAll('[data-self-task]').forEach(function(node){ tasks[Number(node.dataset.selfTask)][node.dataset.field] = node.value; });
+  }
+}
+function routeSelfRender(){
+  var titles = ['自己制定路线','安排备考阶段','确定每周节奏','调整每日任务'];
+  var next = ['下一步：安排阶段','下一步：每周节奏','生成未来 7 天任务','保存并同步路线'];
+  var html = '<div class="rt-self-wizard"><ol class="rt-self-steps">' + ['目标|分数与日期','阶段|重点与标准','节奏|每周时间','任务|未来 7 天'].map(function(text, i){
+    var parts = text.split('|');
+    return '<li><button type="button" class="rt-self-step' + (i === routeSelfState.step ? ' active' : '') + '" data-self-step="' + i + '"' + (i > routeSelfState.maxStep ? ' disabled' : '') + '><span>' + String(i + 1).padStart(2, '0') + '</span><b>' + parts[0] + '</b><small>' + parts[1] + '</small></button></li>';
+  }).join('') + '</ol><section class="rt-self-editor"><header><h2>' + titles[routeSelfState.step] + '</h2></header><div class="rt-self-form">' + [routeSelfGoalHtml,routeSelfStagesHtml,routeSelfWeeklyHtml,routeSelfTasksHtml][routeSelfState.step]() + '</div><p class="rt-note rt-self-status" id="rtSelfStatus" role="status"></p><footer><button type="button" class="rt-btn" id="rtSelfBack">' + (routeSelfState.step === 0 ? '返回' : '上一步') + '</button><button type="button" class="rt-btn primary" id="rtSelfContinue">' + next[routeSelfState.step] + '</button></footer></section>' + routeSelfSummaryHtml() + '</div>';
+  routeShell(html, 'rt-page-self');
+}
+function routeSelfValidate(step){
+  var form = routeSelfState.form;
+  if(step === 0){
+    if(!form.examDate || !routeSelfBand(form.targetOverall) || ROUTE_SUBJECTS.some(function(pair){ return !routeSelfBand(form.targets[pair[0]]); })){
+      return '请填写目标总分、四科小分和考试日期，分数为 4–9。';
+    }
+  }else if(step === 1){
+    if(!form.stages.length || form.stages.some(function(stage){ return !stage.name.trim() || !stage.focus.trim() || !stage.standard.trim(); })) return '请填全每个阶段的名称、重点和达成标准。';
+  }else if(step === 2){
+    if(ROUTE_SUBJECTS.some(function(pair){ return routeSelfNumber(form.weekly[pair[0]], 0, 40) == null; }) || !routeSelfNumber(form.weekday, 0, 12) || !routeSelfNumber(form.weekend, 0, 12)) return '每周时间为 0–40 小时，每天可投入需大于 0 且不超过 12 小时。';
+    if(!ROUTE_SUBJECTS.some(function(pair){ return Number(form.weekly[pair[0]]) > 0; })) return '请先安排至少一科的每周时间。';
+  }else{
+    var invalid = (form.selfTasks || []).some(function(day){ return day.tasks.some(function(task){ return !task.text.trim() || !routeSelfMinutes(task.min); }); });
+    if(invalid) return '请填全任务内容，时长为 5–480 分钟。';
+  }
+  return '';
+}
+function routeSelfGenerateTasks(){
+  var candidate = routeBuildSelfRoute(routeSelfState.form);
+  candidate.selfTasks = null;
+  var days = {};
+  var generatedDays = routeSyncRange(candidate);
+  candidate.selfTasks = null;
+  routeSyncSuggestedTasks(candidate).forEach(function(task){
+    var day = days[task.day] || (days[task.day] = { day:task.day, tasks:[] });
+    if(day) day.tasks.push({ id:'self_' + uid(), subject:task.subject, text:task.text, min:Math.round(task.hours * 60), hours:task.hours });
+  });
+  candidate.selfTasks = generatedDays.map(function(day){ return days[day.key] || { day:day.key, tasks:[] }; });
+  routeSelfState.form.selfTasks = candidate.selfTasks;
+}
+function routeSelfSyncSettings(form){
+  DATA.settings = DATA.settings || {};
+  var targets = DATA.settings.targets = DATA.settings.targets || {};
+  var timestamps = DATA.settings._fieldTs = DATA.settings._fieldTs || {};
+  var now = Date.now();
+  targets.overall = Number(form.targetOverall);
+  DATA.settings.examDate = form.examDate;
+  DATA.settings.examDates = [];
+  timestamps.targets = now;
+  timestamps.examDate = now;
+  timestamps.examDates = now;
+  ROUTE_SUBJECTS.forEach(function(pair){ targets[pair[0]] = Number(form.targets[pair[0]]); });
+  if(typeof populateSettingsForm === 'function') populateSettingsForm();
+}
+function routeSelfSave(){
+  var candidate = routeBuildSelfRoute(routeSelfState.form);
+  var st = routeEnsureState();
+  var savedAt = Date.now();
+  candidate.version = (Number(st.version) || 0) + 1;
+  candidate.savedAt = savedAt;
+  candidate._ts = savedAt;
+  if(!routeDoSync(candidate, routeSyncScope(candidate))) return false;
+  var previous = st.current;
+  st.current = candidate;
+  st.version = candidate.version;
+  st.updatedAt = savedAt;
+  st.draft = null;
+  routeSelfSyncSettings(routeSelfState.form);
+  routeSelfState = null;
+  routeSaveForm(routeSelfSeed());
+  hubSave();
+  routeOpenRoute();
+  toast(previous ? '路线已更新，并同步到今天和本周' : '路线已保存，并同步到今天和本周');
+  return true;
+}
+function routeOpenEditor(){
+  if(!routeSelfState) routeSelfState = { form:routeSelfSeed(routeLoadForm()), step:0, maxStep:Array.isArray(routeLoadForm().selfTasks) ? 3 : 0, activeDay:0 };
+  if(routeSelfState.step === 3 && !Array.isArray(routeSelfState.form.selfTasks)) routeSelfGenerateTasks();
+  routeSelfRender();
+}
+document.addEventListener('input', function(e){
+  if(!routeSelfState) return;
+  var node = e.target;
+  var form = routeSelfState.form;
+  if(node.id === 'rtSelfTarget') form.targetOverall = node.value;
+  if(node.id === 'rtSelfDate') form.examDate = node.value;
+  if(node.id === 'rtSelfWeekday') form.weekday = node.value;
+  if(node.id === 'rtSelfWeekend') form.weekend = node.value;
+  if(node.dataset.selfTarget) form.targets[node.dataset.selfTarget] = node.value;
+  if(node.dataset.selfWeekly) form.weekly[node.dataset.selfWeekly] = node.value;
+  if(node.dataset.selfStage != null) form.stages[Number(node.dataset.selfStage)][node.dataset.field] = node.value;
+  if(node.dataset.selfTask != null) form.selfTasks[routeSelfState.activeDay].tasks[Number(node.dataset.selfTask)][node.dataset.field] = node.value;
+  routeSaveForm(form);
+  routeSelfRefreshSummary();
+});
+document.addEventListener('click', async function(e){
+  if(!routeSelfState) return;
+  var step = e.target.closest('[data-self-step]');
+  if(step && !step.disabled){
+    routeSelfCapture();
+    routeSelfState.step = Number(step.dataset.selfStep);
+    routeSelfRender();
+    return;
+  }
+  var day = e.target.closest('[data-self-day]');
+  if(day){ routeSelfCapture(); routeSelfState.activeDay = Number(day.dataset.selfDay); routeSelfRender(); return; }
+  var removeStage = e.target.closest('[data-self-remove-stage]');
+  if(removeStage){ routeSelfCapture(); routeSelfState.form.stages.splice(Number(removeStage.dataset.selfRemoveStage), 1); routeSelfRender(); return; }
+  if(e.target.closest('#rtSelfAddStage')){ routeSelfCapture(); routeSelfState.form.stages.push({name:'新阶段',focus:'',standard:''}); routeSelfRender(); return; }
+  var removeTask = e.target.closest('[data-self-remove-task]');
+  if(removeTask){ routeSelfCapture(); routeSelfState.form.selfTasks[routeSelfState.activeDay].tasks.splice(Number(removeTask.dataset.selfRemoveTask), 1); routeSelfRender(); return; }
+  if(e.target.closest('#rtSelfAddTask')){ routeSelfCapture(); routeSelfState.form.selfTasks[routeSelfState.activeDay].tasks.push({id:'self_' + uid(),subject:'listening',text:'',min:30,hours:0.5}); routeSelfRender(); return; }
+  if(e.target.closest('#rtSelfBack')){
+    routeSelfCapture();
+    if(routeSelfState.step === 0){ routeSaveForm(routeSelfState.form); routeSelfState = null; routeOpenStart(); }
+    else { routeSelfState.step--; routeSelfRender(); }
+    return;
+  }
+  if(e.target.closest('#rtSelfContinue')){
+    routeSelfCapture();
+    var error = routeSelfValidate(routeSelfState.step);
+    if(error){ document.getElementById('rtSelfStatus').textContent = error; return; }
+    routeSaveForm(routeSelfState.form);
+    if(routeSelfState.step < 3){
+      routeSelfState.step++;
+      routeSelfState.maxStep = Math.max(routeSelfState.maxStep, routeSelfState.step);
+      if(routeSelfState.step === 3) routeSelfGenerateTasks();
+      routeSelfRender();
       return;
     }
-    routeEnsureState().draft = candidate;
-    hubSave();
-    routeOpenPreview();
-  });
-}
+    var button = e.target.closest('#rtSelfContinue');
+    button.disabled = true;
+    try{ if(await routeWriteAllowed()) routeSelfSave(); }
+    finally{ if(document.contains(button)) button.disabled = false; }
+  }
+});
 /* ---------- T-07：AI 路线结果与预览 ----------
    AI 结果先写 DATA.route.draft 预览草稿；保存前不覆盖 current、不动本周任务。
    校验铁律：不补默认日期、分数、时长；无考试日期不采信具体日期；结果不完整整份拒绝。 */
@@ -418,42 +591,44 @@ function routeSeedFormFromRoute(route){
 }
 /* 把已保存路线回填成自建编辑器稿（修改自己制定的路线）。 */
 function routeSeedEditorFromRoute(route){
-  var form = routeFormDefault();
+  var form = routeLoadForm();
+  form.selfTasks = JSON.parse(JSON.stringify(route.selfTasks || []));
+  routeSelfState = null;
   form.source = 'self';
   var t = route.target || {};
   form.targetOverall = (t.overall != null) ? String(t.overall) : '6.5';
   form.examDate = t.examDate || '';
-  var st0 = (route.stages && route.stages[0]) || {};
-  form.stage = st0.focus || '';
-  form.pass = st0.standard || '';
-  var ms0 = (route.milestones && route.milestones[0]) || {};
-  form.milestone = ms0.name || '';
+  form.stages = (route.stages || []).map(function(stage){ return { name:stage.name || '', focus:stage.focus || '', standard:stage.standard || '' }; });
   ROUTE_SUBJECTS.forEach(function(pair){
+    form.targets[pair[0]] = (t[pair[0]] != null) ? String(t[pair[0]]) : '';
     form.weekly[pair[0]] = (route.weekly && route.weekly[pair[0]] != null) ? String(route.weekly[pair[0]]) : '';
   });
+  var cap = route.capacity || {};
+  form.weekday = cap.weekdayHours != null ? String(cap.weekdayHours) : '';
+  form.weekend = cap.weekendHours != null ? String(cap.weekendHours) : '';
   routeSaveForm(form);
   return form;
 }
-/* 自建编辑器稿 → 路线候选（source:'self'）。无阶段重点时返回 null（不编阶段）。 */
+/* 自建编辑器稿 → 路线候选（source:'self'）。 */
 function routeBuildSelfRoute(form){
-  if(!form.stage) return null;
   var weekly = {};
   ROUTE_SUBJECTS.forEach(function(pair){
-    weekly[pair[0]] = routeNum(form.weekly && form.weekly[pair[0]]);
+    var value = form.weekly && form.weekly[pair[0]];
+    weekly[pair[0]] = value === '' || value == null ? 0 : routeNum(value);
   });
   var allocation = {};
   ROUTE_SUBJECTS.forEach(function(pair){ allocation[pair[0]] = weekly[pair[0]]; });
-  var stages = [{ name:'学习阶段', start:'', end:'', focus:form.stage || '', allocation:allocation, standard:form.pass || '' }];
-  var milestones = form.milestone ? [{ name:form.milestone, due:'', note:null }] : [];
-  var target = { overall:routeNum(form.targetOverall), listening:null, reading:null, writing:null, speaking:null, examDate:form.examDate || null };
+  var stages = (form.stages || []).map(function(stage){ return { name:stage.name, start:'', end:'', focus:stage.focus, allocation:allocation, standard:stage.standard }; });
+  var target = { overall:routeNum(form.targetOverall), listening:routeNum(form.targets.listening), reading:routeNum(form.targets.reading), writing:routeNum(form.targets.writing), speaking:routeNum(form.targets.speaking), examDate:form.examDate || null };
   var assessment = {};
   ROUTE_SUBJECTS.forEach(function(pair){ assessment[pair[0]] = { score:null, source:null }; });
   return {
-    id:'rt_' + uid(), version:(DATA.route && DATA.route.version) || 0, source:'self',
+    id:(DATA.route && DATA.route.current && DATA.route.current.source === 'self') ? DATA.route.current.id : 'rt_' + uid(), version:(DATA.route && DATA.route.version) || 0, source:'self',
     savedAt:0, _ts:Date.now(), target:target, assessment:assessment,
-    capacity:{ weekdayHours:null, weekendHours:null, slots:[] },
-    weekly:weekly, stages:stages, milestones:milestones,
-    notes:{ focus:form.stage || '', difficulty:'' }
+    capacity:{ weekdayHours:routeNum(form.weekday), weekendHours:routeNum(form.weekend), slots:[] },
+    weekly:weekly, stages:stages, milestones:[],
+    selfTasks:Array.isArray(form.selfTasks) ? JSON.parse(JSON.stringify(form.selfTasks)) : null,
+    notes:{ focus:'', difficulty:'' }
   };
 }
 /* T-14：会员状态三态查询（与开始页、写作页、诊断页同源同口径）。
@@ -929,6 +1104,16 @@ function routeSyncRange(route){
 }
 /* 生成建议任务：把路线每周四科时长摊到各天，尊重每日容量，超出则减少建议不硬塞。 */
 function routeSyncSuggestedTasks(route){
+  if(route.source === 'self' && Array.isArray(route.selfTasks)){
+    return route.selfTasks.reduce(function(all, day){
+      day.tasks.forEach(function(task){
+        var min = Number(task.min);
+        if(!task.text || !isFinite(min) || min <= 0) return;
+        all.push({ day:day.day, subject:task.subject, label:task.subject, hours:min / 60, text:task.text, selfId:task.id || null });
+      });
+      return all;
+    }, []);
+  }
   var days = routeSyncRange(route);
   if(!days.length) return [];
   var weekly = route.weekly || {};
@@ -982,12 +1167,23 @@ function routeSyncScope(route){
   (st.taskSources || []).forEach(function(s){ sources[s.taskId] = s; });
   var added = [];
   var adjusted = [];
+  var removed = [];
   var keptDone = 0;
   var keptManual = 0;
   suggested.forEach(function(task){
     var plan = getPlan(task.day);
     var items = (plan && plan.items) ? plan.items : [];
     var match = items.filter(function(it){ return it.module === task.subject; })[0];
+    if(task.selfId){
+      var exact = items.filter(function(it){ return it.id === task.selfId; })[0];
+      if(exact){
+        match = exact;
+        var exactSource = sources[match.id];
+        if(exactSource && !exactSource.protected && !match.done && (match.text !== task.text || Number(match.min) !== Math.round(task.hours * 60))) adjusted.push({ task:task, item:match });
+        return;
+      }
+      if(route.source === 'self'){ added.push(task); return; }
+    }
     if(!match){ added.push(task); return; }
     var src = sources[match.id];
     /* 已完成 / 无来源记录（手动或旧任务）/ 被保护 → 保留，不调整。 */
@@ -1006,12 +1202,13 @@ function routeSyncScope(route){
       var src = sources[it.id];
       if(it.done){ keptDone++; return; }
       if(!src || src.protected){ keptManual++; return; }
+      if(route.source === 'self' && Array.isArray(route.selfTasks) && src.routeId === route.id && src.origin === 'sync' && !suggested.some(function(task){ return task.selfId === it.id; })) removed.push({ task:it, day:day });
     });
   });
   return {
-    added: added, adjusted: adjusted,
+    added: added, adjusted: adjusted, removed: removed,
     kept: { done: keptDone, manual: keptManual },
-    counts: { added: added.length, adjusted: adjusted.length, kept: keptDone + keptManual }
+    counts: { added: added.length, adjusted: adjusted.length, removed: removed.length, kept: keptDone + keptManual }
   };
 }
 /* 同步范围预览页。 */
@@ -1080,12 +1277,12 @@ function routeDoSync(route, scope){
     scope.added.forEach(function(task){
       /* 幂等：本次操作编号下同一天同科目已加过，跳过，不重复添加。 */
       var dup = (st.taskSources || []).some(function(s){
-        return s.opId === opId && s.planDate === task.day && s.suggestion && s.suggestion.module === task.subject;
+        return s.opId === opId && s.planDate === task.day && s.suggestion && s.suggestion.module === task.subject && (!task.selfId || s.taskId === task.selfId);
       });
       if(dup) return;
       var plan = ensurePlan(task.day);
       var min = Math.round(task.hours * 60);
-      var item = { id: uid(), text: task.text, done: false, updatedAt: now, module: task.subject, min: min };
+      var item = { id: task.selfId || uid(), text: task.text, done: false, updatedAt: now, module: task.subject, min: min };
       plan.items.push(item);
       st.taskSources.push({
         id: uid(), taskId: item.id, planDate: task.day, routeId: route.id, routeVersion: route.version,
@@ -1108,6 +1305,12 @@ function routeDoSync(route, scope){
         src.syncedContent = { text: item.text, done: item.done, updatedAt: now };
       }
       adjustedCount++;
+    });
+    (scope.removed || []).forEach(function(entry){
+      var plan = getPlan(entry.day);
+      if(!plan) return;
+      plan.items = plan.items.filter(function(item){ return item.id !== entry.task.id; });
+      st.taskSources = st.taskSources.filter(function(source){ return source.taskId !== entry.task.id; });
     });
     recId = uid();
     st.syncRecords = st.syncRecords || [];
@@ -1170,6 +1373,13 @@ function routeOpenRoute(){
     routeCloseOverlay();
     setPlanTab('week');
   });
+  var viewToday = document.getElementById('rtRouteViewToday');
+  if(viewToday) viewToday.addEventListener('click', function(){
+    routeCloseOverlay();
+    try{ sessionStorage.setItem('hub_plan_ptab', 'today'); sessionStorage.removeItem('hub_plan_taskfilter'); }catch(e){}
+    setPlanTab('today');
+    if(typeof render === 'function') render();
+  });
   /* T-14：写按钮按会员状态显示明确状态，不出现假权限。 */
   routeApplyWriteButtonState();
 }
@@ -1228,7 +1438,12 @@ function routeRouteHtml(route){
   var synced = (st.lastSyncedRouteVersion === route.version);
   var pending = st.syncPending;
   var syncSection;
-  if(synced){
+  if(route.source === 'self'){
+    syncSection = '<section class="rt-section"><h3>今日与本周</h3>'
+      + (pending && pending.routeVersion === route.version ? '<p class="rt-sync-warn">路线已保存，上次任务同步没有完成。</p>' : '<p class="rt-note">保存路线时已自动同步到今天和本周，已完成或手动改过的任务保持不变。</p>')
+      + '<div class="rt-actions">' + (pending && pending.routeVersion === route.version ? '<button type="button" class="rt-btn primary" id="rtRouteSync">重新同步</button>' : '') + '<button type="button" class="rt-btn" id="rtRouteViewToday">查看今天</button><button type="button" class="rt-btn primary" id="rtRouteViewWeek">查看本周</button></div></section>';
+  }
+  else if(synced){
     var lastRec = (st.syncRecords || []).filter(function(r){ return r.routeVersion === route.version && r.status === 'confirmed'; }).pop();
     var syncText = lastRec ? '已同步到本周：新增 ' + lastRec.added + ' 项，调整 ' + lastRec.adjusted + ' 项，保留 ' + lastRec.kept + ' 项。' : '已同步，可查看本周任务。';
     syncSection = '<section class="rt-section"><h3>本周衔接</h3>'
@@ -1255,7 +1470,7 @@ function routeRouteHtml(route){
     body: '<div class="rt-card rt-route">'
     + '<div class="rt-route-head"><div><span class="rt-tag">已保存</span><h2>我的路线</h2>'
     + '<p class="rt-lead">' + routeHtmlEsc(examText) + '起的备考路线，保存后长期有效。</p></div>'
-    + '<div class="rt-actions rt-route-head-actions"><button type="button" class="rt-btn" id="rtRouteEdit">修改路线</button><button type="button" class="rt-btn" id="rtRouteRegen">重新生成</button></div></div>'
+    + '<div class="rt-actions rt-route-head-actions"><button type="button" class="rt-btn" id="rtRouteEdit">修改路线</button>' + (route.source === 'self' ? '' : '<button type="button" class="rt-btn" id="rtRouteRegen">重新生成</button>') + '</div></div>'
     + migNote
     + '<div class="rt-route-grid">'
     + '<div class="rt-route-main">'
@@ -1269,7 +1484,7 @@ function routeRouteHtml(route){
     + '<aside class="rt-route-side">'
     + '<section class="rt-section"><h3>路线概要</h3>'
     + '<div class="rt-kv"><span>当前阶段</span><strong>' + routeHtmlEsc(curStage) + '</strong></div>'
-    + '<div class="rt-kv"><span>下一里程碑</span><strong>' + routeHtmlEsc(msText) + '</strong></div></section>'
+    + (route.source === 'self' ? '' : '<div class="rt-kv"><span>下一里程碑</span><strong>' + routeHtmlEsc(msText) + '</strong></div>') + '</section>'
     + '<section class="rt-section"><h3>每周分配</h3><div class="rt-week-list">' + weekHtml + '</div>' + weekNote + '</section>'
     + syncSection
     + ((route.source === 'ai' || route.source === 'self') ? routeAiNote('plain', route.source === 'self') : '')
