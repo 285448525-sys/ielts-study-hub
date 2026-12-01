@@ -70,6 +70,14 @@ function routeSourceOptions(selected){
   return values.map(function(p){ return '<option value="' + p[0] + '"' + (p[0] === selected ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('');
 }
 function routeOverlayRoot(){ return document.getElementById('routeOverlay'); }
+/* 统一免责口径：AI 路线是参考，不是标准答案；有自己节奏时以个人规划为准。
+   开始页、AI 表单页、预览页、已保存路线页共用这一处，避免各页措辞漂移。 */
+var ROUTE_AI_NOTE = 'AI 路线仅供参考，需结合自身基础与进度调整；已有稳定节奏时，优先沿用个人规划。';
+var ROUTE_SELF_NOTE = '路线按个人节奏制定；AI 建议仅作补充，不作为执行标准。';
+function routeAiNote(extraClass, selfRoute){
+  var infoIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+  return '<p class="rt-ai-note' + (extraClass ? ' ' + extraClass : '') + '">' + infoIcon + '<span>' + (selfRoute ? ROUTE_SELF_NOTE : ROUTE_AI_NOTE) + '</span></p>';
+}
 function routeCloseOverlay(){
   var root = routeOverlayRoot();
   if(!root) return;
@@ -84,11 +92,11 @@ function bindRouteClose(root){
     if(e.key === 'Escape' && !root.hidden){ e.preventDefault(); routeCloseOverlay(); }
   });
 }
-function routeShell(body){
+function routeShell(body, pageClass){
   var root = routeOverlayRoot();
   if(!root) return;
   root.hidden = false;
-  root.innerHTML = '<div class="rt-page"><button type="button" class="rt-x" id="rtClose" aria-label="关闭">×</button>'
+  root.innerHTML = '<div class="rt-page' + (pageClass ? ' ' + pageClass : '') + '"><button type="button" class="rt-x" id="rtClose" aria-label="关闭">×</button>'
     + '<div class="rt-body">' + body + '</div></div>';
   var close = document.getElementById('rtClose');
   if(close) close.addEventListener('click', routeCloseOverlay);
@@ -98,12 +106,34 @@ function routeOpenStart(){
   var st = routeEnsureState();
   /* T-13：有旧诊断、且还没有当前路线/草稿时，给「迁移已有诊断」入口；迁移不覆盖已有任务和记录。 */
   var canMigrate = !!(DATA.settings && DATA.settings.diagnosis) && !st.current && !st.draft;
-  var actions = canMigrate
-    ? '<button type="button" class="rt-btn primary" id="rtStartMigrate">迁移已有诊断</button>'
-      + '<button type="button" class="rt-btn" id="rtStartAi">开始规划</button>'
-      + '<button type="button" class="rt-btn" id="rtStartSelf">自己制定</button>'
-    : '<button type="button" class="rt-btn primary" id="rtStartAi">开始规划</button><button type="button" class="rt-btn" id="rtStartSelf">自己制定</button>';
-  routeShell('<div class="rt-card rt-start"><h2>规划路线</h2><p>从目标出发，安排好每个阶段和每周时间。路线保存后长期有效，本周任务由你决定何时同步。</p><div class="rt-actions">' + actions + '</div><p class="rt-note">AI 给的方案仅供参考，可修改后再保存。</p></div>');
+  var arrow = '<svg class="rt-opt-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  var migrate = canMigrate
+    ? '<button type="button" class="rt-migrate" id="rtStartMigrate"><span><b>迁移已有诊断</b><em>沿用之前填过的目标与成绩</em></span>' + arrow + '</button>'
+    : '';
+  var aiCard = '<button type="button" class="rt-opt" id="rtStartAi">'
+    + '<span class="rt-opt-head"><span class="rt-opt-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3Z"/><path d="m18.5 15 .8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/></svg></span>'
+    + '<span class="rt-opt-copy"><b>让 AI 帮我规划</b><span>按你的基础和可投入时间，生成分阶段路线。</span></span>' + arrow + '</span>'
+    + '<span class="rt-opt-steps"><span><i>01</i>填写目标与当前成绩</span><span><i>02</i>设定考试日期与每周时间</span><span><i>03</i>生成阶段、任务与里程碑</span><span><i>04</i>预览确认后保存并同步</span></span>'
+    + '<span class="rt-opt-foot">约 2 分钟 · 生成后可逐项修改</span></button>';
+  var selfCard = '<button type="button" class="rt-opt" id="rtStartSelf">'
+    + '<span class="rt-opt-head"><span class="rt-opt-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h5M8 17h3"/></svg></span>'
+    + '<span class="rt-opt-copy"><b>自己制定路线</b><span>已有节奏就直接建，按自己的安排推进。</span></span>' + arrow + '</span>'
+    + '<span class="rt-opt-steps"><span><i>01</i>填写目标与考试日期</span><span><i>02</i>设定阶段重点与达成标准</span><span><i>03</i>安排每周四科时间</span><span><i>04</i>保存后按需同步本周</span></span>'
+    + '<span class="rt-opt-foot">完全按个人节奏 · 不受 AI 建议限制</span></button>';
+  var railRows = [
+    ['01','阶段划分','基础、强化、冲刺的时间边界'],
+    ['02','每周重点','四科时间分配与当周目标'],
+    ['03','里程碑','阶段验收标准与模考节点'],
+    ['04','可随时调整','改目标、改时间都不影响历史记录'],
+    ['05','任务同步','确认后写入本周，可逐条改动'],
+    ['06','历史保留','换路线不会清空往日记录']
+  ].map(function(r){ return '<li><i>' + r[0] + '</i><div><b>' + r[1] + '</b><span>' + r[2] + '</span></div></li>'; }).join('');
+  var body = '<div class="rt-card rt-start" aria-label="规划路线">'
+    + '<p class="rt-start-intro">有固定节奏就按自己的来；需要建议时，再让 AI 补充。</p>'
+    + '<div class="rt-start-grid"><div class="rt-start-main">' + migrate + aiCard + selfCard + '</div>'
+    + '<aside class="rt-start-rail" aria-label="规划说明"><div class="rt-rail-card"><h2>路线包含什么</h2><p>生成后会写入计划页，并同步到本周任务。</p><ul class="rt-rail-list">' + railRows + '</ul></div>'
+    + routeAiNote() + '</aside></div></div>';
+  routeShell(body, 'rt-page-start');
   var mig = document.getElementById('rtStartMigrate');
   if(mig) mig.addEventListener('click', async function(){
     if(!(await routeWriteAllowed())) return;
@@ -177,7 +207,9 @@ function routeOpenForm(source){
     + '<section class="rt-section"><h3>目标</h3><div class="rt-fields"><label>目标总分<select id="rtTargetOverall"><option>6.0</option><option>6.5</option><option>7.0</option><option>7.5</option></select></label><label>考试日期<input type="date" id="rtExamDate"></label></div>' + (isSelf ? '' : '<div class="rt-fields four" style="margin-top:12px">' + targets + '</div>') + '</section>'
     + (isSelf ? '' : '<section class="rt-section"><h3>现状</h3>' + rows + '</section>')
     + '<section class="rt-section"><h3>时间</h3><div class="rt-fields"><label>工作日每天<input type="number" id="rtWeekday" min="0" max="12" step="0.5" inputmode="decimal"></label><label>周末每天<input type="number" id="rtWeekend" min="0" max="12" step="0.5" inputmode="decimal"></label></div><div class="rt-fields" style="margin-top:12px"><label>希望侧重<input type="text" id="rtFocus"></label><label>实际困难<input type="text" id="rtDifficulty"></label></div></section>'
-    + '</div><div class="rt-actions">' + (isSelf ? '' : '<button type="button" class="rt-btn" id="rtBackStart">返回</button>') + '<button type="button" class="rt-btn primary" id="rtContinue">' + (isSelf ? '保存路线' : '生成参考路线') + '</button></div><p class="rt-note" id="rtFormStatus">内容会保留在本机，返回或刷新后继续。</p></div>';
+    + '</div><div class="rt-actions">' + (isSelf ? '' : '<button type="button" class="rt-btn" id="rtBackStart">返回</button>') + '<button type="button" class="rt-btn primary" id="rtContinue">' + (isSelf ? '保存路线' : '生成参考路线') + '</button></div>'
+    + routeAiNote('plain', isSelf)
+    + '<p class="rt-note" id="rtFormStatus">内容会保留在本机，返回或刷新后继续。</p></div>';
   routeShell(body);
   document.getElementById('rtTargetOverall').value = form.targetOverall;
   document.getElementById('rtExamDate').value = form.examDate;
@@ -218,7 +250,9 @@ function routeOpenEditor(){
     + '<section class="rt-section"><h3>每周时间</h3><div class="rt-fields four">' + ROUTE_SUBJECTS.map(function(pair){
         return '<label>' + pair[1] + '<input type="number" min="0" step="0.5" id="rtSelf_' + pair[0] + '"></label>';
       }).join('') + '</div></section>'
-    + '</div><div class="rt-actions"><button type="button" class="rt-btn" id="rtSelfBack">返回</button><button type="button" class="rt-btn primary" id="rtSelfContinue">保存路线</button></div><p class="rt-note" id="rtSelfStatus">内容会保留在本机，返回或刷新后继续。</p></div>';
+    + '</div><div class="rt-actions"><button type="button" class="rt-btn" id="rtSelfBack">返回</button><button type="button" class="rt-btn primary" id="rtSelfContinue">保存路线</button></div>'
+    + routeAiNote('plain', true)
+    + '<p class="rt-note" id="rtSelfStatus">内容会保留在本机，返回或刷新后继续。</p></div>';
   routeShell(body);
   /* 回填编辑器值（修改自己制定的路线时，从当前路线副本带入）。 */
   var stageNode = document.getElementById('rtSelfStage');
@@ -695,7 +729,7 @@ function routeScoreRows(route){
 }
 /* 阶段安排：按时间顺序展示，无具体日期时显示「弹性阶段」，不编造倒计时。 */
 function routeStagesHtml(route){
-  return (route.stages || []).map(function(st){
+  var list = (route.stages || []).map(function(st){
     var alloc = st.allocation || {};
     var allocText = ROUTE_SUBJECTS.map(function(pair){
       var v = alloc[pair[0]];
@@ -708,6 +742,7 @@ function routeStagesHtml(route){
       + (st.standard ? '<p class="rt-stage-std">' + routeHtmlEsc(st.standard) + '</p>' : '')
       + '</div>';
   }).join('');
+  return list ? '<div class="rt-stage-list">' + list + '</div>' : '';
 }
 function routePreviewHtml(route, saved, replacing, current){
   var t = route.target || {};
@@ -772,6 +807,7 @@ function routePreviewHtml(route, saved, replacing, current){
     + '<section class="rt-section"><h3>阶段安排</h3>' + (stagesHtml || '<p class="rt-empty">暂无阶段</p>') + '</section>'
     + '<section class="rt-section"><h3>每周分配</h3><div class="rt-week-list">' + weekHtml + '</div></section>'
     + '<section class="rt-section"><h3>下一里程碑</h3><p class="rt-ms">' + routeHtmlEsc(msText) + '</p></section>'
+    + ((route.source === 'ai' || route.source === 'self') ? routeAiNote('plain', route.source === 'self') : '')
     + '<div class="rt-actions">' + actions + '</div>'
     + '</div>'
   };
@@ -1023,7 +1059,7 @@ function routeOpenRoute(){
   var route = routeEnsureState().current;
   if(!route){ routeOpenStart(); return; }
   var html = routeRouteHtml(route);
-  routeShell(html.body);
+  routeShell(html.body, 'rt-page-route');
   var edit = document.getElementById('rtRouteEdit');
   if(edit) edit.addEventListener('click', async function(){
     if(!(await routeWriteAllowed())) return;
@@ -1133,24 +1169,31 @@ function routeRouteHtml(route){
   if(st.migration && st.migration.done && (st.migration.missing || []).length){
     migNote = '<p class="rt-note">旧诊断已迁入；下面留空的部分，点「修改路线」补充确认。</p>';
   }
+  /* 桌面：左栏放「目标与现状 + 阶段安排」，右栏放「路线概要 + 每周分配 + 本周衔接」，
+     把原来 1545px 的纵向长条压到 1280×720 一屏内。窄屏按 DOM 顺序单列回落。 */
   return {
     body: '<div class="rt-card rt-route">'
-    + '<div class="rt-preview-head"><span class="rt-tag">已保存</span><h2>我的路线</h2>'
+    + '<div class="rt-route-head"><div><span class="rt-tag">已保存</span><h2>我的路线</h2>'
     + '<p class="rt-lead">' + routeHtmlEsc(examText) + '起的备考路线，保存后长期有效。</p></div>'
+    + '<div class="rt-actions rt-route-head-actions"><button type="button" class="rt-btn" id="rtRouteEdit">修改路线</button><button type="button" class="rt-btn" id="rtRouteRegen">重新生成</button></div></div>'
     + migNote
+    + '<div class="rt-route-grid">'
+    + '<div class="rt-route-main">'
     + '<section class="rt-section"><h3>目标与现状</h3>'
-    + '<div class="rt-kv"><span>考试日期</span><strong>' + routeHtmlEsc(examText) + '</strong></div>'
+    + '<div class="rt-facts"><div class="rt-kv"><span>考试日期</span><strong>' + routeHtmlEsc(examText) + '</strong></div>'
     + '<div class="rt-kv"><span>目标总分</span><strong>' + routeHtmlEsc(overallText) + '</strong></div>'
+    + '<div class="rt-kv"><span>每周可投入</span><strong>' + routeHtmlEsc(capText) + '</strong></div></div>'
     + '<div class="rt-score-list">' + scoreRows + '</div></section>'
+    + '<section class="rt-section"><h3>阶段安排</h3>' + stagesHtml + '</section>'
+    + '</div>'
+    + '<aside class="rt-route-side">'
     + '<section class="rt-section"><h3>路线概要</h3>'
     + '<div class="rt-kv"><span>当前阶段</span><strong>' + routeHtmlEsc(curStage) + '</strong></div>'
-    + '<div class="rt-kv"><span>下一里程碑</span><strong>' + routeHtmlEsc(msText) + '</strong></div>'
-    + '<div class="rt-kv"><span>每周可投入</span><strong>' + routeHtmlEsc(capText) + '</strong></div></section>'
-    + '<section class="rt-section"><h3>阶段安排</h3>' + stagesHtml + '</section>'
+    + '<div class="rt-kv"><span>下一里程碑</span><strong>' + routeHtmlEsc(msText) + '</strong></div></section>'
     + '<section class="rt-section"><h3>每周分配</h3><div class="rt-week-list">' + weekHtml + '</div>' + weekNote + '</section>'
     + syncSection
-    + '<div class="rt-actions"><button type="button" class="rt-btn" id="rtRouteEdit">修改路线</button><button type="button" class="rt-btn" id="rtRouteRegen">重新生成</button></div>'
-    + '</div>'
+    + ((route.source === 'ai' || route.source === 'self') ? routeAiNote('plain', route.source === 'self') : '')
+    + '</aside></div></div>'
   };
 }
 var DAILY = ['词库复习 / 生词复盘 20 词','服专注达：把最难的任务放在药效前 6 小时'];

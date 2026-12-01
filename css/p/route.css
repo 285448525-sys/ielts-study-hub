@@ -128,3 +128,136 @@ html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] 
   #routeOverlay .rt-sync{padding:18px}
   #routeOverlay .rt-sync-group{grid-template-columns:1fr;gap:10px}
 }
+
+/* 开始页：整屏铺满，左侧两个入口 + 右侧说明栏；信息量不大，1280×720 一屏放全。 */
+#routeOverlay .rt-page-start{max-width:1200px;height:100%}
+#routeOverlay .rt-page-start .rt-body{display:flex;flex-direction:column}
+#routeOverlay .rt-page-start .rt-start{flex:1;display:flex;flex-direction:column;min-height:0;padding:24px}
+#routeOverlay .rt-start-intro{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.6}
+#routeOverlay .rt-start-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;flex:1;min-height:0}
+#routeOverlay .rt-start-main{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0}
+#routeOverlay .rt-migrate{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;min-height:56px;padding:10px 18px;border:1px solid var(--primary-200);border-radius:var(--radius-sm);background:var(--primary-50);color:var(--primary-700);font:inherit;text-align:left;cursor:pointer}
+#routeOverlay .rt-migrate:hover{background:var(--primary-100)}
+#routeOverlay .rt-migrate b{display:block;font-size:14px;line-height:1.4}
+#routeOverlay .rt-migrate em{display:block;margin-top:1px;font-style:normal;color:var(--muted);font-size:11.5px}
+#routeOverlay .rt-migrate .rt-opt-arrow{width:16px;height:16px;flex:none}
+#routeOverlay .rt-opt{display:flex;flex:1;flex-direction:column;gap:14px;min-height:0;padding:20px 22px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:border-color var(--ds-fast),background var(--ds-fast)}
+#routeOverlay .rt-opt:hover{border-color:var(--primary-300);background:var(--primary-50)}
+#routeOverlay .rt-opt:focus-visible{outline:none;box-shadow:0 0 0 3.5px var(--primary-soft);border-color:var(--primary)}
+#routeOverlay .rt-opt-head{display:grid;grid-template-columns:40px minmax(0,1fr) 18px;align-items:center;gap:14px}
+#routeOverlay .rt-opt-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--primary-50);color:var(--primary-text)}
+#routeOverlay .rt-opt-icon svg{width:20px;height:20px}
+#routeOverlay .rt-opt-copy{min-width:0}
+#routeOverlay .rt-opt-copy b{display:block;font-size:17px;line-height:1.45}
+#routeOverlay .rt-opt-copy>span{display:block;margin-top:2px;color:var(--muted);font-size:12px;line-height:1.6}
+#routeOverlay .rt-opt-arrow{width:18px;height:18px;color:var(--muted);transition:color var(--ds-fast),transform var(--ds-fast)}
+#routeOverlay .rt-opt:hover .rt-opt-arrow{color:var(--primary-text);transform:translateX(3px)}
+#routeOverlay .rt-opt-steps{display:flex;flex:1;flex-direction:column;justify-content:space-evenly;gap:7px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#routeOverlay .rt-opt-steps span{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12px;line-height:1.5}
+#routeOverlay .rt-opt-steps i{font-style:normal;font-size:10px;font-weight:700;color:var(--primary-text);letter-spacing:.02em}
+#routeOverlay .rt-opt-foot{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11px}
+#routeOverlay .rt-opt-foot::before{content:"";width:4px;height:4px;border-radius:50%;background:var(--primary-400);flex:none}
+#routeOverlay .rt-start-rail{display:flex;min-height:0;flex-direction:column;gap:12px}
+#routeOverlay .rt-rail-card{display:flex;flex:1;min-height:0;flex-direction:column;padding:16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--sh-1)}
+#routeOverlay .rt-rail-card h2{margin:0 0 4px;font-size:14px}
+#routeOverlay .rt-rail-card>p{margin:0 0 12px;color:var(--muted);font-size:11px;line-height:1.6}
+#routeOverlay .rt-rail-list{display:flex;flex:1;flex-direction:column;margin:0;padding:0;list-style:none}
+#routeOverlay .rt-rail-list li{display:grid;flex:1;grid-template-columns:22px minmax(0,1fr);align-items:center;gap:9px;padding:8px 0;border-top:1px solid var(--line)}
+#routeOverlay .rt-rail-list i{font-style:normal;font-size:10px;font-weight:700;color:var(--primary-text);padding-top:2px}
+#routeOverlay .rt-rail-list b{display:block;font-size:12px;font-weight:650}
+#routeOverlay .rt-rail-list span{display:block;margin-top:2px;color:var(--muted);font-size:11px;line-height:1.5}
+#routeOverlay .rt-ai-note{display:flex;align-items:flex-start;gap:7px;margin:0;flex:none;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--sh-1);color:var(--muted);font-size:11px;line-height:1.65}
+#routeOverlay .rt-ai-note svg{width:14px;height:14px;margin-top:2px;flex:none;color:var(--primary-text)}
+/* 表单页/预览页里的内联版：不占卡片、不画边框，只作为正文下方的一行说明。 */
+#routeOverlay .rt-ai-note.plain{margin:12px 0 0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:11.5px;line-height:1.6}
+#routeOverlay .rt-route .rt-ai-note.plain{margin:8px 0 0}
+#routeOverlay .rt-route-side .rt-ai-note{margin-top:10px}
+@media (min-width:861px){
+  #routeOverlay .rt-page-start .rt-start{padding:24px}
+}
+@media (max-width:1024px){
+  #routeOverlay .rt-page-start{height:auto;min-height:100%}
+  #routeOverlay .rt-page-start .rt-start{flex:none}
+  #routeOverlay .rt-start-grid{grid-template-columns:1fr;align-content:start;flex:none;gap:14px}
+  #routeOverlay .rt-start-main{gap:12px}
+  #routeOverlay .rt-opt{flex:none}
+  #routeOverlay .rt-opt-steps{flex:none}
+  #routeOverlay .rt-rail-card{display:none}
+  #routeOverlay .rt-ai-note{padding:0;border:0;background:transparent;box-shadow:none}
+}
+@media (max-width:560px){
+  #routeOverlay .rt-page-start .rt-start{padding:16px}
+  #routeOverlay .rt-start-intro{margin-bottom:10px;font-size:12px}
+  #routeOverlay .rt-start-grid{gap:10px}
+  #routeOverlay .rt-start-main{gap:8px}
+  #routeOverlay .rt-migrate{min-height:52px;padding:8px 14px}
+  #routeOverlay .rt-opt{gap:10px;padding:14px}
+  #routeOverlay .rt-opt-head{grid-template-columns:34px minmax(0,1fr) 16px;gap:12px}
+  #routeOverlay .rt-opt-icon{width:34px;height:34px;border-radius:9px}
+  #routeOverlay .rt-opt-icon svg{width:17px;height:17px}
+  #routeOverlay .rt-opt-copy b{font-size:15px}
+  #routeOverlay .rt-opt-copy>span{font-size:11px;line-height:1.55}
+  #routeOverlay .rt-opt-steps{gap:4px;padding:8px 0}
+  #routeOverlay .rt-opt-steps span{font-size:11px;line-height:1.4}
+  #routeOverlay .rt-opt-foot{font-size:10px}
+  #routeOverlay .rt-ai-note{font-size:10px;line-height:1.55}
+}
+
+/* 已保存路线：桌面两栏，一屏看完；左目标+阶段，右概要+每周+同步。 */
+#routeOverlay .rt-page-route{max-width:1200px}
+#routeOverlay .rt-route{display:flex;flex-direction:column;min-height:0}
+#routeOverlay .rt-route-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+#routeOverlay .rt-route-head h2{margin:8px 0 4px;font-size:22px}
+#routeOverlay .rt-route-head .rt-lead{margin:0;color:var(--muted);font-size:12.5px;line-height:1.6}
+#routeOverlay .rt-route-head-actions{display:flex;flex:none;gap:8px;margin:0;padding:0}
+#routeOverlay .rt-route-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 32px;margin-top:14px;min-height:0}
+#routeOverlay .rt-route-main,#routeOverlay .rt-route-side{display:flex;flex-direction:column;min-width:0}
+#routeOverlay .rt-route-grid .rt-section{padding:14px 0;border-bottom:1px solid var(--line)}
+#routeOverlay .rt-route-grid .rt-section:first-child{padding-top:0}
+#routeOverlay .rt-route-grid .rt-section:last-child{border-bottom:0;padding-bottom:0}
+#routeOverlay .rt-route-grid .rt-section h3{margin:0 0 10px;font-size:13.5px}
+#routeOverlay .rt-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}
+#routeOverlay .rt-facts>div{display:block;min-width:0;padding:9px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2)}
+#routeOverlay .rt-facts span{display:block;color:var(--muted);font-size:10.5px;line-height:1.5}
+#routeOverlay .rt-facts strong{display:block;margin-top:2px;font-size:13.5px;line-height:1.45;overflow-wrap:anywhere;font-weight:600}
+#routeOverlay .rt-route-main>.rt-section>.rt-kv{padding:7px 0;border-bottom:1px solid var(--line)}
+#routeOverlay .rt-score-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+#routeOverlay .rt-score-row{border-bottom:1px solid var(--line)}
+#routeOverlay .rt-score-row:nth-last-child(-n+2){border-bottom:0}
+#routeOverlay .rt-route-grid .rt-stage{padding:9px 0}
+#routeOverlay .rt-route-grid .rt-stage:first-child{padding-top:0}
+#routeOverlay .rt-route-grid .rt-stage-focus{margin-top:3px;font-size:12.5px;line-height:1.55}
+#routeOverlay .rt-route-grid .rt-stage-alloc,#routeOverlay .rt-route-grid .rt-stage-std{margin-top:3px;font-size:11.5px;line-height:1.55}
+#routeOverlay .rt-route-side .rt-week-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+#routeOverlay .rt-route-side .rt-week-row{padding:7px 0}
+#routeOverlay .rt-route-side .rt-week-row:nth-last-child(-n+2){border-bottom:0}
+#routeOverlay .rt-route-side .rt-note{margin:10px 0 0;font-size:11.5px;line-height:1.6}
+#routeOverlay .rt-route-side .rt-sync-warn{margin:0 0 10px}
+#routeOverlay .rt-route-side .rt-section .rt-actions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;margin-top:10px;padding:0}
+@media (max-width:1024px){
+  #routeOverlay .rt-route-grid{grid-template-columns:1fr;gap:0}
+  #routeOverlay .rt-route-side .rt-section:first-child{padding-top:14px;border-top:1px solid var(--line)}
+}
+@media (min-width:861px){
+  /* 阶段横向铺开：三段并排，比纵向三条省一半高度。 */
+  #routeOverlay .rt-route-main > .rt-section:last-child{display:flex;flex-direction:column;min-height:0}
+  #routeOverlay .rt-route-main .rt-stage-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;flex:1}
+  #routeOverlay .rt-route-main .rt-stage{display:flex;flex-direction:column;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2)}
+  #routeOverlay .rt-route-main .rt-stage-head{display:block}
+  #routeOverlay .rt-route-main .rt-stage-head b{display:block;font-size:13px;line-height:1.4}
+  #routeOverlay .rt-route-main .rt-stage-time{display:block;margin-top:1px;font-size:10.5px;line-height:1.5}
+  #routeOverlay .rt-route-main .rt-stage-focus{margin-top:6px;font-size:11.5px;line-height:1.5}
+  #routeOverlay .rt-route-main .rt-stage-alloc{margin-top:auto;padding-top:6px;font-size:10.5px;line-height:1.5}
+  #routeOverlay .rt-route-main .rt-stage-std{margin-top:4px;font-size:10.5px;line-height:1.5}
+}
+@media (max-width:560px){
+  #routeOverlay .rt-route-head{display:block}
+  #routeOverlay .rt-route-head-actions{margin-top:12px}
+  #routeOverlay .rt-route-head-actions .rt-btn{flex:1;padding:0 12px}
+  #routeOverlay .rt-facts{grid-template-columns:1fr;gap:6px}
+  #routeOverlay .rt-facts>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px}
+  #routeOverlay .rt-facts strong{margin:0;font-size:12.5px}
+  #routeOverlay .rt-score-list{grid-template-columns:1fr}
+  #routeOverlay .rt-score-row:nth-last-child(2){border-bottom:1px solid var(--line)}
+  #routeOverlay .rt-route-side .rt-week-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
