@@ -56,6 +56,12 @@ html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] 
   #routeOverlay .rt-form{grid-template-columns:1fr 1fr}
   #routeOverlay .rt-form .rt-section{border-bottom:0;padding-bottom:0}
 }
+/* AI 表单：桌面把「时间」横跨两栏铺成一行四格，1280×720 一屏放得下；窄屏回到普通单列。 */
+@media (min-width:861px){
+  #routeOverlay .rt-form .rt-span{grid-column:1 / -1}
+  #routeOverlay .rt-form .rt-span .rt-fields.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #routeOverlay .rt-form{gap:14px 20px}
+}
 @media (max-width:480px){
   #routeOverlay .rt-fields,#routeOverlay .rt-fields.four{grid-template-columns:1fr}
   #routeOverlay .rt-score{grid-template-columns:46px minmax(0,1fr) minmax(0,1fr)}
