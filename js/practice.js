@@ -2497,6 +2497,8 @@ function finishPractice(){
   // 累加今日统计：时长累加，词数用今日 unique 数（覆盖，非累加）
   addTodayStats(todayLearned, wordMs);
   const { st: todaySt } = getTodayStats();
+  const snap = (typeof wbTodaySnapshot === 'function') ? wbTodaySnapshot() : null;
+  const streak = (typeof wbStreakDays === 'function') ? wbStreakDays() : 0;
 
   // 之之 9/9 完成页改版：删三宫格（XP/最高连击按反馈去掉，待学习保留在统计行），勋章+标题+统计行保留
   const medalNum = pq ? (pq.correct || 0) : 0;
@@ -2510,7 +2512,7 @@ function finishPractice(){
       '<div class="finish-medal-row">' +
       '<div class="finish-medal"><div class="finish-medal-in">' + medalNum + '</div></div>' +
       '<div><div class="q-word" style="margin:0">完成！这一轮你坚持了 ' + formatMs(wordMs || todaySt.totalMs) + '</div>' +
-      '<div style="margin-top:4px;font-size:14px;color:var(--muted)">今日已练 ' + todaySt.totalWords + ' 个 · 耗时 ' + formatMs(todaySt.totalMs) + ' · 剩余待学习 ' + due + ' 个</div></div>' +
+      '<div style="margin-top:4px;font-size:14px;color:var(--muted)">今日已练 ' + todaySt.totalWords + ' 个 · 连续 ' + streak + ' 天 · 剩余待学习 ' + (snap ? snap.due : due) + ' 个</div></div>' +
     '</div>';
   const seen = new Set();
   const wrong = (pq.wrongList || []).filter(w => {
@@ -2530,6 +2532,7 @@ function finishPractice(){
   }
   bodyHtml += '<div class="dict-result-actions" style="justify-content:center;margin:14px 0;gap:12px;flex-wrap:wrap">' +
     (wrong.length ? '<button class="btn" id="reviewWrongBtn">重练错词（' + wrong.length + '）</button>' : '') +
+    (snap && snap.weak > 1 ? '<button class="btn" id="reviewWeakBtn">弱词（' + snap.weak + '）</button>' : '') +
     '<button class="btn btn-primary" id="restartBtn">再来一轮</button></div>';
   $('#practiceBody').innerHTML = bodyHtml;
   $('#progBarWrap').hidden = true;
@@ -2548,6 +2551,11 @@ function finishPractice(){
   if(typeof cloudUpload === 'function'){ try{ cloudUpload(false); }catch(e){} }
   const rwb = document.getElementById('reviewWrongBtn');
   if(rwb) rwb.addEventListener('click', () => startWrongReview(wrong));
+  const weakBtn = document.getElementById('reviewWeakBtn');
+  if(weakBtn && snap) weakBtn.addEventListener('click', () => {
+    const ens = (snap.weakWords || []).map(x => String(x.en || '').trim().toLowerCase()).filter(Boolean);
+    if(ens.length && typeof startSessionFromPool === 'function') startSessionFromPool(ens);
+  });
   const rb = document.getElementById('restartBtn');
   if(rb) rb.addEventListener('click', restartToday);
 }

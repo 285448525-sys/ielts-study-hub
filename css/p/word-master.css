@@ -117,7 +117,7 @@
 .wv-seg button.on{border-color:#cde5e1;background:#f0f8f5;color:#267c73;font-weight:750}
 .wv-stat-sum{padding:18px 22px 0}.wv-stat-sum b{font-size:34px;color:#26312e}.wv-stat-sum span{display:block;font-size:11px;color:#89938f}
 .wv-stat-bars{display:flex;align-items:flex-end;gap:6px;flex:1;min-height:180px;padding:24px 20px 16px;background:repeating-linear-gradient(to top,rgba(38,65,57,.055) 0 1px,transparent 1px 25%)}
-.wv-stat-bar{position:relative;display:flex;align-items:center;justify-content:flex-end;flex:1;height:100%;min-width:0}
+.wv-stat-bar{position:relative;display:flex;align-items:center;justify-content:flex-end;flex:1;height:100%;min-width:0;padding:0;border:0;background:transparent;font:inherit;cursor:pointer}
 .wv-stat-bar i{display:block;width:100%;max-width:32px;border-radius:5px 5px 2px 2px;background:#4ba99f}
 .wv-stat-bar.today i{background:#2f847d}.wv-stat-bar em{position:absolute;top:-2px;font-size:9px;font-style:normal;color:#89938f}
 .wv-stat-bar span{position:absolute;bottom:-13px;font-size:9px;color:#89938f;white-space:nowrap}

@@ -258,7 +258,7 @@
     var today=typeof todayKey==='function'?todayKey():'', days=[], sum=0, max=1;
     for(var i=statRange-1;i>=0;i--){var key=addDays(today,-i),n=dayWords(key);sum+=n;if(n>max)max=n;days.push({key:key,n:n});}
     setText('wbStatTotal',sum);setText('wbStatAverage','近 '+statRange+' 天 · 日均 '+Math.round(sum/statRange)+' 词');
-    $('wbStatBars').innerHTML=days.map(function(d,index){var h=d.n?Math.max(7,Math.round(d.n/max*100)):0;return '<div class="wv-stat-bar'+(index===days.length-1?' today':'')+'" title="'+d.key+' · '+d.n+' 词"><em>'+(d.n||'')+'</em><i style="height:'+h+'%"></i><span>'+(index===days.length-1?'今天':(statRange===7||index%5===0?d.key.slice(5):''))+'</span></div>';}).join('');
+    $('wbStatBars').innerHTML=days.map(function(d,index){var h=d.n?Math.max(7,Math.round(d.n/max*100)):0;return '<button type="button" class="wv-stat-bar'+(index===days.length-1?' today':'')+'" data-wb-stat-day="'+d.key+'" title="'+d.key+' · '+d.n+' 词"><em>'+(d.n||'')+'</em><i style="height:'+h+'%"></i><span>'+(index===days.length-1?'今天':(statRange===7||index%5===0?d.key.slice(5):''))+'</span></button>';}).join('');
     /* 环图口径 = 全部词书合计，和下方「每本进度」是同一张总账；
        只算当前词书会让人误以为换书后掌握量清零。 */
     var c={m:0,l:0,n:0,t:0};
@@ -328,6 +328,7 @@
     if(t.closest('#wbWrongReview')){practiceWords(wrongData().filter(function(x){return !!x.w;}));return;}
     if(t.closest('#wbWrongGoStudy')){show('study');return;}
     var range=t.closest('[data-wb-range]');if(range){statRange=Number(range.getAttribute('data-wb-range'));renderStat();return;}
+    var statDay=t.closest('[data-wb-stat-day]');if(statDay){show('study');return;}
     if(t.closest('#wbCapMinus')||t.closest('#wbCapPlus')){var delta=t.closest('#wbCapPlus')?5:-5;try{pcSave({dailyCap:Math.max(0,num(cfg().dailyCap)+delta)});}catch(e){}renderSettings();try{if(window.__wdRefreshToday)window.__wdRefreshToday();}catch(e){}return;}
     var sw=t.closest('[data-wb-sw]');if(sw){var key=sw.getAttribute('data-wb-sw'),obj={};obj[key]=!cfg()[key];try{pcSave(obj);}catch(e){}renderSettings();return;}
     var ratio=t.closest('#wbRatio [data-ratio]');if(ratio){try{pcSave({newReviewRatio:ratio.getAttribute('data-ratio')});}catch(e){}renderSettings();return;}
