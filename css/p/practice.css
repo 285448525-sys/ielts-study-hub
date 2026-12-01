@@ -1876,3 +1876,21 @@ main.container:has(> #bankView:not([hidden]) #vMall:not([hidden])) > #bankView{
 }
 
 /* TODO: [待确认] >1920 超宽屏书卡被 1fr 拉太高要不要设 max-height，等她看实图再定。 */
+
+/* 背词成品优化 · 今日控制台：只收紧无效留白，不新增解释性标题。 */
+#preStart .wv-study-side .wv-modes{ padding-top:10px; }
+#preStart .wd-go-row{ gap:10px; flex-wrap:wrap; }
+#preStart #wbWeakBtn{ min-height:44px; }
+#preStart #wbWeakBtn[hidden]{ display:none; }
+#preStart #wbStudyModes{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+#preStart #wbStudyModes button{
+  min-height:34px; border:1px solid var(--line); border-radius:9px; background:var(--surface);
+  color:var(--ink-2); font-size:12.5px; cursor:pointer;
+}
+#preStart #wbStudyModes button.active{
+  border-color:var(--primary); background:var(--primary-50); color:var(--primary-700); font-weight:700;
+}
+@media(max-width:860px){
+  #preStart #wbStudyModes{ grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; }
+  #preStart #wbStudyModes button{ font-size:11px; padding:0 4px; }
+}

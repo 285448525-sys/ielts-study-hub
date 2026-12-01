@@ -1097,6 +1097,44 @@ function renderTodayCard(){
   const ws = wbWords() || [];
   if(official || !ws.length){ card.hidden = true; return; }
 
+  // 背词成品优化 T-08：今日卡数字改读统一快照，不再在词库页另算一套。
+  if(typeof wbTodaySnapshot === 'function'){
+    const snap = wbTodaySnapshot();
+    const setSnap = (id, n) => {
+      const el = document.getElementById(id);
+      if(!el) return;
+      el.textContent = String(n || 0);
+      el.classList.toggle('is-zero', !(n > 0));
+    };
+    setSnap('wbNOverdue', snap.overdue);
+    setSnap('wbNNew', snap.newCount);
+    setSnap('wbNWrong', snap.wrong);
+    setSnap('wbNLearned', snap.learnedToday);
+    const total = snap.due;
+    const title = document.getElementById('wbTodayTitle');
+    const sub = document.getElementById('wbTodaySub');
+    const go = document.getElementById('wbTodayGo');
+    if(!total){
+      if(title) title.textContent = snap.wrong ? ('今天没有到期词，有 ' + snap.wrong + ' 个答错待巩固') : '今天没有到期的词';
+      if(sub) sub.textContent = snap.wrong ? '点下面按钮重练错词' : '可以学新词，或去口语 / 写作练';
+      if(go) go.textContent = snap.wrong ? '重练错词' : '去学新词';
+      card.hidden = false;
+      return;
+    }
+    if(title) title.textContent = '今天要复习 ' + total + ' 个词';
+    if(sub){
+      const bits = [];
+      if(snap.overdue) bits.push(snap.overdue + ' 个已过期');
+      if(snap.newCount) bits.push(snap.newCount + ' 个新到期');
+      if(snap.wrong) bits.push(snap.wrong + ' 个答错待巩固');
+      if(snap.weak) bits.push(snap.weak + ' 个弱词待巩固');
+      sub.textContent = bits.join(' · ');
+    }
+    if(go) go.textContent = '开始复习';
+    card.hidden = false;
+    return;
+  }
+
   let overdue = 0, fresh = 0, maybe = 0, learnedToday = 0;
   const hasInfo = (typeof wordIntervalDesc === 'function');
   ws.forEach(w => {
@@ -1567,11 +1605,19 @@ function wbStatusDefs(){
 }
 
 /* 一个词的四个状态判定。custom 的词带完整调度字段（nextReview/level/cleared/errTotal），
-   官方词包是只读的，调度状态在 prog（键=小写 en）里，两边分别取，别混着用。 */
+   官方词包是只读的，调度状态在 prog（键=小写 en）里，两边分别取，别混着用。
+   ⚠️ 11-26 修两处：
+     ① 智能模式：虚拟库自身 prog 恒空（进度按每词 _smartHome 落各 home 库），而词对象就是
+        各 home 库词对象的引用、自带完整进度字段 → 直接读词对象（与 custom 同口径）。
+        原来读 banks['smart'].prog（恒空）→ 所有词都被判「到期」、已掌握/答错/过期恒为 0。
+     ② 官方分支「答错」口径：prog 存的是 errTotal（PROG_FIELDS），原来只读 p.mcLapses
+        → 官方词库「答错」恒为 0。改为与 bankErrTier 等处一致：errTotal 优先、mcLapses 兜底。 */
 function wbWordState(w){
   const t = todayKey();
-  const official = (typeof wbActive === 'function') && wbActive() !== 'custom';
-  if(!official){
+  const bankId = (typeof wbActive === 'function') ? wbActive() : 'custom';
+  const official = bankId !== 'custom';
+  /* 智能模式：词对象自带进度字段，走词对象分支 */
+  if(!official || bankId === 'smart'){
     const nr = w && w.nextReview;
     const lv = Number(w && w.level) || 0;
     const errN = Number((w && w.errTotal != null) ? w.errTotal : (w && w.mcLapses || 0)) || 0;
@@ -1584,16 +1630,16 @@ function wbWordState(w){
   }
   let p = null;
   try{
-    const bankId = (typeof wbActive === 'function') ? wbActive() : 'custom';
     const prog = (window.__OB && window.__OB.banks && window.__OB.banks[bankId] && window.__OB.banks[bankId].prog) || {};
     p = prog[String((w && w.en) || '').toLowerCase()] || null;
   }catch(e){ p = null; }
   const lv = Number(p && p.level) || 0;
   const nr = p && p.nextReview;
+  const errN = Number((p && p.errTotal != null) ? p.errTotal : (p && p.mcLapses || 0)) || 0;
   return {
     due: !nr || nr <= t,
     overdue: !!(nr && nr < t),
-    err: (Number(p && p.mcLapses) || 0) > 0,
+    err: errN > 0,
     mastered: (p && p.cleared === true) && lv >= 5
   };
 }

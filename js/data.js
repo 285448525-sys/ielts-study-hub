@@ -31,7 +31,8 @@ window.SYNC_ARRAY_FIELDS = ['sessions','notes','meds','corpus','scores','errorbo
 window.SYNC_SETTINGS_FIELDS = ['name','examDate','examDates','targets','dailyGoalHours','pronunciationScore','fluencyScore','theme','chimeOnDone','adhd','practiceCfg','diagnosis','planLastOpen','avatar','coachAvatar','examAvatar','homeQuick','fontScale','reduceMotion','writingRedoWrong'];
 
 window.WORD_PROG_FIELDS = ['level','nextReview','lastReview','errTotal','errStreak','fuzzyStreak',
-  'okStreak','shortCount','lastShortTouch','cleanRounds','cleared','hist','dh','dd'];
+  'okStreak','shortCount','lastShortTouch','cleanRounds','cleared','hist','dh','dd',
+  'resetEpoch','lastPracticeAt'];
 
 function saveCredsMirror(){
   try{

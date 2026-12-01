@@ -144,6 +144,219 @@ function pcSave(obj){
   }
 }
 
+/* 背词成品优化 · 只读派生层与今日快照。
+   不改词条、不写库、不参与云同步；自定义词读词对象，官方词读进度镜像，智能模式按词的真实归属读。 */
+var WB_DERIVED_VERSION = '20261201a';
+function wbProgOf(word){
+  var w = word || {};
+  var bankId = (typeof wbActive === 'function') ? wbActive() : 'custom';
+  if(bankId === 'custom' || bankId === 'smart'){
+    return {
+      level: Number(w.level) || 0,
+      nextReview: w.nextReview || '',
+      lastReview: w.lastReview || '',
+      errTotal: Number(w.errTotal != null ? w.errTotal : (w.mcLapses || 0)) || 0,
+      cleared: w.cleared === true,
+      hardWord: w.hardWord === true,
+      keyWord: w.keyWord === true,
+      hist: Array.isArray(w.hist) ? w.hist : [],
+      lastPracticeAt: Number(w.lastPracticeAt) || 0
+    };
+  }
+  var p = null;
+  try{
+    var banks = (window.__OB && window.__OB.banks) ? window.__OB.banks : {};
+    var rec = banks[bankId] || {};
+    p = (rec.prog || {})[String(w.en || '').trim().toLowerCase()] || null;
+  }catch(e){ p = null; }
+  p = p || {};
+  return {
+    level: Number(p.level) || 0,
+    nextReview: p.nextReview || '',
+    lastReview: p.lastReview || '',
+    errTotal: Number(p.errTotal != null ? p.errTotal : (p.mcLapses || 0)) || 0,
+    cleared: p.cleared === true,
+    hardWord: p.hardWord === true,
+    keyWord: p.keyWord === true,
+    hist: Array.isArray(p.hist) ? p.hist : [],
+    lastPracticeAt: Number(p.lastPracticeAt) || 0
+  };
+}
+function wbWordDerived(word, today){
+  var t = today || todayKey();
+  var p = wbProgOf(word);
+  var nr = toDateKey(p.nextReview);
+  var overdueDays = nr && nr < t ? daysBetween(nr, t) : 0;
+  var lastWrong = 0;
+  for(var i = p.hist.length - 1; i >= 0; i--){
+    var h = p.hist[i];
+    if(h && (h.r === 'wrong' || h.r === 'unknown')){ lastWrong = Math.max(0, daysBetween(h.d || t, t)); break; }
+  }
+  var weakScore = p.errTotal * 3 + (p.hardWord ? 4 : 0) + (p.keyWord ? 2 : 0) +
+    Math.min(7, overdueDays) + (lastWrong <= 7 && lastWrong >= 0 ? 3 : 0);
+  return {
+    due: !nr || nr <= t,
+    overdue: !!nr && nr < t,
+    overdueDays: overdueDays,
+    err: p.errTotal > 0,
+    mastered: p.cleared && p.level >= 5,
+    learning: (p.level || 0) > 0 && !(p.cleared && p.level >= 5),
+    weak: p.errTotal >= 2 || p.hardWord || overdueDays >= 3,
+    weakScore: weakScore
+  };
+}
+function wbTodaySnapshot(opts){
+  var t = (opts && opts.today) || todayKey();
+  var list = (typeof wbWords === 'function') ? (wbWords() || []) : [];
+  var wrongEns = [];
+  try{ wrongEns = (typeof wbTodayWrongEns === 'function') ? (wbTodayWrongEns() || []) : []; }catch(e){ wrongEns = []; }
+  var wrongSet = {};
+  wrongEns.forEach(function(en){ wrongSet[String(en || '').trim().toLowerCase()] = true; });
+  var snap = {
+    date: t, bank: (typeof wbActive === 'function') ? wbActive() : 'custom',
+    total: 0, due: 0, overdue: 0, newCount: 0, reviewCount: 0,
+    wrong: wrongEns.length, weak: 0, learnedToday: 0,
+    mastered: 0, learning: 0, weakWords: []
+  };
+  var startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  list.forEach(function(w){
+    if(!w || typeof w.en !== 'string' || !w.en.trim()) return;
+    snap.total++;
+    var p = wbProgOf(w);
+    var d = wbWordDerived(w, t);
+    if(d.due){ snap.due++; (p.level >= 1 ? snap.reviewCount++ : snap.newCount++); }
+    if(d.overdue) snap.overdue++;
+    if(d.mastered) snap.mastered++;
+    else if(d.learning) snap.learning++;
+    if(p.lastPracticeAt && new Date(p.lastPracticeAt) >= startOfDay) snap.learnedToday++;
+    var key = String(w.en).trim().toLowerCase();
+    if(wrongSet[key] || d.weak){
+      snap.weakWords.push({ en: w.en, cn: w.cn || '', score: wrongSet[key] ? d.weakScore + 5 : d.weakScore });
+    }
+  });
+  snap.weakWords.sort(function(a, b){ return (b.score || 0) - (a.score || 0); });
+  snap.weak = snap.weakWords.length;
+  return snap;
+}
+function wbStreakDays(){
+  var days = {};
+  try{
+    var practiced = (typeof wbPracticed === 'function') ? wbPracticed() : null;
+    if(practiced && practiced.date && Array.isArray(practiced.words) && practiced.words.length) days[practiced.date] = true;
+    var stats = (typeof wbDayStats === 'function') ? wbDayStats() : null;
+    if(stats && stats.date && (Number(stats.words) > 0)) days[stats.date] = true;
+    (DATA.sessions || []).forEach(function(s){
+      if(s && s.date && (s.moduleId === 'vocab' || /背单词/.test(s.moduleName || '')) && (Number(s.durationSec) > 0)) days[s.date] = true;
+    });
+  }catch(e){}
+  var d = new Date(); d.setHours(0, 0, 0, 0);
+  var today = todayKey();
+  if(!days[today]) d.setDate(d.getDate() - 1);
+  var n = 0;
+  for(var i = 0; i < 400; i++){
+    var key = [
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, '0'),
+      String(d.getDate()).padStart(2, '0')
+    ].join('-');
+    if(!days[key]) break;
+    n++;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
+function renderStudyToday(){
+  if(typeof wbTodaySnapshot !== 'function') return;
+  try{
+    var snap = wbTodaySnapshot();
+    var cap = Number(pc().dailyCap) || 0;
+    var done = Math.min(practicedCount(), cap || practicedCount());
+    var left = cap > 0 ? Math.max(0, cap - done) : snap.due;
+    var set = function(id, val){ var el = document.getElementById(id); if(el) el.textContent = String(val); };
+    set('wdLeft', left);
+    set('wdDone', done);
+    set('wdGoal', cap > 0 ? cap : '不限');
+    var bar = document.getElementById('wdBar');
+    if(bar) bar.style.width = (cap > 0 ? Math.min(100, done / cap * 100) : (done > 0 ? 3 : 0)) + '%';
+    set('wdPct', cap > 0 ? Math.round(Math.min(100, done / cap * 100)) + '%' : (done > 0 ? '已开始' : '0%'));
+    set('wbStudyPct', snap.total ? Math.round(snap.mastered * 100 / snap.total) + '%' : '0%');
+    set('wbStudyCount', '已掌握 ' + snap.mastered + ' / ' + snap.total);
+    set('wbStudyM', snap.mastered);
+    set('wbStudyL', snap.learning);
+    set('wbStudyN', Math.max(0, snap.total - snap.mastered - snap.learning));
+    var weakBtn = document.getElementById('wbWeakBtn');
+    if(weakBtn){
+      weakBtn.hidden = !(snap.weak > 0);
+      set('wbWeakN', snap.weak);
+    }
+    if(snap.total === 0){
+      var empty = document.getElementById('wdEmptyState');
+      var card = document.querySelector('#preStart .wd-today-card');
+      var side = document.querySelector('#preStart .wv-study-side');
+      if(empty) empty.hidden = false;
+      if(card) card.hidden = true;
+      if(side) side.hidden = true;
+      return;
+    }
+    var empty2 = document.getElementById('wdEmptyState');
+    var card2 = document.querySelector('#preStart .wd-today-card');
+    var side2 = document.querySelector('#preStart .wv-study-side');
+    if(empty2) empty2.hidden = true;
+    if(card2) card2.hidden = false;
+    if(side2) side2.hidden = false;
+  }catch(e){ console.warn('[wordopt] renderStudyToday failed', e); }
+}
+
+function bindStudyTodayActions(){
+  var startBtn = document.getElementById('wdStartBtn');
+  if(startBtn && !startBtn.__wbBound){
+    startBtn.__wbBound = true;
+    startBtn.addEventListener('click', function(){ pq = null; autoStartSeeWord(); });
+  }
+  var weakBtn = document.getElementById('wbWeakBtn');
+  if(weakBtn && !weakBtn.__wbBound){
+    weakBtn.__wbBound = true;
+    weakBtn.addEventListener('click', function(){
+      var list = wbTodaySnapshot().weakWords || [];
+      var ens = list.map(function(x){ return String(x.en || '').trim().toLowerCase(); }).filter(Boolean);
+      if(ens.length < 2){
+        if(typeof toast === 'function') toast('弱词满 2 个后可集中练');
+        return;
+      }
+      if(typeof startSessionFromPool === 'function') startSessionFromPool(ens);
+    });
+  }
+  var modes = document.getElementById('wbStudyModes');
+  if(modes && !modes.__wbBound){
+    modes.__wbBound = true;
+    var opts = [
+      { v:'visual', t:'看词选义' },
+      { v:'audio', t:'听音选义' },
+      { v:'dictation', t:'听写' },
+      { v:'self', t:'自评三档' }
+    ];
+    modes.innerHTML = opts.map(function(o){
+      return '<button type="button" data-wb-mode="' + o.v + '">' + o.t + '</button>';
+    }).join('');
+    modes.addEventListener('click', function(e){
+      var b = e.target && e.target.closest ? e.target.closest('[data-wb-mode]') : null;
+      if(!b) return;
+      pcSave({ questionMode: b.getAttribute('data-wb-mode') });
+      var c = pc();
+      Array.prototype.forEach.call(modes.querySelectorAll('[data-wb-mode]'), function(x){
+        x.classList.toggle('active', x.getAttribute('data-wb-mode') === c.questionMode);
+      });
+    });
+  }
+  if(modes){
+    var c = pc();
+    Array.prototype.forEach.call(modes.querySelectorAll('[data-wb-mode]'), function(x){
+      x.classList.toggle('active', x.getAttribute('data-wb-mode') === c.questionMode);
+    });
+  }
+}
+
 /* ======= 今日已练（9/25 修复）：答一个记一个，不再等整轮结束 =======
    旧口径 = wbDayStats().totalWords，只在 finishPractice 回写 → 背了几十个又改设置/刷新时
    「已背」被算成 0、上限白改（她 9/25 实测：400 背了几十个改 300，目标变 300 但已背归零）。
@@ -662,7 +875,7 @@ function cnConflict(a, b, loose){
 // 释义与正确答案「撞意思」（cnConflict）的词不进候选，防止两个选项意思雷同无法作答。
 function genDistractors(correct, allWords){
   const cEn = String(correct.en || '').toLowerCase();
-  const cCn = String(correct.cn || '');
+  const cCn = pureCn(String(correct.cn || ''));   // 判重按纯化后的中文（词组 cn 去段首英文 token）
   const cPhrase = /\s/.test(String(correct.en || '').trim());   // 词组=英文含空格
   const pool = shuffle(allWords.filter(w => {
     const e = String(w.en || '').toLowerCase();
@@ -684,8 +897,8 @@ function genDistractors(correct, allWords){
   const uniq = [];
   const seenCn = new Set();
   const pushIfNew = (x, loose) => {
-    const cn = String(x.cn || '');
-    if(cn && !seenCn.has(cn) && !uniq.some(u => cnConflict(u.cn, cn, loose)) && !cnConflict(cCn, cn, loose)){
+    const cn = pureCn(String(x.cn || ''));   // 与 cCn 同口径：按纯化后的中文判重，防两个选项纯化后同义
+    if(cn && !seenCn.has(cn) && !uniq.some(u => cnConflict(pureCn(u.cn), cn, loose)) && !cnConflict(cCn, cn, loose)){
       seenCn.add(cn); uniq.push(x);
     }
   };
@@ -1509,9 +1722,20 @@ function nextQuestion(){
    段首内联词性（"n. 理由；根据"）提进标签位返回，避免标签+释义重复显示词性。
    词性缩写白名单匹配（n/v/vt/vi/adj/adv/prep/…），防「U.S. 价格」式段首被误判为新词性组截断。 */
 var _RE_POS_SEG = /^(n|v|vt|vi|adj|adv|prep|conj|pron|art|num|int|phrase|phr)\s*\.\s*(.*)$/i;
+/* 听音/看词选义的选项只应显示中文释义。词组词库的 cn 是「carbon 碳 ｜ dioxide 二氧化物」这种
+   「英文原词 中文」段用 ｜ 分隔的格式：段首英文 token 在选项里喧宾夺主，用户看到的就是"选项全是英文"。
+   这里按 ｜ 分段，去掉每段段首的英文 token，保留其后的中文；括号注释等非段首英文不动，空段过滤。
+   只对词组（en 含空格）套用—— 单词词库的 cn 是纯中文+词性缩写，不套这个规则，防误伤词性标注。 */
+function pureCn(cn){
+  return String(cn || '').split('｜').map(seg => {
+    const s = seg.trim();
+    if(!s) return '';
+    return s.replace(/^[A-Za-z][A-Za-z\-'’.]*\s*/, '').trim();
+  }).filter(Boolean).join(' ｜ ');
+}
 function practiceSense(w){
   const cn = String(w.cn || '').trim();
-  if(/\s/.test(String(w.en || '')) || !cn) return { tag: '', cn };   // 词组/空释义：全显
+  if(/\s/.test(String(w.en || '')) || !cn) return { tag: '', cn: pureCn(cn) };   // 词组/空释义：全显（词组 cn 去段首英文 token）
   const segs = cn.split(/[；;;﹔]/).map(s => s.trim()).filter(Boolean);
   if(!segs.length) return { tag: '', cn };
   const pm = segs[0].match(_RE_POS_SEG);
@@ -2922,10 +3146,16 @@ function renderPlanPanel(){
   box.innerHTML = html;
 }
 
+function bindWordOptimizationEntry(){
+  renderStudyToday();
+  bindStudyTodayActions();
+}
 ready(() => {
-  /* 🔴 10/6 01:55 初次进入也按内容高度决定要不要允许滑动（内容是异步渲染的，延迟再校两次） */
   setTimeout(function(){ hubFitPageScroll(); }, 350);
   setTimeout(function(){ hubFitPageScroll(); }, 1200);
+  bindWordOptimizationEntry();
+  setTimeout(bindWordOptimizationEntry, 350);
+  setTimeout(bindWordOptimizationEntry, 1200);
   document.querySelectorAll('.wtab').forEach(b => {
     b.addEventListener('click', () => switchWordTab(b.dataset.wtab));
   });
@@ -3048,6 +3278,7 @@ ready(() => {
     try{ resetPracticedCache(); }catch(e){}   // 9/26：新词库的「今日已背」要按新库读，不能沿用旧库
     pq = null;
     autoStartSeeWord();
+    setTimeout(bindWordOptimizationEntry, 0);
   });
   // design/78 §四.10：跨页暗号——首页/引导页跳转带 sessionStorage hub_wb_goto，
   // 落地后先切到目标词库再渲染/出题（处理完即删，只生效一次）
@@ -3066,3 +3297,4 @@ ready(() => {
   try{ if(new URLSearchParams(location.search).get('autostart')){ window.__wordTimerByJump = true; maybeStartWordTimer(); } }catch(e){}
   autoStartSeeWord();
 });
+
