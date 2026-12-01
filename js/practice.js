@@ -2453,14 +2453,19 @@ function judge(cur, pickedEn, correct, isUnknownBtn){
     clearTimeout(pq._holdTimer);
     pq._holdCur = cur;
     pq._holdTimer = setTimeout(() => {
+      if(!pq) return;
       pq._holdTimer = null; pq._holdCur = null;
-      if(pq && pq.revealed){ pq.revealed = false; renderQuestion(cur, true); }
+      if(pq.revealed){ pq.revealed = false; renderQuestion(cur, true); }
     }, c.wrongHoldMs);
   } else {
     // 注意：cur 已从队列移除并被重新插到 idx 之后，队首已「滑」到 pq.idx，故不递增 idx
     const delay = correct ? c.autoNextDelay : 1400;
     clearTimeout(pq.advanceTimer);
-    pq.advanceTimer = setTimeout(() => { pq.advanceTimer = null; if(pq && pq.revealed){ nextQuestion(); } }, delay);
+    pq.advanceTimer = setTimeout(() => {
+      if(!pq) return;
+      pq.advanceTimer = null;
+      if(pq.revealed) nextQuestion();
+    }, delay);
   }
 
   // ── design/54 趣味性反馈（只追加，不动上方任何过词逻辑/跳转时机）──
