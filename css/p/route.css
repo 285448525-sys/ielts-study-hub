@@ -171,7 +171,7 @@ html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] 
 #routeOverlay .rt-rail-list li{display:grid;flex:1;grid-template-columns:22px minmax(0,1fr);align-items:center;gap:9px;padding:8px 0;border-top:1px solid var(--line)}
 #routeOverlay .rt-rail-list i{font-style:normal;font-size:10px;font-weight:700;color:var(--primary-text);padding-top:2px}
 #routeOverlay .rt-rail-list b{display:block;font-size:12px;font-weight:650}
-#routeOverlay .rt-rail-list span{display:block;margin-top:2px;color:var(--muted);font-size:11px;line-height:1.5}
+#routeOverlay .rt-rail-list span{display:block;margin-top:2px;color:var(--muted);font-size:11px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #routeOverlay .rt-ai-note{display:flex;align-items:flex-start;gap:7px;margin:0;flex:none;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--sh-1);color:var(--muted);font-size:11px;line-height:1.65}
 #routeOverlay .rt-ai-note svg{width:14px;height:14px;margin-top:2px;flex:none;color:var(--primary-text)}
 /* 表单页/预览页里的内联版：不占卡片、不画边框，只作为正文下方的一行说明。 */

@@ -79,6 +79,9 @@ function routeAiNote(extraClass, selfRoute){
   return '<p class="rt-ai-note' + (extraClass ? ' ' + extraClass : '') + '">' + infoIcon + '<span>' + (selfRoute ? ROUTE_SELF_NOTE : ROUTE_AI_NOTE) + '</span></p>';
 }
 function routeCloseOverlay(){
+  var gate = document.getElementById('vipGateMask');
+  if(gate) gate.remove();
+  vipGateState = null;
   var root = routeOverlayRoot();
   if(!root) return;
   root.hidden = true;
@@ -95,6 +98,25 @@ function bindRouteClose(root){
 function routeShell(body, pageClass){
   var root = routeOverlayRoot();
   if(!root) return;
+  var staleGate = document.getElementById('vipGateMask');
+  if(staleGate) staleGate.remove();
+  vipGateState = null;
+  var routeTab = document.getElementById('ptabRoute');
+  if(root.classList.contains('rt-inline-shell') && routeTab && !routeTab.classList.contains('active')){
+    var tabs = document.querySelectorAll('#planTabs .pill-tab');
+    tabs.forEach(function(tab){ var active = tab.dataset.ptab === 'route'; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', active ? 'true' : 'false'); });
+    ['today', 'week', 'route'].forEach(function(key){
+      var panel = document.getElementById('ptab' + key.charAt(0).toUpperCase() + key.slice(1));
+      if(panel){ panel.classList.toggle('active', key === 'route'); panel.hidden = key !== 'route'; }
+    });
+    var board = document.getElementById('plBoard');
+    if(board) board.dataset.view = 'route';
+    var title = document.getElementById('plViewTitle');
+    var sub = document.getElementById('plViewSub');
+    if(title) title.textContent = '路线';
+    if(sub) sub.textContent = '规划阶段与每周时间。';
+    try{ sessionStorage.setItem('hub_plan_ptab', 'route'); }catch(e){}
+  }
   if(root.classList.contains('rt-inline-shell')){
     var host = document.getElementById('routeWorkspace');
     if(host && root.parentNode !== host) host.appendChild(root);
@@ -136,7 +158,6 @@ function routeOpenStart(){
     ['06','历史保留','换路线不会清空往日记录']
   ].map(function(r){ return '<li><i>' + r[0] + '</i><div><b>' + r[1] + '</b><span>' + r[2] + '</span></div></li>'; }).join('');
   var body = '<div class="rt-card rt-start" aria-label="规划路线">'
-    + '<p class="rt-start-intro">有固定节奏就按自己的来；需要建议时，再让 AI 补充。</p>'
     + '<div class="rt-start-grid"><div class="rt-start-main">' + migrate + aiCard + selfCard + '</div>'
     + '<aside class="rt-start-rail" aria-label="规划说明"><div class="rt-rail-card"><h2>路线包含什么</h2><p>生成后会写入计划页，并同步到本周任务。</p><ul class="rt-rail-list">' + railRows + '</ul></div>'
     + routeAiNote() + '</aside></div></div>';
@@ -157,16 +178,65 @@ function routeOpenStart(){
     routeOpenEditor();
   });
 }
-function routeOpenLocked(){
-  routeShell('<div class="rt-card rt-locked"><h2>路线功能需要会员</h2><p>已有路线仍可查看，新建、自建、生成、编辑和同步需要有效会员。</p><div class="rt-actions"><a class="rt-btn primary" href="vip.html">查看会员</a><button type="button" class="rt-btn" id="rtLockedBack">返回</button></div></div>');
-  var back = document.getElementById('rtLockedBack');
-  if(back) back.addEventListener('click', routeCloseOverlay);
+/* 会员拦截统一弹窗：盖在当前路线上，背景模糊；关掉后原页面原样还在。
+   kind='locked' 非会员；kind='unknown' 会员状态没查到（不谎报要充值）。 */
+var vipGateState = null;
+function routeVipGateClose(){
+  var mask = document.getElementById('vipGateMask');
+  if(mask) mask.remove();
+  var prev = vipGateState && vipGateState.lastFocus;
+  vipGateState = null;
+  if(prev && prev.focus) prev.focus();
 }
-/* T-14：权限未知（查询失败/超时）的诚实说明。不谎报要充值，给出「重新检测」出路，并已安排自动复查。 */
-function routeOpenVipUnknown(){
-  routeShell('<div class="rt-card rt-locked"><h2>暂时没查到会员状态</h2><p>网络没连上，没法确认你的会员状态。稍等几秒会自动重试；也可以手动重新检测。</p><div class="rt-actions"><button type="button" class="rt-btn primary" id="rtUnknownRecheck">重新检测</button><button type="button" class="rt-btn" id="rtUnknownBack">返回</button></div></div>');
-  var back = document.getElementById('rtUnknownBack');
-  if(back) back.addEventListener('click', routeCloseOverlay);
+function routeOpenVipGate(kind){
+  var root = routeOverlayRoot() || document.body;
+  var old = document.getElementById('vipGateMask');
+  if(old) old.remove();
+  var unknown = kind === 'unknown';
+  var lockIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
+  var infoIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+  var check = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 4 4L19 7"/></svg>';
+  var perks = unknown ? '' :
+    '<ul class="vip-gate-perks">'
+      + '<li>' + check + '<span>按你的基础与可投入时间，生成分阶段路线</span></li>'
+      + '<li>' + check + '<span>阶段重点、每周时间分配、里程碑一次给全</span></li>'
+      + '<li>' + check + '<span>确认后写入计划页并同步本周，可随时逐项调整</span></li>'
+      + '<li>' + check + '<span>改目标、改时间都不影响已完成的记录</span></li>'
+    + '</ul>';
+  var legacyLockedTitle = '路线功能需要会员';
+  var actions = unknown
+    ? '<div class="vip-gate-actions"><button type="button" class="vip-gate-btn primary" id="rtUnknownRecheck">重新检测</button>'
+      + '<button type="button" class="vip-gate-btn" id="rtUnknownBack">返回</button></div>'
+    : '<div class="vip-gate-actions"><a class="vip-gate-btn primary" href="vip.html" id="vipGateGo">查看会员</a>'
+      + '<button type="button" class="vip-gate-btn" id="rtLockedBack">返回</button></div>';
+  var mask = document.createElement('div');
+  mask.className = 'vip-gate-mask';
+  mask.id = 'vipGateMask';
+  mask.innerHTML = '<div class="vip-gate-card rt-locked" role="dialog" aria-modal="true" aria-labelledby="vipGateTitle">'
+    + '<button type="button" class="vip-gate-close" id="vipGateClose" aria-label="关闭">×</button>'
+    + '<div class="vip-gate-badge">' + (unknown ? infoIcon : lockIcon) + (unknown ? '会员状态' : '会员功能') + '</div>'
+    + '<h2 id="vipGateTitle">' + (unknown ? '暂时没查到会员状态' : legacyLockedTitle) + '</h2>'
+    + '<p class="vip-gate-desc">' + (unknown
+        ? '网络没连上，没法确认你的会员状态。稍等几秒会自动重试；也可以手动重新检测。'
+        : '已有路线仍可查看。新建、自建、生成、编辑和同步需要有效会员。') + '</p>'
+    + perks + actions + '</div>';
+  vipGateState = { lastFocus: document.activeElement };
+  root.appendChild(mask);
+  var close = document.getElementById('vipGateClose');
+  if(close) close.focus();
+  var back = document.getElementById(unknown ? 'rtUnknownBack' : 'rtLockedBack');
+  if(back) back.addEventListener('click', routeVipGateClose);
+  if(close) close.addEventListener('click', routeVipGateClose);
+  mask.addEventListener('click', function(e){ if(e.target === mask) routeVipGateClose(); });
+  mask.addEventListener('keydown', function(e){
+    if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); routeVipGateClose(); return; }
+    if(e.key !== 'Tab') return;
+    var focusables = Array.prototype.slice.call(mask.querySelectorAll('button,a[href]'));
+    if(!focusables.length) return;
+    var first = focusables[0], last = focusables[focusables.length - 1];
+    if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+  });
   var recheck = document.getElementById('rtUnknownRecheck');
   if(recheck) recheck.addEventListener('click', async function(){
     recheck.disabled = true;
@@ -175,11 +245,14 @@ function routeOpenVipUnknown(){
     var g = await routeWriteGate();
     recheck.disabled = false;
     recheck.textContent = '重新检测';
-    if(g === 'ok'){ routeCloseOverlay(); }                 // 会员：关掉说明，回到原页重新操作
-    else if(g === 'lock'){ routeOpenLocked(); }             // 确认非会员：转正常权限说明
+    if(g === 'ok'){ routeVipGateClose(); }                 // 会员：关掉说明，回到原页重新操作
+    else if(g === 'lock'){ routeOpenVipGate('locked'); }    // 确认非会员：转正常权限说明
     else { routeScheduleVipRecheck(); toast('还没查到，稍等会自动再试'); }
   });
 }
+function routeOpenLocked(){ routeOpenVipGate('locked'); }
+/* T-14：权限未知（查询失败/超时）的诚实说明。不谎报要充值，给出「重新检测」出路，并已安排自动复查。 */
+function routeOpenVipUnknown(){ routeOpenVipGate('unknown'); }
 function routeCaptureForm(){
   var form = routeFormDefault();
   var el = function(id){ return document.getElementById(id); };
@@ -1563,8 +1636,8 @@ ready(() => {
   var routeEntry = document.getElementById('routeEntry');
   if(routeEntry) routeEntry.addEventListener('click', function(){
     var st = routeEnsureState();
-    if(st.draft){ routeOpenPreview(); return; }   // 有未保存候选：回到预览继续（草稿恢复）
-    if(st.current){ routeOpenRoute(); return; }                               // 已保存路线：进入我的路线详情
+    if(st.draft){ routeOpenPreview(); return; }
+    if(st.current){ routeOpenRoute(); return; }
     routeOpenStart();
   });
   if(routeLoadForm().source) routeEnsureState();
@@ -1940,7 +2013,7 @@ function syncSkeleton(date, isToday, items, done, total, pct){
   var dateRow = document.getElementById('mkDateRow');
   if(dateRow){
     var dtext = dateRow.querySelector('.m-datetext');
-    var dtag = dateRow.querySelector('.m-todaytag');
+    var dtag = document.getElementById('mTodayTag');
     if(dtext) dtext.textContent = (dt.getMonth() + 1) + '月' + dt.getDate() + '日 · ' + wk;
     if(dtag) dtag.hidden = !isToday;
   }

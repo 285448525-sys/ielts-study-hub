@@ -91,6 +91,7 @@
 #mkToday .m-task .m-jmp svg{width:13px;height:13px}
 #mkToday .m-task .m-act{display:flex;gap:2px;flex:none;opacity:.55}
 #mkToday .m-task:hover .m-act,#mkToday .m-task:focus-within .m-act{opacity:1}
+#mkToday .m-task .m-actbtn{pointer-events:auto}
 #mkToday .m-task .m-actbtn{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
 #mkToday .m-task .m-actbtn:hover{background:var(--n-100);color:var(--ink)}
 #mkToday .m-editinput{flex:1;min-width:0;min-height:40px;padding:7px 10px;border:1px solid var(--primary);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;outline:none;box-shadow:0 0 0 3px var(--primary-soft)}
@@ -259,11 +260,15 @@ body:has(#plBoard) .hub-td-plain .hub-tx b{display:block;font-size:12px;font-wei
 #ptabToday[hidden],#ptabWeek[hidden]{display:none!important}
 #mkToday .m-date-control{display:inline-flex;align-items:center;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden}
 #mkToday .m-date-control .m-daynav-lg{width:44px;height:44px;border:0;border-radius:0;background:transparent;color:var(--muted)}
-#mkToday .m-date-control .m-datemain{display:flex;align-items:baseline;justify-content:center;gap:8px;padding:0 12px;white-space:nowrap}
-#mkToday .m-date-control .m-datetitle{font-size:16px;gap:8px}
-#mkToday .m-date-control .m-datesub{margin:0;font-size:11px}
+#mkToday .m-date-control .m-datemain{display:flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 12px;white-space:nowrap}
+#mkToday .m-date-control .m-datetitle{height:24px;line-height:24px;font-size:16px;gap:8px}
+#mkToday .m-date-control .m-datesub{margin:0;font-size:11px;line-height:20px}
 #mkToday .m-date-control .m-datesub:before{content:"·";margin-right:8px;color:var(--n-400)}
-#mkToday .m-date-control .m-backtoday{margin:0 8px 0 0}
+#mkToday .m-date-control .m-datetag-slot{display:inline-flex;align-items:center;justify-content:center;flex:none;width:58px;height:24px}
+#mkToday .m-date-control .m-datetag-slot>[hidden]{display:none!important}
+#mkToday .m-date-control .m-todaytag{flex:none;align-self:center;height:20px;line-height:20px;padding:0 8px;border-radius:999px;background:var(--primary-50);color:var(--primary-text);font-size:10px;font-weight:650}
+#mkToday .m-date-control .m-backtoday{flex:none;align-self:center;height:24px;margin:0;padding:0 6px;border:0;border-radius:6px;background:var(--primary-50);color:var(--primary-text);font-size:11px}
+#mkToday .m-date-control .m-backtoday:hover{background:var(--primary-100);text-decoration:none}
 #mkToday .m-summary{grid-template-columns:minmax(0,1fr) auto minmax(210px,auto);gap:20px;padding:12px 18px}
 #mkToday .m-nextmain{display:contents}
 #mkToday .m-nextcopy{display:flex;align-items:baseline;gap:12px;min-width:0}
@@ -332,7 +337,7 @@ body:has(#plBoard) .hub-td-plain .hub-tx b{display:block;font-size:12px;font-wei
 #routeOverlay.rt-inline-shell .rt-body{padding:0;overflow:visible;height:100%;display:flex;flex-direction:column}
 #routeOverlay.rt-inline-shell .rt-page{height:100%;min-height:0;display:flex;flex-direction:column}
 #routeOverlay.rt-inline-shell .rt-card.rt-start{padding:0;border:0;background:transparent;box-shadow:none;min-height:0}
-#routeOverlay.rt-inline-shell .rt-start-intro{margin:0 0 8px;font-size:12px;line-height:1.5}
+#routeOverlay.rt-inline-shell .rt-start-intro{display:none!important}
 #routeOverlay.rt-inline-shell .rt-start{flex:1;display:flex;flex-direction:column;min-height:0}
 #routeOverlay.rt-inline-shell .rt-start-grid{gap:12px;min-height:0;flex:1}
 #routeOverlay.rt-inline-shell .rt-opt{gap:12px;padding:18px 20px}
@@ -390,8 +395,11 @@ body:has(#plBoard) .hub-td-plain .hub-tx b{display:block;font-size:12px;font-wei
   #mkToday .m-maincol>.m-plancard>.m-tasksec{flex:1;display:flex;flex-direction:column;min-height:0}
   #mkToday .m-empty{flex:1}
   #ptabToday:not(.pl-has-tasks) #mkToday>.m-ws .m-maincol{grid-column:1;grid-row:3}
-  #ptabToday.pl-has-tasks #mkToday .m-maincol{align-self:start}
-  #ptabToday.pl-has-tasks #mkToday .m-maincol>.m-plancard{height:auto}
+  #ptabToday .m-maincol{align-self:start}
+  #ptabToday .m-maincol>.m-plancard{height:auto;min-height:0}
+  #ptabToday .m-maincol>.m-plancard>.m-tasksec{min-height:220px;padding-bottom:12px}
+  #ptabToday .m-tasklist .m-task .m-act{display:flex!important;visibility:visible!important;opacity:1!important;width:64px!important}
+  #ptabToday .m-tasklist .m-task .m-actbtn{display:grid!important;visibility:visible!important;opacity:1!important;width:30px!important;height:30px!important}
   #ptabWeek .pl-week{gap:10px}
   #ptabWeek .pl-week-grid{gap:6px}
   #ptabWeek .pl-week-day{min-height:130px;padding:10px}
@@ -432,6 +440,11 @@ body:has(#plBoard) .hub-td-plain .hub-tx b{display:block;font-size:12px;font-wei
   #mkToday .m-date-control .m-datetitle{font-size:14px}
   #mkToday .m-date-control .m-datesub{display:none}
   #mkToday .m-date-control .m-daynav-lg{width:40px;height:44px}
+#mkToday .m-date-control .m-datemain{height:42px}
+#mkToday .m-date-control .m-datetitle{font-size:15px;height:22px;line-height:22px}
+#mkToday .m-date-control .m-todaytag{height:18px;line-height:18px;padding:0 6px}
+#mkToday .m-date-control .m-backtoday{height:22px;padding:0 4px;font-size:10.5px}
+#mkToday .m-date-control .m-datetag-slot{width:54px;height:22px}
   #mkToday .m-phase{display:none}
   #mkToday .m-summary{grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:10px 14px;margin-bottom:8px}
   #mkToday .m-nextcopy{display:block}
@@ -465,4 +478,47 @@ body:has(#plBoard) .hub-td-plain .hub-tx b{display:block;font-size:12px;font-wei
   #ptabHistory .m-day .m-db{display:none}
   #ptabHistory .m-day .m-df{font-size:11px}
   .rt-inline-shell .rt-page-start .rt-start{min-height:calc(100dvh - 120px)}
+}
+
+/* 会员拦截统一弹窗（12-01）：不再把路线工作区整块替换成锁定卡，
+   改为覆盖当前页面、背景模糊；关闭后原页面原样还在。
+   非会员与「会员状态没查到」共用这一套壳，只换标题/正文/按钮。 */
+.vip-gate-mask{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;
+  padding:20px;background:rgba(15,23,42,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  animation:vipGateMaskIn .2s cubic-bezier(.23,1,.32,1)}
+.vip-gate-card{position:relative;width:100%;max-width:400px;padding:26px 24px 20px;
+  background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow-lg);animation:vipGateCardIn .24s cubic-bezier(.23,1,.32,1)}
+.vip-gate-close{position:absolute;top:10px;right:10px;display:grid;place-items:center;width:32px;height:32px;
+  padding:0;border:0;border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-size:20px;
+  line-height:1;cursor:pointer}
+.vip-gate-close:hover{background:var(--n-100);color:var(--ink)}
+.vip-gate-badge{display:inline-flex;align-items:center;gap:6px;margin-bottom:12px;padding:3px 10px;
+  border-radius:999px;background:var(--primary-50);color:var(--primary-text);font-size:11px;font-weight:650}
+.vip-gate-badge svg{width:13px;height:13px;flex:none}
+.vip-gate-card h2{margin:0 0 8px;font-size:20px;line-height:1.4;color:var(--ink)}
+.vip-gate-desc{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.8}
+.vip-gate-perks{list-style:none;display:flex;flex-direction:column;gap:9px;margin:0 0 16px;padding:14px;
+  border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2)}
+.vip-gate-perks li{display:flex;gap:9px;color:var(--ink-2);font-size:12.5px;line-height:1.6}
+.vip-gate-perks svg{flex:none;width:14px;height:14px;margin-top:4px;color:var(--primary-700)}
+.vip-gate-actions{display:flex;flex-direction:column;gap:8px}
+.vip-gate-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;
+  padding:0 16px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);
+  color:var(--ink);font:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer;
+  transition:background .15s,border-color .15s,color .15s}
+.vip-gate-btn:hover{border-color:var(--primary);color:var(--primary)}
+.vip-gate-btn.primary{border-color:var(--primary-700);background:var(--primary-700);color:var(--on-primary)}
+.vip-gate-btn.primary:hover{border-color:var(--primary-800);background:var(--primary-800);color:var(--on-primary)}
+[data-theme="dark"] .vip-gate-mask{background:rgba(0,0,0,.55)}
+[data-theme="dark"] .vip-gate-btn.primary{color:#123f3a}
+[data-theme="dark"] .vip-gate-btn.primary:hover{background:var(--primary-600);border-color:var(--primary-600);color:#123f3a}
+@keyframes vipGateMaskIn{from{opacity:0}to{opacity:1}}
+@keyframes vipGateCardIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@media(max-width:560px){
+  .vip-gate-mask{align-items:flex-end;padding:12px}
+  .vip-gate-card{max-width:none;padding:22px 18px 18px}
+}
+@media(prefers-reduced-motion:reduce){
+  .vip-gate-mask,.vip-gate-card{animation:none}
 }
