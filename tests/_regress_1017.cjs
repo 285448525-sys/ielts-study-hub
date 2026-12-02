@@ -50,6 +50,7 @@ const LIST = [
      以后任何人动 bank.js 都该顺带跑一遍。代价是整套慢约 3 分钟。 */
   '_probe_examtools_1018.cjs',  // 全屏 / 隐藏计时（含听力音频条那一行）
   '_probe_fulllast_1018.cjs',   // 完整模考卡「上次 X/40」
+  '_probe_funnel_1202.cjs',    // 首版验收四条漏斗：事件白名单、去重、按天汇总
   '_probe_nextstep_1018.cjs',   // 成绩卡 WHAT TO DO NEXT 三卡
   '_probe_submitjump_1018.cjs', // 交卷确认：未答跳转 + 标记题号 + 题号行跳转
   '_probe_guide_1018.cjs',      // 考前操作指南卡（一次性闸门）

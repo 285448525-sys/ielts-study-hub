@@ -48,6 +48,7 @@ node_modules
 !/tests/_probe_factorygate_1017.cjs
 !/tests/_probe_fullentry_1017.cjs
 !/tests/_probe_fulllast_1018.cjs
+!/tests/_probe_funnel_1202.cjs
 !/tests/_probe_guide_1018.cjs
 !/tests/_probe_homea3a_1021.cjs
 !/tests/_probe_landing114_1021.cjs

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#3a9a93" />
 <title>登录 · 雅思备考站</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-<link rel="stylesheet" href="css/p/login.css?v=20261120a" />
+<link rel="stylesheet" href="css/p/login.css?v=20261129b" />
 <meta name="description" content="登录 / 注册：登录后可使用站内 AI 功能，并跨设备同步学习数据。" />
 <link rel="canonical" href="https://yasihub.com/login" />
 <meta property="og:type" content="website" />
@@ -152,6 +152,7 @@
 </div>
 <p class="foot-note">登录即表示数据将同步到你的账号云端；不登录也能离线使用，数据只存本机。</p>
 
+<script defer src="js/analytics.js?v=20261202a"></script>
 <script>
 (function(){
   var HUB_KEY = 'ielts_study_hub_v1', TOKEN_KEY = 'hub_auth_token';
@@ -222,6 +223,7 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   /* 登录成功 / 重置成功：写 token + 账号 → 进站。
      ⚠️ 本机已有学习数据时绝不覆盖 HUB_KEY：只补 token 和 syncCode（老设备从设置页或这里重登都安全）。 */
   function enterStation(acct, token){
+    if(window.__hubAnalytics && window.__hubAnalytics.markRegisterSuccess) window.__hubAnalytics.markRegisterSuccess();
     try{ localStorage.setItem(TOKEN_KEY, token); }catch(e){}
     try{
       var raw = localStorage.getItem(HUB_KEY), obj = raw ? JSON.parse(raw) : null;

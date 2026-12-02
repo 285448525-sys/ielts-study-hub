@@ -1041,6 +1041,7 @@
   /* B-1a：openExam 拆出「拿到 unit 之后」的原有逻辑（原样搬进来，一行没改）。
      answers 文件仍在里面并行拉 —— 它失败不影响题目可用（10/17 B 口径不变）。 */
   function startUnitExam(unit, unitId, channel){
+    try{ if(window.__hubAnalytics) window.__hubAnalytics.track('exam_start'); }catch(e){}
     var root = document.getElementById('bankRoot');
     var p2 = fetch('bank/answers/' + unitId + '.json', { cache: 'no-cache' })
                 .then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; });
@@ -5414,6 +5415,7 @@ window.__reportExamState = reportExamState;
 
   function doSubmit(){
     if(!EX || EX.submitted) return;
+    try{ if(window.__hubAnalytics) window.__hubAnalytics.track('exam_submit'); }catch(e){}
     removePauseMask(); EX.paused = false;
     EX.submitted = true; stopTimer(); stopFtMini();      /* 10/13：小徽章随交卷停 */
     /* 🔴 10/20：交卷 = 解锁导航（成绩与作答已落库，可以离开了），

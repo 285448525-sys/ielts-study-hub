@@ -11,6 +11,13 @@ ready(async () => {
   const safe = fn => { try{ fn(); }catch(e){ console.error('[index] 渲染失败', fn.name || '', e); } };
   const s = (DATA && DATA.settings) || {};
 
+  try{
+    if(window.__hubAnalytics){
+      window.__hubAnalytics.track('home_view');
+      window.__hubAnalytics.trackReturn();
+    }
+  }catch(e){}
+
   /* 🔴 10/17 性能批：首屏遮罩「按住不放」直到首屏两卡渲染完。
      为什么：下面 L17-19 在官方词库激活时要 await 拉词包 json（慢网 ~2.5s），
      而 #threeThings（三件事卡）与 section.meta（今日专注/今日待学）上下相邻 ——
@@ -456,7 +463,6 @@ function renderHomeRail(tkey){
 }
 
 /* ==================== W-UI-1 第 2 批（10-26）· 首页设置完成度 ====================
-   设计稿 §二（C:\Users\Camille\Desktop\雅思\design\全站UI补强-公告-完成度-消息中心-2026-10-25.html），
    她 10-25 19:2x 看完样子稿拍板「大概没什么问题派吧」。形态依据：多邻国 / 扇贝都把
    「还差几步」常驻首页 —— 比一次性引导有效，配齐即消失、不长期占位。
    四项判定（零新字段，全部读现有 DATA.settings）：
@@ -1009,3 +1015,4 @@ function renderOnboardingBar(){
   bar.appendChild(close);
   host.appendChild(bar);
 }
+

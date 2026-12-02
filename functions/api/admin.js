@@ -562,6 +562,27 @@ async function handleAdmin(context, body) {
 
     const sessCount = (await listAll(kv, 'sess:')).length;
 
+    /* 漏斗：只收集最近 7 天的按天汇总键；键内已按 event_id 去重，这里只做展示聚合。 */
+    const funnel = { home_view:0, exam_start:0, exam_submit:0, day_return:0, register_success:0, days:{} };
+    const funnelKeys = [];
+    for (let i = 0; i < 7; i++) {
+      const dt = new Date(Date.now() - i * 86400000);
+      funnelKeys.push('funnel:' + dayKeyUTC(dt));
+    }
+    const funnelVals = await kvGetMany(kv, funnelKeys);
+    funnelVals.forEach(raw => {
+      let stat = null;
+      try{ stat = JSON.parse(raw || 'null'); }catch(e){}
+      if (!stat || typeof stat !== 'object') return;
+      for (const event of Object.keys(funnel)) {
+        if (event === 'days') continue;
+        funnel[event] += parseInt(stat[event], 10) || 0;
+      }
+      for (const d of Object.keys(stat.days || {})) {
+        funnel.days[d] = stat.days[d];
+      }
+    });
+
     /* 会员列表：vip:<acct> = { type, expire(ms), grantedAt, note }；到期剩余天数一并算好。
        永久会员（她 10/1：站长本人）expire=9999999999999（2286 年）→ permanent 标记，前端显示「永久」不显示天数。 */
     const VIP_PERMANENT_EXPIRE = 9999999999999;
@@ -618,6 +639,7 @@ async function handleAdmin(context, body) {
       /* 10/5 P3：成本 + 分功能 */
       priceOk: priceOk, priceIn: priceOk ? priceIn : 0, priceOut: priceOk ? priceOut : 0, priceSource: priceSource,
       tokToday: tokToday, tokWeek: tokWeek, tokMonth: tokMonth, tokByAcct: tokByAcct,
+      funnel: funnel,
       costToday: yuanOf(tokTodayPt, tokTodayCt, tokTodayPch), costWeek: yuanOf(tokWeekPt, tokWeekCt, tokWeekPch), costMonth: costMonth,
       costMonthReal: costMonthReal, byService: svcSorted,
       /* 10/5 P3 · 用量趋势（近 30 天，无数据日不返回） */

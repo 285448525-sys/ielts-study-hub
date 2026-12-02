@@ -478,6 +478,13 @@ details.more .body{padding:0 16px 8px}
       <span class="it">本周 AI（全站）<b id="stAiWeek">-</b></span>
       <span class="it">本月 AI（全站）<b id="stAiMonth">-</b></span>
     </div>
+    <div class="morebar" id="funnelBar">
+      <span class="it">漏斗·到达首页<b id="fnHome">-</b></span>
+      <span class="it">漏斗·开始做题<b id="fnStart">-</b></span>
+      <span class="it">漏斗·交卷<b id="fnSubmit">-</b></span>
+      <span class="it">漏斗·次日回访<b id="fnReturn">-</b></span>
+      <span class="it">漏斗·注册成功<b id="fnRegister">-</b></span>
+    </div>
     <div class="ovgrid">
       <section class="panel">
         <div class="ph"><h3>用量趋势</h3><span class="m" id="trendSum"></span></div>
@@ -929,6 +936,12 @@ details.more .body{padding:0 16px 8px}
     $('stAi').textContent = DATA.aiToday != null ? DATA.aiToday : '-';
     $('stAiWeek').textContent = DATA.aiWeek != null ? DATA.aiWeek : '-';
     $('stAiMonth').textContent = DATA.aiMonth != null ? DATA.aiMonth : '-';
+    var funnel = DATA.funnel || {};
+    $('fnHome').textContent = funnel.home_view != null ? funnel.home_view : '-';
+    $('fnStart').textContent = funnel.exam_start != null ? funnel.exam_start : '-';
+    $('fnSubmit').textContent = funnel.exam_submit != null ? funnel.exam_submit : '-';
+    $('fnReturn').textContent = funnel.day_return != null ? funnel.day_return : '-';
+    $('fnRegister').textContent = funnel.register_success != null ? funnel.register_success : '-';
     /* 10/5 P3：真人/探针分列 + 成本卡（单价未配时显示「未配置单价」不瞎算） */
     $('stReal').textContent = DATA.nReal != null ? DATA.nReal : '-';
     $('stProbe').textContent = DATA.nProbe != null ? DATA.nProbe : '-';
