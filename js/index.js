@@ -226,12 +226,13 @@ function renderDashV6(){
   // ② 今日单词（W-DUE-2：口径统一走 wordPlan —— 她设的每日上限说了算，不限时退回算法口径。
   //    ⚠️ 常错词数 hardN 仍按 w.hardWord 原始口径，那是另一件事，不跟着改）
   const wp = wordPlan(tkey);
-  const hardN = (wbWords()||[]).filter(w => w && w.hardWord).length;
+  const allWords = wbWords() || [];
+  const hardN = allWords.filter(w => w && w.hardWord).length;
   const wordsVal = $('#statWordsVal'), wordsTrack = $('#statWordsTrack'), wordsTrackHard = $('#statWordsTrackHard'), wordsSub = $('#statWordsSub');
   if(wordsVal) wordsVal.innerHTML = wp.limited
     ? (wp.done+'<span class="u"> / '+wp.cap+' 个</span>')
     : (wp.due+'<span class="u"> 词待学</span>');
-  if(wordsTrack) wordsTrack.style.width = (wp.limited ? Math.min(100, Math.round(wp.done/wp.cap*100)) : (wp.due>0?0:100)) + '%';
+  if(wordsTrack) wordsTrack.style.width = (wp.limited ? Math.min(100, Math.round(wp.done/wp.cap*100)) : (allWords.length === 0 ? 0 : (wp.due>0?0:100))) + '%';
   if(wordsTrackHard) wordsTrackHard.style.width = (wp.limited ? Math.max(0, Math.min(100-Math.min(100,Math.round(wp.done/wp.cap*100)), Math.round(hardN/wp.cap*100))) : 0) + '%';
   /* W-DUE-2：副行改成「今日目标 N 词 · 已背 M · 常错 K 个」——
      原来写「待学 min(due,cap-done)」，那个数在别处根本对不上（她的原话就是数字打架）。

@@ -2636,7 +2636,7 @@ body[data-shell="top"] .container{padding-top:14px}
    ⚠️ 窄屏（9 项 + logo + 搜索在 1280 会顶满）保留 overflow-x:auto 横滚，仅把 gap 收紧 ——
       原来 2px 是药丸间距，下划线式用口语页同款 22px，窄档降到 14px。 */
 .tb-caps{display:flex;align-items:stretch;gap:22px;background:none;border:0;
-  border-radius:0;padding:0;box-shadow:none;flex:none;margin:0 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+  border-radius:0;padding:0;box-shadow:none;flex:0 1 auto;margin:0 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
 .tb-caps::-webkit-scrollbar{display:none}
 .tb-item{font-size:14.5px;font-weight:600;color:var(--n-600);text-decoration:none;padding:10px 1px 9px;
   border-radius:0;white-space:nowrap;transition:color .15s;border:0;background:transparent;
@@ -2707,8 +2707,8 @@ body[data-shell="top"] .container{padding-top:14px}
 .tb-me-menu .tb-me-sep{height:1px;background:var(--line);margin:6px 0}
 .tb-me[aria-expanded="true"]{border-color:var(--primary)}
 [data-theme="dark"] .tb-me-menu{box-shadow:0 8px 24px -12px rgba(0,0,0,.5)}
-/* 手机端（≤860 顶栏整条不渲染）：头像菜单一律不出，点头像照旧整页进 settings/login */
-@media (max-width:860px){ .tb-me-menu{display:none !important} }
+/* 触屏手机端（≤860 且无悬停/粗指针，底栏接管）：头像菜单一律不出，点头像照旧整页进 settings/login */
+@media (max-width:860px) and (hover:none) and (pointer:coarse){ .tb-me-menu{display:none !important} }
 
 /* ===== T-001 顶栏二级菜单（10-23 · 视觉对齐口语页下划线式）=====
    依据 `交接\方案\T-001-顶栏二级菜单-v2（对齐口语页视觉）.md` §2.2，两处按实测改：
@@ -2746,12 +2746,12 @@ body[data-shell="top"] .container{padding-top:14px}
 /* 一级 tab 悬停/展开态：只变字色，不加底色不加线（口语页 .pill-tab:hover 同款） */
 /* 10-23 T-001c §2.3：面板打开期间只变字色、底色透明（原来给白底会跟「当前页实心胶囊」撞） */
 .tb-caps .tb-item.tb-open{color:var(--ink);background:transparent}
-/* 手机端（≤860 顶栏整条不渲染）：二级面板一律不出，防别的媒体查询把顶栏放回来时漏降级 */
-@media (max-width:860px){ .tb-sub{display:none !important} }
+/* 触屏手机端（≤860 且无悬停/粗指针，底栏接管）：二级面板一律不出 */
+@media (max-width:860px) and (hover:none) and (pointer:coarse){ .tb-sub{display:none !important} }
 
-/* 右侧：搜索框（186px 紧凑框 + Ctrl K）· 计时徽标 · 头像 */
+/* 右侧：搜索框（210px 紧凑框 + Ctrl K）· 计时徽标 · 头像 */
 .tb-right{display:flex;align-items:center;gap:10px;flex:none}
-.tb-search{position:relative;width:186px}
+.tb-search{position:relative;width:210px}
 .tb-search kbd{position:absolute;right:7px;top:50%;transform:translateY(-50%);font-size:10px;font-weight:700;
   color:var(--n-500);border:1px solid var(--line);border-radius:5px;padding:1px 4px;background:var(--surface);
   pointer-events:none;font-family:inherit;letter-spacing:.02em}
@@ -2769,25 +2769,18 @@ body[data-shell="top"] .container{padding-top:14px}
 .tb-me--guest{display:grid;place-items:center}
 
 /* 离线条 / 新版本条：原来贴顶 10px，换顶栏后会被压住 → 让一条顶栏高度 */
+body[data-shell="top"]{padding-top:calc(44px + env(safe-area-inset-top))}
 body[data-shell="top"] .offline-bar,
 body[data-shell="top"] .sw-update-bar{top:calc(44px + env(safe-area-inset-top) + 10px)}
 
-@media (min-width:861px){
-  body[data-shell="top"]{padding-top:calc(44px + env(safe-area-inset-top))}
-}
-@media (max-width:860px){
-  /* 🔴 10-23（她 08:1x 口径「手机上栏全部摘掉」· **全站**）：手机端整条顶栏不渲染。
-     原来这里只做「只留身份：logo + 计时 + 头像」（导航走底部 dock），现在连身份条也不要。
-     该口径原本只在 T-011 里就地执行到三个组页（js/hubgroup.js 的 body[data-hub-group] 作用域），
-     其余十二页顶栏一直在 —— 2026-10-23 这批由共享壳统一，组页那份重复规则已删。
-     ⚠️ 顶栏是 position:fixed，body 上那 44px 是它自己的占位（见上方 861px 那条），
-     不归零就会在页面顶部留一条空白。 */
+@media (max-width:860px) and (hover:none) and (pointer:coarse){
+  /* 🔴 10-23（她 08:1x 口径「手机上栏全部摘掉」· 仅限触屏手机）：有底部 dock 时整条顶栏不渲染。
+     电脑窄窗口 / 150% 缩放（pointer:fine）没有底部 dock，保留顶栏避免上下都没有导航。 */
   .hub-topbar{display:none}
   body[data-shell="top"]{padding-top:0}
   /* 离线条 / 新版本条原来让的是顶栏那 44px，顶栏没了 → 回到贴 safe-area */
   body[data-shell="top"] .offline-bar,
   body[data-shell="top"] .sw-update-bar{top:calc(env(safe-area-inset-top) + 10px)}
-  /* 兜底：万一别的媒体查询把顶栏放出来，胶囊/搜索也不该回到手机端 */
   .tb-caps,.tb-search{display:none}
   .tb-right{margin-left:auto}
 }
@@ -2905,7 +2898,7 @@ body[data-shell="top"] .sw-update-bar{top:calc(44px + env(safe-area-inset-top) +
 }
 .ui-field-search--nav .ui-field-search-in:not([type=checkbox]):not([type=radio]):not([type=range]){
   font-size:12.5px;
-  padding:0 46px 0 30px;   /* 右侧给 Ctrl K kbd 留位 */
+  padding:0 54px 0 28px;   /* 右侧给 Ctrl K kbd 留足位，不与占位符重叠 */
   border-radius:999px;     /* 与容器同心 */
 }
 .ui-field-search--nav .ui-field-search-ic{
@@ -3082,10 +3075,10 @@ body.hub-exam-locked #ancBarHost{ display:none !important }
 .bell:hover{background:var(--surface-2)}
 .bell svg{width:16px;height:16px;display:block}
 .bell:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
-.bell .dot{position:absolute;top:3px;right:2px;min-width:14px;height:14px;border-radius:20px;
-  background:var(--danger);color:#fff;font-size:9.5px;font-weight:800;display:flex;
-  align-items:center;justify-content:center;padding:0 3px;border:1.5px solid var(--surface);
-  box-sizing:content-box;line-height:1}
+.bell .dot{position:absolute;top:-1px;right:-2px;min-width:15px;height:15px;border-radius:20px;
+  background:var(--danger);color:#fff;font-size:9px;font-weight:800;display:flex;
+  align-items:center;justify-content:center;padding:0 3.5px;border:1.5px solid var(--surface);
+  box-sizing:border-box;line-height:1}
 /* 深色下 --danger 是浅鲑红，白字压不住，改深墨字（各页本地 --danger 更浅也能读） */
 [data-theme="dark"] .bell .dot{color:#1a1a1c}
 
@@ -3126,9 +3119,8 @@ body.hub-exam-locked #ancBarHost{ display:none !important }
   padding:9px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
 .pop-f a{color:var(--primary-700);font-weight:650;text-decoration:none}
 .pop-f a:hover{text-decoration:underline}
-@media (max-width:860px){
-  /* 手机端顶栏整条不渲染（10-23 口径）→ 铃铛也不在顶栏上，消息入口走设置页与公告页，
-     不额外造一个手机浮层（她「少即是多」的一贯口径）。 */
+@media (max-width:860px) and (hover:none) and (pointer:coarse){
+  /* 触屏手机端顶栏整条不渲染（底栏接管）→ 铃铛也不在顶栏上，消息入口走设置页与公告页 */
   .bell{display:none}
 }
 

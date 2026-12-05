@@ -21,7 +21,7 @@ const OUT='C:/Users/Camille/Desktop/雅思/02_网站项目/ielts-study-hub/desig
     ok('旧 more 四格已合并',await p.locator('.more').count()===0&&await p.locator('.utilities').count()===1);
     ok('词库真实数字与词条',/2651/.test(text)&&/1738/.test(text)&&/species/.test(text)&&/Most species use camouflage/.test(text));
     ok('真实 CTA',await p.locator('a[href="/home"]').count()>=2&&await p.locator('a[href="/login"]').count()===1&&await p.locator('a[href="/practice.html"]').count()===1);
-    for(const t of ['每月 3 篇','永久免费','会员专属','按额度开放','每周共享 5 次'])ok('免费边界 '+t,text.includes(t));
+    for(const t of ['每月 3 篇','永久免费','会员专属','模考每周 10 场 · 重活每月 5 次','每周共享 5 次'])ok('免费边界 '+t,text.includes(t));
     ok('无提分承诺',!/保证提分|100% 覆盖|背完就能 6 分/.test(text));
     ok('无旧 try/quiz',await p.locator('#try,.quiz').count()===0);
     ok('四张产品截图已更新到 v931',(await p.locator('img[alt*="今日计划真实界面"]').getAttribute('src')).includes('plans-demo.png?v=931'));

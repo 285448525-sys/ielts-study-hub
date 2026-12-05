@@ -38,7 +38,7 @@ async function callHandler(payload){
   const verOf = (s, re) => { const m = s.match(re); return m ? m[1] : null; };
   const idxVer = verOf(homeHtml, /js\/index\.js\?v=([0-9a-z]+)/);
   const bankVers = [...bankHtml.matchAll(/js\/bank\.js\?v=([0-9a-z]+)/g)].map(m => m[1]);
-  ok('home.html index.js 引用串已升', idxVer === '20261205a', idxVer);
+  ok('home.html index.js 引用串已升', idxVer === '20261206a', idxVer);
   ok('bank.html bank.js 引用串已升', bankVers.length === 2 && bankVers.every(v => v === '20261205a'), bankVers);
   ok('bank.html preload 与 defer 同串', new Set(bankVers).size === 1, bankVers);
 

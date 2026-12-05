@@ -34,8 +34,8 @@
 <link rel="preload" as="script" href="js/practice.js?v=20261202b" /> <!-- W1-PRELOAD-1 (168KB)：与下方 defer 同串防双下载 -->
 <link rel="preload" as="script" href="js/words.js?v=20261201a" /> <!-- W1-PRELOAD-1 (90KB)：与下方 defer 同串防双下载 -->
 <link rel="preload" as="script" href="js/common-shell.js?v=20261129b" /> <!-- W1-PRELOAD-1 (113KB)：与下方 defer 同串防双下载 -->
-<link rel="stylesheet" href="css/common.css?v=20261129b" />
-<link rel="stylesheet" href="css/p/practice.css?v=20261201a" />
+<link rel="stylesheet" href="css/common.css?v=20261206a" />
+<link rel="stylesheet" href="css/p/practice.css?v=20261206a" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7" />
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=7">
 <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=7">
@@ -1922,8 +1922,8 @@ html[data-theme="dark"] .empty-state .es-actions .btn-primary{color:#123f3a}
         '<span class="wm-v"><b>' + wmFmt(n) + '</b><span>词</span></span>' +
         (ch ? '<span class="wm-v" style="margin-left:auto">' + ch + ' ' + wmUnit(b) + '</span>' : '') +
       '</span>' +
-      '<span class="wm-deal-cov"><span>' + wmEsc((b.id === 'custom') ? '我的词库' : (dirTxt + '方向')) + '</span><span>' + wmEsc(b.src) + '</span></span>' +
-      '<span class="wm-deal-ft"><span>' + wmEsc((b.id === 'custom') ? '我的' : (dirTxt + '方向')) + '</span><span class="wm-go">看这本 ›</span></span>' +
+      '<span class="wm-deal-cov"><span>' + wmEsc((b.id === 'custom') ? '我的词库' : (dirTxt + '方向')) + '</span></span>' +
+      '<span class="wm-deal-ft"><span>' + wmEsc(b.src || '本地词表') + '</span><span class="wm-go">看这本 ›</span></span>' +
     '</button>';
   }
 
@@ -1961,11 +1961,16 @@ html[data-theme="dark"] .empty-state .es-actions .btn-primary{color:#123f3a}
 
   /* 书架头计数 / 今日条 / 右侧今日面板 / 日历：全部走现成读接口，零造数据 */
   function wmSyncChrome(){
-    var pinned = wmPinned();
+    var pinned = wmPinned(), due = dueOf();
     setTxt('wmCount', pinned.length + ' 本显示在首页');
-    setTxt('wmDueN', dueOf());
-    setTxt('wmRDue', dueOf());
+    setTxt('wmDueN', due);
+    setTxt('wmRDue', due);
     setTxt('wmRDone', doneOf());
+    var startBtn = $('wmStartBtn');
+    if (startBtn){
+      startBtn.disabled = due <= 0;
+      startBtn.textContent = due > 0 ? '开始学习' : '今日暂无待学';
+    }
     var cap = capOf();
     setTxt('wmRCap', cap > 0 ? cap : '不限');
     setTxt('wmRBook', bookLabel());
@@ -2072,6 +2077,7 @@ html[data-theme="dark"] .empty-state .es-actions .btn-primary{color:#123f3a}
       if (t.closest('#wmDrawerClose') || t.closest('#wmDrawerDone') || t.closest('[data-wmclose]')){ ev.preventDefault(); wmDrawerClose(); return; }
       if (t.closest('#wmStartBtn')){
         ev.preventDefault();
+        if (dueOf() <= 0) return;
         try{ switchWordTab('study'); }catch(e){}
         setTimeout(function(){ var sb = $('wdStartBtn'); if(sb) sb.click(); }, 60);
         return;

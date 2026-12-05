@@ -1692,14 +1692,18 @@ main.container:has(> #bankView:not([hidden]) #vMall:not([hidden])) > #bankView{
 #vMall .wm-head{ display:flex; align-items:baseline; gap:10px; margin-right:auto; }
 #vMall .wm-title{ font-size:22px; font-weight:780; margin:0; color:var(--ink); letter-spacing:-.02em; }
 #vMall .wm-sub{ font-size:12.5px; color:var(--muted); }
-#vMall .wm-mall-search{ display:flex; align-items:center; min-height:44px; }
-#vMall .wm-mall-search input{
-  width:200px; height:44px; box-sizing:border-box;
-  border:1px solid var(--line); border-radius:10px;
-  background:var(--surface-2); color:var(--ink);
-  padding:0 12px; font-size:13.5px; font-family:inherit; outline:none;
+#vMall .wm-mall-search{
+  display:flex; align-items:center; width:200px; height:44px; min-height:44px; box-sizing:border-box;
+  padding:0 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface-2);
 }
-#vMall .wm-mall-search input:focus{ border-color:var(--primary); }
+#vMall .wm-mall-search:focus-within{ border-color:var(--primary); }
+#vMall .wm-mall-search input,
+#vMall .wm-mall-search input:not([type=checkbox]):not([type=radio]):not([type=range]){
+  width:100%; height:100%; min-height:0; box-sizing:border-box;
+  border:0; border-radius:0; background:transparent; color:var(--ink);
+  padding:0; font-size:13.5px; font-family:inherit; outline:none;
+}
+#vMall .wm-mall-search input:focus{ border:0; background:transparent; box-shadow:none; }
 #vMall .wm-edit, #vMall .wm-start, #vMall .wm-drawer-done{
   appearance:none; border:1px solid var(--line); background:var(--surface);
   color:var(--ink); font-family:inherit; font-size:13.5px; font-weight:650;
@@ -1708,6 +1712,7 @@ main.container:has(> #bankView:not([hidden]) #vMall:not([hidden])) > #bankView{
 #vMall .wm-edit:hover{ border-color:var(--primary); color:var(--primary-700); }
 #vMall .wm-start{ background:var(--primary); border-color:var(--primary); color:#fff; }
 #vMall .wm-start:hover{ filter:brightness(.95); }
+#vMall .wm-start:disabled{ opacity:.55; cursor:not-allowed; filter:none; }
 
 /* 今日任务条 */
 #vMall .wm-todaybar{
