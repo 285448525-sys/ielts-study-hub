@@ -39,9 +39,9 @@ function fakeKV(seed) {
   };
 }
 
-const ADMIN = 'C:/Users/Camille/Desktop/雅思/ielts-study-hub/functions/api/admin.js';
-const AISRC = 'C:/Users/Camille/Desktop/雅思/ielts-study-hub/functions/api/ai.js';
-const AUTHSRC = 'C:/Users/Camille/Desktop/雅思/ielts-study-hub/functions/api/auth.js';
+const ADMIN = 'C:/Users/Camille/Desktop/雅思/02_网站项目/ielts-study-hub/functions/api/admin.js';
+const AISRC = 'C:/Users/Camille/Desktop/雅思/02_网站项目/ielts-study-hub/functions/api/ai.js';
+const AUTHSRC = 'C:/Users/Camille/Desktop/雅思/02_网站项目/ielts-study-hub/functions/api/auth.js';
 
 (async function () {
   const now = new Date();
@@ -174,7 +174,7 @@ const AUTHSRC = 'C:/Users/Camille/Desktop/雅思/ielts-study-hub/functions/api/a
 
   /* ---------- 段 6：admin.html 前端接线 ---------- */
   section('段6 admin.html 前端接线');
-  const hSrc = fs.readFileSync('C:/Users/Camille/Desktop/雅思/ielts-study-hub/admin.html', 'utf8');
+  const hSrc = fs.readFileSync('C:/Users/Camille/Desktop/雅思/02_网站项目/ielts-study-hub/admin.html', 'utf8');
   ok('有 stAiWeek 卡位', hSrc.includes('id="stAiWeek"'));
   ok('有 stAiMonth 卡位', hSrc.includes('id="stAiMonth"'));
   ok('render 里有 stAiWeek 取值', /\$\('stAiWeek'\)\.textContent\s*=\s*DATA\.aiWeek/.test(hSrc));

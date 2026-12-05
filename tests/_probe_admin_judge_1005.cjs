@@ -8,7 +8,7 @@
  * 跑法：node tests/_probe_admin_judge_1005.cjs
  */
 const fs = require('fs');
-const ROOT = 'C:/Users/Camille/Desktop/雅思/ielts-study-hub/';
+const ROOT = 'C:/Users/Camille/Desktop/雅思/02_网站项目/ielts-study-hub/';
 let pass = 0, fail = 0; const fails = [];
 function ok(n, c, d) { if (c) { pass++; console.log('  PASS  ' + n); } else { fail++; fails.push(n + (d ? ' → ' + d : '')); console.log('  FAIL  ' + n + (d ? '  [' + d + ']' : '')); } }
 function section(t) { console.log('\n=== ' + t + ' ==='); }

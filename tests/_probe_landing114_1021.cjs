@@ -2,7 +2,7 @@
 const {chromium}=require('playwright-core');
 const EXE='C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const BASE=process.env.BASE||process.argv[2]||'http://127.0.0.1:8778';
-const OUT='C:/Users/Camille/Desktop/雅思/ielts-study-hub/design/LANDING-D-1119/';
+const OUT='C:/Users/Camille/Desktop/雅思/02_网站项目/ielts-study-hub/design/LANDING-D-1119/';
 (async()=>{
  const b=await chromium.launch({executablePath:EXE,args:['--proxy-server=direct://','--proxy-bypass-list=*','--mute-audio']});
  let bad=0,total=0;const ok=(n,v)=>{total++;console.log((v?'PASS ':'FAIL ')+n);if(!v)bad++};

@@ -8,7 +8,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.resolve(process.env.PROBE_ROOT || 'C:\\Users\\Camille\\Desktop\\雅思\\ielts-study-hub');   /* PROBE_ROOT：worktree 探针用（serve worktree 文件），默认主 checkout */
+const ROOT = path.resolve(process.env.PROBE_ROOT || 'C:\\Users\\Camille\\Desktop\\雅思\\02_网站项目\\ielts-study-hub');   /* PROBE_ROOT：worktree 探针用（serve worktree 文件），默认主 checkout */
 const PORT = Number(process.argv[2]) || 8778;
 
 const MIME = {
@@ -37,3 +37,4 @@ http.createServer((req, res) => {
     fs.createReadStream(abs).pipe(res);
   });
 }).listen(PORT, '127.0.0.1');
+

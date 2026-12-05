@@ -6,7 +6,7 @@
 //   D 点击后预热让路
 const { chromium } = require('playwright-core');
 const path = require('path'), http = require('http'), fs = require('fs');
-const ROOT = path.resolve('C:/Users/Camille/Desktop/雅思/ielts-study-hub');
+const ROOT = path.resolve('C:/Users/Camille/Desktop/雅思/02_网站项目/ielts-study-hub');
 /* 端口/服务：支持外部 BASE（_with_server.cjs 传 http://127.0.0.1:PORT 作 argv[2] 且自己起服务），
    不传则自起静态服务。回归白名单跑的是外部模式。 */
 const ARG = process.argv[2] || '';
