@@ -1,4 +1,5 @@
-/* 漏斗埋点最小验收：只打本地 /api/analytics 的 mock KV，绝不打线上。 */
+/* 漏斗埋点最小验收：只打本地 /api/analytics 的 mock KV，绝不打线上。
+   12-05 收口三笔：引用版本串、注册事件口径、KV 保留期，逐笔加断言。 */
 const { chromium } = require('playwright-core');
 const fs = require('fs');
 const vm = require('vm');
@@ -28,6 +29,19 @@ async function callHandler(payload){
 
 (async()=>{
   global.__funnelStore = {};
+
+  /* 12-05 第 1 笔：index.js / bank.js 在 c18daf0b 改了埋点却没升引用串，
+     老缓存客户端按旧 ?v= 精确命中旧副本，埋点代码根本没上线。
+     两页的引用串必须同步升到新值，且 bank.html 的 preload 与 defer 必须同串（防双下载）。 */
+  const homeHtml = fs.readFileSync('home.html', 'utf8');
+  const bankHtml = fs.readFileSync('bank.html', 'utf8');
+  const verOf = (s, re) => { const m = s.match(re); return m ? m[1] : null; };
+  const idxVer = verOf(homeHtml, /js\/index\.js\?v=([0-9a-z]+)/);
+  const bankVers = [...bankHtml.matchAll(/js\/bank\.js\?v=([0-9a-z]+)/g)].map(m => m[1]);
+  ok('home.html index.js 引用串已升', idxVer === '20261205a', idxVer);
+  ok('bank.html bank.js 引用串已升', bankVers.length === 2 && bankVers.every(v => v === '20261205a'), bankVers);
+  ok('bank.html preload 与 defer 同串', new Set(bankVers).size === 1, bankVers);
+
   const b = await chromium.launch({ executablePath:EXE, args:['--proxy-server=direct://','--proxy-bypass-list=*','--mute-audio'] });
   const ctx = await b.newContext({ viewport:{width:1280,height:800} });
   await ctx.addInitScript(()=>{ try{ localStorage.clear(); }catch(e){} });
