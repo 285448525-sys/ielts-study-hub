@@ -21,7 +21,9 @@ function dayKey(d){
 function ttlSeconds(){
   const now = new Date();
   const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-  return Math.max(3600, Math.ceil((end - now.getTime()) / 1000) + 86400);
+  /* 键的保留期必须覆盖站长面板的读取窗口（admin.js 读近 7 天），留 1 天余量让当天键活过最后一次读取。
+     原实现只给「到当天结束 + 1 天」= 24~48 小时，第 3 天起的键已过期，面板后 5 天恒为 0。 */
+  return Math.max(3600, Math.ceil((end - now.getTime()) / 1000) + 8 * 86400);
 }
 
 export async function onRequest(context){
