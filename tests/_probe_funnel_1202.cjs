@@ -73,6 +73,32 @@ async function callHandler(payload){
   const stat = JSON.parse(raw);
   ok('KV 按天合并五个事件', ['home_view','exam_start','exam_submit','register_success','day_return'].every(k=>stat[k]===1), stat);
   ok('重复事件不重复计数', (stat.ids||[]).length===5, stat.ids);
+
+  /* 12-05 第 2 笔：注册事件只能在注册成功处上报，登录进站不得计入。
+     enterStation 同时服务登录与注册，原先埋点写在里面 → 普通登录被算成新注册。 */
+  const loginHtml = fs.readFileSync('login.html', 'utf8');
+  const enterBody = (loginHtml.match(/function enterStation\(acct, token\)\{([\s\S]*?)\n  \}/) || [,''])[1];
+  const regBody = (loginHtml.match(/post\(\{ action:'email_register'[\s\S]*?\}\)\.then\(function\(r\)\{([\s\S]*?)\n    \}\)\.catch/) || [,''])[1];
+  ok('enterStation 不再上报注册成功', !enterBody.includes('markRegisterSuccess'), enterBody.slice(0,120));
+  ok('注册成功分支才上报注册成功', /r\.j\.ok[\s\S]*markRegisterSuccess/.test(regBody), regBody.slice(0,200));
+
+  /* 12-05 第 3 笔：服务端键保留期必须覆盖站长面板读取的 7 天窗口。
+     原实现「到当天结束 + 1 天」= 24~48 小时，第 3 天起键已过期，面板后 5 天恒为 0。
+     用 mock KV 捕获 put 的 expirationTtl，断言至少 8 天（7 天窗口 + 1 天余量）。 */
+  const analyticsSrc = fs.readFileSync('functions/api/analytics.js', 'utf8');
+  const store2 = {};
+  let capturedTtl = null;
+  const env2 = { SYNC_KV: {
+    async get(k){ return store2[k] || null; },
+    async put(k,v,opts){ capturedTtl = opts && opts.expirationTtl; store2[k]=v; }
+  } };
+  const req2 = { method:'POST', json: async () => ({ ...base, event:'day_return', eid:day+':day_return:probe-ttl' }) };
+  const mod2 = { exports:{} };
+  vm.runInNewContext(analyticsSrc.replace(/export async function onRequest/, 'async function onRequest') + '\nmodule.exports = onRequest;',
+    { module:mod2, exports:mod2.exports, Response, Date, Set, JSON, Math, String, Object, console });
+  await mod2.exports({ request:req2, env:env2 });
+  ok('漏斗键保留期覆盖面板 7 天窗口', capturedTtl >= 8 * 86400, capturedTtl);
+
   console.log('RESULT '+pass+' pass / '+fail+' fail');
   process.exit(fail?1:0);
 })().catch(e=>{ console.error('FATAL', e); process.exit(1); });

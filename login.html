@@ -223,7 +223,6 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   /* 登录成功 / 重置成功：写 token + 账号 → 进站。
      ⚠️ 本机已有学习数据时绝不覆盖 HUB_KEY：只补 token 和 syncCode（老设备从设置页或这里重登都安全）。 */
   function enterStation(acct, token){
-    if(window.__hubAnalytics && window.__hubAnalytics.markRegisterSuccess) window.__hubAnalytics.markRegisterSuccess();
     try{ localStorage.setItem(TOKEN_KEY, token); }catch(e){}
     try{
       var raw = localStorage.getItem(HUB_KEY), obj = raw ? JSON.parse(raw) : null;
@@ -366,7 +365,12 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     if(gb) busy(gb, true, '注册中…');
     post({ action:'email_register', email:email, code:code, password:pass, inviteCode:inv }).then(function(r){
       if(gb) busy(gb, false, '注册并进入');
-      if(r.j.ok && r.j.token){ enterStation(r.j.acct || email, r.j.token); return; }
+      if(r.j.ok && r.j.token){
+        /* 只有注册成功才记漏斗的注册事件：登录成功不记（12-05 收口，原先记在 enterStation 里，
+           登录进站会被算成新注册，注册数虚高）。 */
+        if(window.__hubAnalytics && window.__hubAnalytics.markRegisterSuccess) window.__hubAnalytics.markRegisterSuccess();
+        enterStation(r.j.acct || email, r.j.token); return;
+      }
       note('noteRegister', r.j.msg || '注册失败', true);
     }).catch(function(){ if(gb) busy(gb, false, '注册并进入'); note('noteRegister','网络异常，稍后再试', true); });
   }
