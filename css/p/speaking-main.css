@@ -281,8 +281,8 @@ body[data-shell="top"] .hub-main{min-width:0;padding:14px 20px 36px;overflow:aut
 #sptMatLegacy .mat-mgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 
 /* 模考 */
-.spt-mock-shell{display:flex;flex-direction:column;min-height:clamp(460px,62vh,560px);border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#fff;box-shadow:0 12px 34px -30px rgba(20,42,40,.4)}
-.spt-mock-hero{position:relative;overflow:hidden;flex:none;padding:36px 34px 32px;background:linear-gradient(135deg,#edf7f4,#fbfdfc 64%,#e5f2ee)}
+.spt-mock-shell{display:flex;flex-direction:column;min-height:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.04),0 14px 30px -18px rgba(20,42,40,.28)}
+.spt-mock-hero{position:relative;overflow:hidden;flex:none;padding:34px 34px 30px;background:linear-gradient(135deg,#edf7f4,#fbfdfc 64%,#e5f2ee)}
 .spt-mock-hero:after{content:"";position:absolute;right:-45px;top:-92px;width:220px;height:220px;border:1px solid rgba(58,154,147,.14);border-radius:50%;box-shadow:0 0 0 34px rgba(58,154,147,.035),0 0 0 68px rgba(58,154,147,.02)}
 .spt-mock-clock{position:absolute;right:36px;top:50%;transform:translateY(-50%);z-index:1;text-align:right;color:rgba(44,120,115,.15);pointer-events:none}
 .spt-mock-clock b{display:block;font-size:66px;line-height:1;font-weight:800;letter-spacing:-.06em;font-variant-numeric:tabular-nums}
@@ -295,16 +295,16 @@ body[data-shell="top"] .hub-main{min-width:0;padding:14px 20px 36px;overflow:aut
 .spt-mock-hero .spt-btn.primary{background:var(--primary-700);border-color:var(--primary-700);box-shadow:0 7px 18px -12px rgba(47,125,118,.85)}
 .spt-mock-hero .spt-btn.primary:hover{background:var(--primary-800);border-color:var(--primary-800)}
 .spt-mock-hero .spt-btn.primary:hover svg{transform:translateX(2px)}
-.spt-mock-flow{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);background:var(--surface);overflow:hidden}
-.spt-mock-part{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;padding:22px 24px}
-.spt-mock-part:before{content:attr(data-n);position:absolute;right:12px;bottom:-14px;font-size:66px;line-height:1;font-weight:800;letter-spacing:-.07em;color:rgba(44,120,115,.06);pointer-events:none}
+.spt-mock-flow{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);background:var(--surface);overflow:hidden}
+.spt-mock-part{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-start;min-height:136px;padding:24px 26px}
+.spt-mock-part:before{content:attr(data-n);position:absolute;right:14px;bottom:-18px;font-size:78px;line-height:1;font-weight:800;letter-spacing:-.07em;color:rgba(44,120,115,.06);pointer-events:none}
 .spt-mock-part>*{position:relative;z-index:1}
 .spt-mock-part+.spt-mock-part{border-left:1px solid var(--line-soft,var(--line))}
-.spt-mock-part span{font-size:9px;font-weight:800;letter-spacing:.1em;color:var(--primary-700)}
-.spt-mock-part b{display:block;margin-top:4px;font-size:12px}
-.spt-mock-part p{margin:4px 0 0;font-size:10px;line-height:1.6;color:var(--muted)}
-.spt-mock-note{display:flex;align-items:center;gap:6px;margin-top:9px;padding-left:2px;font-size:10px;color:var(--muted)}
-.spt-mock-note svg{width:12px;height:12px;max-width:12px;max-height:12px}
+.spt-mock-part span{font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--primary-700)}
+.spt-mock-part b{display:block;margin-top:8px;font-size:14.5px}
+.spt-mock-part p{margin:6px 0 0;font-size:12px;line-height:1.6;color:var(--muted)}
+.spt-mock-note{display:flex;align-items:center;gap:6px;margin-top:12px;padding-left:2px;font-size:11.5px;color:var(--muted)}
+.spt-mock-note svg{width:14px;height:14px;max-width:14px;max-height:14px}
 .spt-mock-recent{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .spt-mock-recent h2{margin:0 0 8px;font-size:11.5px}
 @media(min-width:861px){
@@ -406,7 +406,9 @@ body[data-shell="top"] .hub-main{min-width:0;padding:14px 20px 36px;overflow:aut
   .spt-mock-clock{display:none}
   .spt-mock-hero h1{font-size:21px}
   .spt-mock-flow{grid-template-columns:1fr}
-  .spt-mock-part{min-height:96px;padding:18px 20px}
+  .spt-mock-part{min-height:104px;padding:18px 20px}
+  .spt-mock-part b{font-size:13.5px}
+  .spt-mock-part p{font-size:11.5px}
   .spt-mock-part:before{font-size:52px;bottom:-10px}
   .spt-mock-part+.spt-mock-part{border-left:0;border-top:1px solid var(--line-soft,var(--line))}
   #sptPaneRecords .spt-record-toolbar>span{margin-left:0}
