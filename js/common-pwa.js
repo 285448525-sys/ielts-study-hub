@@ -569,12 +569,6 @@ function _gdDoneCount(st){
   const s = (st && st.setup) || {};
   return (s.exam ? 1 : 0) + (s.effort ? 1 : 0) + (s.words ? 1 : 0);
 }
-function _gdActualWordsDone(){
-  try{
-    return (Array.isArray(DATA.words) && DATA.words.length > 0) ||
-      (typeof wbActive === 'function' && wbActive() !== 'custom');
-  }catch(e){ return false; }
-}
 function _gdHead(card, n, pct){
   const top = _gdEl('div', 'gd-top');
   top.appendChild(_gdEl('span', 'gd-cap', '开工三步'));

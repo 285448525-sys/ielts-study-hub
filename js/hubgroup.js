@@ -275,10 +275,6 @@ function renderStats(){
   /* ============ 药丸模块「服药」：仅在开启时出现（她 10/2 拍板的原则）============
      复用 common.js 的 medsModuleOn()；这里再兜一层 —— 拿不到函数时**默认不显示**
      （宁缺勿滥：她 17:54 说「服药平常不开着」，不该看到一个点不动的入口）。 */
-  function medsOn(){
-    try{ return (typeof medsModuleOn === 'function') ? !!medsModuleOn() : false; }
-    catch(e){ return false; }
-  }
 
   function esc(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => (

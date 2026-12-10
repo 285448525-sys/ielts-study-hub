@@ -40,11 +40,9 @@ var MAX_ATTEMPT = 15;     // 单个词本轮最多作答次数（防死循环，
 // 参数与结构逐字对照 maimemo/SSP-MMC（MIT）algo/main.cpp，不许改动数值。
 var DHP_BASE = 1.05;                 // 半衰期档底数：h_i = 1.05^(i-30)
 var DHP_MIN_INDEX = -30;             // 档位偏移（main.cpp min_index）
-var DHP_MAX_INDEX = 122;             // main.cpp max_index（表共 152 列 = 122-(-30)）
 var DHP_D_LIMIT = 18;                // 难度上限（main.cpp d_limit）
 var DHP_D_OFFSET = 2;                // 答错难度步进（main.cpp d_offset）
 var DHP_H_MAX = Math.pow(1.05, 122); // 毕业线 ≈ 414.6 天：达到即长期记忆达成
-var DHP_IDX_MAX = 151;               // 表列数-1（共 152 列）
 var DHP_IDX_LAST = 149;              // 9/24：最后一个「真实策略」列——150/151 是吸收态占位
                                      // （值塌到 1~3，只有 149 列的 ~1/3：dd2 由 3→1、dd18 由 7→3）。
                                      // 直接按 151 钳制会把「半衰期 348~385 天、再答对一次就毕业」的词
@@ -147,7 +145,6 @@ function pcSave(obj){
 
 /* 背词成品优化 · 只读派生层与今日快照。
    不改词条、不写库、不参与云同步；自定义词读词对象，官方词读进度镜像，智能模式按词的真实归属读。 */
-var WB_DERIVED_VERSION = '20261201a';
 function wbProgOf(word){
   var w = word || {};
   var bankId = (typeof wbActive === 'function') ? wbActive() : 'custom';
@@ -2381,8 +2378,6 @@ function judge(cur, pickedEn, correct, isUnknownBtn){
   const _fastMs = (pq && pq._qStartAt) ? (Date.now() - pq._qStartAt) : Infinity;
   const _fastThresh = document.querySelector('#practiceBody .practice-word-area.pw-audio') ? FAST_FIRST_AUDIO_MS : FAST_FIRST_MS;
   const _fast = _fastMs < _fastThresh;
-  const nowStr = nowISO();
-  const cnTxt = cur.cn ? ' · ' + cur.cn : '';
   let result;
 
   if(correct){

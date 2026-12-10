@@ -18,9 +18,7 @@ window.__SCENE_V2_ON = SD_V2_ON;
 
 /* 数据句柄：顶层只做「有缓存就恢复」，绝不重置为 null */
 var SD_SCENES = (typeof window !== 'undefined' && window.__pdScenesCache) || null;
-var SD_WEAKNESS = (typeof window !== 'undefined' && window.__pdWeaknessCache) || null;
 
-var SD_SCENE_PER_DAY = 1;   // design/07 §十三：每日一关
 var SD_VARIANTS_ON = false;   // design/14：换词连练停用（之之 9/12：泄答案+原地打转）。改 true 可整体恢复
 var SD_CUR = null;          // { scene, steps, idx, log, date, stuck, recordedStuck }
 var SD_BUSY = false;        // 判定进行中，防连点

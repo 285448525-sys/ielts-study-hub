@@ -43,11 +43,6 @@ function aiTaskGroupOf(service){
   for(const group in AI_TASK_GROUPS){ if(AI_TASK_GROUPS[group].test(service)) return group; }
   return '';
 }
-function aiTaskStart(group){
-  window.AiTask.start(group);
-  return '';
-}
-function aiTaskEnd(){ AI_TASK_GROUP = ''; AI_TASK_ID = ''; }
 function aiTaskHeader(service){
   const group = aiTaskGroupOf(service);
   if(!group || group !== AI_TASK_GROUP) return '';
@@ -88,7 +83,6 @@ async function callSiteRelay(service, messages, temperature, opts){
   if(opts && opts.max_tokens) body.max_tokens = opts.max_tokens;
   if(opts && opts.json_mode) body.json_mode = true;
   const task = aiTaskHeader(service);
-  const taskGroup = aiTaskGroupOf(service);
   const headers = { 'Content-Type':'application/json', 'X-Session': (typeof authToken === 'function' ? (authToken() || '') : '') };
   if(task) headers['X-Ai-Task'] = task;
   // ⭐ 10/1 收口登录：站内 AI 必须带 session token，服务端未登录直接 401 auth_required

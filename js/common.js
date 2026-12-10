@@ -561,9 +561,7 @@ function hubBindBell(){
 }
 
 
-const TAB_NAV     = ['index','practice','speaking'];   // 旧 tabbar 主项（组件已删，仅用于计算「更多」弹层要收纳哪些页面）
 // 底部 Tab 标签覆盖：practice 在站内含「单词」，但原型/验收确认为「背词」，单独对齐（不改 PAGES 以免影响桌面侧栏）
-const TAB_LABEL   = { practice:'背词' };
 
 /* 🔴 10-23「计时页/服药页删掉」的统一闸门：hidden:true 的页不进任何导航清单。
    只过滤渲染层，PAGES 本身保留（软导航跳 hidden 页仍有效 —— 进行中的计时会话要跳 timer.html 结算）。 */

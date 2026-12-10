@@ -235,21 +235,6 @@ function sentWrongCount(){
    本地与云端的存量错题由 common.js mergeData 合并时强制清空洗掉。 */
 
 /* 断句（不用 lookbehind，老 Safari 也能跑）：保留句末标点 */
-function sentSplitSentences(text){
-  var t = String(text || '').replace(/\s+/g, ' ').trim();
-  if(!t) return [];
-  var out = [], buf = '';
-  for(var i = 0; i < t.length; i++){
-    var ch = t.charAt(i);
-    buf += ch;
-    if(ch === '.' || ch === '!' || ch === '?'){
-      var nx = t.charAt(i + 1);
-      if(nx === '' || nx === ' '){ if(buf.trim()) out.push(buf.trim()); buf = ''; }
-    }
-  }
-  if(buf.trim()) out.push(buf.trim());
-  return out;
-}
 /* AI 给的 corrected 常带备选（"We have got / We've got"）→ 取第一个；顺手去掉包夹引号 */
 /* 官方句型库全量：错题库计数 / 全部重练 / 错题库列表统一走它，口径一致
    （10/1 起「我的语法错题」已下线，只剩官方库） */

@@ -25,11 +25,6 @@
     var d = new Date();
     return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
   }
-  function dayDiff(a, b){
-    var pa = String(a||'').split('-').map(Number), pb = String(b||'').split('-').map(Number);
-    if(pa.length !== 3 || pb.length !== 3) return 0;
-    return Math.round((Date.UTC(pb[0],pb[1]-1,pb[2])-Date.UTC(pa[0],pa[1]-1,pa[2]))/86400000);
-  }
   function shuffle(list){
     var out = list.slice();
     for(var i=out.length-1;i>0;i--){

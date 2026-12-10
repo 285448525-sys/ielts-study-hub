@@ -12,7 +12,6 @@ function targets(){return DATA.settings&&DATA.settings.targets||{}}
 function targetText(v){var n=Number(v);return n%1?one(n):String(n)}
 function gap(v,t){var g=Number(t);if(!g)return '目标未设';var d=Math.round((g-Number(v))*2)/2;if(d<=0)return '目标 '+targetText(g)+' · 已达标';return '目标 '+targetText(g)+' · 差 '+one(d)}
 function duration(sec){sec=Math.max(0,Number(sec)||0);if(sec>=3600)return (Math.round(sec/360)/10).toFixed(1)+' 小时';return Math.round(sec/60)+' 分钟'}
-function durationShort(sec){sec=Math.max(0,Number(sec)||0);if(sec>=3600)return (Math.round(sec/360)/10).toFixed(1)+'h';return Math.round(sec/60)+'m'}
 function summary(){
  var list=scores(),last=list[list.length-1],t=targets();
  if(!list.length){$('rv2Summary').innerHTML=window.RVE.hero({title:'还没有成绩记录',desc:'录入一次真题或模考分数，这里就会慢慢长出成绩趋势、四科强弱和学习天数。不用补齐历史，从最近一次开始就行。',btn:'录入成绩',pills:['成绩趋势','四科表现','学习投入']})}else if(!$('rvxNumAll')){$('rv2Summary').innerHTML='<div class="rv2-latest"><div><div class="rv2-muted" id="rvxLeadLab"></div><div class="rv2-score"><span id="rvxNumAll">—</span><small> / 9</small></div></div><div class="rv2-target" id="rvxSubAll"></div></div><div class="rv2-subjects">'+SUBS.map(function(s){var k=s.k.charAt(0).toUpperCase();return '<div class="rv2-subject" id="rvxCell'+k+'"><span>'+s.n+'</span><b id="rvxNum'+k+'">—</b><small id="rvxSub'+k+'">—</small></div>'}).join('')+'</div>'}

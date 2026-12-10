@@ -340,7 +340,6 @@ async function finalChuan(s, aiFill){
     delete s.answers.p2.linkDraft;
     s.updatedAt = Date.now();
     // v7.2 沉淀进素材碎片库：①考生自己补的细节 ②AI 代补的细节——她记过的每一句都复用到别的题
-    const missQ = Array.isArray(plan.missingQuestions) ? plan.missingQuestions : [];
     const supBits = Object.keys(sup || {}).map(k => {
       const v = sup[k];
       const zh = Array.isArray(v) ? v.join('、') : (typeof v === 'string' ? v.trim() : '');

@@ -885,7 +885,6 @@ function gapHtml(gap, overall){
 }
 
 /* ===== P1：语病卡联动（定位原文 / tag 高频统计） ===== */
-const GRAM_TAGS = ['搭配','中式','时态','单复数','冠词','介词','句式','用词','其他'];
 
 // 共享语法区块：tplScoreHtml / essayScoreHtml / examStopAndScore 三处共用
 function gramSectionHtml(gram){

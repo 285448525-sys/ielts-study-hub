@@ -314,7 +314,6 @@
     });
   }
 
-  var LOADING_HTML = '<div class="bank-loading">目录加载中…</div>';   // 旧文案，作兼容兜底保留
   /* B-1a 补（她 10-23 10:1x「阅读/听力 tab 的目录列表也要骨架屏，不用问我」）：
      目录加载态从「目录加载中…」一行字升级为骨架屏 + 中文标题 + 取消。
      objName 按 tab 给（复用 BK_OBJ），meta 那行同步说清在载什么。 */
@@ -1606,8 +1605,6 @@
      · 全屏：走浏览器 Fullscreen API，不落库（会话级，退出即恢复常规）
      · 隐藏计时：只把显示文本换成 --:--，**倒计时照跑**（EX._leftSec 仍在更新、到点照收卷）；
        选择记 localStorage，下次沿用（她不用每次开考都点一次） */
-  var ICO_FS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5M21 3h-5v5M8 21H3v-5M21 21h-5v-5"/></svg>';
-  var ICO_HIDE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A9.5 9.5 0 0 1 12 5c5 0 9 7 9 7a16 16 0 0 1-2.3 3M6.3 6.4A16 16 0 0 0 3 12s4 7 9 7c1.6 0 3-.5 4.2-1.2"/></svg>';
   /* 10/20 她 ①：全屏按钮「太丑，改好看的」→ 16:4x 复报「那个全屏按钮有问题重新改一下，好看一些」。
      前一版是 ICO_FULL（四角直角折线，17px 下糊成一团，看不出是全屏）。
      改成**对角箭头**式（成熟站点通用：Material Icons fullscreen / IELTS Mocks 顶栏同款）：
@@ -1615,7 +1612,6 @@
        · 退出全屏 = 四个角各一支朝内箭头（用户看得出「再点一次是退出」）
      依据：design/109 §④ 引用竞品实测条（design/竞品调研_2026-10-18/p03-listen-bar.png，
      IELTS Mocks 音频条右端工具组 = 全屏 + 静音 + ☰），其全屏键即为四向箭头形态。 */
-  var _fsIconBound = null;
   function paintFsIcon(){
     var b = document.getElementById('exFsBtn');
     if(!b) return;
@@ -1857,7 +1853,6 @@
     /* RV-FIX5 挑刺②（自测实锤）：面板是 sticky bottom:0 —— 高度一变 top 就跟着动，
        move 里重读 top 会让增量被「面板自己上移」吃掉（sticky 自锁：想拖大只挪 13px 就咬死）。
        改固定参考：pointerdown 时刻的 top/clientY 为基准，new = downH + (downY - ev.clientY)。 */
-    var downTop = h.getBoundingClientRect().top + 5;   /* 手柄中心≈新面板顶 */
     var downY = e.clientY;
     var downH = (document.getElementById('exAiCard')||{getBoundingClientRect:function(){return{height:240}}}).getBoundingClientRect().height;
     var move=function(ev){
@@ -3485,12 +3480,6 @@ window.__reportExamState = reportExamState;
   }
 
   /* 阅读 raw score（40 题）→ 总分换算（Academic Reading 通用对照） */
-  function bandOfReading(raw){
-    var t = [[39,9],[37,8.5],[35,8],[33,7.5],[30,7],[27,6.5],[23,6],[19,5.5],
-             [15,5],[13,4.5],[10,4],[6,3.5],[4,3],[3,2.5],[2,2],[1,1],[0,0]];
-    for(var i = 0; i < t.length; i++){ if(raw >= t[i][0]) return t[i][1]; }
-    return 0;
-  }
   /* 听力 raw score（40 题）→ 总分换算。听力表与阅读表**不一样**（门槛更低），别混用。
      来源：ieltsworldly.com/ielts-ac-gt-listening-faq-paper-based-and-computer-based
      （与 IDP 官方换算口径一致，两个独立来源核对过） */
@@ -4533,11 +4522,6 @@ window.__reportExamState = reportExamState;
     }
     if(start<0)return{text:t,pre:'',post:''};
     return{text:t,pre:map.full.slice(Math.max(0,start-24),start),post:map.full.slice(start+t.length,start+t.length+24)};
-  }
-  function markRange(a, b, cls, id){
-    var r = document.createRange();
-    try{ r.setStart(a.node, a.offset); r.setEnd(b.node, b.offset); }catch(e){ return null; }
-    return wrapRange(r, cls, id);
   }
   /* 按「原文片段 + 前后文」把标注重新贴回文章（文本没变就能定位） */
   function replayMarks(){
