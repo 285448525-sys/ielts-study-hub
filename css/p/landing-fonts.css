@@ -1,0 +1,138 @@
+/* 落地页字体：2026-12-10 自托管子集（只含 index.html 会渲染的字符）
+   原为 miaoda.feishu.cn 的 677KB 跨域阻塞样式表 + 800KB 第三方字体（15 个变量字体文件）。
+   源文件与生成方式见 memories/ielts-study-hub/archive/落地页字体自托管_2026-12-10.md */
+
+@font-face{
+  font-family:'Manrope';
+  font-style:normal;
+  font-weight:200 800;
+  font-display:swap;
+  src:url(/assets/fonts/landing/manrope-bcbadccca384.woff2) format('woff2');
+  unicode-range:U+20-7e, U+b0, U+b7, U+d7, U+2013-2014, U+201c-201d, U+2026, U+2193;
+}
+
+@font-face{
+  font-family:'Noto Sans SC';
+  font-style:normal;
+  font-weight:100 900;
+  font-display:swap;
+  src:url(/assets/fonts/landing/noto-sans-sc-017d79e29476.woff2) format('woff2');
+  unicode-range:U+20-22, U+26, U+3c, U+3e, U+d7, U+51b7, U+5237, U+53e5, U+53f3, U+5c3e, U+5c4f, U+5de6, U+5ef6, U+6389, U+719f, U+786c, U+7ec3, U+811a, U+8ff9, U+96c5, U+96f6, U+987a;
+}
+
+@font-face{
+  font-family:'Noto Sans SC';
+  font-style:normal;
+  font-weight:100 900;
+  font-display:swap;
+  src:url(/assets/fonts/landing/noto-sans-sc-07241f20c574.woff2) format('woff2');
+  unicode-range:U+20-22, U+24, U+52fe, U+53e0, U+7a00;
+}
+
+@font-face{
+  font-family:'Noto Sans SC';
+  font-style:normal;
+  font-weight:100 900;
+  font-display:swap;
+  src:url(/assets/fonts/landing/noto-sans-sc-0faa86d20b22.woff2) format('woff2');
+  unicode-range:U+20-22, U+7e, U+2026, U+4e03, U+4e34, U+4e45, U+4f59, U+53e6, U+542b, U+5757, U+591c, U+5b63, U+5c42, U+5dee, U+5f52, U+6279, U+67b6, U+6c38, U+987e;
+}
+
+@font-face{
+  font-family:'Noto Sans SC';
+  font-style:normal;
+  font-weight:100 900;
+  font-display:swap;
+  src:url(/assets/fonts/landing/noto-sans-sc-2229c1fa6a03.woff2) format('woff2');
+  unicode-range:U+20-22, U+300c-300d, U+51ed, U+594f, U+6cbf, U+8017, U+8d8b, U+8f68, U+ff0d;
+}
+
+@font-face{
+  font-family:'Noto Sans SC';
+  font-style:normal;
+  font-weight:100 900;
+  font-display:swap;
+  src:url(/assets/fonts/landing/noto-sans-sc-38243028cfff.woff2) format('woff2');
+  unicode-range:U+20-22, U+25, U+4e60, U+4f4f, U+5199, U+5207, U+5212, U+52bf, U+542c, U+54ea, U+5947, U+5957, U+5b83, U+5c5e, U+5e72, U+5e95, U+5f85, U+601d, U+6309, U+677f, U+6838, U+6bb5, U+6f14, U+7387, U+76ca, U+76d8, U+7814, U+7a76, U+7b54, U+7bc7, U+7d20, U+80cc, U+8111, U+843d, U+89c9, U+8bc9, U+8bcd, U+8fb9, U+9519, U+968f, U+96be, U+ff1b;
+}
+
+@font-face{
+  font-family:'Noto Sans SC';
+  font-style:normal;
+  font-weight:100 900;
+  font-display:swap;
+  src:url(/assets/fonts/landing/noto-sans-sc-455489be11a6.woff2) format('woff2');
+  unicode-range:U+20-7e, U+b0, U+b7, U+d7, U+2013-2014, U+201c-201d, U+2026, U+2193;
+}
+
+@font-face{
+  font-family:'Noto Sans SC';
+  font-style:normal;
+  font-weight:100 900;
+  font-display:swap;
+  src:url(/assets/fonts/landing/noto-sans-sc-53f113205139.woff2) format('woff2');
+  unicode-range:U+20-22, U+2b, U+40, U+3000, U+300a-300b, U+4e66, U+4e91, U+4e9b, U+4ec0, U+4eca, U+5148, U+518d, U+529f, U+5361, U+5386, U+53d8, U+53ea, U+5468, U+5904, U+59cb, U+5df1, U+5e93, U+5f15, U+5f20, U+5fc5, U+600e, U+627e, U+628a, U+62e9, U+6362, U+636e, U+6539, U+6574, U+663e, U+6750, U+6784, U+6a21, U+6b65, U+6bcf, U+754c, U+8003, U+822a, U+89c2, U+8bd5, U+8be5, U+8bed, U+8fd1, U+90a3, U+914d, U+9605, U+9752, U+9879;
+}
+
+@font-face{
+  font-family:'Noto Sans SC';
+  font-style:normal;
+  font-weight:100 900;
+  font-display:swap;
+  src:url(/assets/fonts/landing/noto-sans-sc-5b338f152fd8.woff2) format('woff2');
+  unicode-range:U+20-22, U+27-2a, U+2c-3b, U+3f, U+41-4d, U+4f-5d, U+61-7b, U+7d, U+b7, U+2013-2014, U+3001-3002, U+4e00, U+65b0, U+65e5, U+6708-6709, U+70b9, U+7684, U+ff0c, U+ff0e, U+ff1a;
+}
+
+@font-face{
+  font-family:'Noto Sans SC';
+  font-style:normal;
+  font-weight:100 900;
+  font-display:swap;
+  src:url(/assets/fonts/landing/noto-sans-sc-6d186f6e3ce4.woff2) format('woff2');
+  unicode-range:U+20-22, U+4fa7, U+586b, U+58a8, U+5f31, U+6089, U+622a, U+695a, U+6d6e, U+7070, U+7ee9, U+8f85, U+ff5e;
+}
+
+@font-face{
+  font-family:'Noto Sans SC';
+  font-style:normal;
+  font-weight:100 900;
+  font-display:swap;
+  src:url(/assets/fonts/landing/noto-sans-sc-cb5f15c55765.woff2) format('woff2');
+  unicode-range:U+20-22, U+3c, U+3e, U+5f, U+7c, U+4e09-4e0a, U+4e0d-4e0e, U+4e13, U+4e2a, U+4e3b, U+4e4b, U+4e86, U+4eba, U+4ee5, U+4f1a, U+4f53, U+4f5c, U+4f60, U+5165, U+5168, U+5176, U+5185, U+51fa, U+5206, U+5230, U+529b, U+52a0-52a1, U+52a8, U+5316, U+533a, U+53ef, U+53f7, U+540c, U+540e, U+544a, U+548c, U+56de, U+56fe, U+5728, U+5730, U+5907, U+5916, U+591a, U+5929, U+5b50, U+5b66, U+5b9e, U+5bf9, U+5de5, U+5ea6, U+5f00, U+5f53, U+5f55, U+5fc3, U+610f, U+6210, U+624b, U+63a5, U+63d0, U+6536, U+6570, U+6587, U+65b9, U+65f6, U+660e, U+662f, U+6700, U+672c, U+673a, U+6743, U+6765, U+6b21, U+6b63, U+6cd5, U+6ce8, U+6d3b, U+73b0, U+7406, U+751f, U+7528, U+7535, U+767b, U+770b, U+77e5, U+79d1, U+7ad9, U+7ebf, U+7ecf, U+8005, U+80fd, U+81ea, U+884c, U+8981, U+8bdd, U+8bf4, U+8fd9, U+8fdb, U+9053, U+90e8, U+957f, U+95f4, U+9762, U+9875, U+9898, U+9996, U+9ad8, U+ff01, U+ff08-ff09;
+}
+
+@font-face{
+  font-family:'Noto Sans SC';
+  font-style:normal;
+  font-weight:100 900;
+  font-display:swap;
+  src:url(/assets/fonts/landing/noto-sans-sc-d573b751f437.woff2) format('woff2');
+  unicode-range:U+20-22, U+2192, U+4e22, U+4e32, U+5269, U+5806, U+62c6, U+ffe5;
+}
+
+@font-face{
+  font-family:'Noto Sans SC';
+  font-style:normal;
+  font-weight:100 900;
+  font-display:swap;
+  src:url(/assets/fonts/landing/noto-sans-sc-dd101222b30d.woff2) format('woff2');
+  unicode-range:U+20-22, U+5e, U+6084, U+ff0f;
+}
+
+@font-face{
+  font-family:'Noto Sans SC';
+  font-style:normal;
+  font-weight:100 900;
+  font-display:swap;
+  src:url(/assets/fonts/landing/noto-sans-sc-f056c44ae038.woff2) format('woff2');
+  unicode-range:U+20-23, U+3d, U+5377, U+62fc, U+6696, U+829d, U+9010, U+9501, U+9694, U+9aa8, U+9ed8;
+}
+
+@font-face{
+  font-family:'Noto Sans SC';
+  font-style:normal;
+  font-weight:100 900;
+  font-display:swap;
+  src:url(/assets/fonts/landing/noto-sans-sc-f367ce142198.woff2) format('woff2');
+  unicode-range:U+20-22, U+4e, U+201c-201d, U+3010-3011, U+4e48, U+4e5f, U+4ea4, U+4eab, U+4ece, U+4ed6, U+4efb, U+505a, U+514d, U+5171, U+5177, U+518c, U+522b, U+52a9, U+5305, U+5355, U+5373, U+539f, U+53bb, U+53d6, U+53e3, U+5458, U+56db, U+573a, U+590d, U+5b8c, U+5bb9, U+5bfc, U+5c11, U+5c31, U+5c55, U+5df2, U+5e38, U+5e94, U+611f, U+624d, U+6253, U+6392, U+6599, U+6761, U+6807, U+6848, U+6ca1, U+6e05, U+76ee, U+771f, U+793a, U+7a7a, U+7ae0, U+7b2c, U+7ed3, U+7ed9, U+7f6e, U+800c, U+8272, U+8282, U+89e3, U+8ba1, U+8ba4, U+8bb0, U+8bbe, U+8bc1, U+8bfb, U+8d39, U+8d77, U+9009, U+90fd, U+91cc-91cd, U+91cf, U+9650, U+9891, U+ff1f;
+}
