@@ -1,11 +1,7 @@
-/* 词书页验收（11-18 重写）：左侧书卡列表 + 右侧书详情
+/* 词书页验收（12-14 适配当前卡片网格）：#wbBookGrid 的 .wn-book 书卡
    跑法：NODE_PATH=... node tests/_with_server.cjs tests/_probe_wbdeck_1023.cjs 9908
-   🔵 重写原因：10-23 那版量的是 `#wmLegacy` 里的旧词书网格 `#wbDecks` —— 11-16 单词四页改版后
-   整个 #wmLegacy 不再被任何 tab 打开（wb-tabs.js 的 show() 只认 data-wb-pane 的 wrong/data/books/set），
-   所以那套 DOM 是死的；旧探针靠手动 hidden=false 强开，量出来的尺寸在手机上恒为 0。
-   现版词书页 = `data-wb-pane="books"`：#wbBookList（.wv-book-row）+ 右侧 .wv-book-detail。
-   判据：① 书卡列表在页、条数对、可点 ② 数字对得上种子 ③ 点卡能切详情
-        ④ 375/390 单列不溢出、行高 ≥44 ⑤ 深色下文字与底对比 ≥4.5 */
+   判据：① 书卡在页、条数对、可点 ② 当前书标唯一 ③ 点卡能切当前书
+        ④ 375/390 单列不溢出、卡高 ≥44 ⑤ 深色下标题与卡底对比 ≥4.5 */
 const { chromium } = require('playwright-core');
 const BASE = process.env.BASE || 'http://127.0.0.1:9908';
 const EXE = process.env.PW_EXECUTABLE || 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
@@ -34,19 +30,18 @@ function contrast(a, b) {
 }
 
 async function openBooks(page) {
-  /* 种 9 个词进「我的词库」，让详情里的总数 / 已掌握 / 待学有真数可对（否则永远是 0 词） */
   await page.addInitScript(() => {
     const t = new Date();
     const k = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
     const ws = [];
     for (let i = 0; i < 9; i++) ws.push({ id: 'w' + i, en: 'word' + i, cn: '释义' + i, level: 1,
-      cleared: i % 9 === 0, nextReview: k, ts: Date.now() });
+      cleared: i === 0, nextReview: k, ts: Date.now() });
     try { localStorage.setItem('ielts_study_hub_v1', JSON.stringify({ words: ws, settings: {}, sessions: [] })); } catch (e) {}
   });
   await page.goto(BASE + '/practice.html#wb=books', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => {
-    const l = document.getElementById('wbBookList');
-    return !!l && !l.closest('[data-wb-pane]').hidden && l.querySelectorAll('.wv-book-row').length >= 3;
+    const grid = document.getElementById('wbBookGrid');
+    return !!grid && !grid.closest('[data-wb-pane]').hidden && grid.querySelectorAll('.wn-book:not(.add)').length >= 3;
   }, null, { timeout: 20000 }).catch(() => {});
   await asleep(700);
 }
@@ -61,47 +56,45 @@ async function openBooks(page) {
     await openBooks(page);
     console.log('\n===== A 桌面 1440 =====');
     const r = await page.evaluate(() => {
-      const list = document.getElementById('wbBookList');
-      const rows = [...(list ? list.querySelectorAll('.wv-book-row') : [])];
+      const grid = document.getElementById('wbBookGrid');
+      const cards = [...(grid ? grid.querySelectorAll('.wn-book:not(.add)') : [])];
       const box = el => { const k = el.getBoundingClientRect(); return { w: Math.round(k.width), h: Math.round(k.height) }; };
       return {
-        rows: rows.map(x => ({ t: (x.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 24), on: x.classList.contains('on'), ...box(x) })),
-        detail: {
-          name: (document.getElementById('wbBookName') || {}).textContent || '',
-          total: (document.getElementById('wbBookTotal') || {}).textContent || '',
-          m: (document.getElementById('wbBookM') || {}).textContent || '',
-          l: (document.getElementById('wbBookL') || {}).textContent || '',
-          n: (document.getElementById('wbBookN') || {}).textContent || '',
-          start: box(document.getElementById('wbBookStart') || document.createElement('div')),
-          visible: !!(document.querySelector('.wv-book-detail') && document.querySelector('.wv-book-detail').getBoundingClientRect().height > 60)
-        },
+        cards: cards.map(x => ({ id: x.getAttribute('data-wb-book'), cur: x.classList.contains('cur'),
+          t: (x.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 32),
+          num: ((x.querySelector('.wn-book-num') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
+          ...box(x) })),
+        add: !!grid && !!grid.querySelector('.wn-book.add'),
         scrollW: document.documentElement.scrollWidth,
         clientW: document.documentElement.clientWidth
       };
     });
-    ok('①1 书卡列表在页且有 3 本以上', r.rows.length >= 3, r.rows.length + ' 本');
-    ok('①2 书卡都有宽度和可点高度（≥44）', r.rows.every(x => x.w > 120 && x.h >= 44),
-      r.rows.map(x => x.w + '×' + x.h).slice(0, 4).join(' | '));
-    ok('①3 有且仅有一本是当前书（.on）', r.rows.filter(x => x.on).length === 1, r.rows.filter(x => x.on).map(x => x.t).join(''));
-    ok('②1 右侧详情在页且报了总词数', r.detail.visible && Number(r.detail.total) > 0, r.detail.name + ' · ' + r.detail.total + ' 词');
-    ok('②2 已掌握 / 学习中 / 待学三个数都在', !!r.detail.m && !!r.detail.l && !!r.detail.n,
-      '掌握 ' + r.detail.m + ' / 学习中 ' + r.detail.l + ' / 待学 ' + r.detail.n);
-    ok('②3 「继续背词」按钮可点（高 ≥44）', r.detail.start.h >= 44, r.detail.start.w + '×' + r.detail.start.h);
+    ok('①1 书卡在页且有 3 本以上', r.cards.length >= 3, r.cards.length + ' 本');
+    ok('①2 书卡都有宽度和可点高度（≥44）', r.cards.every(x => x.w > 120 && x.h >= 44),
+      r.cards.map(x => x.w + '×' + x.h).slice(0, 4).join(' | '));
+    ok('①3 有且仅有一本是当前书（.cur）', r.cards.filter(x => x.cur).length === 1, r.cards.filter(x => x.cur).map(x => x.t).join(''));
+    ok('②1 每张书卡都显示词数', r.cards.every(x => /\d/.test(x.num) && !/^0 词/.test(x.num)),
+      r.cards.map(x => x.num).slice(0, 3).join(' | '));
+    ok('②2 有「导入我的词书」入口', r.add);
     ok('③1 桌面无横向溢出', r.scrollW <= r.clientW + 1, r.scrollW + ' / ' + r.clientW);
 
-    // 点第二本书 → 详情标题跟着换
-    const before = r.detail.name;
-    await page.evaluate(() => {
-      const rows = [...document.querySelectorAll('#wbBookList .wv-book-row')];
-      if (rows[1]) rows[1].click();
+    const before = r.cards.find(x => x.cur);
+    const clicked = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('#wbBookGrid .wn-book:not(.add)')];
+      const target = cards.find(x => !x.classList.contains('cur'));
+      if (!target) return null;
+      const id = target.getAttribute('data-wb-book');
+      target.click();
+      return id;
     });
     await asleep(600);
-    const after = await page.evaluate(() => ({
-      name: (document.getElementById('wbBookName') || {}).textContent || '',
-      on: [...document.querySelectorAll('#wbBookList .wv-book-row')].filter(x => x.classList.contains('on')).length
-    }));
-    ok('③2 点另一本书 → 详情标题换成本书、仍只有一个当前', after.name && after.name !== before && after.on === 1,
-      before + ' → ' + after.name);
+    const after = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('#wbBookGrid .wn-book:not(.add)')];
+      const cur = cards.filter(x => x.classList.contains('cur'));
+      return { curCount: cur.length, curId: cur[0] ? cur[0].getAttribute('data-wb-book') : '' };
+    });
+    ok('③2 点另一本书 → 当前书切换且仍唯一', !!clicked && after.curCount === 1 && after.curId === clicked,
+      (before ? before.id : '') + ' → ' + after.curId);
     ok('③3 无页面报错', errs.length === 0, errs.slice(0, 2).join(' | '));
     await page.close();
   }
@@ -113,22 +106,18 @@ async function openBooks(page) {
     await openBooks(page);
     console.log('\n===== B 手机 ' + vw + ' =====');
     const r = await page.evaluate(() => {
-      const list = document.getElementById('wbBookList');
-      const rows = [...(list ? list.querySelectorAll('.wv-book-row') : [])].map(x => {
+      const grid = document.getElementById('wbBookGrid');
+      const cards = [...(grid ? grid.querySelectorAll('.wn-book') : [])].map(x => {
         const k = x.getBoundingClientRect();
         return { w: Math.round(k.width), h: Math.round(k.height), left: Math.round(k.left), right: Math.round(k.right) };
       });
-      const cols = list ? getComputedStyle(list).gridTemplateColumns.split(' ').length : 0;
-      const start = document.getElementById('wbBookStart');
-      const sk = start ? start.getBoundingClientRect() : null;
-      return { rows, cols, startH: sk ? Math.round(sk.height) : 0, startW: sk ? Math.round(sk.width) : 0,
-        scrollW: document.documentElement.scrollWidth, clientW: document.documentElement.clientWidth };
+      const cols = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0;
+      return { cards, cols, scrollW: document.documentElement.scrollWidth, clientW: document.documentElement.clientWidth };
     });
     ok(vw + ' 书卡单列', r.cols === 1, r.cols + ' 列');
-    ok(vw + ' 书卡占满宽度且不出视口', r.rows.length > 0 && r.rows.every(x => x.w > vw * 0.7 && x.left >= 0 && x.right <= vw + 1),
-      r.rows.length ? r.rows[0].w + 'px 首行' : '无书卡');
-    ok(vw + ' 书卡高度 ≥44（可点）', r.rows.length > 0 && r.rows.every(x => x.h >= 44), r.rows.length ? r.rows[0].h + 'px' : '');
-    ok(vw + ' 「继续背词」按钮撑满且 ≥44 高', r.startW > vw * 0.6 && r.startH >= 44, r.startW + '×' + r.startH);
+    ok(vw + ' 书卡占满宽度且不出视口', r.cards.length > 0 && r.cards.every(x => x.w > vw * 0.7 && x.left >= 0 && x.right <= vw + 1),
+      r.cards.length ? r.cards[0].w + 'px 首行' : '无书卡');
+    ok(vw + ' 书卡高度 ≥44（可点）', r.cards.length > 0 && r.cards.every(x => x.h >= 44), r.cards.length ? r.cards[0].h + 'px' : '');
     ok(vw + ' 无横向溢出', r.scrollW <= r.clientW + 1, r.scrollW + ' / ' + r.clientW);
     ok(vw + ' 无页面报错', errs.length === 0, errs.slice(0, 2).join(' | '));
     await page.close();
@@ -146,16 +135,17 @@ async function openBooks(page) {
     await asleep(500);
     console.log('\n===== C 深色 =====');
     const r = await page.evaluate(() => {
-      const row = document.querySelector('#wbBookList .wv-book-row');
-      const pane = document.querySelector('[data-wb-pane="books"]');
-      if (!row) return null;
-      const cs = getComputedStyle(row);
-      const bg = getComputedStyle(pane).backgroundColor;
-      return { color: cs.color, bg, name: (document.getElementById('wbBookName') || {}).textContent || '' };
+      const cards = [...document.querySelectorAll('#wbBookGrid .wn-book:not(.add)')];
+      return cards.map(card => {
+        const h3 = card.querySelector('h3');
+        const bg = getComputedStyle(card).backgroundColor;
+        return { name: h3 ? h3.textContent.trim() : '', bg, color: h3 ? getComputedStyle(h3).color : '' };
+      });
     });
-    ok('C1 深色下书卡文字与底对比 ≥4.5', !!r && contrast(r.bg, r.color) >= 4.5,
-      r ? (r.bg + ' / ' + r.color + ' = ' + contrast(r.bg, r.color).toFixed(2) + ':1') : 'no row');
-    ok('C2 深色下详情书名照常显示', !!r && !!r.name, r ? r.name : '');
+    const bad = r.filter(x => contrast(x.bg, x.color) < 4.5);
+    ok('C1 深色下书卡标题与卡底对比 ≥4.5', r.length > 0 && bad.length === 0,
+      r.length ? (r[0].bg + ' / ' + r[0].color + ' = ' + contrast(r[0].bg, r[0].color).toFixed(2) + ':1') : 'no card');
+    ok('C2 深色下书卡书名照常显示', r.length > 0 && r.every(x => !!x.name), r.slice(0, 2).map(x => x.name).join(' | '));
     await page.close();
   }
 
