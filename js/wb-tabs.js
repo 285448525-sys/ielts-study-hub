@@ -405,7 +405,7 @@
     }
     var setAction=t.closest('[data-wb-set-action]');if(setAction){settingsAction(setAction.getAttribute('data-wb-set-action'));return;}
     var wf=t.closest('[data-wb-wrong-filter]');if(wf){wrongFilter=wf.getAttribute('data-wb-wrong-filter');renderWrong();return;}
-    if(t.closest('#wbReviewStart')){var cap0=num(cfg().dailyReviewCap);var pool0=(typeof wbWords==='function'?wbWords():[]).filter(function(w){var d=(typeof wbWordDerived==='function')?wbWordDerived(w):{};var p=(typeof wbProgOf==='function')?wbProgOf(w):{};return d.due&&!d.mastered&&Number(p.level||0)>=1;});practiceWords(cap0>0?pool0.slice(0,cap0):pool0);return;}
+    if(t.closest('#wbReviewStart')){var cap0=num(cfg().dailyReviewCap);var pool0=(typeof wbWords==='function'?wbWords():[]).filter(function(w){var d=(typeof wbWordDerived==='function')?wbWordDerived(w):{};var p=(typeof wbProgOf==='function')?wbProgOf(w):{};return d.due&&!d.mastered&&Number(p.level||0)>=1;});if(cap0>0&&pool0.length>cap0)pool0=pool0.slice(0,cap0);practiceWords(pool0);return;}
     if(t.closest('#wdEmptyGo')){show('books');return;}
     var bk=t.closest('[data-wb-book]');if(bk){
       var id=bk.getAttribute('data-wb-book');selectedBook=id;
