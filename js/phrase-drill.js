@@ -254,22 +254,23 @@
   }
 
   function show(){
+    var view = $('phraseView');
+    if(!view) return;   /* 词组视图不在本页（软导航残留调用）→ 什么都不做，绝不把整页藏空 */
     document.querySelectorAll('.hub-shell, #studyView, #bankView').forEach(function(el){
       el.hidden = true;
     });
-    var main = document.querySelector('main.container > .phrase-wrap') || $('phraseView');
-    if(main){
-      main.hidden = false;
-      document.body.classList.add('phrase-mode');
-    }
+    view.hidden = false;
+    document.body.classList.add('phrase-mode');
     renderHome();
     ensureReady().then(renderHome).catch(function(){});
   }
 
   function hide(){
-    $('phraseView').hidden = true;
+    var view = $('phraseView');
+    if(view) view.hidden = true;
     document.body.classList.remove('phrase-mode');
-    document.querySelector('.hub-shell').hidden = false;
+    var shell = document.querySelector('.hub-shell');
+    if(shell) shell.hidden = false;
   }
 
   function onClick(e){

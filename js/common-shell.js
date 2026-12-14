@@ -1563,6 +1563,9 @@ function syncBodyPageAttrs(doc){
     /* SHELL-UNIFY-1119：软导航只换 main，页面级配色标记也必须跟随目标 body。
        否则 plans -> vip 会丢新样式变量，vip -> plans 又会把暖纸底色残留在旧页。 */
     cur.classList.toggle('shell-unify', src.classList.contains('shell-unify'));
+    /* 词组全屏态（body.phrase-mode）是页面脚本临时加的，软导航不换 body →
+       离开单词页时必须跟随目标页清掉，否则本页的 padding / max-width 规则会残留在下一页。 */
+    cur.classList.toggle('phrase-mode', src.classList.contains('phrase-mode'));
   }catch(_){}
 }
 
