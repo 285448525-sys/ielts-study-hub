@@ -681,6 +681,152 @@ html[data-theme="dark"] .empty-state .es-actions .btn-primary{color:#123f3a}
 <meta property="og:description" content="背单词：间隔重复算法安排复习点，官方词库与自定义词库，支持听音选义、默写与错词复习。" />
 <meta property="og:url" content="https://yasihub.com/practice" />
 <meta name="twitter:card" content="summary" />
+
+<style id="wbRedesignCss">
+/* 单词模块重设计落地：学习 / 词书 / 错词 / 统计 / 设置 */
+body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
+  background:var(--bg,#f5f8f7);
+}
+.wv-new-study{display:flex;flex-direction:column;gap:16px;min-height:100%}
+.wv-new-study .wn-hero{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:24px;align-items:center;
+  padding:24px 26px;border-color:#dcebe8;
+  background:radial-gradient(120% 150% at 100% 0%,#eaf6f3 0%,#fff 54%);
+  box-shadow:0 1px 2px rgba(28,55,48,.04);
+}
+.wn-ring{--p:0;width:118px;height:118px;border-radius:50%;display:grid;place-items:center;position:relative;
+  background:conic-gradient(#328e86 calc(var(--p)*1%),#e5efed 0);flex:none}
+.wn-ring:after{content:"";position:absolute;inset:11px;background:#fff;border-radius:50%}
+.wn-ring-in{position:relative;text-align:center;z-index:1;line-height:1.2}
+.wn-ring-in b{font-size:25px;font-weight:800;letter-spacing:-.02em}
+.wn-ring-in span{display:block;font-size:11.5px;color:var(--muted,#71767e)}
+.wn-ring-sm{width:104px;height:104px}
+.wn-hero-copy{min-width:0}
+.wn-eyebrow{font-size:12px;font-weight:700;color:#8aa39f;letter-spacing:.06em;margin-bottom:9px;display:flex;gap:9px;align-items:center}
+.wn-eyebrow i{width:3px;height:3px;border-radius:50%;background:#b8c7c4}
+.wn-hero h2{margin:0 0 13px;font-size:18px;letter-spacing:-.01em;font-weight:750;color:var(--ink,#1f2328)}
+.wn-pills{display:flex;gap:10px;flex-wrap:wrap}
+.wn-pill{background:#fff;border:1px solid var(--line,#e6e9ea);border-radius:11px;padding:8px 13px;font-size:12.5px;color:var(--muted,#71767e)}
+.wn-pill b{font-size:16px;color:var(--ink,#1f2328);margin-left:5px;font-variant-numeric:tabular-nums}
+.wn-pill.rev b{color:#2f7d76}.wn-pill.new b{color:#0a5bbf}.wn-pill.wrong b{color:#b23b32}
+.wn-hero-foot{display:flex;gap:12px;margin-top:10px;font-size:11.5px;color:#8aa39f}
+.wn-primary{border:0;border-radius:12px;background:#328e86;color:#fff;font:inherit;font-weight:800;padding:14px 24px;font-size:14.5px;cursor:pointer;box-shadow:0 6px 16px rgba(50,142,134,.2);white-space:nowrap}
+.wn-primary:hover{background:#287e77}
+.wn-primary:disabled{opacity:.5;cursor:default}
+.wn-primary.wn-wide{width:100%;margin-top:12px}
+.wn-btn{border:1px solid #cfe3df;border-radius:10px;background:#fff;color:#287e77;font:inherit;font-weight:750;font-size:12.5px;padding:8px 14px;cursor:pointer}
+.wn-btn:hover{border-color:#9ecdc6;background:#f4faf8}
+.wn-btn.ghost{color:var(--muted,#71767e);border-color:var(--line,#e6e9ea)}
+.wn-btn.danger{color:#b23b32;border-color:#f0cfcb}
+.wn-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;flex:1 1 auto;min-height:260px}
+.wn-grid>.wn-card{display:flex;flex-direction:column;min-height:0;height:100%}
+.wn-card{padding:19px 20px;border-radius:16px;border:1px solid var(--line,#e6e9ea);background:var(--surface,#fff);box-shadow:0 1px 2px rgba(28,55,48,.04)}
+.wn-card-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:13px}
+.wn-card-head b{font-size:14.5px;font-weight:750;color:var(--ink,#1f2328)}
+.wn-card-head>span{font-size:12px;color:var(--muted,#71767e)}
+.wn-list{display:flex;flex-direction:column;gap:9px;flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:3px}
+.wn-list::-webkit-scrollbar{width:6px}.wn-list::-webkit-scrollbar-thumb{background:#dce6e4;border-radius:6px}
+.wn-row{display:flex;align-items:center;gap:10px;flex:0 0 auto;padding:9px 11px;border:1px solid var(--line,#e6e9ea);border-radius:10px;background:#fff;font-size:12.5px;color:var(--muted,#71767e)}
+.wn-row-main{flex:1;min-width:0}
+.wn-row-main b{display:block;font-size:13.5px;color:var(--ink,#1f2328);font-weight:750}
+.wn-row-main span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wn-row-side{font-size:11px;font-weight:800;padding:2px 8px;border-radius:8px;background:#eef2f1;color:var(--muted,#71767e);white-space:nowrap}
+.wn-row-side.warn{background:#fdf0e2;color:#a35c00}.wn-row-side.bad{background:#fbe7e4;color:#b23b32}
+.wn-src{font-size:10px;font-weight:800;padding:1px 6px;border-radius:6px;margin-left:5px;vertical-align:2px}
+.wn-src.rd{background:#e8f1fd;color:#0a5bbf}.wn-src.li{background:#f1ecfb;color:#7a4bbd}
+.wn-row-acts{display:flex;gap:5px;flex:none}
+.wn-row-acts button{border:1px solid var(--line,#e6e9ea);border-radius:7px;background:#fff;color:var(--muted,#71767e);font:inherit;font-size:11.5px;padding:4px 7px;cursor:pointer}
+.wn-row-acts button.del{color:#b23b32;border-color:#f0cfcb}
+.wn-weak{align-self:flex-start;border:1px solid #f0cfcb;border-radius:10px;background:#fff;color:#b23b32;font:inherit;font-weight:700;font-size:12.5px;padding:8px 13px;cursor:pointer}
+.wn-bars{display:flex;align-items:flex-end;gap:10px;height:120px;min-height:120px;padding-top:8px;flex:1}
+.wn-barcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;height:100%;justify-content:flex-end}
+.wn-barcol i{width:100%;max-width:34px;border-radius:7px 7px 3px 3px;background:linear-gradient(#5bb3aa,#8fd0c8)}
+.wn-barcol.today i{background:linear-gradient(#2f857d,#287e77)}
+.wn-barcol em{font-style:normal;font-size:11px;color:var(--muted,#71767e);font-variant-numeric:tabular-nums}
+.wn-barcol span{font-size:11px;color:var(--muted,#71767e);white-space:nowrap}
+.wn-forecast-note{font-size:11.5px;color:#8aa39f;margin-top:8px}
+.wn-mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;flex:none}
+.wn-mini>div{background:#fff;border:1px solid var(--line,#e6e9ea);border-radius:12px;padding:14px}
+.wn-mini b{display:block;font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--ink,#1f2328);font-variant-numeric:tabular-nums}
+.wn-mini span{font-size:12px;color:var(--muted,#71767e)}
+.wn-filter{display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex:none}
+.wn-filter button{border:1px solid var(--line,#e6e9ea);border-radius:10px;background:#fff;color:var(--muted,#71767e);font:inherit;font-size:12.5px;font-weight:700;padding:7px 12px;cursor:pointer}
+.wn-filter button.on{background:#e8f3f1;border-color:#cde5e1;color:#287e77}
+.wn-filter button b{font-variant-numeric:tabular-nums}
+.wn-filter-note{margin-left:auto;font-size:12px;color:var(--muted,#71767e)}
+.wn-wrong-card{flex:1;min-height:0}
+.wn-wrong-card .wn-list{margin-top:2px}
+.wn-stat-grid{flex:1;min-height:240px}
+.wn-stat-total{display:flex;align-items:baseline;gap:5px;margin-bottom:6px}
+.wn-stat-total b{font-size:27px;font-weight:800;color:var(--ink,#1f2328)}
+.wn-stat-total span{font-size:12px;color:var(--muted,#71767e)}
+.wn-stat-grid .wn-filter{justify-content:center;margin-top:10px}
+.wn-stat-grid .wn-filter button{padding:5px 10px;font-size:11.5px}
+.wn-dist{display:flex;align-items:center;gap:24px;flex:1;justify-content:center}
+.wn-legend{display:flex;flex-direction:column;gap:10px;font-size:12.5px;color:var(--muted,#71767e)}
+.wn-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+.wn-legend .l1{background:#328e86}.wn-legend .l2{background:#7fc7bd}.wn-legend .l3{background:#dfe9e6}
+.wn-books-progress{flex:none}.wn-books-progress .wn-list{max-height:230px}
+.wn-bookgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;align-content:start;flex:1}
+.wn-book{display:block;width:100%;text-align:left;border:1px solid var(--line,#e6e9ea);border-radius:14px;background:#fff;padding:16px;cursor:pointer;font:inherit;transition:.15s}
+.wn-book:hover{border-color:#cfe3df;box-shadow:0 6px 18px rgba(40,126,119,.08);transform:translateY(-1px)}
+.wn-book.cur{border-color:#a9d4cf;background:linear-gradient(180deg,#f2faf8,#fff)}
+.wn-book.add{border-style:dashed;color:var(--muted,#71767e);display:grid;place-items:center;min-height:170px}
+.wn-book-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.wn-tag{font-size:10.5px;font-weight:800;letter-spacing:.08em;color:#287e77;background:#e8f3f1;border-radius:7px;padding:3px 8px}
+.wn-tag.rd{color:#0a5bbf;background:#e8f1fd}.wn-tag.li{color:#7a4bbd;background:#f1ecfb}
+.wn-book h3{margin:12px 0 2px;font-size:15px;font-weight:750;color:var(--ink,#1f2328)}
+.wn-book p{margin:0;font-size:12px;color:var(--muted,#71767e);min-height:32px}
+.wn-book-num{font-size:25px;font-weight:800;margin:10px 0 2px;color:var(--ink,#1f2328);font-variant-numeric:tabular-nums}
+.wn-book-num small{font-size:11.5px;font-weight:600;color:var(--muted,#71767e)}
+.wn-book-bar{height:6px;border-radius:6px;background:#eef2f1;overflow:hidden;margin-top:9px}
+.wn-book-bar i{display:block;height:100%;background:linear-gradient(90deg,#5bb3aa,#328e86);border-radius:6px}
+.wn-setgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;flex:1;align-items:stretch}
+.wn-set-card{padding:19px 20px}
+.wn-set-card h4{margin:0 0 4px;font-size:13px;font-weight:800;letter-spacing:.08em;color:#8aa39f}
+.wn-setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line,#eef2f3)}
+.wn-setrow:last-child{border-bottom:0}
+.wn-setlbl b{display:block;font-size:13.5px;color:var(--ink,#1f2328);font-weight:700}
+.wn-setlbl span{display:block;font-size:12px;color:var(--muted,#71767e);margin-top:2px}
+.wn-seg{display:inline-flex;background:#fafcfc;border:1px solid var(--line,#e6e9ea);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap;justify-content:flex-end}
+.wn-seg button{border:0;background:none;border-radius:8px;padding:6px 10px;font:inherit;font-size:12px;font-weight:700;color:var(--muted,#71767e);cursor:pointer}
+.wn-seg button.on{background:#fff;color:#287e77;box-shadow:0 1px 2px rgba(0,0,0,.07)}
+.wn-switch{width:44px;height:25px;border-radius:20px;border:0;background:#d7dee0;position:relative;cursor:pointer;flex:none;transition:.2s}
+.wn-switch:after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.2s}
+.wn-switch.on{background:#328e86}.wn-switch.on:after{left:22px}
+.wn-actions{display:flex;gap:8px}
+.wb-nav-grp{font-size:11px;font-weight:800;letter-spacing:.14em;color:#9aa3a8;padding:14px 12px 6px}
+.wb-nav-grp:first-child{padding-top:4px}
+@media(max-width:860px){.hub-main>.wb-mobile-tabs{display:flex;position:fixed;left:0;right:0;width:100%;bottom:0;min-height:60px;height:auto;background:#fff;border-top:1px solid var(--line,#e6e9ea);z-index:30;justify-content:space-around;align-items:center;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));gap:0;overflow:visible;box-shadow:0 -4px 14px rgba(20,40,35,.06)}}
+.wb-mobile-tabs button{min-height:56px;padding:7px 4px;flex:1;border:0;border-radius:0;background:none;color:var(--muted,#71767e);font:inherit;font-size:11px;font-weight:650;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
+.wb-mobile-tabs button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.wb-mobile-tabs button.on{background:none;color:#287e77;font-weight:800;border:0}
+/* 5 个新面板共用：整页铺满，不留顶部大标题 */
+.wb-pane.wb-wrong-pane,.wb-pane.wv-data,.wb-pane.wv-books,.wb-pane[data-wb-pane="set"]{display:flex;flex-direction:column;gap:16px;min-height:100%;padding:0}
+.wb-pane[hidden]{display:none!important}
+@media(max-width:900px){
+  .wn-hero{grid-template-columns:1fr;text-align:center;gap:15px;padding:20px}
+  .wn-ring{margin:0 auto}.wn-hero-foot{justify-content:center}
+  .wn-hero>.wn-primary{width:100%}
+  .wn-grid,.wn-setgrid{grid-template-columns:1fr}
+  .wn-mini{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .wn-filter-note{margin-left:0;width:100%}
+  .wn-bookgrid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+  .wn-dist{flex-wrap:wrap}
+}
+@media(max-width:560px){
+  .wn-mini{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .wn-seg{justify-content:flex-start}
+  .wn-setrow{align-items:flex-start;flex-wrap:wrap}
+  .wn-seg{width:100%}
+  .wn-bookgrid{grid-template-columns:1fr}
+  .wv-new-study .wn-grid{min-height:0}
+  .wn-bars{height:100px;min-height:100px}
+}
+/* 老样式表把 .wd-today-card 钉成 4 行网格；新版 hero 要彻底脱钩，否则多出 210px 空行。 */
+#studyView:not(.wd-exam) .wv-new-study .wn-hero{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto;grid-auto-rows:auto;padding:24px 26px}
+@media(max-width:900px){#studyView:not(.wd-exam) .wv-new-study .wn-hero{grid-template-columns:1fr;text-align:center;gap:15px;padding:20px}}
+</style>
 </head>
 <body data-shell="top">
 <div id="bootLoader" class="hub-loader show" aria-hidden="true"><div class="ui-loader" role="status" aria-label="Loading"><span class="ui-loader-dot"></span><span class="ui-loader-dot m2"></span><span class="ui-loader-dot m3"></span><span class="ui-loader-shadow"></span><span class="ui-loader-shadow m2"></span><span class="ui-loader-shadow m3"></span></div></div>
@@ -702,7 +848,7 @@ html[data-theme="dark"] .empty-state .es-actions .btn-primary{color:#123f3a}
       </div>
     </aside>
     <div class="hub-main">
-  <div class="wb-mobile-tabs" id="wbMobileTabs"></div>
+  <div class="wb-mobile-tabs" id="wbMobileTabs" style="display:none!important"></div>
   <div id="studyView" class="study-view-fit wd-page">
     <!-- ════════════════════════════════════════════════════════════════
          W-WORD-1（10-25）第 1 批 · 背词态新头部（1:1 照 design/_W-word-study_结构原文）
@@ -731,27 +877,43 @@ html[data-theme="dark"] .empty-state .es-actions .btn-primary{color:#123f3a}
           <button class="btn-primary" id="wdEmptyGo" type="button">去词库商城</button>
         </div>
       </div>
-      <div class="wd-card wd-today-card wv-study">
-        <div class="wd-top">
-          <span class="wv-kicker">今天</span>
-          <h3 class="wv-hero-h">还剩 <b id="wdLeft">—</b> 个词</h3>
-          <p class="wv-hero-sub">已学 <b id="wdDone">0</b> / 目标 <b id="wdGoal">—</b></p>
+      <div class="wv-new-study">
+        <section class="wn-hero card wd-today-card wv-study">
+          <div class="wn-ring" id="wbHeroRing" style="--p:0"><div class="wn-ring-in"><b id="wdDone">0</b><span>/ <b id="wdGoal">—</b> 词</span></div></div>
+          <div class="wn-hero-copy">
+            <div class="wn-eyebrow"><span id="wbTodayDate">—</span><i></i><span id="wbStreak">连续 0 天</span></div>
+            <h2 id="wbHeroTitle">今天先清掉到期的复习，再上新词</h2>
+            <div class="wn-pills">
+              <span class="wn-pill rev">待复习 <b id="wbReviewDue">0</b></span>
+              <span class="wn-pill new">待学新词 <b id="wbNewDue">0</b></span>
+              <span class="wn-pill wrong">错词 <b id="wbTodayWrongN">0</b></span>
+            </div>
+            <div class="wn-hero-foot"><span id="wbHeroEta">—</span><span id="wbHeroPct">0%</span></div>
+          <div class="wd-bar wv-progress" hidden><i id="wdBar" style="width:0%"></i></div>
+          </div>
+          <button class="wn-primary" id="wdStartBtn" type="button">开始今天 →</button>
+          <span id="wdLeft" hidden>0</span><span id="wdPct" hidden>0%</span>
+        </section>
+
+        <div class="wn-grid">
+          <section class="card wn-card wn-review-card">
+            <div class="wn-card-head"><b>今天要复习</b><span id="wbReviewMeta">到期 0 · 逾期 0</span></div>
+            <div class="wn-list" id="wbReviewList"></div>
+            <button class="wn-primary wn-wide" id="wbReviewStart" type="button">开始复习 →</button>
+          </section>
+          <section class="card wn-card wn-forecast-card">
+            <div class="wn-card-head"><b>未来 7 天复习负载</b><span id="wbForecastTotal">共 0 个</span></div>
+            <div class="wn-bars" id="wbForecast"></div>
+            <div class="wn-forecast-note">按当前排程统计；今天的到期量会先进入复习队列。</div>
+          </section>
         </div>
-        <div class="wd-bar wv-progress"><i id="wdBar" style="width:0%"></i></div>
-        <div class="wv-progress-label"><span id="wdPct">0%</span><span id="wdEta">—</span></div>
-        <div class="wd-go-row">
-          <button class="wd-btn wd-btn-p wd-btn-lg wv-primary" id="wdStartBtn" type="button">继续今天的练习</button>
-          <button class="wd-btn wv-secondary" id="wbWeakBtn" type="button" hidden>弱词 <b id="wbWeakN">0</b></button>
-        </div>
-        <button class="wv-hero-card" id="wbPreviewCard" type="button">
-          <span class="wv-hero-card-top"><span>正在学</span><span id="wbPreviewIndex">— / —</span></span>
-          <span class="wv-hero-card-body"><span class="wv-hero-eyebrow">WORD OF THE MOMENT</span><span class="wv-hero-word" id="wbPreviewWord">—</span><span class="wv-hero-ipa" id="wbPreviewIpa"></span><span class="wv-hero-cn" id="wbPreviewCn"></span></span>
-          <span class="wv-hero-card-foot"><span id="wbPreviewMode">看词选义</span><span>点击预览 →</span></span>
-        </button>
+
+        <button class="wn-weak" id="wbWeakBtn" type="button" hidden>集中练弱词 <b id="wbWeakN">0</b></button>
       </div>
-      <div class="wv-study-side">
-        <button class="wv-current" type="button" data-wb-tab="books"><span class="wv-current-top"><span>当前词书</span><b id="wbStudyPct">0%</b></span><strong id="wbStudyBook">我的词库</strong><span class="wv-current-count" id="wbStudyCount">已掌握 0 / 0</span><div class="wv-current-track"><i id="wbStudyTrack"></i></div><span class="wv-current-foot"><span><b id="wbStudyM">0</b> 已掌握</span><span><b id="wbStudyL">0</b> 学习中</span><span><b id="wbStudyN">0</b> 待学</span></span></button>
-        <section class="wv-modes"><span class="wv-kicker">练习模式</span><div class="wv-mode-grid" id="wbStudyModes"></div></section>
+      <div class="wv-study-side" style="display:none!important" aria-hidden="true">
+        <button type="button" data-wb-tab="books"><b id="wbStudyPct">0%</b><strong id="wbStudyBook">我的词库</strong><span id="wbStudyCount">已掌握 0 / 0</span><i id="wbStudyTrack"></i><span><b id="wbStudyM">0</b><b id="wbStudyL">0</b><b id="wbStudyN">0</b></span></button>
+        <div id="wbStudyModes"></div>
+        <button id="wbPreviewCard" type="button"><span id="wbPreviewIndex">— / —</span><span id="wbPreviewWord">—</span><span id="wbPreviewIpa"></span><span id="wbPreviewCn"></span><span id="wbPreviewMode">看词选义</span></button>
       </div>
     </div>
 
@@ -907,48 +1069,79 @@ html[data-theme="dark"] .empty-state .es-actions .btn-primary{color:#123f3a}
     <!-- 4 个功能视图：与 #vMall 并列，全部 hidden 起步，由 js/wb-tabs.js 的 show() 切 hidden。
          任务1 只给骨架 + 只读真值 + 诚实空态；交互与联动见任务 2~5 逐页补。 -->
     <section class="wb-pane wb-wrong-pane" data-wb-pane="wrong" hidden>
-      <div class="wb-wrong-actions"><span id="wbWrongCount"></span><button type="button" class="wv-secondary" id="wbWrongReview">重练这些词</button></div>
-      <div class="wv-empty" id="wbWrongEmpty" hidden><span class="wv-empty-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/><path d="M9.5 8.5l5 5M14.5 8.5l-5 5"/></svg></span><b>还没有错词</b><p>背词时答错或标记的词会自动收进来，攒几个就能回来集中重练。</p><button type="button" class="wv-primary" id="wbWrongGoStudy">去背词</button></div>
-      <div class="wv-wrong-list" id="wbWrongList" hidden></div>
+      <div class="wn-mini" id="wbWrongStats">
+        <div><b id="wbWrongTotal">0</b><span>错词总数</span></div>
+        <div><b id="wbWrongHeavy">0</b><span>错 5 次以上</span></div>
+        <div><b id="wbWrongToday">0</b><span>今天新增</span></div>
+        <div><b id="wbWrongCleared">0</b><span>已连对移出</span></div>
+      </div>
+      <div class="wn-filter" id="wbWrongFilters">
+        <button type="button" class="on" data-wb-wrong-filter="all">全部 <b id="wbWrongFAll">0</b></button>
+        <button type="button" data-wb-wrong-filter="5">错 5+ · <b id="wbWrongF5">0</b></button>
+        <button type="button" data-wb-wrong-filter="2">错 2-4 · <b id="wbWrongF2">0</b></button>
+        <button type="button" data-wb-wrong-filter="1">错 1 · <b id="wbWrongF1">0</b></button>
+        <button type="button" data-wb-wrong-filter="today">今天新增 · <b id="wbWrongFToday">0</b></button>
+        <span class="wn-filter-note">连对 2 次自动移出</span>
+      </div>
+      <section class="card wn-card wn-wrong-card">
+        <div class="wn-card-head"><b id="wbWrongHeading">按错误次数排</b><button class="wn-btn" id="wbWrongReview" type="button">重练全部 →</button></div>
+        <div class="wv-empty" id="wbWrongEmpty" hidden><span class="wv-empty-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/><path d="M9.5 8.5l5 5M14.5 8.5l-5 5"/></svg></span><b>还没有错词</b><p>背词时答错或标记的词会自动收进来，攒几个就能回来集中重练。</p><button type="button" class="wn-btn" id="wbWrongGoStudy">去背词</button></div>
+        <div class="wn-list" id="wbWrongList" hidden></div>
+      </section>
     </section>
 
     <section class="wb-pane wv-data" data-wb-pane="data" hidden>
-      <section class="wv-stat-panel wv-chart"><div class="wv-panel-head"><b>每天背词量</b><div class="wv-seg" id="wbStatRange"></div></div><div class="wv-stat-sum"><b id="wbStatTotal">0</b><span id="wbStatAverage"></span></div><div class="wv-stat-bars" id="wbStatBars"></div></section>
-      <section class="wv-stat-panel"><div class="wv-panel-head"><b>掌握程度</b></div><div class="wv-dist"><div class="wv-ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45"/><circle id="wbStatRing" class="value" cx="50" cy="50" r="45"/></svg><b id="wbStatPct">0%</b></div><div class="wv-legend"><span><i></i>已掌握 <b id="wbStatM">0</b></span><span><i></i>学习中 <b id="wbStatL">0</b></span><span><i></i>待学 <b id="wbStatN">0</b></span></div></div></section>
-      <section class="wv-stat-panel"><div class="wv-panel-head"><b>各词书进度</b></div><div class="wv-stat-prog" id="wbStatProg"></div></section>
+      <div class="wn-mini">
+        <div><b id="wbStatMastered">0</b><span>累计掌握</span></div>
+        <div><b id="wbStatStreak">0 天</b><span>连续打卡</span></div>
+        <div><b id="wbStatAccuracy">—</b><span>近 7 天正确率</span></div>
+      </div>
+      <div class="wn-grid wn-stat-grid">
+        <section class="card wn-card">
+          <div class="wn-card-head"><b>每天背词量</b><span id="wbStatAverage">近 7 天</span></div>
+          <div class="wn-stat-total"><b id="wbStatTotal">0</b><span>词</span></div>
+          <div class="wn-bars" id="wbStatBars"></div>
+          <div class="wn-filter" id="wbStatRange"></div>
+        </section>
+        <section class="card wn-card">
+          <div class="wn-card-head"><b>掌握程度</b><span>全部词书合计</span></div>
+          <div class="wn-dist">
+            <div class="wn-ring wn-ring-sm" style="--p:0"><div class="wn-ring-in"><b id="wbStatPct">0%</b><span>已掌握</span></div></div>
+            <div class="wn-legend"><span><i class="l1"></i>已掌握 <b id="wbStatM">0</b></span><span><i class="l2"></i>学习中 <b id="wbStatL">0</b></span><span><i class="l3"></i>待学 <b id="wbStatN">0</b></span></div>
+          </div>
+        </section>
+      </div>
+      <section class="card wn-card wn-books-progress">
+        <div class="wn-card-head"><b>各词书进度</b><span>按当前词库统计</span></div>
+        <div class="wn-list" id="wbStatProg"></div>
+      </section>
     </section>
 
     <section class="wb-pane wv-books" data-wb-pane="books" hidden>
-      <div class="wv-book-list" id="wbBookList"></div>
-      <aside class="wv-book-detail"><div class="wv-book-visual"><i></i><div class="wv-book-visual-top"><span id="wbBookOverline"></span><span id="wbBookIndex"></span></div><div class="wv-book-visual-copy"><b id="wbBookSource"></b><p id="wbBookDesc"></p><span id="wbBookPriority"></span></div></div><div class="wv-book-copy"><span class="wv-kicker" id="wbBookLabel">当前词书</span><h3 id="wbBookName"></h3><div class="wv-book-number"><b id="wbBookTotal">0</b><span>词</span></div><div class="wv-book-stats"><span><b id="wbBookM">0</b>已掌握</span><span><b id="wbBookL">0</b>学习中</span><span><b id="wbBookN">0</b>待学</span></div><div class="wv-book-track"><i id="wbBookTrack"></i></div><button class="wv-primary" id="wbBookStart" type="button">继续背词</button></div></aside>
+      <div class="wn-bookgrid" id="wbBookGrid"></div>
+      <div style="display:none!important" aria-hidden="true">
+        <div id="wbBookList"></div>
+        <aside><span id="wbBookOverline"></span><span id="wbBookIndex"></span><span id="wbBookSource"></span><span id="wbBookDesc"></span><span id="wbBookPriority"></span><span id="wbBookLabel"></span><h3 id="wbBookName"></h3><b id="wbBookTotal"></b><span id="wbBookM"></span><span id="wbBookL"></span><span id="wbBookN"></span><i id="wbBookTrack"></i><button id="wbBookStart" type="button"></button></aside>
+      </div>
     </section>
 
     <section class="wb-pane" data-wb-pane="set" hidden>
-      <div class="wbs-set wb-settings-page">
-        <section class="wb-settings-group">
-          <h3>背词偏好</h3>
-          <div class="wb-setrow"><span class="grow"><span class="t">每天背多少词</span><span class="d">设为上限，达到后自动停；不限 = 0</span></span><span class="wb-stepper"><button id="wbCapMinus" type="button">−</button><b id="wbCapN">不限</b><button id="wbCapPlus" type="button">＋</button></span></div>
-          <div class="wb-setrow"><span class="grow"><span class="t">出题模式</span><span class="d">默认进入背词时用的模式</span></span><span class="wv-modes" id="wbSettingsModes"><button type="button" data-wb-mode="visual">看词选义</button><button type="button" data-wb-mode="audio">听音选义</button><button type="button" data-wb-mode="dictation">听写</button><button type="button" data-wb-mode="self">自评三档</button></span></div>
-          <div class="wb-setrow"><span class="grow"><span class="t">练习乱序</span><span class="d">每轮随机打乱，不按词表顺序</span></span><button class="wb-switch" data-wb-sw="shuffle" type="button" role="switch"><i></i></button></div>
-        </section>
-        <section class="wb-settings-group">
-          <h3>发音与显示</h3>
-          <div class="wb-setrow"><span class="grow"><span class="t">自动发音</span><span class="d">翻到单词卡时自动读一遍</span></span><button class="wb-switch" data-wb-sw="autoPlay" type="button" role="switch"><i></i></button></div>
-          <div class="wb-setrow"><span class="grow"><span class="t">显示音标</span><span class="d">单词下方展示 IPA 音标</span></span><button class="wb-switch" data-wb-sw="showIpa" type="button" role="switch"><i></i></button></div>
-          <div class="wb-setrow"><span class="grow"><span class="t">连击显示</span><span class="d">连续答对时显示连击动画</span></span><button class="wb-switch" data-wb-sw="fxFeedback" type="button" role="switch"><i></i></button></div>
-        </section>
-        <section class="wb-settings-group">
-          <h3>复习策略</h3>
-          <div class="wb-setrow"><span class="grow"><span class="t">新词 : 复习</span><span class="d">每轮里新词和旧词的占比</span></span><span class="wb-ratio" id="wbRatio"><button data-ratio="3:7" type="button">3:7</button><button data-ratio="5:5" type="button">5:5</button><button data-ratio="6:4" type="button">6:4</button></span></div>
-        </section>
-        <section class="wb-settings-group">
-          <h3>词库管理</h3>
-          <div class="wb-setrow"><span class="grow"><span class="t" id="wbSettingsBook">我的词库</span><span class="d" id="wbSettingsBookMeta">当前 · 0 词 · 自己导入</span></span><button class="btn sm" id="wbSettingsManage" type="button">管理</button></div>
-          <div class="wb-setrow"><span class="grow"><span class="t">导入我的词书</span><span class="d">粘贴或上传词表，生成自己的词库</span></span><button class="btn sm" id="wbSettingsImport" type="button">导入</button></div>
-        </section>
-        <div class="wb-settings-foot"><button class="btn" id="wbSettingsDefaults" type="button">全部恢复默认</button></div>
+      <div class="wn-setgrid">
+        <section class="card wn-set-card">
+          <h4>学习计划</h4>
+<div class="wn-setrow"><div class="wn-setlbl"><b>每日新词</b><span>达到上限后不再推新词</span></div><div class="wn-seg"><button type="button" data-wb-set-key="dailyCap" data-wb-val="20">20</button><button type="button" data-wb-set-key="dailyCap" data-wb-val="30">30</button><button type="button" data-wb-set-key="dailyCap" data-wb-val="50">50</button><button type="button" data-wb-set-key="dailyCap" data-wb-val="80">80</button><button type="button" data-wb-set-key="dailyCap" data-wb-val="0">不限</button></div></div><div class="wn-setrow"><div class="wn-setlbl"><b>每日复习上限</b><span>到期太多时只做到上限</span></div><div class="wn-seg"><button type="button" data-wb-set-key="dailyReviewCap" data-wb-val="100">100</button><button type="button" data-wb-set-key="dailyReviewCap" data-wb-val="200">200</button><button type="button" data-wb-set-key="dailyReviewCap" data-wb-val="300">300</button><button type="button" data-wb-set-key="dailyReviewCap" data-wb-val="0">不限</button></div></div><div class="wn-setrow"><div class="wn-setlbl"><b>新词 : 复习</b><span>每轮新学和复习的配比</span></div><div class="wn-seg"><button type="button" data-wb-set-key="newReviewRatio" data-wb-val="3:7">3:7</button><button type="button" data-wb-set-key="newReviewRatio" data-wb-val="5:5">5:5</button><button type="button" data-wb-set-key="newReviewRatio" data-wb-val="7:3">7:3</button></div></div><div class="wn-setrow"><div class="wn-setlbl"><b>每轮题量</b><span>一轮做多少个词</span></div><div class="wn-seg"><button type="button" data-wb-set-key="batchSize" data-wb-val="10">10</button><button type="button" data-wb-set-key="batchSize" data-wb-val="20">20</button><button type="button" data-wb-set-key="batchSize" data-wb-val="30">30</button><button type="button" data-wb-set-key="batchSize" data-wb-val="50">50</button></div></div><div class="wn-setrow"><div class="wn-setlbl"><b>学习顺序</b><span>决定每轮出词先后</span></div><div class="wn-seg"><button type="button" data-wb-set-key="studyOrder" data-wb-val="freq">按词频</button><button type="button" data-wb-set-key="studyOrder" data-wb-val="random">随机</button><button type="button" data-wb-set-key="studyOrder" data-wb-val="book">按词书</button></div></div><div class="wn-setrow"><div class="wn-setlbl"><b>过关标准</b><span>连续答对几次算掌握</span></div><div class="wn-seg"><button type="button" data-wb-set-key="passStandard" data-wb-val="1">1 次</button><button type="button" data-wb-set-key="passStandard" data-wb-val="2">2 次</button><button type="button" data-wb-set-key="passStandard" data-wb-val="3">3 次</button></div></div><div class="wn-setrow"><div class="wn-setlbl"><b>复习强度</b><span>间隔重复的推进速度</span></div><div class="wn-seg"><button type="button" data-wb-set-key="reviewIntensity" data-wb-val="easy">轻松</button><button type="button" data-wb-set-key="reviewIntensity" data-wb-val="normal">标准</button><button type="button" data-wb-set-key="reviewIntensity" data-wb-val="hard">加强</button></div></div>        </section>
+        <section class="card wn-set-card">
+          <h4>听写</h4>
+<div class="wn-setrow"><div class="wn-setlbl"><b>默认题型</b><span>智能模式会按词自动切换</span></div><div class="wn-seg"><button type="button" data-wb-set-key="questionMode" data-wb-val="visual">看词选义</button><button type="button" data-wb-set-key="questionMode" data-wb-val="audio">听音选义</button><button type="button" data-wb-set-key="questionMode" data-wb-val="dictation">听写</button><button type="button" data-wb-set-key="questionMode" data-wb-val="self">自评</button></div></div><div class="wn-setrow"><div class="wn-setlbl"><b>每个词播放次数</b><span>听音选义 / 听写时</span></div><div class="wn-seg"><button type="button" data-wb-set-key="repeat" data-wb-val="1">1</button><button type="button" data-wb-set-key="repeat" data-wb-val="2">2</button><button type="button" data-wb-set-key="repeat" data-wb-val="3">3</button><button type="button" data-wb-set-key="repeat" data-wb-val="5">5</button></div></div><div class="wn-setrow"><div class="wn-setlbl"><b>播放语速</b><span>听音和跟读速度</span></div><div class="wn-seg"><button type="button" data-wb-set-key="rate" data-wb-val="0.75">0.75×</button><button type="button" data-wb-set-key="rate" data-wb-val="1">1.0×</button><button type="button" data-wb-set-key="rate" data-wb-val="1.25">1.25×</button><button type="button" data-wb-set-key="rate" data-wb-val="1.5">1.5×</button></div></div><div class="wn-setrow"><div class="wn-setlbl"><b>发音口音</b><span>词卡与听写发音</span></div><div class="wn-seg"><button type="button" data-wb-set-key="accent" data-wb-val="us">美音</button><button type="button" data-wb-set-key="accent" data-wb-val="uk">英音</button></div></div><div class="wn-setrow"><div class="wn-setlbl"><b>自动发音</b><span>进入词卡自动播放</span></div><button type="button" class="wn-switch" role="switch" aria-checked="false" data-wb-set-key="autoPlay"></button></div><div class="wn-setrow"><div class="wn-setlbl"><b>显示音标 / 中文</b><span>答题前是否展示提示</span></div><div class="wn-seg"><button type="button" data-wb-set-key="hintMode" data-wb-val="both">都显示</button><button type="button" data-wb-set-key="hintMode" data-wb-val="ipa">只音标</button><button type="button" data-wb-set-key="hintMode" data-wb-val="none">都隐藏</button></div></div><div class="wn-setrow"><div class="wn-setlbl"><b>答错自动重听</b><span>拼错 / 选错后再播一遍</span></div><button type="button" class="wn-switch" role="switch" aria-checked="false" data-wb-set-key="autoReplay"></button></div>        </section>
+        <section class="card wn-set-card">
+          <h4>反馈</h4>
+<div class="wn-setrow"><div class="wn-setlbl"><b>音效反馈</b><span>答对 / 答错提示音</span></div><button type="button" class="wn-switch" role="switch" aria-checked="false" data-wb-set-key="fxFeedback"></button></div><div class="wn-setrow"><div class="wn-setlbl"><b>答错自动进错词</b><span>连对 2 次自动移出</span></div><button type="button" class="wn-switch" role="switch" aria-checked="false" data-wb-set-key="wrongAuto"></button></div><div class="wn-setrow"><div class="wn-setlbl"><b>震动反馈</b><span>手机答题时轻震</span></div><button type="button" class="wn-switch" role="switch" aria-checked="false" data-wb-set-key="vibrate"></button></div>        </section>
+        <section class="card wn-set-card">
+          <h4>提醒与数据</h4>
+<div class="wn-setrow"><div class="wn-setlbl"><b>每日提醒</b><span>到点提醒今天该背了</span></div><div class="wn-seg"><button type="button" data-wb-set-key="remindAt" data-wb-val="20:00">20:00</button><button type="button" data-wb-set-key="remindAt" data-wb-val="07:30">07:30</button><button type="button" data-wb-set-key="remindAt" data-wb-val="12:30">12:30</button><button type="button" data-wb-set-key="remindAt" data-wb-val="off">关闭</button></div></div><div class="wn-setrow"><div class="wn-setlbl"><b>备份</b><span>导出 / 导入学习进度</span></div><div class="wn-actions"><button type="button" class="wn-btn ghost" data-wb-set-action="export">导出</button><button type="button" class="wn-btn ghost" data-wb-set-action="import">导入</button><input type="file" id="wbSettingsImportFile" accept="application/json" hidden></div></div><div class="wn-setrow"><div class="wn-setlbl"><b>清空进度</b><span>词条与词书保留，学习进度归零</span></div><button type="button" class="wn-btn ghost danger" data-wb-set-action="reset">清空</button></div><div class="wn-setrow"><div class="wn-setlbl"><b>恢复默认</b><span>所有设置回到初始值</span></div><button type="button" class="wn-btn ghost" data-wb-set-action="defaults">恢复默认</button></div>        </section>
       </div>
     </section>
+
     <div class="wm-page" id="vMall">
       <div class="wm-shell">
         <!-- 内侧栏：其余按钮功能按她话「以后一个一个加」，本轮只做首页 -->
@@ -1319,11 +1512,14 @@ html[data-theme="dark"] .empty-state .es-actions .btn-primary{color:#123f3a}
       var curId2 = (typeof wbActive === 'function') ? wbActive() : 'custom';
       if (curId2 === 'custom') wordsN = (typeof DATA !== 'undefined' && Array.isArray(DATA.words)) ? DATA.words.length : 0;
       else if (typeof wmCount === 'function') wordsN = wmCount({ id: curId2 }) || 0;
-      var empty = $('wdEmptyState'), card = document.querySelector('.wd-today-card');
+      var empty = $('wdEmptyState'), card = document.querySelector('#preStart .wv-new-study');
       if (empty && card){
         if (wordsN === 0){ empty.hidden = false; card.hidden = true; }
         else { empty.hidden = true; card.hidden = false; }
       }
+      /* 兼容旧逻辑：它会按 .wd-today-card 切 hidden；新 hero 用同一张卡，这里保证口径一致。 */
+      var hero = document.querySelector('#preStart .wn-hero');
+      if(hero) hero.hidden = (wordsN === 0);
     }catch(e){}
     /* 上限 0 = 不限 → 大数字退回「到期口径」，与首页 wordPlan 同一条规则 */
     var goal = cap > 0 ? cap : dueOf();
@@ -1349,7 +1545,7 @@ html[data-theme="dark"] .empty-state .es-actions .btn-primary{color:#123f3a}
     var bar = $('wdBar');
     if (bar) bar.style.width = pct + '%';
     var btn = $('wdStartBtn');
-    if (btn) btn.textContent = (cap > 0 && done >= cap) ? '今天的目标已完成 · 再练一轮' : '继续今天的练习';
+    if (btn) btn.textContent = (cap > 0 && done >= cap) ? '再练一轮 →' : '开始今天 →';
     syncModeTxt();
     syncFoot();
   }

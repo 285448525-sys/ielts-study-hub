@@ -1,8 +1,11 @@
 (function(){
   'use strict';
   var TABS = [
-    {id:'study', nm:'背词', ic:'study'},
-    {id:'phrase', nm:'词组', ic:'book'}
+    {id:'study', nm:'学习', ic:'study', grp:'学习'},
+    {id:'books', nm:'词书', ic:'book', grp:'词库'},
+    {id:'wrong', nm:'错词', ic:'wrong', grp:'词库'},
+    {id:'data', nm:'统计', ic:'data', grp:'数据'},
+    {id:'set', nm:'设置', ic:'set', grp:'数据'}
   ];
   var ICON = {
     study:'<path d="M4 19.5V5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v14M4 19.5A2.5 2.5 0 0 1 6.5 17H19M8 7h7M8 11h5"/>',
@@ -125,9 +128,24 @@
   function hashId(){return hashTab()||'study';}
   function renderNav(){
     var nav=$('wbNav'), current=window.__wbCur||'study';if(!nav)return;
-    nav.innerHTML=TABS.map(function(t){return '<button class="hub-sub'+(t.id===current?' on':'')+'" type="button" data-wb-tab="'+t.id+'"><span class="hub-sub-ic">'+ic(t.ic)+'</span><span class="hub-sub-nm">'+t.nm+'</span></button>';}).join('');
+    var lastGrp='', html='';
+    TABS.forEach(function(t){
+      if(t.grp && t.grp!==lastGrp){ html += '<div class="wb-nav-grp">'+t.grp+'</div>'; lastGrp=t.grp; }
+      var badge='';
+      if(t.id==='study'){
+        var cap=0;try{cap=Math.max(0,num(cfg().dailyCap));}catch(e){}
+        var done=(typeof practicedCount==='function')?practicedCount():0;
+        badge='<span class="hub-sub-n">'+(cap>0?Math.min(cap,done)+'/'+cap:done)+'</span>';
+      }
+      if(t.id==='wrong'){
+        var wn=0;try{wn=wrongData().length;}catch(e){}
+        if(wn) badge='<span class="hub-sub-n" style="color:#b23b32">'+wn+'</span>';
+      }
+      html += '<button class="hub-sub'+(t.id===current?' on':'')+'" type="button" data-wb-tab="'+t.id+'"><span class="hub-sub-ic">'+ic(t.ic)+'</span><span class="hub-sub-nm">'+t.nm+'</span>'+badge+'</button>';
+    });
+    nav.innerHTML=html;
     var mobile=$('wbMobileTabs');
-    if(mobile)mobile.innerHTML=TABS.map(function(t){return '<button class="'+(t.id===current?'on':'')+'" type="button" data-wb-tab="'+t.id+'">'+t.nm+'</button>';}).join('');
+    if(mobile)mobile.innerHTML=TABS.map(function(t){return '<button class="'+(t.id===current?'on':'')+'" type="button" data-wb-tab="'+t.id+'">'+ic(t.ic)+'<span>'+t.nm+'</span></button>';}).join('');
   }
   function panes(){return Array.prototype.slice.call(document.querySelectorAll('#bankView .wb-pane, #vMall, #vBook, #wmLegacy'));}
   function show(id, opts){
@@ -137,11 +155,14 @@
       $('bankView').hidden=true;$('studyView').hidden=false;
       try{switchWordTab('study',false);}catch(e){}
       try{if(window.__wdSetView)window.__wdSetView('start');}catch(e){}
-      renderStudy();
+      renderStudy();renderStudyBoard();
     }else if(id==='phrase'){
       try{if(window.__phraseDrill)window.__phraseDrill.show();}catch(e){}
     }else{
       try{if(window.__phraseDrill)window.__phraseDrill.hide();}catch(e){}
+      if(id==='books'){
+        try{if(window.__wmShowMall)window.__wmShowMall();if(window.__wmRender)window.__wmRender();}catch(e){}
+      }
       if(!$('studyView').hidden){try{switchWordTab('bank');}catch(e){}}
       panes().forEach(function(p){p.hidden=true;});
       var pane=document.querySelector('#bankView [data-wb-pane="'+id+'"]');
@@ -201,17 +222,58 @@
       if(token===wrongLoadToken&&window.__wbCur==='wrong')renderWrong();
     });
   }
+  var wrongFilter='all';
+  function wrongCounts(){
+    var all=wrongData(), today=typeof todayKey==='function'?todayKey():'', counts={all:all.length,'5':0,'2':0,'1':0,today:0,cleared:0};
+    all.forEach(function(x){
+      var n=0;
+      try{n=num((x.w&&x.w.errTotal)!=null?x.w.errTotal:(x.d&&x.d.errTotal));}catch(e){}
+      if(n>=5)counts['5']++;else if(n>=2)counts['2']++;else counts['1']++;
+      var days=DATA.dailyWrong||{};
+      if((days[today]||[]).some(function(e){return String(e).toLowerCase()===x.en;}))counts.today++;
+    });
+    try{counts.cleared=Object.keys(DATA.wrongRemoved||{}).length;}catch(e){}
+    counts.heavy=counts['5'];
+    return counts;
+  }
+  function wrongFiltered(){
+    var c=wrongCounts(), all=wrongData(), today=typeof todayKey==='function'?todayKey():'';
+    if(wrongFilter==='all')return all;
+    return all.filter(function(x){
+      var n=0;try{n=num((x.w&&x.w.errTotal)!=null?x.w.errTotal:(x.d&&x.d.errTotal));}catch(e){}
+      if(wrongFilter==='5')return n>=5;
+      if(wrongFilter==='2')return n>=2&&n<5;
+      if(wrongFilter==='1')return n<2;
+      if(wrongFilter==='today')return ((DATA.dailyWrong||{})[today]||[]).some(function(e){return String(e).toLowerCase()===x.en;});
+      return true;
+    });
+  }
+  function wrongTier(x){
+    var n=0;
+    try{n=num((x.w&&x.w.errTotal)!=null?x.w.errTotal:(x.d&&x.d.errTotal));}catch(e){}
+    if(!n)n=1;
+    return n;
+  }
   function renderWrong(){
-    var all=wrongData(), box=$('wbWrongList'), empty=$('wbWrongEmpty');setText('wbWrongCount',all.length?all.length+' 个词':'');
+    var all=wrongData(), c=wrongCounts(), box=$('wbWrongList'), empty=$('wbWrongEmpty');
+    setText('wbWrongCount',all.length?all.length+' 个词':'');
+    var stat={wbWrongTotal:c.all,wbWrongHeavy:c.heavy,wbWrongToday:c.today,wbWrongCleared:c.cleared,wbWrongFAll:c.all,wbWrongF5:c['5'],wbWrongF2:c['2'],wbWrongF1:c['1'],wbWrongFToday:c.today};
+    Object.keys(stat).forEach(function(id){setText(id,stat[id]);});
+    Array.prototype.forEach.call(document.querySelectorAll('[data-wb-wrong-filter]'),function(b){b.classList.toggle('on',b.getAttribute('data-wb-wrong-filter')===wrongFilter);});
     if(!box)return;
-    box.innerHTML=all.map(function(x,index){
-      var cn = (x.pos?x.pos+' ':'')+x.cn;
-      if(!cn) cn='词条已删除';
-      return '<article class="wv-word" data-wrong-index="'+index+'"><button class="wv-word-open" type="button" data-wb-review="'+index+'"><span class="wv-word-title">'+esc(x.en)+'</span><span class="wv-word-ipa">'+esc(x.ipa)+'</span><span class="wv-word-cn'+(x.cn?'':' wv-cn-missing')+'">'+esc(cn)+'</span></button><div class="wv-word-actions"><button class="wv-icon-btn" type="button" data-wb-say="'+esc(x.en)+'" title="发音" aria-label="播放发音">'+ic('sound')+'<span>发音</span></button><button class="wv-review-btn" type="button" data-wb-review="'+index+'" title="回看">'+ic('eye')+'<span>回看</span></button><button class="wv-icon-btn wv-delete" type="button" data-wb-remove="'+index+'" title="移出" aria-label="移出错词">'+ic('trash')+'<span>移出</span></button></div></article>';
+    var list=wrongFiltered().map(function(x,index){
+      var n=wrongTier(x), tierCls=n>=5?'bad':(n>=2?'warn':'');
+      var src=x.bankId==='phr'||x.bankId==='rdtext'||x.bankId==='qstem'||x.bankId==='awl'?'<span class="wn-src rd">阅读</span>':(x.bankId==='custom'?'':'<span class="wn-src li">听力</span>');
+      var cn=(x.pos?x.pos+' ':'')+x.cn||'词条已删除';
+      var days=DATA.dailyWrong||{}, last='';
+      Object.keys(days).forEach(function(d){if((days[d]||[]).some(function(e){return String(e).toLowerCase()===x.en;})&&d>last)last=d;});
+      var idx=all.indexOf(x);
+      return '<article class="wn-row" data-wrong-index="'+idx+'"><div class="wn-row-main"><b>'+esc(x.en)+src+'</b><span>'+esc(cn)+(last?' · 最近 '+last.slice(5):'')+'</span></div><span class="wn-row-side '+tierCls+'">错 '+n+' 次</span><span class="wn-row-acts"><button type="button" data-wb-say="'+esc(x.en)+'">发音</button><button type="button" data-wb-review="'+idx+'">回看</button><button type="button" class="del" data-wb-remove="'+idx+'">移出</button></span></article>';
     }).join('');
-    box.hidden=!all.length;empty.hidden=!!all.length;
-    var review=$('wbWrongReview');if(review)review.disabled=!all.some(function(x){return !!x.w;});
-    if(review)review.hidden=!all.length;
+    box.innerHTML=list;
+    box.hidden=!list;empty.hidden=!!list;
+    var heading=$('wbWrongHeading');if(heading)heading.textContent=wrongFilter==='all'?'按错误次数排':'筛选结果';
+    var review=$('wbWrongReview');if(review){review.disabled=!all.some(function(x){return !!x.w;});review.hidden=!all.length;}
   }
   function openWord(item){
     if(!item)return;activeWord=item;
@@ -234,8 +296,15 @@
   }
   function renderBooks(){
     if(!selectedBook)selectedBook=active();
-    var list=$('wbBookList');if(!list)return;
-    list.innerHTML=books().map(function(b){return '<button class="wv-book-row'+(b.id===selectedBook?' on':'')+'" type="button" data-wb-book="'+esc(b.id)+'">'+ic('book')+'<span>'+esc(b.nm)+'</span><span aria-hidden="true">›</span></button>';}).join('')+'<button class="wv-book-import" type="button" id="wbBooksImport">＋ 导入词书</button>';
+    var grid=$('wbBookGrid');
+    if(grid){
+      grid.innerHTML=books().map(function(b){
+        var c=counts(b.id), pct=c.t?Math.min(100,Math.round(c.m/c.t*100)):0;
+        var tag=b.dir==='listening'?'<span class="wn-tag li">听力</span>':(b.id==='phr'?'<span class="wn-tag">词组</span>':(b.id==='smart'?'<span class="wn-tag">智能</span>':(b.id==='custom'?'<span class="wn-tag">我的</span>':'<span class="wn-tag rd">阅读</span>')));
+        var curTag=b.id===active()?'<span class="wn-tag">当前</span>':'';
+        return '<button type="button" class="wn-book'+(b.id===active()?' cur':'')+'" data-wb-book="'+esc(b.id)+'"><span class="wn-book-top">'+curTag+tag+'</span><h3>'+esc(b.nm)+'</h3><p>'+esc(b.mt||'')+'</p><div class="wn-book-num">'+c.t.toLocaleString('en-US')+' <small>词 · 已掌握 '+pct+'%</small></div><div class="wn-book-bar"><i style="width:'+pct+'%"></i></div></button>';
+      }).join('')+'<button type="button" class="wn-book add" id="wbBooksImport">＋ 导入我的词书</button>';
+    }
     renderBookDetail();
   }
   function renderBookDetail(){
@@ -258,14 +327,23 @@
     var today=typeof todayKey==='function'?todayKey():'', days=[], sum=0, max=1;
     for(var i=statRange-1;i>=0;i--){var key=addDays(today,-i),n=dayWords(key);sum+=n;if(n>max)max=n;days.push({key:key,n:n});}
     setText('wbStatTotal',sum);setText('wbStatAverage','近 '+statRange+' 天 · 日均 '+Math.round(sum/statRange)+' 词');
+    var streak=0;try{streak=(typeof wbStreakDays==='function')?wbStreakDays():0;}catch(e){}
+    setText('wbStatStreak',streak+' 天');
     $('wbStatBars').innerHTML=days.map(function(d,index){var h=d.n?Math.max(7,Math.round(d.n/max*100)):0;return '<button type="button" class="wv-stat-bar'+(index===days.length-1?' today':'')+'" data-wb-stat-day="'+d.key+'" title="'+d.key+' · '+d.n+' 词"><em>'+(d.n||'')+'</em><i style="height:'+h+'%"></i><span>'+(index===days.length-1?'今天':(statRange===7||index%5===0?d.key.slice(5):''))+'</span></button>';}).join('');
     /* 环图口径 = 全部词书合计，和下方「每本进度」是同一张总账；
        只算当前词书会让人误以为换书后掌握量清零。 */
     var c={m:0,l:0,n:0,t:0};
     books().forEach(function(b){var bc=counts(b.id);c.m+=bc.m;c.l+=bc.l;c.n+=bc.n;c.t+=bc.t;});
-    var pct=c.t?Math.round(c.m/c.t*100):0, circle=Math.round(283*pct/100);
+    var pct=c.t?Math.round(c.m/c.t*100):0;
+    var ring=document.querySelector('.wn-ring-sm');if(ring)ring.style.setProperty('--p',pct);
     setText('wbStatPct',pct+'%');setText('wbStatM',c.m);setText('wbStatL',c.l);setText('wbStatN',c.n);
-    $('wbStatRing').style.strokeDasharray=circle+' 283';
+    setText('wbStatMastered',c.m.toLocaleString('en-US'));
+    var acc='—';try{
+      var got=0,all=0;
+      Object.keys(DATA.wordDayStats||{}).forEach(function(k){got+=num(DATA.wordDayStats[k].right);all+=num(DATA.wordDayStats[k].total);});
+      if(all>0)acc=Math.round(got/all*100)+'%';
+    }catch(e){}
+    setText('wbStatAccuracy',acc);
     $('wbStatProg').innerHTML=books().map(function(b){var bc=counts(b.id),p=bc.t?Math.round(bc.m/bc.t*100):0;return '<div class="wv-stat-prow"><span>'+esc(b.nm)+'</span><i><b style="width:'+p+'%"></b></i><span>'+p+'%</span></div>';}).join('');
   }
   function renderStat(){
@@ -290,17 +368,6 @@
     })).then(function(){ if(seq === statSeq) paintStat(); }).catch(function(){});
   }
   function openSettings(){show('set');}
-  function renderSettings(){
-    var c=cfg();setText('wbCapN',num(c.dailyCap)||'不限');
-    ['wbSwAuto','wbSwFx','wbSwIpa'].forEach(function(id){var map={wbSwAuto:'autoPlay',wbSwFx:'fxFeedback',wbSwIpa:'showIpa'},el=$(id);if(el){el.classList.toggle('on',!!c[map[id]]);el.setAttribute('aria-checked',c[map[id]]?'true':'false');}});
-    var ratio=$('wbRatio');if(ratio)Array.prototype.forEach.call(ratio.children,function(b){b.classList.toggle('on',b.getAttribute('data-ratio')===(c.newReviewRatio||'5:5'));});
-    var mode=$('wbSettingsModes');if(mode)Array.prototype.forEach.call(mode.children,function(b){b.classList.toggle('on',b.getAttribute('data-wb-mode')===(c.questionMode||'visual'));});
-    Array.prototype.forEach.call(document.querySelectorAll('[data-wb-sw]'),function(el){
-      var on=!!c[el.getAttribute('data-wb-sw')];el.classList.toggle('on',on);el.setAttribute('aria-checked',on?'true':'false');
-    });
-    setText('wbSettingsBook',book(active()).nm);
-    setText('wbSettingsBookMeta','当前 · '+total(active()).toLocaleString('en-US')+' 词 · '+(active()==='custom'?'自己导入':'官方词书'));
-  }
   function importBook(){show('home');var b=$('wmDealAdd');if(b)b.click();}
   function onClick(e){
     var t=e.target;if(!t||!t.closest)return;
@@ -308,7 +375,32 @@
     if(t.closest('[data-wb-settings]')){e.preventDefault();openSettings();return;}
     if(t.closest('[data-wb-set-close]')){show('set');return;}
     var mode=t.closest('[data-wb-mode]');if(mode){try{pcSave({questionMode:mode.getAttribute('data-wb-mode')});}catch(e){}renderStudy();renderSettings();return;}
-    var bk=t.closest('[data-wb-book]');if(bk){selectedBook=bk.getAttribute('data-wb-book');renderBooks();return;}
+    var setBtn=t.closest('[data-wb-set-key]');
+    if(setBtn){
+      var key=setBtn.getAttribute('data-wb-set-key');
+      if(setBtn.classList.contains('wn-switch')){var obj={};obj[key]=!cfg()[key];settingsSave(obj);}
+      else{
+        var val=setBtn.getAttribute('data-wb-val');
+        var patch={};patch[key]=(key==='dailyCap'||key==='dailyReviewCap'||key==='batchSize'||key==='passStandard'||key==='repeat')?Number(val):val;
+        if(key==='hintMode'){
+          patch.hintMode=val;patch.showIpa=val!=='none';patch.showCn=val==='both';
+        }
+        if(key==='rate')patch.rate=Number(val);
+        if(key==='questionMode'&&val==='self')patch.selfGrades=true;
+        if(key==='vibrate'&&patch.vibrate&&navigator.vibrate)try{navigator.vibrate(15);}catch(e){}
+        settingsSave(patch);
+      }
+      return;
+    }
+    var setAction=t.closest('[data-wb-set-action]');if(setAction){settingsAction(setAction.getAttribute('data-wb-set-action'));return;}
+    var wf=t.closest('[data-wb-wrong-filter]');if(wf){wrongFilter=wf.getAttribute('data-wb-wrong-filter');renderWrong();return;}
+    if(t.closest('#wbReviewStart')){practiceWords((typeof wbWords==='function'?wbWords():[]).filter(function(w){var d=(typeof wbWordDerived==='function')?wbWordDerived(w):{};var p=(typeof wbProgOf==='function')?wbProgOf(w):{};return d.due&&!d.mastered&&Number(p.level||0)>=1;}).slice(0,num(cfg().dailyReviewCap)||50));return;}
+    if(t.closest('#wdEmptyGo')){show('books');return;}
+    var bk=t.closest('[data-wb-book]');if(bk){
+      var id=bk.getAttribute('data-wb-book');selectedBook=id;
+      try{if(id!==active()){wbSetActive(id);renderStudy();renderStudyBoard();renderNav();}}catch(e){}
+      renderBooks();return;
+    }
     if(t.closest('#wbBookStart')){try{wbSetActive(selectedBook);}catch(e){}show('study');return;}
     if(t.closest('#wbBooksImport')||t.closest('#wbSetManage')||t.closest('#wbSettingsImport')){importBook();return;}
     if(t.closest('#wbSettingsManage')){show('books');return;}
@@ -329,9 +421,7 @@
     if(t.closest('#wbWrongGoStudy')){show('study');return;}
     var range=t.closest('[data-wb-range]');if(range){statRange=Number(range.getAttribute('data-wb-range'));renderStat();return;}
     var statDay=t.closest('[data-wb-stat-day]');if(statDay){show('study');return;}
-    if(t.closest('#wbCapMinus')||t.closest('#wbCapPlus')){var delta=t.closest('#wbCapPlus')?5:-5;try{pcSave({dailyCap:Math.max(0,num(cfg().dailyCap)+delta)});}catch(e){}renderSettings();try{if(window.__wdRefreshToday)window.__wdRefreshToday();}catch(e){}return;}
     var sw=t.closest('[data-wb-sw]');if(sw){var key=sw.getAttribute('data-wb-sw'),obj={};obj[key]=!cfg()[key];try{pcSave(obj);}catch(e){}renderSettings();return;}
-    var ratio=t.closest('#wbRatio [data-ratio]');if(ratio){try{pcSave({newReviewRatio:ratio.getAttribute('data-ratio')});}catch(e){}renderSettings();return;}
   }
   function practiceWords(items){
     if(!items.length)return;
@@ -340,18 +430,118 @@
     var begin=function(){show('study');if(words.length&&typeof startWrongReview==='function'){startWrongReview(words);switchWordTab('study');}};
     if(bankId!=='custom'){obBankReady(bankId).then(begin).catch(function(){});}else begin();
   }
+  function renderStudyBoard(){
+    if(typeof wbTodaySnapshot!=='function')return;
+    var snap=wbTodaySnapshot(), today=snap.date||todayKey();
+    var d=new Date(today+'T00:00:00'), names=['周日','周一','周二','周三','周四','周五','周六'];
+    setText('wbTodayDate',(d.getMonth()+1)+'月'+d.getDate()+'日 · '+names[d.getDay()]);
+    var streak=0;try{streak=(typeof wbStreakDays==='function')?wbStreakDays():0;}catch(e){}
+    setText('wbStreak','连续 '+streak+' 天');
+    setText('wbReviewDue',snap.reviewCount);setText('wbNewDue',snap.newCount);setText('wbTodayWrongN',snap.wrong);
+    setText('wbReviewMeta','到期 '+snap.reviewCount+' · 逾期 '+snap.overdue);
+    var cap=0;try{cap=num(cfg().dailyReviewCap);}catch(e){}
+    setText('wbHeroTitle',snap.due>0?'今天先清掉到期的复习，再上新词':'今天的任务已经完成');
+    var reviewBtn=$('wbReviewStart');if(reviewBtn){reviewBtn.disabled=!snap.reviewCount;reviewBtn.textContent=snap.reviewCount?'开始复习 '+snap.reviewCount+' 个 →':'暂无待复习';}
+    var pool=(typeof wbWords==='function'?wbWords():[]).filter(function(w){var dd=(typeof wbWordDerived==='function')?wbWordDerived(w,today):{};var prog=(typeof wbProgOf==='function')?wbProgOf(w):{};return dd.due&&!dd.mastered&&Number(prog.level||0)>=1;});
+    pool.sort(function(a,b){
+      var da=(typeof wbWordDerived==='function')?wbWordDerived(a,today):{},db=(typeof wbWordDerived==='function')?wbWordDerived(b,today):{};
+      return (db.overdueDays||0)-(da.overdueDays||0);
+    });
+    if(cap>0)pool=pool.slice(0,cap);
+    setText('wbReviewMeta','到期 '+snap.due+' · 逾期 '+snap.overdue+(cap>0?' · 显示前 '+cap+' 个':''));
+    var list=$('wbReviewList');
+    if(list)list.innerHTML=pool.length?pool.map(function(w){
+      var dd=wbWordDerived(w,today), side=dd.overdueDays?'<span class="wn-row-side bad">逾期 '+dd.overdueDays+' 天</span>':'<span class="wn-row-side">第 '+(num(wbProgOf(w).level)||1)+' 级</span>';
+      return '<div class="wn-row"><div class="wn-row-main"><b>'+esc(w.en)+'</b><span>'+esc((w.pos?w.pos+' ':'')+(w.cn||''))+'</span></div>'+side+'</div>';
+    }).join(''):'<div class="wn-row"><div class="wn-row-main"><b>今天没有到期的复习</b><span>直接开始今天的新词吧</span></div></div>';
+    var week=[], max=1, sum=0;
+    for(var i=0;i<7;i++){
+      var key=addDays(today,i), n=0;
+      (typeof wbWords==='function'?wbWords():[]).forEach(function(w){var nr=toDateKey((typeof wbProgOf==='function'?wbProgOf(w):{}).nextReview);if(nr&&nr===key)n++;});
+      if(i===0)n=snap.reviewCount;
+      week.push({key:key,n:n,label:i===0?'今天':(i===1?'明天':names[new Date(key+'T00:00:00').getDay()])});
+      if(n>max)max=n;sum+=n;
+    }
+    setText('wbForecastTotal','共 '+sum+' 个');
+    var bars=$('wbForecast');
+    if(bars)bars.innerHTML=week.map(function(x,i){return '<div class="wn-barcol'+(i===0?' today':'')+'"><em>'+x.n+'</em><i style="height:'+(x.n?Math.max(8,Math.round(x.n/max*100)):0)+'%"></i><span>'+x.label+'</span></div>';}).join('');
+  }
+  var setCfgDefaults={dailyCap:0,dailyReviewCap:0,newReviewRatio:'5:5',batchSize:20,studyOrder:'freq',passStandard:2,reviewIntensity:'normal',questionMode:'visual',repeat:3,rate:1,accent:'us',autoPlay:true,hintMode:'both',autoReplay:true,fxFeedback:true,wrongAuto:true,vibrate:true,remindAt:'20:00',showIpa:true,showCn:true};
+  function renderSettings(){
+    var c=cfg();
+    setText('wbCapN',num(c.dailyCap)||'不限');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-wb-set-key]'),function(el){
+      var key=el.getAttribute('data-wb-set-key'), rawVal=c[key];
+      if(el.classList.contains('wn-switch')){
+        var on=!!rawVal;el.classList.toggle('on',on);el.setAttribute('aria-checked',on?'true':'false');
+      }else if(el.hasAttribute('data-wb-val')){
+        var val=key==='hintMode'?(c.showIpa?(c.showCn?'both':'ipa'):'none'):rawVal;
+        el.classList.toggle('on',el.getAttribute('data-wb-val')===String(val));
+      }else{
+        var val2=key==='hintMode'?(c.showIpa?(c.showCn?'both':'ipa'):'none'):rawVal;
+        Array.prototype.forEach.call(el.querySelectorAll('button'),function(b){b.classList.toggle('on',b.getAttribute('data-wb-val')===String(val2));});
+      }
+    });
+    setText('wbSettingsBook',book(active()).nm);
+    setText('wbSettingsBookMeta','当前 · '+total(active()).toLocaleString('en-US')+' 词 · '+(active()==='custom'?'自己导入':'官方词书'));
+  }
+  function settingsSave(obj){
+    try{pcSave(obj);}catch(e){}
+    renderSettings();renderNav();
+    try{renderStudyBoard();}catch(e){}
+  }
+  function settingsAction(name){
+    if(name==='export'){
+      try{
+        var blob=new Blob([JSON.stringify(DATA,null,2)],{type:'application/json'});
+        var url=URL.createObjectURL(blob),a=document.createElement('a');
+        a.href=url;a.download='ielts-hub-backup-'+todayKey()+'.json';document.body.appendChild(a);a.click();a.remove();
+        setTimeout(function(){URL.revokeObjectURL(url);},1000);toast('已导出备份');
+      }catch(e){toast('导出失败');}
+      return;
+    }
+    if(name==='import'){
+      var f=$('wbSettingsImportFile');
+      if(f){f.value='';f.click();}
+      return;
+    }
+    if(name==='defaults'){settingsSave(setCfgDefaults);toast('已恢复默认设置');return;}
+    if(name==='reset'){
+      if(!confirm('确认清空所有背词进度？词书与词条会保留，此操作不可撤销。'))return;
+      try{
+        DATA.words=(DATA.words||[]).map(function(w){var x=Object.assign({},w);['level','nextReview','lastReview','lastPracticeAt','errTotal','cleared','hist','mcLapses','shortCount','shortTouch'].forEach(function(k){delete x[k];});return x;});
+        DATA.wordDayStats={};DATA.wrongRemoved={};DATA.dailyWrong={};
+        Object.keys(window.__OB&&window.__OB.banks||{}).forEach(function(id){var b=window.__OB.banks[id];b.prog={};b.dayStats={};b.wrong={};});
+        hubSave();toast('进度已清空');renderNav();renderWrong();renderStat();renderStudy();
+      }catch(e){toast('清空失败');console.warn(e);}
+    }
+  }
   function bind(){
     if(window.__wbTabsClick)document.removeEventListener('click',window.__wbTabsClick);
     window.__wbTabsClick=onClick;document.addEventListener('click',onClick);
     if(window.__wbTabsKey)document.removeEventListener('keydown',window.__wbTabsKey);
     window.__wbTabsKey=function(e){if(e.key==='Escape'){closeWord();}};document.addEventListener('keydown',window.__wbTabsKey);
     if(window.__wbTabsMerge)document.removeEventListener('hub:data-merged',window.__wbTabsMerge);
-    window.__wbTabsMerge=function(){renderNav();var id=window.__wbCur;if(id==='wrong')renderWrong();if(id==='data')renderStat();if(id==='books')renderBooks();if(id==='study')renderStudy();if(id==='set')renderSettings();};document.addEventListener('hub:data-merged',window.__wbTabsMerge);
+    window.__wbTabsMerge=function(){renderNav();var id=window.__wbCur;if(id==='wrong')renderWrong();if(id==='data')renderStat();if(id==='books')renderBooks();if(id==='study'){renderStudy();renderStudyBoard();}if(id==='set')renderSettings();};document.addEventListener('hub:data-merged',window.__wbTabsMerge);
     if(window.__wbTabsSwitch)document.removeEventListener('wb:switched',window.__wbTabsSwitch);
-    window.__wbTabsSwitch=function(){selectedBook=active();if(window.__wbCur==='books')renderBooks();if(window.__wbCur==='study')renderStudy();};document.addEventListener('wb:switched',window.__wbTabsSwitch);
+    window.__wbTabsSwitch=function(){selectedBook=active();if(window.__wbCur==='books')renderBooks();if(window.__wbCur==='study'){renderStudy();renderStudyBoard();}};document.addEventListener('wb:switched',window.__wbTabsSwitch);
     if(window.__wbTabsHash)window.removeEventListener('hashchange',window.__wbTabsHash);
     window.__wbTabsHash=function(){var id=hashTab();if(id&&id!==window.__wbCur)show(id,{silent:true});};window.addEventListener('hashchange',window.__wbTabsHash);
   }
   window.__wbTabs={show:show,renderNav:renderNav,wrongData:wrongData,renderWrong:renderWrong,renderBooks:renderBooks,renderStat:renderStat,cur:function(){return window.__wbCur||'study';}};
-  bind();show(hashId(),{silent:true});
+      bind();
+    var importFile=$('wbSettingsImportFile');
+    if(importFile)importFile.addEventListener('change',function(e){
+      var f=e.target.files&&e.target.files[0];if(!f)return;
+      var r=new FileReader();
+      r.onload=function(){
+        try{
+          var d=JSON.parse(String(r.result));
+          if(!d||typeof d!=='object'||!Array.isArray(d.words))throw new Error('bad backup');
+          DATA=d;hubSave();toast('导入成功');renderNav();renderWrong();renderStat();renderBooks();renderSettings();renderStudy();renderStudyBoard();
+        }catch(err){toast('导入失败：文件格式不对');}
+      };
+      r.readAsText(f);
+    });
+    show(hashId(),{silent:true});
 })();

@@ -88,7 +88,18 @@ var PC_DEFAULTS = {
   // WORDBOOK-UX-1（11-10 她点头的样子稿）：三处新配置，默认都贴现有行为，不推翻旧口径
   showIpa: true,          // 背词卡单词下方显示音标（关掉只隐音标文本，喇叭保留）
   newReviewRatio: '5:5',  // 新词 : 复习 配比（3:7 / 5:5 / 6:4），5:5 为样子稿默认
-  selfGrades: true        // 自评三档模式可用（新增第四种 questionMode='self'）
+  selfGrades: true,       // 自评三档模式可用（新增第四种 questionMode='self'）
+  // 单词模块重设计：设置页新增值全部落 practiceCfg，跨端同步沿用白名单里的整个 practiceCfg
+  dailyReviewCap: 0,
+  studyOrder: 'freq',
+  passStandard: 2,
+  reviewIntensity: 'normal',
+  accent: 'us',
+  hintMode: 'both',
+  autoReplay: true,
+  wrongAuto: true,
+  vibrate: true,
+  remindAt: '20:00'
 };
 function pc(){
   if(!DATA.settings || typeof DATA.settings !== 'object') DATA.settings = {};
@@ -120,8 +131,19 @@ function pc(){
   c.wrongHoldMs = clampNum(c.wrongHoldMs, 1000, 5000, PC_DEFAULTS.wrongHoldMs);
   c.fxFeedback = !!c.fxFeedback;
   c.showIpa = (c.showIpa !== false);   // 默认显示（旧配置没有这个字段时保持现状），只有显式 false 才关
-  c.newReviewRatio = (['3:7','5:5','6:4'].indexOf(c.newReviewRatio) !== -1) ? c.newReviewRatio : PC_DEFAULTS.newReviewRatio;
+  c.newReviewRatio = (['3:7','5:5','6:4','7:3'].indexOf(c.newReviewRatio) !== -1) ? c.newReviewRatio : PC_DEFAULTS.newReviewRatio;
   c.selfGrades = !!c.selfGrades;
+  c.dailyReviewCap = clampNum(c.dailyReviewCap, 0, 999, PC_DEFAULTS.dailyReviewCap);
+  c.studyOrder = (['freq','random','book'].indexOf(c.studyOrder) !== -1) ? c.studyOrder : PC_DEFAULTS.studyOrder;
+  c.passStandard = clampNum(c.passStandard, 1, 3, PC_DEFAULTS.passStandard);
+  c.reviewIntensity = (['easy','normal','hard'].indexOf(c.reviewIntensity) !== -1) ? c.reviewIntensity : PC_DEFAULTS.reviewIntensity;
+  c.accent = (c.accent === 'uk') ? 'uk' : 'us';
+  c.hintMode = (['both','ipa','none'].indexOf(c.hintMode) !== -1) ? c.hintMode : PC_DEFAULTS.hintMode;
+  c.autoReplay = c.autoReplay !== false;
+  c.wrongAuto = c.wrongAuto !== false;
+  c.vibrate = c.vibrate !== false;
+  c.remindAt = (['20:00','07:30','12:30','off'].indexOf(c.remindAt) !== -1) ? c.remindAt : PC_DEFAULTS.remindAt;
+  if(!raw.hintMode){ c.hintMode = c.showIpa ? (c.showCn ? 'both' : 'ipa') : 'none'; }
   return c;
 }
 function pcSave(obj){
@@ -295,6 +317,11 @@ function renderStudyToday(){
     var bar = document.getElementById('wdBar');
     if(bar) bar.style.width = (cap > 0 ? Math.min(100, done / cap * 100) : (done > 0 ? 3 : 0)) + '%';
     set('wdPct', cap > 0 ? Math.round(Math.min(100, done / cap * 100)) + '%' : (done > 0 ? '已开始' : '0%'));
+    var heroPct = cap > 0 ? Math.min(100, Math.round(done / cap * 100)) : (done > 0 ? 3 : 0);
+    var ring = document.getElementById('wbHeroRing');
+    if(ring) ring.style.setProperty('--p', String(heroPct));
+    set('wbHeroPct', cap > 0 ? heroPct + '%' : (done > 0 ? '已开始' : '0%'));
+    set('wbHeroEta', left > 0 ? '今日还剩 ' + left + ' 个' : '今天已完成');
     set('wbStudyPct', snap.total ? Math.round(snap.mastered * 100 / snap.total) + '%' : '0%');
     set('wbStudyCount', '已掌握 ' + snap.mastered + ' / ' + snap.total);
     set('wbStudyM', snap.mastered);
@@ -3051,7 +3078,7 @@ function speakN(text){
     const run = () => {
       if(n++ >= c.repeat) return;
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'en-US'; u.rate = c.rate;
+      u.lang = c.accent === 'uk' ? 'en-GB' : 'en-US'; u.rate = c.rate;
       try{ window.speechSynthesis.speak(u); }catch(e){}
       const t = setTimeout(run, c.intervalMs);
       _speakTimers.push(t);
