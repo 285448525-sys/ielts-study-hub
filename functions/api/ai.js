@@ -487,6 +487,11 @@ export async function onRequest(context) {
     temperature,
     max_tokens: maxTokens,
     stream: false,
+    /* 12-14 换百炼：qwen3.x、deepseek-v4.x-flash 默认开思考模式，
+       reasoning_tokens 按输出计费，且常是正文的十几倍（实测一句话 18 token → 关掉后 2 token）。
+       批改/翻译/拆句这类任务不需要思考链，固定关掉。
+       ⚠️ 服务端写死，不接受浏览器传入——与上面「只透传白名单字段」同一条安全口径。 */
+    enable_thinking: false,
   };
   // 需要 strict JSON 输出的场景（词库导入 / 评分）由前端显式声明
   if (body && body.json_mode === true) upstreamBody.response_format = { type: 'json_object' };
