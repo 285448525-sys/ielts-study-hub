@@ -51,6 +51,10 @@ body.wb-active .top-nav,body.wb-active #bootLoader,body.wb-active #matRoot{displ
 #matWorkbench .wb-preset{min-height:38px;padding:0 13px;border-radius:9px;border:1px solid var(--line);background:var(--surface);font-size:12px;color:var(--ink-2)}
 #matWorkbench .wb-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}
 #matWorkbench .wb-note{font-size:12px;color:var(--muted)}
+#matWorkbench .wb-plan-error{margin-top:14px;padding:12px 14px;border:1px solid #d9a441;border-radius:10px;background:rgba(217,164,65,.09);color:var(--ink-2);font-size:13px;line-height:1.7;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#matWorkbench .wb-plan-error[hidden]{display:none}
+#matWorkbench .wb-plan-error button{flex:none;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);border-radius:8px;min-height:36px;padding:0 12px;font-size:12px}
+#matWorkbench .wb-btn[disabled]{opacity:.65;cursor:not-allowed}
 #matWorkbench .wb-btn{border-radius:10px;min-height:44px;padding:0 18px;border:1px solid transparent;font-size:13px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 #matWorkbench .wb-btn-primary{background:var(--primary);color:#fff;border-color:var(--primary)}
 #matWorkbench .wb-btn-secondary{background:var(--surface);border-color:var(--line-2);color:var(--ink-2)}

@@ -147,6 +147,9 @@
   let bulkArmed = false;
   let shortWarned = false;   // P2：质检软门槛——短答案警告只弹一次，之后点生成直接放行
   let planLoading = false;   // design/86：动态问卷规划中（渲染 loading 态，防重复点击）
+  let planDone = false;      // 本轮 doPlan 是否真的出了可用问题卡（工作台据此决定能否进第 2 步）
+  let planError = '';        // 本轮失败原因（工作台显示持久提示与重试入口）
+  window.matPlanStatus = () => ({ ok: planDone, error: planError, loading: planLoading, freeMode: !!freeMode });
   let freeMode = false;      // design/86：规划失败兜底——自由填写模式（不依赖 plan 也能生成）
 
   /* ===== 换季判定（10/6）=====
@@ -1385,18 +1388,22 @@
   async function doPlan(isReplan){
     if(planLoading) return;
     planLoading = true;
+    planDone = false;
+    planError = '';
     if(window.AiTask) window.AiTask.start('material');
     try{ render(); }catch(_){}
     try{
       await genQuestionPlan(isReplan);
       freeMode = false;
+      planDone = true;
       toast('已按当季题库出好 ' + (store.plan.cards.length) + ' 张问题卡，逐卡点选就行');
     }catch(e){
       console.error('[materials] 问卷规划失败', e);
       /* 额度 / 会员 / 登录原因不是「出题算法失败」，不能顺手切自由填写——
          否则用户刚被拦下，又被引导去生成，下一步只会再撞一次墙。 */
       if(e && (e.code === 'quota_limit' || e.code === 'vip_required' || e.code === 'AUTH_REQUIRED' || e.code === 'user_limit')){
-        toast(e.message || relayErrMsg(e));
+        planError = relayErrMsg(e);
+        toast(planError);
         return;
       }
       /* 🚨 14:45 她 14:45 截图里「点了重新出题还是旧卡」的**真凶就在这**：
@@ -1408,6 +1415,7 @@
       const hasUsablePlan = !!(store.plan && Array.isArray(store.plan.cards) && store.plan.cards.length)
                             && planAlgoNow === PLAN_ALGO;
       if(!hasUsablePlan){
+        planError = relayErrMsg(e) + '。已切换为自由填写模式，直接写经历也能生成';
         freeMode = true;
         // 旧答案先进留底，别丢
         try{ harvestLegacyFromStalePlan(store.plan); }catch(_){}
@@ -1416,12 +1424,16 @@
         saveStore();
         toast('按题库出题失败：' + e.message + '。已切换为自由填写模式，直接写经历也能生成');
       } else {
-        toast('重新出题失败：' + e.message + '（旧问题保留，可重试）');
+        planError = relayErrMsg(e) + '（旧问题保留，可重试）';
       }
+      toast(planError);
     }finally{
       if(window.AiTask) window.AiTask.end();
       planLoading = false;
       try{ render(); }catch(_){}
+      document.dispatchEvent(new CustomEvent('mat:plan-done', { detail: {
+        ok: planDone, error: planError || '', freeMode: !!freeMode
+      }}));
     }
   }
 

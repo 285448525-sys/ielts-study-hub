@@ -29,7 +29,7 @@
 })();
 </script>
 <title>万能素材生成器 · 雅思备考 Hub</title>
-<link rel="stylesheet" href="css/common.min.css?v=20261210a" />
+<link rel="stylesheet" href="css/common.min.css?v=20261214a" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7" />
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=7">
 <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=7">
@@ -49,7 +49,7 @@
 <script defer src="js/common-shell.js?v=20261129b"></script>
 <script defer src="js/common-pwa.js?v=20261129b"></script>
   <script defer src="js/feedback.js?v=20261111b"></script>
-<script defer src="js/materials.js?v=20261127d"></script>
+<script defer src="js/materials.js?v=20261214a"></script>
 <style>
   /* === 万能素材生成器（沿用全站 Teal Token） === */
   .mat-intro{ padding:14px 16px; background:var(--primary); color:#fff; border-radius:var(--radius); font-size:13.5px; line-height:1.7; margin:12px 0; box-shadow:var(--shadow); }
@@ -512,7 +512,7 @@
      🔴 将来改本页样式时注意：若新增「内联故意输给 css/p/materials.css」的同特异度规则，
         软导航进来会与直开不一致 —— 那种情况要把规则写进 materials.css 而不是内联。 -->
 <link rel="stylesheet" href="css/p/materials.css?v=20261129b" />
-<link rel="stylesheet" href="css/p/materials-workbench.css?v=20261129b" />
+<link rel="stylesheet" href="css/p/materials-workbench.css?v=20261214a" />
 <link rel="stylesheet" href="css/shell-unify.css?v=20261127a" />
 </head>
 <body class="shell-unify" data-shell="top">
@@ -532,7 +532,7 @@
     <main class="wb-main">
       <div class="wb-head"><div class="wb-title"><h1>素材</h1><span class="wb-save">✓ 已自动保存</span></div><button class="wb-btn wb-btn-secondary" id="wbExisting" type="button">查看已有素材</button></div>
       <div class="wb-stepper" role="tablist" aria-label="素材生成步骤"><button class="wb-step on" type="button" data-wb-step="0"><span class="num">1</span><span>填写人设</span></button><span class="wb-line"></span><button class="wb-step" type="button" data-wb-step="1"><span class="num">2</span><span>讲出经历</span></button><span class="wb-line"></span><button class="wb-step" type="button" data-wb-step="2"><span class="num">3</span><span>生成素材</span></button></div>
-      <section id="wbPersona"><div class="wb-grid"><div class="wb-card"><div class="wb-head2"><div><div class="wb-eyebrow">第 1 步 · 主要用于 Part 1</div><h2>先说说你自己</h2><p class="wb-desc">尽可能多写一些真实细节，之后的题目会围绕你的生活来出。</p></div><span class="wb-mini-tag">必答</span></div><div class="wb-field"><label class="wb-label" for="wbPersonaInput">你的人设 <span>像平时介绍自己一样写</span></label><textarea class="wb-editor" id="wbPersonaInput" placeholder="你的城市、专业或工作、兴趣爱好、日常习惯……"></textarea><div class="wb-foot"><span id="wbPersonaHint">写得越具体、越丰富，后面的素材越贴近你</span><span id="wbPersonaCount">0 字</span></div></div><div class="wb-presets"><div class="wb-presets-title">不知道从何写起？先用一个底子，再改成你的。</div><div class="wb-preset-row" id="wbPresets"></div></div><div class="wb-actions"><div class="wb-note">下一步会根据当季题库，为你定制经历问题。</div><button class="wb-btn wb-btn-primary" id="wbContinue" type="button">生成专属问题 →</button></div><div class="wb-other"><button id="wbImport" type="button">＋ 已有素材，直接导入</button></div></div><aside class="wb-aside"><section><h3>尽量写得丰富一些</h3><p class="wb-copy">城市、学习或工作、兴趣爱好、日常习惯、难忘经历都可以写。细节越多，后面的问题和故事越贴近真实的你。</p></section><section><h3>你的人设</h3><div class="wb-tags" id="wbSummary"><span>写完后在这里整理</span></div></section><details class="wb-details"><summary>为什么要先填人设？</summary><p>它决定后面的问题是否贴近你的生活。认真写一次，之后生成故事时也能保持同一个人的经历和口吻。</p></details></aside></div></section>
+      <section id="wbPersona"><div class="wb-grid"><div class="wb-card"><div class="wb-head2"><div><div class="wb-eyebrow">第 1 步 · 主要用于 Part 1</div><h2>先说说你自己</h2><p class="wb-desc">尽可能多写一些真实细节，之后的题目会围绕你的生活来出。</p></div><span class="wb-mini-tag">必答</span></div><div class="wb-field"><label class="wb-label" for="wbPersonaInput">你的人设 <span>像平时介绍自己一样写</span></label><textarea class="wb-editor" id="wbPersonaInput" placeholder="你的城市、专业或工作、兴趣爱好、日常习惯……"></textarea><div class="wb-foot"><span id="wbPersonaHint">写得越具体、越丰富，后面的素材越贴近你</span><span id="wbPersonaCount">0 字</span></div></div><div class="wb-presets"><div class="wb-presets-title">不知道从何写起？先用一个底子，再改成你的。</div><div class="wb-preset-row" id="wbPresets"></div></div><div class="wb-actions"><div class="wb-note" id="wbNote">下一步会根据当季题库，为你定制经历问题。</div><button class="wb-btn wb-btn-primary" id="wbContinue" type="button">生成专属问题 →</button></div><div class="wb-plan-error" id="wbPlanError" role="alert" hidden><span id="wbPlanErrorText"></span><button id="wbPlanRetry" type="button">重试出题</button></div><div class="wb-other"><button id="wbImport" type="button">＋ 已有素材，直接导入</button></div></div><aside class="wb-aside"><section><h3>尽量写得丰富一些</h3><p class="wb-copy">城市、学习或工作、兴趣爱好、日常习惯、难忘经历都可以写。细节越多，后面的问题和故事越贴近真实的你。</p></section><section><h3>你的人设</h3><div class="wb-tags" id="wbSummary"><span>写完后在这里整理</span></div></section><details class="wb-details"><summary>为什么要先填人设？</summary><p>它决定后面的问题是否贴近你的生活。认真写一次，之后生成故事时也能保持同一个人的经历和口吻。</p></details></aside></div></section>
       <section id="wbQuestions" hidden><div class="wb-grid"><div class="wb-card"><div class="wb-head2"><div><div class="wb-eyebrow">第 2 步 · 用中文讲就好</div><h2 id="wbQuestionTitle"></h2></div><div class="wb-count"><b id="wbQuestionCurrent">1</b> / <span id="wbQuestionTotal">1</span></div></div><div class="wb-field"><label class="wb-label" for="wbAnswer">这段经历</label><textarea class="wb-editor" id="wbAnswer" placeholder="比如：什么时候、和谁、去了哪里、发生了什么……"></textarea><div class="wb-foot"><span>有一个具体细节，就比完整但空泛的答案更有用</span><span id="wbAnswerCount">0 字</span></div></div><div class="wb-cues"><button class="wb-cue" type="button" data-wb-cue="当时的时间和地点：">＋ 时间地点</button><button class="wb-cue" type="button" data-wb-cue="我记得最清楚的一个细节：">＋ 一个细节</button><button class="wb-cue" type="button" data-wb-cue="我当时的感受：">＋ 当时感受</button></div><div class="wb-actions"><button class="wb-btn wb-btn-secondary" id="wbPrev" type="button">← 上一题</button><button class="wb-btn wb-btn-primary" id="wbNext" type="button">保存，下一题 →</button></div></div><aside class="wb-aside"><section><h3>经历清单</h3><div class="wb-qlist" id="wbQuestionList"></div></section><button class="wb-btn wb-btn-primary" id="wbGenerate" type="button" style="width:100%">生成专属素材</button></aside></div></section>
       <section id="wbResults" hidden><div class="wb-card" id="wbResultRoot"></div></section>
     </main>
@@ -574,13 +574,35 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(enter,100));else setTimeout(enter,100);
   $('wbPersonaInput').addEventListener('input',paint);
   document.querySelectorAll('[data-wb-step]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.wbStep);if(n===1)renderQuestions();if(n===2)renderResults();show(n)});
-  $('wbContinue').onclick=()=>{if(!$('wbPersonaInput').value.trim()){$('wbPersonaHint').textContent='先写一点自己的情况，再继续';$('wbPersonaInput').focus();return}const a=realA();if(a){a.value=$('wbPersonaInput').value;a.dispatchEvent(new Event('input',{bubbles:true}))}const gen=$('matPlanGen');if(gen)gen.click();setTimeout(()=>{show(1);renderQuestions()},500)};
+  function clearPlanError(){const e=$('wbPlanError');if(e)e.hidden=true;$('wbNote').hidden=false}
+  function showPlanError(msg){const e=$('wbPlanError');if(!e)return;$('wbPlanErrorText').textContent=msg||'出题失败，请稍后重试';e.hidden=false;const n=$('wbNote');if(n)n.hidden=true}
+  function onPlanDone(ev){
+    document.removeEventListener('mat:plan-done',onPlanDone);
+    const d=ev.detail||{},btn=$('wbContinue');
+    btn.disabled=false;btn.textContent='生成专属问题 →';
+    if(d.ok&&planCards().length){clearPlanError();index=0;show(1);renderQuestions();return}
+    if(d.freeMode){clearPlanError();toast('已切换自由填写：回到原页面写经历，再点「生成我的专属素材」');return}
+    showPlanError(d.error);
+  }
+  $('wbContinue').onclick=()=>{
+    if(!$('wbPersonaInput').value.trim()){$('wbPersonaHint').textContent='先写一点自己的情况，再继续';$('wbPersonaInput').focus();return}
+    const a=realA();if(a){a.value=$('wbPersonaInput').value;a.dispatchEvent(new Event('input',{bubbles:true}))}
+    clearPlanError();
+    const btn=$('wbContinue');btn.disabled=true;btn.textContent='正在出题…';
+    document.addEventListener('mat:plan-done',onPlanDone);
+    const gen=$('matPlanGen');if(gen)gen.click();
+    setTimeout(()=>{
+      document.removeEventListener('mat:plan-done',onPlanDone);
+      if(btn.disabled){btn.disabled=false;btn.textContent='生成专属问题 →';showPlanError('出题超时，请稍后重试')}
+    },180000);
+  };
   $('wbAnswer').addEventListener('input',()=>{syncAnswer();$('wbAnswerCount').textContent=$('wbAnswer').value.length+' 字'});
   document.querySelectorAll('[data-wb-cue]').forEach(b=>b.onclick=()=>{const ta=$('wbAnswer');ta.value+=(ta.value&&!/\n$/.test(ta.value)?'\n':'')+b.dataset.wbCue;ta.dispatchEvent(new Event('input'))});
   $('wbPrev').onclick=()=>{if(index>0){index--;renderQuestions()}};
   function goResult(){const gen=$('matGen');if(gen)gen.click();setTimeout(()=>{renderResults();show(2)},800)}
   $('wbNext').onclick=()=>{const cards=planCards();syncAnswer();if(index<cards.length-1){index++;renderQuestions()}else goResult()};
   $('wbGenerate').onclick=goResult;
+  $('wbPlanRetry').onclick=()=>{clearPlanError();$('wbContinue').click()};
   $('wbImport').onclick=()=>{const t=$('matImportToggle');if(t)t.click();toast('已在原页面打开导入入口')};
   $('wbExisting').onclick=()=>{renderResults();show(2)};
   function renderResults(){const cards=[...document.querySelectorAll('#matRoot .mat-mat')].filter(c=>!c.querySelector('[data-edit-title]'));$('wbResultRoot').innerHTML='<div class="wb-result-top"><span class="wb-check">✓</span><div><h2>你的故事卡</h2><p class="wb-copy">'+(cards.length?'已经按你的经历整理好了。':'生成完成后，故事卡会显示在这里。')+'</p></div></div>'+cards.map(c=>{const title=c.querySelector('.mat-mat-title')?.textContent||'故事';const text=c.querySelector('.mat-story-en')?.textContent||c.querySelector('.mat-logic')?.textContent||'';return '<article class="wb-story"><h3>'+title+'</h3><p>'+text+'</p></article>'}).join('')+'<div class="wb-actions"><button class="wb-btn wb-btn-secondary" id="wbBackEdit" type="button">继续补充经历</button><a class="wb-btn wb-btn-primary" href="speaking.html">去练口语</a></div>';const back=$('wbBackEdit');if(back)back.onclick=()=>{show(1);renderQuestions()}}
