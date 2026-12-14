@@ -272,10 +272,6 @@ function renderStats(){
   }catch(e){ return ''; }   // 任何一项取不到 → 整条不渲染，绝不留半截
 }
 
-  /* ============ 药丸模块「服药」：仅在开启时出现（她 10/2 拍板的原则）============
-     复用 common.js 的 medsModuleOn()；这里再兜一层 —— 拿不到函数时**默认不显示**
-     （宁缺勿滥：她 17:54 说「服药平常不开着」，不该看到一个点不动的入口）。 */
-
   function esc(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
       { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]
@@ -292,7 +288,7 @@ function renderStats(){
     f = String(f || '');
     if(f.indexOf('plans-hub') === 0) return 'plans';
     if(f.indexOf('study') === 0) return 'study';
-    if(/^me(\.html)?$/.test(f)) return 'me';      // 用正则而不是前缀，避开 meds/member 之类
+    if(/^me(\.html)?$/.test(f)) return 'me';      // 用正则而不是前缀，避开 member 之类
     return null;
   }
   function hostGroup(){

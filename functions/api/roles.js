@@ -25,7 +25,7 @@
 //        读不到 / 损坏 / 为空 → fail closed 整份回落本表（PERM_DEFAULTS）。
 //   GET  /api/roles?view=<email>     → 老师看学生（只读；必须在自己 bind 列表内）
 //       回包只搬白名单字段：成绩记录（分数与时间）/ 学习时长（按模块）/ 词汇掌握度（各级词量统计）/
-//       口语与写作提交原文（教学批改必要）。**绝不整包透传 DATA**，绝不回 token / settings（含服药）/ relayToken。
+//       口语与写作提交原文（教学批改必要）。**绝不整包透传 DATA**，绝不回 token / settings / relayToken。
 //
 // 🔴 安全铁律（fail closed）：无凭证、token 解析失败、角色读不到、任何未捕获异常 → 一律按无权限处理；
 //   绝不「查不到就放行」。本文件不含任何写学生数据的路径。

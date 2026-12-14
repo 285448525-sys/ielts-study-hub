@@ -9,7 +9,7 @@
      SW 不参与离线态的判定与渲染，缓存策略本文件零改动。
      本文件 activate 时发的 `SW_UPDATED` 消费端也在 common.js（maybeShowSwUpdatePrompt，
      design/78）：页面收到后只弹提示条，**是否刷新由用户点击决定，SW 侧绝不自动 reload**。 */
-const CACHE = 'ielts-hub-v989'; // 12-14 v989 = 单词模块交互与设置显示修复后刷新离线缓存； // 12-10 v988 = 全站 21 页样式壳从 common.css 换成压缩副本 common.min.css（离线预缓存清单同步换源），引用串统一升 20261210a； // 12-06 v987 = 体验细节修复（落地页 hero 数字与权益表列宽、顶栏搜索与铃铛、首页 0 词、词库商城、口语筛选框）；历史版本注记沉 memories/ielts-study-hub/archive/sw_历史注记_2026-12-10.md
+const CACHE = 'ielts-hub-v990'; // 12-14 v990 = 删除服药功能，清理页面/脚本/样式与预缓存清单； // 12-14 v989 = 单词模块交互与设置显示修复后刷新离线缓存； // 12-10 v988 = 全站 21 页样式壳从 common.css 换成压缩副本 common.min.css（离线预缓存清单同步换源），引用串统一升 20261210a； // 12-06 v987 = 体验细节修复（落地页 hero 数字与权益表列宽、顶栏搜索与铃铛、首页 0 词、词库商城、口语筛选框）；历史版本注记沉 memories/ielts-study-hub/archive/sw_历史注记_2026-12-10.md
 /* 核心壳预缓存清单（Node 脚本枚举目录生成，2026-09-20；与 14 页实际引用核对无遗漏）。
    不含 js/vendor/xlsx.full.min.js（861KB 体积大 → 走运行时 SWR 缓存）。 */
   /* SW-INSTALL-SLIM-1（11-04 夜，领头牛终裁 47 条/2504KB 版）：install 只装 47 条，按「掉了最疼」排序——
@@ -60,7 +60,6 @@ const PRECORE = [
   '/legal.html',
   '/review.html',
   '/pay.html',
-  '/meds.html',
   '/study.html',
   '/plans-hub.html',
   '/help.html',
@@ -200,7 +199,7 @@ const IDLE_PRECACHE = [
   '/css/common.min.css', '/css/p/home.min.css',   // 12-02 v986 首页 CSS 发布副本：离线兜底
   '/data/official-banks/_index.json',   // SS-DICT-LOCAL-1：查词本地索引（6462 词 / 418KB）
   '/css/exam-shell.css', '/css/shell-unify.css', '/css/p/bank.css', '/css/p/beginner.css', '/css/p/corpus.css', '/css/p/corpus-main.css', '/css/p/home.css',
-  '/css/p/login.css', '/css/p/materials.css', '/css/p/meds.css', '/css/p/pay.css',
+  '/css/p/login.css', '/css/p/materials.css', '/css/p/pay.css',
   '/css/p/hub-shell.css', '/css/p/plans.css', '/css/p/practice.css', '/css/p/review.css', '/css/p/review-main.css', '/css/p/route.css', '/css/p/settings.css',
   '/css/p/speaking.css', '/css/p/speaking-main.css', '/css/p/timer.css', '/css/p/vip.css', '/css/p/writing.css', '/css/p/writing-main.css', '/css/p/word-master.css',
   '/data/announce.json', '/data/materialsets.json', '/data/official-banks/awl.json', '/data/official-banks/lstans.json',
@@ -210,7 +209,7 @@ const IDLE_PRECACHE = [
   '/js/announce.js', '/js/av-picker.js', '/js/bank-groups.js', '/js/bank.js',
   '/js/coach.js', '/js/corpus.js', '/js/dhp_policy.js', '/js/exam-timer.js',
   '/js/factory-writing.js', '/js/feedback.js', '/js/history.js', '/js/home-quick.js',
-  '/js/hub-side-shell.js', '/js/hubgroup.js', '/js/index.js', '/js/materials.js', '/js/meds.js',
+  '/js/hub-side-shell.js', '/js/hubgroup.js', '/js/index.js', '/js/materials.js',
   '/js/mock-history.js', '/js/mock-report.js', '/js/mock-summary.js', '/js/mock.js',
   '/js/pay.js', '/js/plans.js', '/js/practice.js', '/js/pricing.js',
   '/js/progress.js', '/js/rec-all.js', '/js/review.js', '/js/rv-record.js',

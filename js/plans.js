@@ -1491,7 +1491,7 @@ function routeRouteHtml(route){
     + '</aside></div></div>'
   };
 }
-var DAILY = ['词库复习 / 生词复盘 20 词','服专注达：把最难的任务放在药效前 6 小时'];
+var DAILY = ['词库复习 / 生词复盘 20 词'];
 /* 9/26 她拍板：阅读/听力任务名必须写清是哪一篇（她的冲刺计划按 part + 篇号排，如「阅读 P2 16–19」「听力 P4 1–6」）。
    旧口径「阅读不写 P1/P2/P3、听力不写 S1/S2」会把她写进输入框的 part 与篇号全抹掉，
    生成出来只剩「阅读 第1篇」——看不出今天该做哪个 part（她 9/26 报）。
@@ -2729,12 +2729,6 @@ async function aiPlanItem(src){
   const targetStr = '听' + (t.listening||'?') + '/读' + (t.reading||'?') + '/写' + (t.writing||'?') + '/口' + (t.speaking||'?');
   const cd = examCountdown();
   const dLeft = cd.daysLeft;
-  // 9/21：服药模块关闭时 AI prompt 不再拼服药上下文（此前无条件拼接，会把「专注达」发给无关用户）
-  const medOn = (typeof medsModuleOn === 'function') ? medsModuleOn() : false;
-  const medToday = (DATA.meds || []).filter(m => m.date === todayKey()).sort((a,b)=>b.ts-a.ts)[0];
-  const medStr = !medOn ? ''
-    : (medToday ? '今天已服专注达，药效窗口参考服药时间' : '今天未记录专注达');
-
   const sys = '你是雅思备考日计划教练。考生会写一句话描述今天想完成的目标，常使用考生自己的缩写习惯（L=听力篇数、R=阅读篇数）。请读懂考生真实意图，仅对用户明确提到的目标进行拆分与排序，生成今日任务清单。\n'
     + '\n'
     + '【考生的缩写与含义（必须先理解再拆分）】\n'
@@ -2762,7 +2756,6 @@ async function aiPlanItem(src){
     + '\n\n弱项排序（差得最多在前）：' + weakStr
     + '\n最近模考：' + latestStr + '\n目标：' + targetStr
     + (dLeft !== null && dLeft > 0 ? '\n距考试 ' + dLeft + ' 天' : '')
-    + (medStr ? '\n' + medStr : '')   // 模块关闭时完全不追加（留 '\n' 会喂给 AI 一行空噪声）
     + '\n\n请帮我安排今天的学习任务（JSON 数组），只输出任务名称，不要时间段和括号说明；考生明确说出的时长（如"背单词 40 分钟"）必须保留在任务名里，没说时长的任务不要编造时长。';
 
   const btn = $('#aiPlan');
@@ -2821,7 +2814,7 @@ function deleteItem(id){
   st.taskSources = (st.taskSources || []).filter(function(s){ return s.taskId !== id; });
   // 登记墓碑：同步合并(_mergePlans)靠 DATA.deletedIds 识别「已删除项」，
   // 否则云端/另一设备仍含该项的旧副本会在下次拉取时复活（表现为「删了又回来」）。
-  // 其他模块(corpus/dictation/scores/meds/speaking/words/writing 等)删除点都已 push 墓碑，计划模块此前漏了。
+  // 其他模块(corpus/dictation/scores/speaking/words/writing 等)删除点都已 push 墓碑，计划模块此前漏了。
   DATA.deletedIds = DATA.deletedIds || [];
   if(id != null && !DATA.deletedIds.includes(id)) DATA.deletedIds.push(id);
   hubSave(); render();

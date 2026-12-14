@@ -10,7 +10,6 @@ const ICON = {
   home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>',
   timer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
   plans:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg>',
-  meds:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 20.5a4.95 4.95 0 11-7-7l7-7a4.95 4.95 0 017 7z"/><path d="M8.5 8.5l7 7"/></svg>',
   practice:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-1.5-7 0v12c2-1.5 5-1.5 7 0 2-1.5 5-1.5 7 0V6c-2-1.5-5-1.5-7 0z"/><path d="M12 6v12"/></svg>',
   corpus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="2.5" y="13" width="4" height="7" rx="1.5"/><rect x="17.5" y="13" width="4" height="7" rx="1.5"/></svg>',
   words:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>',
@@ -39,10 +38,10 @@ const ICON = {
    软导航 / 侧栏高亮 / 部署探针 / 兜底跳转全部以这里为准，改文件名必须先改本表。 */
 const PAGES = [
   { id:'index',     file:'home.html',       icon:ICON.home,      name:'首页',       desc:'今日概览' },
-  /* 🔴 10-23 她拍板「把服药页计时页删掉不用做」→ 入口全摘，但**文件保留**：
+  /* 🔴 10-23 她拍板「计时页删掉不用做」→ 入口全摘，但**文件保留**：
      · timer.html 还有进行中计时会话的结算/暂停恢复要跳它（common-shell.js:336 浮条停止）
      · tests/_probe_notimer_1022.cjs [E] 段断言 timer.html 仍返回 200（故意不删）
-     · DATA.activeTimer / DATA.meds 的存储、同步字段一律不动（动就是改数据逻辑）
+     · DATA.activeTimer 的存储、同步字段一律不动（动就是改数据逻辑）
      故这里加 hidden:true —— PAGES 保留（软导航/直达/探针都还能用），
      但所有导航清单（PRIMARY_NAV / MORE_NAV / 更多面板 / 搜索 / 组页 / dock 成员）都不含它。 */
   { id:'timer',     file:'timer.html',     icon:ICON.timer,     name:'计时',   desc:'选模块开计时', hidden:true },
@@ -66,8 +65,6 @@ const PAGES = [
   { id:'review',    file:'review.html',    icon:ICON.review,    name:'回顾',       desc:'模考成绩 + 学习轨迹' },
   { id:'vip',       file:'vip.html',       icon:ICON.vip,       name:'会员',       desc:'轻量不限用 + 重度额度' },
   { id:'settings',  file:'settings.html',  icon:ICON.settings,  name:'设置',       desc:'同步 / AI / 数据' },
-  /* 同上：10-23 她拍板删掉服药页入口 → hidden:true，文件与 DATA.meds 数据保留 */
-  { id:'meds',      file:'meds.html',      icon:ICON.meds,      name:'服药',   desc:'专注达药效窗口', hidden:true },  // ← 移到最后
   /* 10/4 18:42 她拍板「我就要一整个界面就行了」：三个组页（真实页面，不是弹出的浮层）。
      id 必须与文件名一致（软导航按 js/{id}.js 找主脚本）→ 组页共用 js/hubgroup.js，
      所以在 PAGES 里显式声明 hubScript:'hubgroup'，由软导航那段特殊处理。 */
@@ -98,19 +95,12 @@ const PAGES = [
    从未收藏过时给新手默认项，避免入口空着。
    10-21 22:4x：她拍板「直接不要计时了」→ 默认收藏里摘掉 timer（只影响 prefetch 预取，不影响任何可见入口）。 */
 const DEFAULT_FAV = ['practice','speaking'];
-/* 服药模块开关（9/15 之之：设置页「启用『服药』模块」→ 选是才启用服药模块）。
-   默认开启 = 历史用户已有入口，不因新增开关而凭空消失；关闭后入口从侧栏/更多/搜索/收藏全部隐藏，
-   已记录的服药数据一律保留，随时可再开启。判定只认显式 false，undefined/true 都算开。 */
-/* 服药模块开关：判定只认显式 true，undefined/false 都算关（9/21 翻转：可选模块默认不对新人露出）。
-   老用户（已有服药记录）由 data.js migrateMedsDefault 一次性显式开启。已记录数据一律保留，随时可再开启。 */
-function medsModuleOn(){ return !!(DATA.settings && DATA.settings.adhd === true); }
 function favPageIds(){
   const f = DATA.settings && DATA.settings.fav;
-  const list = (f && f.length) ? f : DEFAULT_FAV.slice();
-  return medsModuleOn() ? list : list.filter(id => id !== 'meds');
+  return (f && f.length) ? f : DEFAULT_FAV.slice();
 }
 
-/* v5：简化后全部平铺，不再分折叠组（首页→回顾 一级；设置/服药 在分隔线下方）
+/* v5：简化后全部平铺，不再分折叠组（首页→回顾 一级；设置在分隔线下方）
    10/12 22:16 她拍板「模考优先」重排（原：计时/计划两个工具排在内容模块前面 = 工具压过正餐）：
    模考（站内最大资产 415 篇真题 + 「30 秒练上第一题」落点）→ 口语/写作（AI 核心卖点）→
    单词（每日习惯）→ 句子 → 计划/计时（工具归位）→ 回顾。分隔线下方不变。
@@ -128,8 +118,6 @@ const PRIMARY_NAV = ['index','bank','speaking','writing','practice','corpus','pl
 const CAP_ACTIVE = { 'plans-hub.html':'plans.html', 'study.html':'practice.html', 'me.html':'settings.html' };
 function capActiveFile(file){ return CAP_ACTIVE[file] || file; }
 /* 10/1 付费方案：vip 放分隔线下方首位（销售入口显眼但不挤占学习导航；她看过效果可再调位置） */
-/* 10-23 她拍板删服药页入口 → MORE_NAV 去掉 'meds'。
-   ⚠️ medsModuleOn() 保留（plans.js:545 的 AI prompt 仍读它拼服药上下文）。 */
 /* 10-23 T-014：回顾提级后侧栏也不列（一级入口已覆盖）；已下线页不进清单。
    ⚠️ MORE_NAV 现在是「顶栏更多面板的数据源」，两边必须一致。 */
 const MORE_NAV    = ['vip','settings'];
@@ -563,7 +551,7 @@ function hubBindBell(){
 
 // 底部 Tab 标签覆盖：practice 在站内含「单词」，但原型/验收确认为「背词」，单独对齐（不改 PAGES 以免影响桌面侧栏）
 
-/* 🔴 10-23「计时页/服药页删掉」的统一闸门：hidden:true 的页不进任何导航清单。
+/* 🔴 10-23「计时页删掉」的统一闸门：hidden:true 的页不进任何导航清单。
    只过滤渲染层，PAGES 本身保留（软导航跳 hidden 页仍有效 —— 进行中的计时会话要跳 timer.html 结算）。 */
 function isNavHidden(p){ return !!(p && p.hidden); }
 
@@ -1300,12 +1288,12 @@ function injectNav(){
     + '<div class="ss-panel" id="ssPanel" hidden><div id="ssList"></div></div>'
     + '</div>';
 
-  // v5：全部平铺无折叠 —— 首页→回顾 一级；设置/服药 在分隔线下方
+  // v5：全部平铺无折叠 —— 首页→回顾 一级；设置在分隔线下方
   html += '<div class="side-primary">';
   for(const pid of PRIMARY_NAV){ const p = pageById(pid); if(p) html += sideItem(p, current); }
   html += '<div class="side-sep" role="separator"></div>';
   for(const pid of MORE_NAV){
-    const p = pageById(pid); if(!p || isNavHidden(p)) continue;   // 10-23 hidden 页（计时/服药）不进侧栏
+    const p = pageById(pid); if(!p || isNavHidden(p)) continue;   // hidden 页（计时）不进侧栏
     html += sideItem(p, current);
   }
   /* 三级权限（10-22）：管理员（机构教师 / 系统管理员）才多一格「学生数据」。
@@ -1358,7 +1346,6 @@ const SIDE_SEARCH_PAGES = [
   { id:'bank',      kw:'机经 模考 题库 机考 刷题 真题 阅读 听力 写作 口语 练习 mock bank' },
   { id:'review',    kw:'回顾 复习 成绩 模考 记录 轨迹 历史 看板 review' },
   { id:'settings',  kw:'设置 配置 同步 api key 账号 数据 导出 导入 settings' },
-  { id:'meds',      kw:'服药 用药 药 专注达 健康 药效 meds' },
   /* 三级权限（10-22）：只对管理员可见，ssMatchPages 里按角色过滤 */
   { id:'teacher',   kw:'学生 数据 学情 老师 教师 机构 管理员 学员 students teacher' },
   /* 第五批 PERM-ENTRY-1（11-14）：站长面板搜索项，root 专属（ssMatchPages 按 hubIsRoot 过滤） */
@@ -1375,11 +1362,10 @@ function ssMatchPages(q){
   if(!q) return [];
   const hits = [];
   for(const p of SIDE_SEARCH_PAGES){
-    if(p.id === 'meds' && !medsModuleOn()) continue;    // 服药模块未开启 → 搜索不命中
     if(p.id === 'teacher' && !hubIsAdmin()) continue;   // 老师端只对管理员可搜（10-22）
     if(p.id === 'admin' && !hubIsRoot()) continue;      // 站长面板只对 root 可搜（11-14 第五批）
     const page = PAGES.find(x => x.id === p.id);
-    if(!page || isNavHidden(page)) continue;            // 10-23 hidden 页（计时/服药）搜不到
+    if(!page || isNavHidden(page)) continue;            // hidden 页（计时）搜不到
     const hay = (page.name + ' ' + p.kw + ' ' + (page.desc || '')).toLowerCase();
     if(hay.indexOf(q) !== -1) hits.push(page);
     if(hits.length >= 6) break;
@@ -1954,18 +1940,18 @@ document.addEventListener('change', (e) => {
        学习页面点下去之后可以选择背单词、背口语、写作、句子等等，
        哦对，然后计划和计时也可以放在一个板块，就是以此类推」
    拍板（17:54）：**甲版 4 格**；「我的」组**没有错句本**（她不常用），
-     服药**平常不开着**所以默认不显示 → 我的组只有 **回顾 / 会员 / 设置** 3 项。
+     我的组只有 **回顾 / 会员 / 设置** 3 项。
 
    ── 为什么改（现状的病）──────────────────────────────────────────────
    旧 dock = 4 格 +「更多」，13 个页面里 **8 个全藏在「更多」弹层**（vip/review/corpus/
-   writing/timer/settings/meds/wrongbook）—— 句子、写作、计时这些**每天都要用**的页面被埋到
+   writing/timer/settings/wrongbook）—— 句子、写作、计时这些**每天都要用**的页面被埋到
    第二层，找东西要「点更多 → 再找」。她 12:10 报过一次「入口找不到」，这次是彻底重做。
 
    ── 新的结构（GROUPED_DOCK，单一数据源）──────────────────────────────
      首页   → 直达 home.html（她 17:12 明确「第一个是首页是确定的」）
      计划   → 组：plans / timer（她原话「计划和计时也可以放在一个板块」）
      学习   → 组：practice / speaking / writing / corpus（17:54 拍板：不含计时）
-     我的   → 组：review / vip / settings + meds（仅开了服药才出现）
+     我的   → 组：review / vip / settings
 
    ── 为什么不进组、当场跳页 ───────────────────────────────────────────
    首页组只有 1 项 → 弹列表是多余的一次点击，直接跳。她 17:54 问「计划要不要也弹列表」，
@@ -2001,8 +1987,7 @@ const GROUPED_DOCK = [
   { id:'review', label:'回顾', icon:'<path d="M5 4v16h15"/><path d="M9 14v4M13 10v8M17 6v12"/>', page:'review' },
   { id:'study',  label:'学习', icon:'<path d="M4 19.5V6a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-1.5z"/><path d="M4 19.5A2 2 0 0 1 6 18h13"/>',
     page:'study',     members:['practice','speaking','writing','bank','corpus'] },
-  /* 10-23 她拍板删服药页入口 → members 去掉 'meds'（文件与 DATA.meds 保留）。
-     timer 早在 10-21 就已从 members 撤掉（commit 47d39f9），这里不动。 */
+  /* timer 早在 10-21 就已从 members 撤掉（commit 47d39f9），这里不动。 */
   /* 11-05：me.members 移除 'review' —— 防底栏高亮漂移（review.html 现由上面新增的 review 组接住，
      若两个组都认它，dockGroupOfPage 取先命中的那个，高亮会不稳定）。
      me 组页（me.html）自身的高亮不受影响：它靠 g.page==='me' 命中（靠 page 不靠 members）；

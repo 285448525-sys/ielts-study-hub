@@ -603,7 +603,7 @@ function onHubLinkClick(e){
   if(e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const a = e.target.closest('a[href]');
   /* 🔴 10/20 模考锁（第一道，位置最靠前）：**任何**站内链接都不能在模考中点走。
-     ⚠️ 必须放在 hubLinkTarget() 判定**之前** —— 因为 login.html / meds.html /
+     ⚠️ 必须放在 hubLinkTarget() 判定**之前** —— 因为 login.html /
      wrongbook.html（10-23 T-015 删页后）不在可用 PAGES 里（条目 hidden），
      hubLinkTarget 对它们返回 null → 早前的代码直接
      「放行：由浏览器原生处理」→ 整页跳转 → 模考连同已答内容全丢（实测复现：
@@ -1110,7 +1110,7 @@ async function softNavigate(t, isPop){
   try{ hubExamLock(false, '', false); }catch(e){}
   try{
     if(window.matchMedia && window.matchMedia('(max-width:860px)').matches){ document.body.classList.remove('nav-open'); syncNavToggle(); }
-    hubClearOrphanPageTimers();   // P0-A：离开旧页前清掉残留的计时/服药轮询心跳，避免软导航重进页面叠加“多个计时器同时跑 / 数字乱跳”
+    hubClearOrphanPageTimers();   // P0-A：离开旧页前清掉残留的计时轮询心跳，避免软导航重进页面叠加“多个计时器同时跑 / 数字乱跳”
     // 命中内存缓存时这一步是同步的（微任务级），零网络、零等待
     const doc = await navGetDoc(t.href);
     const newMain = doc.querySelector('main');
@@ -1581,13 +1581,12 @@ function pageInlineScripts(doc){
   return out;
 }
 
-/* P0-A：清理上一页可能残留的全局心跳（计时 __timerTick / 服药 __medsTick / 模考 __mockTick）。
-   各页面 ready 自身已清旧心跳、updateTimer/renderMeds 也会在 DOM 消失时自停，
+/* P0-A：清理上一页可能残留的全局心跳（计时 __timerTick / 模考 __mockTick）。
+   各页面 ready 自身已清旧心跳、updateTimer 也会在 DOM 消失时自停，
    这里再兜底一道，确保软导航重进页面不会叠加“多个计时器同时跑 / 数字乱跳”。
    模考 __mockTick 离开时清掉，可让“剩余时间”在断点续考时冻结在离开那一刻，而非继续走表。 */
 function hubClearOrphanPageTimers(){
   if(window.__timerTick){ clearInterval(window.__timerTick); window.__timerTick = null; }
-  if(window.__medsTick){ clearInterval(window.__medsTick); window.__medsTick = null; }
   if(window.__mockTick){ clearInterval(window.__mockTick); window.__mockTick = null; }
 }
 
@@ -1656,8 +1655,8 @@ function prefetchAll(curId){
      原实现只在「全量遍历 PAGES」那条路判 isNavHidden，漏了「左右邻居」与「收藏」两条路 ——
      bank 在 PAGES 里的右邻居正好是 10-23 已删除的 wrongbook.html（hidden 兼容条目），
      于是每次进站邻居预取都会 fetch('wrongbook.html') 吃一个 404（CDP 实锤调用链：
-     navGetDoc ← prefetchPage ← prefetchAll.step）。计时/服药两个 hidden 页文件虽还在，
-     邻居/收藏路径同样会白下两个 HTML+JS，与 10-23「hidden 页不再预取」的注释口径相悖。
+     navGetDoc ← prefetchPage ← prefetchAll.step）。计时 hidden 页文件虽还在，
+     邻居/收藏路径同样会白下一个 HTML+JS，与 10-23「hidden 页不再预取」的注释口径相悖。
      ⚠️ timer.html 的**停止结算**跳转走 location.href（common.js:336），不依赖预取，照常可用。 */
   const push = id => {
     if(!id || order.indexOf(id) !== -1) return;

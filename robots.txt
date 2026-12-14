@@ -7,7 +7,6 @@ Disallow: /functions/
 Disallow: /home
 Disallow: /login
 Disallow: /me
-Disallow: /meds
 Disallow: /pay
 Disallow: /settings
 Disallow: /teacher
