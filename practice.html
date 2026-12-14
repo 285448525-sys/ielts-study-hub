@@ -768,9 +768,9 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
 .wn-legend .l1{background:#328e86}.wn-legend .l2{background:#7fc7bd}.wn-legend .l3{background:#dfe9e6}
 .wn-books-progress{flex:none}.wn-books-progress .wn-list{max-height:230px}
 .wn-bookgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;align-content:start;flex:1}
-.wn-book{display:block;width:100%;text-align:left;border:1px solid var(--line,#e6e9ea);border-radius:14px;background:#fff;padding:16px;cursor:pointer;font:inherit;transition:.15s}
+.wn-book{display:block;width:100%;text-align:left;border:1px solid var(--line,#e6e9ea);border-radius:14px;background:var(--surface,#fff);padding:16px;cursor:pointer;font:inherit;transition:.15s}
 .wn-book:hover{border-color:#cfe3df;box-shadow:0 6px 18px rgba(40,126,119,.08);transform:translateY(-1px)}
-.wn-book.cur{border-color:#a9d4cf;background:linear-gradient(180deg,#f2faf8,#fff)}
+.wn-book.cur{border-color:var(--primary-300,#a9d4cf);background:linear-gradient(180deg,rgba(40,126,119,.08),transparent),var(--surface,#fff)}
 .wn-book.add{border-style:dashed;color:var(--muted,#71767e);display:grid;place-items:center;min-height:170px}
 .wn-book-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .wn-tag{font-size:10.5px;font-weight:800;letter-spacing:.08em;color:#287e77;background:#e8f3f1;border-radius:7px;padding:3px 8px}
@@ -779,7 +779,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
 .wn-book p{margin:0;font-size:12px;color:var(--muted,#71767e);min-height:32px}
 .wn-book-num{font-size:25px;font-weight:800;margin:10px 0 2px;color:var(--ink,#1f2328);font-variant-numeric:tabular-nums}
 .wn-book-num small{font-size:11.5px;font-weight:600;color:var(--muted,#71767e)}
-.wn-book-bar{height:6px;border-radius:6px;background:#eef2f1;overflow:hidden;margin-top:9px}
+.wn-book-bar{height:6px;border-radius:6px;background:var(--line,#eef2f1);overflow:hidden;margin-top:9px}
 .wn-book-bar i{display:block;height:100%;background:linear-gradient(90deg,#5bb3aa,#328e86);border-radius:6px}
 .wn-setgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;flex:1;align-items:stretch}
 .wn-set-card{padding:19px 20px}
