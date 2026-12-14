@@ -308,7 +308,7 @@ function renderStudyToday(){
   try{
     var snap = wbTodaySnapshot();
     var cap = Number(pc().dailyCap) || 0;
-    var done = Math.min(practicedCount(), cap || practicedCount());
+    var done = practicedCount() || 0;
     var left = cap > 0 ? Math.max(0, cap - done) : snap.due;
     var set = function(id, val){ var el = document.getElementById(id); if(el) el.textContent = String(val); };
     set('wdLeft', left);
@@ -334,19 +334,15 @@ function renderStudyToday(){
     }
     if(snap.total === 0){
       var empty = document.getElementById('wdEmptyState');
-      var card = document.querySelector('#preStart .wd-today-card');
-      var side = document.querySelector('#preStart .wv-study-side');
+      var card = document.querySelector('#preStart .wv-new-study');
       if(empty) empty.hidden = false;
       if(card) card.hidden = true;
-      if(side) side.hidden = true;
       return;
     }
     var empty2 = document.getElementById('wdEmptyState');
-    var card2 = document.querySelector('#preStart .wd-today-card');
-    var side2 = document.querySelector('#preStart .wv-study-side');
+    var card2 = document.querySelector('#preStart .wv-new-study');
     if(empty2) empty2.hidden = true;
     if(card2) card2.hidden = false;
-    if(side2) side2.hidden = false;
   }catch(e){ console.warn('[wordopt] renderStudyToday failed', e); }
 }
 
@@ -1133,6 +1129,7 @@ function renderQuotaDone(){
   const prog = $('#progBarWrap'); if(prog) prog.hidden = true;
   const nb = $('#nextBtn'); if(nb) nb.hidden = true;
   // 9/26：已背数 > 当前上限（先不限背了很多、之后把上限调小）→ 别显示「60 / 20」这种荒谬数字
+  try{ if(window.__wbTabs && typeof window.__wbTabs.renderNav === 'function') window.__wbTabs.renderNav(); }catch(e){}
   $('#practiceBody').innerHTML =
     '<div class="q-word">今日目标完成</div>' +
     '<div class="q-cn">' + (done > cap
@@ -1182,6 +1179,7 @@ async function autoStartSeeWord(){
     await obBankReady(wbActive());
 
     const _wbAll = wbWords();
+    try{ if(window.__wbTabs && typeof window.__wbTabs.renderNav === 'function') window.__wbTabs.renderNav(); }catch(e){}
     if(wbActive() === 'custom'){
       if(!Array.isArray(_wbAll) || _wbAll.length === 0){
         // design/78：空态仅 custom 显示，文案下并列「去导入我的词库 / 先背官方 AWL」两个出口

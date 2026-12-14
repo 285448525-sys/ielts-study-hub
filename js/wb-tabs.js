@@ -19,6 +19,17 @@
     arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>'
   };
   var MODE = {visual:'看词选义', audio:'听音选义', dictation:'听写', self:'自评'};
+  var SHEET = {books:'wbBookGrid', wrong:'wbWrongList', data:'wbStatProg', set:'wbCapRow'};
+  function goSheet(id){
+    if(!SHEET[id])return;
+    var pane=document.querySelector('#bankView [data-wb-pane="'+id+'"]');
+    if(pane){
+      var top=pane.getBoundingClientRect().top+window.scrollY-72;
+      try{window.scrollTo({top:top,behavior:'smooth'});}catch(e){window.scrollTo(0,top);}
+    }
+    var target=document.getElementById(SHEET[id]);
+    if(target)try{target.animate([{opacity:.55,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'});}catch(e){}
+  }
   var META = {
     custom:{overline:'MY · WORDS', index:'00', source:'我的自定义词库', desc:'从练习与查词中手动收藏的单词', priority:'按需复习'},
     rdtext:{overline:'IELTS · READING', index:'01', source:'剑桥雅思阅读真题', desc:'剑雅阅读文章，按出现频次筛选', priority:'高频必背'},
@@ -371,7 +382,7 @@
   function importBook(){show('home');var b=$('wmDealAdd');if(b)b.click();}
   function onClick(e){
     var t=e.target;if(!t||!t.closest)return;
-    var tab=t.closest('[data-wb-tab]');if(tab){e.preventDefault();show(tab.getAttribute('data-wb-tab'));return;}
+    var tab=t.closest('[data-wb-tab]');if(tab){e.preventDefault();var id=tab.getAttribute('data-wb-tab');show(id);if(window.__wbCur===id)goSheet(id);return;}
     if(t.closest('[data-wb-settings]')){e.preventDefault();openSettings();return;}
     if(t.closest('[data-wb-set-close]')){show('set');return;}
     var mode=t.closest('[data-wb-mode]');if(mode){try{pcSave({questionMode:mode.getAttribute('data-wb-mode')});}catch(e){}renderStudy();renderSettings();return;}
@@ -394,10 +405,11 @@
     }
     var setAction=t.closest('[data-wb-set-action]');if(setAction){settingsAction(setAction.getAttribute('data-wb-set-action'));return;}
     var wf=t.closest('[data-wb-wrong-filter]');if(wf){wrongFilter=wf.getAttribute('data-wb-wrong-filter');renderWrong();return;}
-    if(t.closest('#wbReviewStart')){practiceWords((typeof wbWords==='function'?wbWords():[]).filter(function(w){var d=(typeof wbWordDerived==='function')?wbWordDerived(w):{};var p=(typeof wbProgOf==='function')?wbProgOf(w):{};return d.due&&!d.mastered&&Number(p.level||0)>=1;}).slice(0,num(cfg().dailyReviewCap)||50));return;}
+    if(t.closest('#wbReviewStart')){var cap0=num(cfg().dailyReviewCap);var pool0=(typeof wbWords==='function'?wbWords():[]).filter(function(w){var d=(typeof wbWordDerived==='function')?wbWordDerived(w):{};var p=(typeof wbProgOf==='function')?wbProgOf(w):{};return d.due&&!d.mastered&&Number(p.level||0)>=1;});practiceWords(cap0>0?pool0.slice(0,cap0):pool0);return;}
     if(t.closest('#wdEmptyGo')){show('books');return;}
     var bk=t.closest('[data-wb-book]');if(bk){
       var id=bk.getAttribute('data-wb-book');selectedBook=id;
+      renderBookDetail();
       try{if(id!==active()){wbSetActive(id);renderStudy();renderStudyBoard();renderNav();}}catch(e){}
       renderBooks();return;
     }
@@ -531,13 +543,19 @@
   window.__wbTabs={show:show,renderNav:renderNav,wrongData:wrongData,renderWrong:renderWrong,renderBooks:renderBooks,renderStat:renderStat,cur:function(){return window.__wbCur||'study';}};
       bind();
     var importFile=$('wbSettingsImportFile');
+    if(importFile)importFile.addEventListener('click',function(e){e.stopPropagation();});
     if(importFile)importFile.addEventListener('change',function(e){
       var f=e.target.files&&e.target.files[0];if(!f)return;
       var r=new FileReader();
       r.onload=function(){
+        var d=null;
+        try{d=JSON.parse(String(r.result));}catch(err){toast('导入失败：文件不是有效 JSON');return;}
         try{
-          var d=JSON.parse(String(r.result));
-          if(!d||typeof d!=='object'||!Array.isArray(d.words))throw new Error('bad backup');
+          if(!d||typeof d!=='object'||Array.isArray(d))throw new Error('bad backup');
+          var counts={};
+          ['sessions','notes','meds','words','plans','mockRecords'].forEach(function(k){if(Array.isArray(d[k]))counts[k]=d[k].length;});
+          var label=Object.keys(counts).map(function(k){return k+' '+counts[k]}).join(' · ')||'无台账字段';
+          if(!confirm('确认用这份备份覆盖本机全部数据？\n\n'+label+'\n\n当前进度会被替换。'))return;
           DATA=d;hubSave();toast('导入成功');renderNav();renderWrong();renderStat();renderBooks();renderSettings();renderStudy();renderStudyBoard();
         }catch(err){toast('导入失败：文件格式不对');}
       };
