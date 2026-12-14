@@ -354,7 +354,7 @@ body:has(#plBoard) .hub-td-plain .hub-tx b{display:block;font-size:12px;font-wei
 .rt-inline-shell .rt-page .rt-card:not(.rt-start):not(.rt-route){max-width:900px;margin:0 auto}
 
 @media(min-width:861px){
-  body:has(#plBoard) .hub-shell{grid-template-columns:200px minmax(0,1fr)}
+  body:has(#plBoard) .hub-shell{grid-template-columns:264px minmax(0,1fr)}
   body:has(#plBoard) .hub-main{display:flex;flex-direction:column;min-height:0}
   body:has(#plBoard) .pl-board{flex:1;min-height:0;display:flex;flex-direction:column}
   body:has(#plBoard) .pl-board-body{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -366,7 +366,7 @@ body:has(#plBoard) .hub-td-plain .hub-tx b{display:block;font-size:12px;font-wei
   body:has(#plBoard) .hub-sub{min-height:44px;padding:5px 8px;border-radius:10px;gap:10px}
   body:has(#plBoard) .hub-sub-ic{width:30px;height:30px;border-radius:8px}
   body:has(#plBoard) .hub-sub-nm{font-size:13px}
-  body:has(#plBoard) .hub-main{padding:12px 20px 16px}
+  body:has(#plBoard) .hub-main{padding:16px 22px 40px}
   .pl-board{max-width:none;margin:0}
 }
 @media(min-width:1025px){

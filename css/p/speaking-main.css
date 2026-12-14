@@ -2,7 +2,7 @@
    只覆写口语页皮肤，业务节点、ID、数据与旧版切换逻辑全部保留。 */
 
 body[data-shell="top"] .hub-shell{grid-template-columns:264px minmax(0,1fr)}
-body[data-shell="top"] .hub-main{min-width:0;padding:14px 20px 36px;overflow:auto}
+body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:auto}
 .hub-subs#hubSubs{display:block!important}
 .spt-board{width:100%;max-width:1180px;min-height:0;margin:0 auto;display:block;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
 .spt-board-head{display:none!important}

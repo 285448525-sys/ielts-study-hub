@@ -3,11 +3,12 @@
   --rva-teal:#3a9a93;--rva-teal-d:#2f7d76;--rva-teal-50:#eef7f6;
   --rva-amber:#b3792c;--rva-amber-50:#fbf4e8;
   --rva-ink:#1f2328;--rva-ink-2:#3f4147;--rva-muted:#71767e;--rva-muted-2:#9aa0a6;
-  --rva-line:#e6e9ea;--rva-line-2:#eef1f2;--rva-bg:#f6f9fb;--rva-surface:#fff;--rva-soft:#fafbfc;
+  --rva-line:#e6e9ea;--rva-line-2:#eef1f2;--rva-bg:var(--bg);--rva-surface:#fff;--rva-soft:#fafbfc;
   --rva-radius:16px;--rva-shadow:0 1px 2px rgba(24,40,48,.04),0 12px 30px -26px rgba(24,40,48,.24);
 }
-body{background:var(--rva-bg)}
-#reviewMain .hub-main{padding:22px 28px 36px;overflow:auto}
+body{background:var(--bg,#f2f3f5);background-image:none!important}
+html[data-theme="light"] body{background:var(--bg);background-image:none!important}
+#reviewMain .hub-main{padding:16px 22px 40px;overflow:auto}
 #rvLegacy{display:none!important}
 #reviewMain .rva-page{max-width:1120px;margin:0 auto}
 #reviewMain .rva-page [hidden],
@@ -173,7 +174,7 @@ body{background:var(--rva-bg)}
 .rva-detail-del button{min-height:32px;padding:0 11px;border:1px solid #eadbd9;border-radius:8px;background:#fff;color:#b45a55;font:inherit;font-size:11.5px;font-weight:650;cursor:pointer}
 
 @media(min-width:1200px){
-  #reviewMain .hub-main{padding:26px 34px 44px}
+  #reviewMain .hub-main{padding:16px 22px 40px}
   .rva-current{padding:20px 22px 0}
   .rva-chart-mini{height:176px}
 }

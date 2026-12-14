@@ -3351,6 +3351,6 @@ ready(() => {
   // 9/24：首页今日任务跳转带 autostart=1 → 落地即开「背单词」计时（她拍板：跳转过去直接开始计时）。
   // maybeStartWordTimer 自带「已有背词表不重复开 + 他模块先正规结算」，重复调用安全。
   try{ if(new URLSearchParams(location.search).get('autostart')){ window.__wordTimerByJump = true; maybeStartWordTimer(); } }catch(e){}
-  autoStartSeeWord();
+  // 12-14：去掉首屏 autoStartSeeWord()——它会在无点击时出题并触发 TTS；出题/朗读只在用户动作后进行。
 });
 
