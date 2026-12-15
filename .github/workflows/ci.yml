@@ -15,8 +15,5 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: 静态门禁（定价/版本/API 语法）
         run: node tests/_ci_static.cjs
-      # tests/_run_all.cjs 在当前仓库缺失，且浏览器探针依赖本机 Edge/Chrome；
-      # 先保留非阻断步骤记录信号，待测试入口恢复后再决定是否转为门禁。
-      - name: 全量测试（当前入口缺失，非阻断）
-        run: npm test
-        continue-on-error: true
+      - name: 测试文件放行清单闸
+        run: node tests/_gate_gitignore_whitelist_1031.cjs

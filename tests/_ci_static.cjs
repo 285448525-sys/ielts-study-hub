@@ -107,6 +107,24 @@ const PLAN_IDS = ['week', 'month', 'quarter'];
     ? ok('两端套餐集合完整：' + PLAN_IDS.join(' / '))
     : red('两端套餐集合不一致', 'pricing=[' + feIds + '] api=[' + beIds + ']');
 
+  /* 12-15 审阅补充：只比两份套餐表还不够 —— 页面/脚本里残留的「周卡 ¥19 / 首购 ¥19 起」
+     在改价后会继续显示旧价。扫描所有站点 HTML/JS（排除定价真源本身）里的这类营销文案，
+     只要出现数字就必须与 VIP_PLANS.week.price 一致。admin.html 的示例备注不算用户报价，跳过。 */
+  const weekPrice = String(toNum(feMap.get('week') ? feMap.get('week').price : NaN));
+  const hardcoded = [];
+  const sourceFiles = fs.readdirSync(ROOT).filter((f) => f.endsWith('.html'))
+    .concat(fs.readdirSync(path.join(ROOT, 'js')).filter((f) => f.endsWith('.js')).map((f) => 'js/' + f));
+  for (const rel of sourceFiles) {
+    if (rel === 'js/pricing.js' || rel === 'admin.html') continue;
+    const src = readSrc(rel);
+    for (const m of src.matchAll(/(?:周卡[^\r\n¥]{0,12}¥|首购[^\r\n¥]{0,12}¥)(\d+(?:\.\d+)?)/g)) {
+      if (m[1] !== weekPrice) hardcoded.push(rel + ' -> ' + m[0]);
+    }
+  }
+  hardcoded.length
+    ? red('页面/脚本写死周卡营销价，与定价真源不一致（真源 ¥' + weekPrice + '）', hardcoded.slice(0, 8).join(' · '))
+    : ok('页面/脚本未发现与定价真源冲突的周卡营销价');
+
   for (const id of PLAN_IDS) {
     const a = feMap.get(id);
     const b = beMap.get(id);
@@ -195,7 +213,6 @@ notPrecached.length
    属性名左侧要求空白，避免把 data-late-src 误当成 src。 */
 const refRe = /(?:^|\s)(?:src|href|data-late-src)\s*=\s*"([^"]+)"/g;
 const byRes = new Map();   // path -> [{ page, version }]
-const seen = new Set();
 let refCount = 0;
 let localRefCount = 0;
 
@@ -212,9 +229,8 @@ for (const page of htmlFiles) {
       const p = u.slice(0, qIndex < 0 ? u.length : qIndex).replace(/^\//, '');
       const query = qIndex < 0 ? '' : u.slice(qIndex + 1);
       const vm = /^v=([0-9A-Za-z._-]+)$/.exec(query);
-      const key = page + '|' + p;
-      if (seen.has(key)) continue;   // 同页重复引用只算一次
-      seen.add(key);
+      /* 同页同一资源允许多次出现：例如 preload 与 defer 双引用，仍必须逐条校验版本，
+         否则 seen 去重会把后面那条漏写 ?v= / 写错版本的情况直接吞掉（12-15 审阅发现）。 */
 
       if (!vm) {
         red('引用缺 ?v= 版本号', page + ' -> ' + u);
@@ -300,6 +316,31 @@ if (!apiFiles.length) {
       : red('functions/api/' + f + ' 语法错误', r.err);
   }
 }
+/* 12-15 审阅补充：functions/ 根目录也有路由文件（如 audio.js），不能只查 api/ 子目录。 */
+const rootFnFiles = fs.readdirSync(path.join(ROOT, 'functions')).filter((f) => f.endsWith('.js')).sort();
+for (const f of rootFnFiles) {
+  const r = checkSyntax(path.join('functions', f));
+  r.ok ? ok('functions/' + f + ' 语法通过') : red('functions/' + f + ' 语法错误', r.err);
+}
+/* 12-15 审阅补充：node --check 只查语法，查不到 import './_vip.js' 指向的文件没入库。
+   逐个解析相对 import 目标，缺失即阻断（比运行时 module-not-found 提前一步）。 */
+const missingImports = [];
+const scanImports = (dir, relDir) => {
+  for (const f of fs.readdirSync(dir)) {
+    if (!f.endsWith('.js')) continue;
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    const rel = relDir + '/' + f;
+    for (const m of src.matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {
+      const target = path.normalize(path.join(path.join(ROOT, relDir), m[1]));
+      if (!fs.existsSync(target)) missingImports.push(rel + ' -> ' + m[1]);
+    }
+  }
+};
+scanImports(apiDir, 'functions/api');
+scanImports(path.join(ROOT, 'functions'), 'functions');
+missingImports.length
+  ? red('functions 下的相对 import 目标不存在（模块未入库/路径写错）', missingImports.join(' · '))
+  : ok('functions 下所有相对 import 目标均存在');
 const swr = checkSyntax('sw.js');
 swr.ok ? ok('sw.js 语法通过') : red('sw.js 语法错误', swr.err);
 

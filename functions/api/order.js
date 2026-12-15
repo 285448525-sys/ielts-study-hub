@@ -35,7 +35,7 @@ import { readSession } from './auth.js';
 import { corsHeaders, preflight } from './_cors.js';
 import { checkAdmin } from './_admin.js';
 import { planOf, grantPlan, vipPublic } from './_vip.js';
-import { recordOrderEvent, readOrderEvents, utcDay } from './_stats.js';
+import { recordOrderEvent, readOrderEvents } from './_stats.js';
 
 const ORDER_TTL = 400 * 86400;       // 订单留 400 天（对账够用，KV 不无限涨）
 const ORDERS_PER_USER = 30;          // 每人索引里保留最近 30 单
