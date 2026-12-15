@@ -888,6 +888,18 @@ async function handleAdmin(context, body, json) {
     }
     let prev = '';
     try { prev = String((await kv.get('role:' + acct)) || ''); } catch (e) {}
+    /* 把最后一个 root 改成 teacher 同样是权限丢失：不只「取消角色」要拦截，
+       降级也要走同一道最后 root 保护。 */
+    if (prev === 'root' && role && role !== 'root') {
+      const keys = await listAll(kv, 'role:');
+      let roots = 0;
+      for (const k of keys) {
+        try { if ((await kv.get(k)) === 'root') roots++; } catch (e) {}
+      }
+      if (roots <= 1) {
+        return json({ ok: false, error: 'last_root', msg: '不能取消最后一个系统管理员；请先指定另一位系统管理员' }, 409);
+      }
+    }
     if (!role) {
       /* 取消：删角色键。绑定名单保留 —— 以后重新授权时名单还在，不用重录；
          但在没有 role 的情况下名单没有任何效力（/api/roles 先判角色再判名单）。 */
