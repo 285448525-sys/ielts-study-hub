@@ -61,9 +61,9 @@ export async function onRequest(context) {
     const v = upstream.headers.get(h);
     if (v) out.set(h, v);
   }
-  // 音频是按唯一 ID 命名的不可变文件：边缘长缓存，回源一次后全站共享，省 Function 调用
+  // 音频是按唯一 ID 命名的不可变文件：边缘长缓存，回源一次后全站共享，省 Function 调用。
+  // 不走 CORS：站内 <audio> 是同源请求，不需要 ACAO；通配头会给第三方站点开免费带宽。
   out.set('cache-control', 'public, max-age=86400');
-  out.set('access-control-allow-origin', '*');
 
   // 流式回传（保留上游状态码：200 全量 / 206 分片）
   return new Response(upstream.body, { status: upstream.status, headers: out });
