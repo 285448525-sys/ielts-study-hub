@@ -5,8 +5,11 @@
 //
 // 需要的环境变量（Cloudflare Pages → Settings → Environment variables，密钥建议设成 Secret）：
 //   AI_API_KEY           必填。DeepSeek 的 sk-xxxx（也可填任何 OpenAI 兼容服务的 Key）
-//   AI_BASE_URL          选填，默认 https://api.deepseek.com/v1
+//   AI_BASE_URL          选填，默认 https://api.deepseek.com/v1；只接受 https 且非 localhost/内网地址，
+//                        防止误配把服务端密钥带到内网或明文 HTTP 上游
 //   AI_MODEL             选填，默认 deepseek-chat
+//   AI_TASK_SECRET       选填，会员重活任务接力牌 HMAC 密钥；不配时回退用 AI_API_KEY 派生，
+//                        换成独立 Secret 可做到轮换 API Key 不使在途任务牌失效
 //   AI_DAILY_LIMIT       选填，全站每日总调用上限，默认 3000
 //   AI_IP_LIMIT          选填，单 IP 每日上限，默认 1000（10/6 由 200 上调：这道闸在会员判断之前，
 //                          站长本人也受限；20 人规模下 200 不够）
@@ -219,8 +222,33 @@ function makeTaskToken() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 }
 
-function validTaskToken(token) {
-  return /^[A-Za-z0-9_-]{8,64}$/.test(token);
+/* 任务接力牌必须是服务端签发：格式 + HMAC 签名 + 账号/组/周期绑定三者缺一不可。
+   旧版只查格式，客户端丢掉旧牌就能自造新牌反复拿到 40 次「同任务」调用，绕开周期额度。 */
+async function taskSigningKey(env) {
+  const raw = String((env && env.AI_TASK_SECRET) || '');
+  if (raw) return new TextEncoder().encode(raw);
+  /* 未配专属密钥时退化到 AI_API_KEY 派生（仍是服务端秘密，不回浏览器）；
+     两者都没有则签发/验证都失败，任务牌功能自动关闭，不影响普通额度。 */
+  const fallback = String((env && env.AI_API_KEY) || '');
+  if (!fallback) return null;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ai-task|' + fallback));
+  return new Uint8Array(digest);
+}
+
+async function signTaskToken(env, acct, group, period, suffix, token) {
+  const key = await taskSigningKey(env);
+  if (!key) return '';
+  const payload = acct + '|' + group + '|' + period + '|' + suffix + '|' + token;
+  const sig = await crypto.subtle.sign('HMAC', await crypto.subtle.importKey(
+    'raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  ), new TextEncoder().encode(payload));
+  return Array.from(new Uint8Array(sig), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function validTaskToken(token, ctx) {
+  if (!/^[A-Za-z0-9_-]{8,64}\.[0-9a-f]{64}$/.test(token)) return false;
+  const [id, sig] = token.split('.');
+  return await signTaskToken(ctx.env, ctx.acct, ctx.group, ctx.period, ctx.suffix, id) === sig;
 }
 
 function normalizeService(rawService, clean) {
@@ -428,15 +456,22 @@ export async function onRequest(context) {
   let quotaTaskKey = null;
   let quotaTaskUsed = 0;
   let quotaTaskValid = false;
-  if (rule.quota && validTaskToken(quotaTaskHeader)) {
-    quotaTaskKey = taskPrefix + quotaTaskHeader;
+  if (rule.quota && await validTaskToken(quotaTaskHeader, {
+    env: env, acct: acct, group: rule.quota, period: period, suffix: quotaSuffix(period, now),
+  })) {
+    quotaTaskKey = taskPrefix + quotaTaskHeader.split('.')[0];
     quotaTaskUsed = await readNumber(env.SYNC_KV, quotaTaskKey);
     quotaTaskValid = quotaTaskUsed > 0 && quotaTaskUsed < QUOTA_TASK_MAX_CALLS;
   }
   const quotaTotal = rule.quota ? limitOf(rule.quota, vipQuota) : 0;
   const quotaHit = !!(rule.quota && quotaUsed >= quotaTotal && !quotaTaskValid);
-  const quotaTaskToken = rule.quota ? (quotaTaskValid ? quotaTaskHeader : makeTaskToken()) : '';
-  const quotaTaskFinalKey = rule.quota ? taskPrefix + quotaTaskToken : '';
+  const quotaTaskId = quotaTaskValid ? quotaTaskHeader.split('.')[0] : makeTaskToken();
+  let quotaTaskToken = '';
+  if (rule.quota) {
+    const sig = await signTaskToken(env, acct, rule.quota, period, quotaSuffix(period, now), quotaTaskId);
+    quotaTaskToken = sig ? (quotaTaskId + '.' + sig) : '';
+  }
+  const quotaTaskFinalKey = rule.quota ? taskPrefix + quotaTaskId : '';
   if (!isVip) {
     if (rule.quota) {
       return json({ ok: false, error: 'vip_required', msg: '这个功能比较费算力，先给会员开放；普通账号的其他学习功能照常用' }, 403, env);
@@ -495,11 +530,23 @@ export async function onRequest(context) {
   // 需要 strict JSON 输出的场景（词库导入 / 评分）由前端显式声明
   if (body && body.json_mode === true) upstreamBody.response_format = { type: 'json_object' };
 
+  let baseUrl;
+  try { baseUrl = new URL(base); } catch (e) { return json({ ok: false, error: 'bad_ai_base_url', msg: 'AI 上游地址配置无效' }, 500, env); }
+  const baseHost = baseUrl.hostname.toLowerCase();
+  const isLocalHost = baseHost === 'localhost' || baseHost === '127.0.0.1' || baseHost === '::1'
+    || baseHost.endsWith('.localhost') || baseHost.endsWith('.local') || baseHost.endsWith('.internal');
+  const isPrivateIp = /^(10|127)\./.test(baseHost) || /^192\.168\./.test(baseHost)
+    || /^169\.254\./.test(baseHost) || /^172\.(1[6-9]|2\d|3[01])\./.test(baseHost)
+    || /^\[?(fc|fd|fe[89ab])/i.test(baseHost);
+  if (baseUrl.protocol !== 'https:' || isLocalHost || isPrivateIp) {
+    return json({ ok: false, error: 'bad_ai_base_url', msg: 'AI 上游地址必须是公网 https 地址' }, 500, env);
+  }
+
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), UPSTREAM_TIMEOUT_MS);
   let upstream;
   try {
-    upstream = await fetch(base + '/chat/completions', {
+    upstream = await fetch(baseUrl.origin + baseUrl.pathname.replace(/\/+$/, '') + '/chat/completions', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
