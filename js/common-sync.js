@@ -76,12 +76,12 @@ let _lastChangeAt = 0;     // 上次挂起变更的时刻（用于「静默一�
  * 2026-12-15 整改（KV-01）：Cloudflare 套餐是否 Paid **尚未核实**（清单明确列为外部待办），
  * 原先「假定已开 Paid 就固定 1.5s」失去前提，且 1 次自动 PUT = 2 次 KV 写（sync + meta），
  * 单活跃用户实测/推算 210~240 写/天。这里恢复「活跃窗口快、连续操作后退让」：
- *   首次改动 6s 内到、连续做题 6→10→17→28→45s、静默 60s 后重置回 6s；
- *   硬上限 20s 保证「最迟 20 秒一定上传」；手动「立即同步」与切后台 beacon 不受节流限制。
+ *   首次改动 6s 内到、连续做题 6→10→17→20s、静默 60s 后重置回 6s；
+ *   硬上限 20s 保证「最迟 20 秒一定触发上传」；手动「立即同步」与切后台 beacon 不受节流限制。
  * 取值依据：目标单用户日写 50~80（≈ 25~40 次 PUT + 其他特征写入），
  * 同时首传 ≤6s、最长 20s，近实时体感仍在。套餐确认余量充足后可整体调快常量。 */
 let _putGap = 6000;
-const PUT_GAP_MIN = 6000, PUT_GAP_MAX = 45000, PUT_GAP_STEP = 1.7;
+const PUT_GAP_MIN = 6000, PUT_GAP_MAX = 20000, PUT_GAP_STEP = 1.7;
 const PUT_IDLE_RESET = 60000;
 
 /* ⭐ 9/30 多标签页 leader 选举：同一台机器开着 3 个标签页时，只有 leader 做定时轮询。
@@ -365,8 +365,8 @@ async function syncApi(method, body, path){
  *        实测她的写量只有几十次/天，配额根本碰不到 —— 真正稀缺的是「及时」，不是省钱。
  * 2026-12-15 KV-01 新口径（三层，参数全部提到顶部常量）：
  *   1) 合并窗口 1s：连着改几下算一次上传。
- *   2) 最小上传间隔 _putGap：静默后首次改动 ≤6s 到云端；连续做题按 6→10→17→28→45s 退让。
- *   3) 硬上限 20s：任何情况有变更不会超过 20 秒不上传。
+ *   2) 最小上传间隔 _putGap：静默后首次改动 ≤6s 到云端；连续做题按 6→10→17→20s 退让（上限与硬截止对齐）。
+ *   3) 硬截止时点 _firstPendingAt + 20s：到点直接 cloudUpload(false)，绝不二次等待。
  * 手动「立即同步」（showToast=true）绕过节流；切后台/关页面 sendBeacon 兜底不在此路径。 */
 const CLOUD_DEBOUNCE = 1000;   // 10/6 2.5s → 1s：体感「立刻」，仍能压掉连续点击
 const CLOUD_MAX_WAIT = 20 * 1000;   // KV-01：硬上限 6s → 20s（仍远优于旧版 90s）
@@ -382,9 +382,8 @@ function scheduleCloudUpload(){
   if(target > _firstPendingAt + CLOUD_MAX_WAIT) target = _firstPendingAt + CLOUD_MAX_WAIT;
   const wait = Math.max(0, target - Date.now());
   _cloudTimer = setTimeout(function(){
-    // 到点才发现距离上次 PUT 还不够久（被 maxWait 提前叫醒）→ 再睡够剩下的时间，绝不放宽节奏
-    const gapLeft = _lastPutAt + _putGap - Date.now();
-    if(gapLeft > 0){ _cloudTimer = setTimeout(function(){ cloudUpload(false); }, gapLeft + 30); return; }
+    /* KV-01：CLOUD_MAX_WAIT 是最终截止时点——到点就传，不再计算 gapLeft 二次等待；
+       PUT_GAP_MAX 已收进 20s 内，正常情况下自然到点，边界溢出也由这里兜底。 */
     cloudUpload(false);
   }, wait);
 }
@@ -460,7 +459,8 @@ async function cloudUpload(showToast, force, opts){
     _lastUploadedHash = hashData();   // ⭐ 9/19：成功后重算基线——lastSyncTs 在上传成功瞬间自变化，沿用上传前快照 h 会让下次比对永远失配，hash 去重形同虚设
     _lastUploadedCloudHash = hashData(_payload);   // v7.1：自回声基线（云端存的就是这份，下次拉到相同哈希=自己传的，不再当「云端更新」合并）
     _lastPutAt = Date.now();
-    /* KV-01：连续写盘逐步退让 6→10→17→28→45s；手动立即同步（showToast=true）不受限。 */
+    /* KV-01：连续写盘逐步退让 6→10→17→20s；PUT_GAP_MAX 不超 CLOUD_MAX_WAIT，硬截止不会再被二次等待绕过。
+       手动立即同步（showToast=true）不受限。 */
     if (showToast === true) _putGap = PUT_GAP_MIN;
     else _putGap = Math.min(PUT_GAP_MAX, Math.max(PUT_GAP_MIN, _putGap * PUT_GAP_STEP));
     // PUT 成功即等于「云端此刻的内容已知」：下一次 PUT 可以直接当乐观锁基线，

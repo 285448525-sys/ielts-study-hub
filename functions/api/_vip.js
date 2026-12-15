@@ -59,8 +59,11 @@ export function isShortPlanQuota(vip) {
 
 /* 给账号加会员天数（在现有 expire 上累加，已过期则从现在起算）。
    note 仅用于新开记录；已有 note / grantedAt 一律保留，续期不改备注。
+   grantedId：订单确认场景传入订单 id，与本次加天数**同一次 kv.put** 写入
+   vip.granted 幂等锚点数组（PAY-01 深层幂等：写失败则整天数与锚点都不生效，
+   不会「天数已加但订单 id 没记」导致重试重复发会员）。
    返回写入后的会员记录（调用方可直接回给前端/写审计）。 */
-export async function addVipDays(kv, acct, days, note) {
+export async function addVipDays(kv, acct, days, note, grantedId) {
   let cur = null;
   try { cur = JSON.parse((await kv.get('vip:' + acct)) || 'null'); } catch (e) {}
   const now = Date.now();
@@ -86,16 +89,32 @@ export async function addVipDays(kv, acct, days, note) {
   next.fullUntil = days > 7 ? (base + days * 86400000) : prevFullUntil;
   next.grantedAt = next.grantedAt || now;
   if (note && !next.note) { next.note = note; next.grantedAt = next.grantedAt || now; }
+  /* 幂等锚点：已发放订单 id 记入 granted 数组，与加天数在同一次 kv.put 里落盘 */
+  if (grantedId) {
+    if (!Array.isArray(next.granted)) next.granted = [];
+    if (next.granted.indexOf(grantedId) < 0) next.granted.push(grantedId);
+  }
   await kv.put('vip:' + acct, JSON.stringify(next));
   return next;
 }
 
-/* 按档位发会员（订单确认用）。plan 非法时返回 null，由调用方回 422。 */
-export async function grantPlan(kv, acct, planId, note) {
+/* 按档位发会员（订单确认用）。plan 非法时返回 null，由调用方回 422。
+   orderId：订单 id，用于深层幂等 —— 先查 vip.granted 是否已发放过该单：
+     · 已发过 → 原样返回记录并置 alreadyGranted=true，**不重复加天数**（调用方只补订单字段）；
+     · 未发过 → 加天数并把 orderId 写进 granted（同一次 kv.put）。
+   KV 写失败会直接向上抛，绝不假装成功（由 order.js 全局兜底翻译成 503）。 */
+export async function grantPlan(kv, acct, planId, note, orderId) {
   const plan = planOf(planId);
   if (!plan) return null;
-  const rec = await addVipDays(kv, acct, plan.days, note);
-  return { plan, vip: rec };
+  const key = 'vip:' + acct;
+  let cur = null;
+  try { cur = JSON.parse((await kv.get(key)) || 'null'); } catch (e) {}
+  const granted = (cur && Array.isArray(cur.granted)) ? cur.granted : [];
+  if (orderId && granted.indexOf(orderId) >= 0) {
+    return { plan, vip: (cur && typeof cur === 'object') ? cur : {}, alreadyGranted: true };
+  }
+  const rec = await addVipDays(kv, acct, plan.days, note, orderId);
+  return { plan, vip: rec, alreadyGranted: false };
 }
 
 /* 对外口径的会员状态（与 auth.js login/vip_status 下发结构一致）。

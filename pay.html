@@ -220,6 +220,42 @@
           <div class="pay-loginhint" id="loginHint" hidden>
             <b>先登录再付款</b> <span>会员跟账号走，匿名订单站长对不上号。登录后回会员页再点一次「立即开通」，就能回到这里继续。</span>
             <div class="pay-lh-acts"><a class="pay-lh-btn" id="loginGo" href="login.html?from=pay">去登录 / 注册</a></div>
+            <!-- PAY-LOGIN-PLAN：未登录入口保留 ?plan=（URL 编码），并用 sessionStorage 兜底原样回传。 -->
+<script>
+(function(){
+  var KEY = 'hub_pay_return_plan';
+  function currentPlan(){
+    /* 已选档位优先（payChoosePlan 会同步写进 URL），其次 URL 原值，最后 sessionStorage 缓存 */
+    var v = '';
+    try{ v = new URLSearchParams(location.search).get('plan') || ''; }catch(e){}
+    if(!v) try{ v = sessionStorage.getItem(KEY) || ''; }catch(e){}
+    return v;
+  }
+  function apply(){
+    var go = document.getElementById('loginGo');
+    if(!go) return;
+    var plan = currentPlan();
+    if(plan) try{ sessionStorage.setItem(KEY, plan); }catch(e){}
+    try{
+      var u = new URL(go.getAttribute('href') || 'login.html?from=pay', location.href);
+      u.searchParams.set('from', 'pay');
+      if(plan) u.searchParams.set('plan', plan);
+      go.href = u.pathname + u.search + u.hash;
+    }catch(e){}
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
+  else apply();
+  /* pay.js 选档调用 history.replaceState 不触发事件：在微任务与短延时各补一次，确保登录链接跟上当前档位。 */
+  try{ queueMicrotask(apply); }catch(e){}
+  try{ setTimeout(apply, 0); }catch(e){}
+  /* 点击时再取一次当前 URL：用户先选档位、后因登录过期出现登录入口时也能带上最新 ?plan=。 */
+  document.addEventListener('click', function(e){
+    try{
+      if(e.target && e.target.closest && e.target.closest('#loginGo')) apply();
+    }catch(err){}
+  }, true);
+})();
+</script>
           </div>
           <div class="pay-loggednote" id="loggedNote" hidden>付款备注填你的邮箱：<b id="userEmail">（读取中…）</b></div>
           <p class="pay-msg" id="payMsg" role="status" aria-live="polite" hidden></p>

@@ -40,6 +40,9 @@ import { recordOrderEvent, readOrderEvents } from './_stats.js';
 const ORDER_TTL = 400 * 86400;       // 订单留 400 天（对账够用，KV 不无限涨）
 const ORDERS_PER_USER = 30;          // 每人索引里保留最近 30 单
 const ADMIN_LIST_LIMIT = 200;
+const BOUNDED_READ_BATCH = 6;        // KV 批量读并发上限（每批 Promise.all）
+const ADMIN_KEY_CAP = 4000;          // 管理列表拉键上限（保留原口径）
+const DASH_KEY_CAP = 1000;           // 看板扫描上限：看板只看待处理量，有界且早停，不拉全表
 const STATUSES = ['pending', 'submitted', 'paid', 'refunded', 'canceled'];
 
 function json(obj, status, request, env) {
@@ -113,7 +116,56 @@ async function indexOrder(kv, acct, id) {
   try { await kv.put(key, JSON.stringify(list)); } catch (e) { /* 索引失败不影响下单：管理员仍能按 order: 前缀看到 */ }
 }
 
+/* 有界拉键：kv.list 自带 limit 截断（单页上限 1000），到 cap 立即早停，不一次拉全表。
+   返回键名数组；分页/网络错误向上抛，由调用方决定降级还是走全局兜底。 */
+async function fetchOrderKeys(kv, cap) {
+  const keys = [];
+  let cursor;
+  do {
+    const page = await kv.list({ prefix: 'order:', cursor: cursor, limit: 1000 });
+    for (const k of (page.keys || [])) keys.push(k.name);
+    cursor = page.list_complete ? undefined : page.cursor;
+    if (keys.length >= cap) break;
+  } while (cursor);
+  return keys;
+}
+
+/* 有界并发批读：每批最多 BOUNDED_READ_BATCH 个，Promise.all + 单键 try/catch。
+   单键读坏/JSON 损坏只丢该条（返回 null 由调用方跳过），不连累整批。 */
+async function readOrdersBatched(kv, keys) {
+  const out = [];
+  for (let i = 0; i < keys.length; i += BOUNDED_READ_BATCH) {
+    const batch = keys.slice(i, i + BOUNDED_READ_BATCH);
+    const rows = await Promise.all(batch.map(async (name) => {
+      try { return JSON.parse((await kv.get(name)) || 'null'); } catch (e) { return null; }
+    }));
+    for (const o of rows) if (o && typeof o === 'object') out.push(o);
+  }
+  return out;
+}
+
+/* 🔴 全局兜底（与 auth.js 分类口径一致）：任何未捕获异常都返回**带 CORS** 的人话 JSON，
+   不再抛裸 500。KV 写入配额耗尽是线上实测真凶，优先翻译为 503 kv_busy；
+   可选写（审计/索引/统计）仍由各自局部 try/catch 吞错，不会走到这里。
+   业务校验错误仍由内部 json() 正常返回，不会被本兜底改写。 */
 export async function onRequest(context) {
+  try {
+    return await handleRequest(context);
+  } catch (err) {
+    const msg = String((err && err.message) || err || '');
+    if (/KV put\(\) limit exceeded|KV .* limit/i.test(msg)) {
+      return json({ ok: false, error: 'kv_busy',
+        msg: '云端存储今日写入配额已用完（每天北京时间 8 点重置），请稍后再试。' }, 503, context.request, context.env);
+    }
+    if (/crypto|1101|Worker exceeded|K exceeded|CPU|quota/i.test(msg)) {
+      return json({ ok: false, error: 'server_busy',
+        msg: '服务暂时繁忙，请稍后再试。' }, 503, context.request, context.env);
+    }
+    return json({ ok: false, error: 'server_error', msg: '服务出错了，请稍后再试' }, 500, context.request, context.env);
+  }
+}
+
+async function handleRequest(context) {
   const { request, env } = context;
   if (request.method === 'OPTIONS') return preflight(request, env);
   if (request.method !== 'POST') return json({ ok: false, error: '只支持 POST' }, 405, request, env);
@@ -242,19 +294,11 @@ async function handleAdmin(request, env, kv, body, gate) {
     let revenue = 0;
     for (const e of events) revenue += Number(e.amount) || 0;
     try {
-      const keys = [];
-      let cursor;
-      do {
-        const page = await kv.list({ prefix: 'order:', cursor: cursor });
-        for (const k of (page.keys || [])) keys.push(k.name);
-        cursor = page.list_complete ? undefined : page.cursor;
-        if (keys.length > 4000) break;
-      } while (cursor);
-      for (const k of keys) {
-        let o = null;
-        try { o = JSON.parse((await kv.get(k)) || 'null'); } catch (e) {}
-        if (!o || o.status !== 'submitted' && o.status !== 'pending') continue;
-        if (o.status === 'submitted') pendingSub++; else pendingNew++;
+      const keys = await fetchOrderKeys(kv, DASH_KEY_CAP);   // 有界 + 早停
+      const orders = await readOrdersBatched(kv, keys);      // 并发 ≤ 6，单键失败跳过
+      for (const o of orders) {
+        if (o.status === 'submitted') pendingSub++;
+        else if (o.status === 'pending') pendingNew++;
       }
     } catch (e) { /* 看板降级：待处理数为 0，不影响主流程 */ }
     return json({ ok: true, events: events,
@@ -267,19 +311,12 @@ async function handleAdmin(request, env, kv, body, gate) {
     const want = String(body.status || '').trim();
     if (want && STATUSES.indexOf(want) < 0) return json({ ok: false, error: 'bad_status' }, 422, request, env);
     const limit = Math.min(ADMIN_LIST_LIMIT, Math.max(1, parseInt(body.limit, 10) || ADMIN_LIST_LIMIT));
-    const keys = [];
-    let cursor;
-    do {
-      const page = await kv.list({ prefix: 'order:', cursor: cursor });
-      for (const k of (page.keys || [])) keys.push(k.name);
-      cursor = page.list_complete ? undefined : page.cursor;
-      if (keys.length > 4000) break;   // 兜底：单次不要拉爆 Worker
-    } while (cursor);
+    /* 先用 kv.list 的 limit 截断键（单页 1000、总量到 cap 早停），
+       再按并发 ≤ 6 批读 —— 不再「拉到 4000 键后逐个 await kv.get」 */
+    const keys = await fetchOrderKeys(kv, ADMIN_KEY_CAP);
+    const orders = await readOrdersBatched(kv, keys);
     const out = [];
-    for (const name of keys) {
-      let o = null;
-      try { o = JSON.parse((await kv.get(name)) || 'null'); } catch (e) {}
-      if (!o) continue;
+    for (const o of orders) {
       if (want && o.status !== want) continue;
       out.push(publicOrder(o, true));
     }
@@ -304,12 +341,28 @@ async function handleAdmin(request, env, kv, body, gate) {
       if (order.status === 'paid') {
         return json({ ok: true, order: publicOrder(order, true), msg: '这单已确认过，未重复加天数' }, 200, request, env);
       }
-      const granted = await grantPlan(kv, order.acct, order.plan, 'order:' + order.id);
+      /* 深层幂等：order.id 作为幂等键传入，已发放过就只补订单字段，不重复加天数。
+         KV 写失败（grantPlan 内部的 vip put / 下面的 saveOrder）直接向上抛，
+         由全局兜底返回 503，绝不假装成功。 */
+      const granted = await grantPlan(kv, order.acct, order.plan, 'order:' + order.id, order.id);
       if (!granted) return json({ ok: false, error: 'bad_plan', msg: '订单里的套餐已不存在，请人工处理' }, 422, request, env);
+      const confirmedBy = gate.via === 'root' ? ('root:' + gate.acct) : 'admin_key';
+      if (granted.alreadyGranted) {
+        /* 会员此前已发放（上轮 grant 成功但订单状态没写进去）：只补写状态/字段，
+           不再加天数、不重复记漏斗事件（避免看板营收重复累加）/审计。 */
+        order.status = 'paid';
+        order.paidAt = order.paidAt || Date.now();
+        order.grantedExpire = order.grantedExpire || (granted.vip && granted.vip.expire) || 0;
+        order.confirmedBy = order.confirmedBy || confirmedBy;
+        if (body.note) order.payNote = (String(order.payNote || '') + ' | ' + String(body.note)).slice(0, 160);
+        await saveOrder(kv, order);
+        return json({ ok: true, order: publicOrder(order, true), grantedExpire: order.grantedExpire,
+          msg: '这单的会员此前已发放，本次未重复加天数' }, 200, request, env);
+      }
       order.status = 'paid';
       order.paidAt = Date.now();
       order.grantedExpire = granted.vip && granted.vip.expire;
-      order.confirmedBy = gate.via === 'root' ? ('root:' + gate.acct) : 'admin_key';
+      order.confirmedBy = confirmedBy;
       if (body.note) order.payNote = (String(order.payNote || '') + ' | ' + String(body.note)).slice(0, 160);
       await saveOrder(kv, order);
       await recordOrderEvent(kv, 'paid', { amount: order.amount, plan: order.plan });

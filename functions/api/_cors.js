@@ -6,9 +6,10 @@
 //   埋点接口用 `*` 也等于给别站开了免费写入。
 //   ai.js 10/10 已有同源判定（AI_ALLOW_ORIGIN / Origin.host == 请求 host），这里把同一套口径抽出来共用。
 //
-// 白名单来源（按优先级）：
-//   ① 环境变量 ALLOW_ORIGIN（逗号分隔，如 `https://yasihub.com,https://www.yasihub.com`）
-//   ② 默认：本站主域名 + Cloudflare Pages 预览域 + 本地开发端口
+// 白名单来源（两项合并，精确匹配完整 origin）：
+//   ① 默认：本站主域名 + 明确列出的 Cloudflare Pages 预览域 + 本地开发端口
+//   ② 环境变量 ALLOW_ORIGIN（逗号分隔的具体域名，如 `https://yasihub.com,https://www.yasihub.com`）
+//   🔴 ORIGIN-01：不再对任意 https://*.pages.dev 兜底放行；没写进上面两张表的 origin 一律拒绝。
 // 额外规则：
 //   · Origin 的 host 与请求 host 相同（含自定义域走 CF 代理）→ 放行（同源永远合法）
 //   · Origin 缺失（curl / 服务端脚本 / 部分 sendBeacon）→ 不回 ACAO 头；
@@ -31,23 +32,13 @@ const DEFAULT_ORIGINS = [
   'http://localhost:8898',
   'http://localhost:8899',
 ];
-
-/* 允许的 *.pages.dev 预览（Cloudflare 每个预览部署一个随机子域） */
-function isPagesPreview(origin) {
-  try {
-    const u = new URL(origin);
-    return u.protocol === 'https:' && /\.pages\.dev$/i.test(u.hostname);
-  } catch (e) { return false; }
-}
-
+/* 白名单 = DEFAULT_ORIGINS + env.ALLOW_ORIGIN 中明确配置的具体域名（无通配、无兜底）。 */
 function allowedList(env) {
+  const list = DEFAULT_ORIGINS.slice();
   const raw = String((env && env.ALLOW_ORIGIN) || '').trim();
-  if (!raw) return DEFAULT_ORIGINS.slice();
-  const list = raw.split(',').map(s => s.trim()).filter(Boolean);
-  return list.length ? list : DEFAULT_ORIGINS.slice();
+  if (raw) raw.split(',').map(s => s.trim()).filter(Boolean).forEach(s => { if (list.indexOf(s) < 0) list.push(s); });
+  return list;
 }
-
-/* 判定某个 Origin 是否放行。返回 true/false。 */
 export function originAllowed(origin, request, env) {
   const o = String(origin || '').trim();
   if (!o) return false;
@@ -64,18 +55,7 @@ export function originAllowed(origin, request, env) {
   } catch (e) {}
 
   const list = allowedList(env);
-  for (let i = 0; i < list.length; i++) {
-    if (list[i] === o) return true;
-    /* 允许配置 `https://*.example.com` 这样的通配（只支持最左一段通配，避免误判） */
-    if (list[i].indexOf('*.') > 0) {
-      const base = list[i].slice(list[i].indexOf('*.') + 2);
-      try {
-        const u = new URL(o);
-        if (u.hostname === base || u.hostname.endsWith('.' + base)) return true;
-      } catch (e) {}
-    }
-  }
-  return isPagesPreview(o);
+  return list.indexOf(o) >= 0;
 }
 
 /* 生成回给浏览器的 CORS 头。

@@ -227,6 +227,39 @@ async function codeFailAdd(kv, email) {
 }
 const codeFailClear = (kv, email) => kv.delete('ecfail:' + email).catch(() => {});
 
+/* ═══ ACCT-02（12-15）· 注销时的数据清理工具 ═══ */
+const CLEAN_CAP = 2000;     /* session / 反馈：单次请求每个前缀最多处理 2000 个键（KV 写配额保护，剩余交下次重试） */
+const SCAN_CAP = 5000;      /* 订单 / 审计：全量分页的兜底安全上限，防止超大表一次跑爆 Worker */
+function escRe(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+/* 邮箱深度脱敏：审计 detail 里的 acct / students（逗号拼接）/ diffs 等都可能夹带邮箱，
+   只按字段名精确匹配会漏。这里把所有字符串值中出现的该邮箱（大小写不敏感）换成 [已注销]。 */
+function redactEmailDeep(node, acct) {
+  let hit = false;
+  /* 前后加「邮箱字符」边界：防止 a@x.com 把 ba@x.com 的尾巴也替换掉（误伤他人账号） */
+  const re = new RegExp('(^|[^A-Za-z0-9._%+\\-])' + escRe(acct) + '(?![A-Za-z0-9._%+\\-])', 'gi');
+  (function walk(o) {
+    if (!o || typeof o !== 'object') return;
+    for (const k of Object.keys(o)) {
+      const v = o[k];
+      if (typeof v === 'string') {
+        const nv = v.replace(re, '$1[已注销]');
+        if (nv !== v) { o[k] = nv; hit = true; }
+      } else if (v && typeof v === 'object') walk(v);
+    }
+  })(node);
+  return hit;
+}
+/* list 返回的键可能带 expiration（unix 秒）。重写匿名化内容时保持原到期时间；
+   读不到到期信息就退回该前缀的默认 TTL —— 绝不把有 TTL 的记录写成永久。 */
+function ttlLeftOf(item, fallback) {
+  const exp = Number(item && (item.expiration || (item.metadata && item.metadata.expiration))) || 0;
+  if (exp > 0) {
+    const left = Math.floor(exp - Date.now() / 1000);
+    return Math.max(60, Math.min(left, 400 * 86400));
+  }
+  return fallback;
+}
+
 /* ═══ KV-01（12-15）验证码键合并：`ec:<email>` 一个 JSON 存三件事 ═══
    原实现「码 / 60s 冷却 / 当日发送数」= 三个键三次写（10/13 起），每次发信 4 写（含发送锁）。
    现在：{ code, exp(码有效期 ms), cd(下次可发 ms), day(UTC 日), n(当日已发) } 一次读写。
@@ -796,14 +829,21 @@ async function handleRequest(context) {
     return json({ ok: true, acct: sess.acct, vip, inviteCode: code });
   }
 
-  /* delete_account（ACCT-01）：自助注销。
+  /* delete_account（ACCT-01 / ACCT-02）：自助注销。
      二次验证：当前密码 **或** 邮箱验证码（与找回密码同一套 ecfail 锁定）。
+     🔴 ACCT-02（12-15）：密码分支补失败锁定 —— 复用 login 的 fail:<acct>（10 次锁 15 分钟），
+        否则「已登录 + 在线爆破密码」就能把注销这道门试穿。
      删除顺序（KV 无事务，必须按风险排）：
-       ① 先递增 authgen + 删当前 session → 所有旧凭证立即作废（即使后续删除中途失败，账号已进不来）；
-       ② 再删资料 / 同步数据 / 会员 / 订单索引 / 邀请战绩 / 配额等；
+       ① 先递增 authgen + 删当前 session，再**物理删除该账号全部 sess: 键**。
+          rotateAuthGen 只让旧 token 校验不过，sess:<token> 里的明文邮箱仍留到 30 天 TTL；
+          用户换过设备就有多个键，只删当前 tok 等于把邮箱留在云端 → 必须逐个按 acct 匹配删掉。
+       ② 再删资料 / 同步数据 / 会员 / 订单索引 / 邀请战绩 / 配额等，并匿名化：
+          反馈 fb:<id>（acct/contact/text）与附件 fbimg:<id>、订单 order:<id>（acct/payNote，不删单）、
+          审计 audit:<id> 里该邮箱字段（账本只增不删，只脱敏）。
        ③ 最后删 user:e: 本体 —— 万一上面有删除失败，用户还能登录重试；
           inviteCode 反查键 inv2e: 若已被本人使用（值 = 本人邮箱）则删除，值为他人则保留（不牵连别人）。
-     ⚠️ KV 删除也算写配额；这里用 list({prefix}) 分页枚举配额键，单批上限防止一次请求跑爆 Worker。 */
+     ⚠️ KV 删除/重写也算写配额；list({prefix}) 一律分页：session/反馈单次各上限 2000 个键，
+        订单/审计全量分页并设安全上限；任一段失败都只记 failed、绝不连累主注销流程。 */
   if (action === 'delete_account') {
     const sess = await sessionOf(kv, request, body);
     if (!sess) return json({ ok: false, error: 'unauthorized', msg: '登录已过期，请重新登录' }, 401);
@@ -814,11 +854,19 @@ async function handleRequest(context) {
       return json({ ok: false, error: 'need_verify', msg: '请输入密码或邮箱验证码确认注销' }, 400);
     }
     if (password) {
+      /* ACCT-02：与 login 共用 fail:<acct> 锁（10 次锁 15 分钟）。先判是否已锁，再验密码。 */
+      if (await failLock(kv, '', acct, false)) {
+        return json({ ok: false, error: 'locked', msg: '尝试次数过多，请 15 分钟后再试' }, 429);
+      }
       let rec = null;
       try { rec = JSON.parse((await kv.get(acctKey(acct))) || 'null'); } catch (e) {}
       if (!rec || !rec.hash || !hashEqual(await pbkdf2(password, rec.salt), rec.hash)) {
-        return json({ ok: false, error: 'bad_password', msg: '密码不正确，注销未执行' }, 401);
+        const lockedNow = await failLock(kv, '', acct, true);
+        return lockedNow
+          ? json({ ok: false, error: 'locked', msg: '密码错误次数过多，注销已锁定 15 分钟' }, 429)
+          : json({ ok: false, error: 'bad_password', msg: '密码不正确，注销未执行' }, 401);
       }
+      await failClear(kv, '', acct);
     } else {
       if (await codeFailLocked(kv, acct)) {
         return json({ ok: false, error: 'code_locked', msg: '尝试次数过多，请 15 分钟后再试' }, 429);
@@ -831,14 +879,40 @@ async function handleRequest(context) {
       await codeFailClear(kv, acct);
     }
 
-    /* ① 先让登录态全部失效：改代次 + 删当前 token（两个键写失败也要继续，不能让用户卡在半注销） */
+    let deleted = 0, failed = 0;
+    let sessions = 0, feedback = 0, fbImages = 0, ordersAnon = 0, auditsAnon = 0;
+    const del = async k => {
+      try { await kv.delete(k); deleted++; } catch (e) { failed++; }
+    };
+
+    /* ① 先让登录态全部失效：改代次 + 删当前 token（两个键写失败也要继续，不能让用户卡在半注销）。
+       再把该账号的**所有 sess: 键物理删除** —— rotateAuthGen 只让旧 token 校验不过，
+       sess:<token> 里的明文邮箱仍会留到 30 天 TTL；换过设备就有多个键，只删当前 tok 不够。 */
     try { await rotateAuthGen(kv, acct); } catch (e) {}
     try { await kv.delete('sess:' + sess.tok); } catch (e) {}
+    try {
+      let cursor, n = 0;
+      do {
+        const page = await kv.list({ prefix: 'sess:', cursor: cursor }).catch(() => ({ keys: [], list_complete: true }));
+        for (const item of (page.keys || [])) {
+          const name = item && item.name;
+          if (name) {
+            let s = null;
+            try { s = JSON.parse((await kv.get(name)) || 'null'); } catch (e) {}
+            if (s && String((s.acct) || '').trim().toLowerCase() === acct) {
+              await del(name);
+              sessions++;
+            }
+          }
+          if (++n >= CLEAN_CAP) break;        // 单次上限 2000 个键，剩余交给下次重试
+        }
+        cursor = page.list_complete ? undefined : page.cursor;
+        if (n >= CLEAN_CAP) break;
+      } while (cursor);
+    } catch (e) { /* 枚举失败不连累主注销流程 */ }
 
-    /* ② 枚举需要删除的键：精确键 + 有边界的 list 前缀，避免全库扫描与误删他人 */
-    /* 订单索引要在批量删除前读走：下面 keys 里包含 orderu:，删掉后就读不到订单 id 了。 */
-    let orderIds = [];
-    try { const arr = JSON.parse((await kv.get('orderu:' + acct)) || '[]'); if (Array.isArray(arr)) orderIds = arr.slice(0, 30); } catch (e) {}
+    /* ② 枚举需要删除的键：精确键 + 有边界的 list 前缀，避免全库扫描与误删他人。
+       订单索引 orderu: 在 keys 里直接删；订单本体（order:）另走下面的全量分页匿名化。 */
     const keys = [
       'sync:e:' + acct, 'meta:e:' + acct, 'vip:' + acct,
       'invst:' + acct, 'fail:' + acct, 'ecfail:' + acct, 'ec:' + acct,
@@ -846,11 +920,8 @@ async function handleRequest(context) {
       'orderu:' + acct,
     ];
     const prefixes = ['aiqa:', 'aiqw:', 'aiqwv:', 'aiqmv:', 'aiqmo:', 'aiqv2:', 'aiqtask:', 'aiqt:', 'aiqm:'];
-    let deleted = 0, failed = 0;
-    const del = async k => {
-      try { await kv.delete(k); deleted++; } catch (e) { failed++; }
-    };
     for (const k of keys) await del(k);
+    let aiDone = 0;   // 只统计配额键的删除量：单次上限 500，剩余交给重试（不受上面 session 计数影响）
     for (const p of prefixes) {
       /* aiqa:<acct>:... / aiqw:<acct>:... 等，前缀第二截必须是本账号，绝不按裸前缀全删 */
       let cursor;
@@ -861,32 +932,109 @@ async function handleRequest(context) {
           const tail = name.slice((p + acct).length);
           if (!tail || (tail.charAt(0) !== ':' && tail.charAt(0) !== '@')) continue;  // 防 aiqa:user@... 撞前缀
           await del(name);
+          aiDone++;
+          if (aiDone >= 500) break;
         }
         cursor = page.list_complete ? undefined : page.cursor;
-        if (deleted + failed > 500) break;  // 单次上限；剩余交给重试
+        if (aiDone >= 500) break;
       } while (cursor);
+      if (aiDone >= 500) break;
     }
     /* 邀请码反查：只删确实指向本人的映射；root 角色若被删，站长可用 ADMIN_KEY 继续管理 */
     try {
       const codeOfMe = await inviteCodeOf(kv, acct);
       if (codeOfMe && (await kv.get('inv2e:' + codeOfMe)) === acct) await del('inv2e:' + codeOfMe);
     } catch (e) {}
-    /* 订单不物理删除（财务留痕）：把索引删掉、主体订单移除邮箱等个人信息，保留金额与状态用于对账 */
+    /* ②b 反馈：该账号提交过的 fb:<id> 正文匿名化（清 acct/contact/text），并删除 fbimg:<id> 图片附件。
+       反馈是单向只写、按 fb: 前缀枚举；分页单次上限 2000 个键，任一条处理失败只记 failed、不中断主流程。 */
     try {
-      for (const id of orderIds) {
-        const k = 'order:' + id;
-        let o = null;
-        try { o = JSON.parse((await kv.get(k)) || 'null'); } catch (e) {}
-        if (o && o.acct === acct) {
-          delete o.acct; delete o.payNote;
-          o.anonymized = true;
-          try { await kv.put(k, JSON.stringify(o), { expirationTtl: 400 * 86400 }); } catch (e) { /* 保留原件也不影响注销安全 */ }
+      let cursor, n = 0;
+      do {
+        const page = await kv.list({ prefix: 'fb:', cursor: cursor }).catch(() => ({ keys: [], list_complete: true }));
+        for (const item of (page.keys || [])) {
+          const name = item && item.name;
+          const id = name ? name.slice(3) : '';          // 'fb:' 长度 = 3（fbimg:/fbseq/fbr: 不会命中此前缀）
+          if (id) {
+            let rec = null;
+            try { rec = JSON.parse((await kv.get(name)) || 'null'); } catch (e) {}
+            /* 只处理明确属于该账号的反馈；匿名反馈（acct 为空）无从归属，保持原样 */
+            if (rec && String((rec.acct) || '').trim().toLowerCase() === acct) {
+              try { await kv.delete('fbimg:' + id); fbImages++; deleted++; } catch (e) { failed++; }
+              rec.acct = '';
+              rec.contact = '';
+              rec.text = '';
+              rec.anonymized = true;
+              try {
+                const ttl = ttlLeftOf(item, 0);          // 反馈原本无 TTL：fallback 0 = 不设过期
+                await kv.put(name, JSON.stringify(rec), ttl ? { expirationTtl: ttl } : undefined);
+                feedback++;
+              } catch (e) { failed++; }
+            }
+          }
+          if (++n >= CLEAN_CAP) break;
         }
-      }
-    } catch (e) {}
+        cursor = page.list_complete ? undefined : page.cursor;
+        if (n >= CLEAN_CAP) break;
+      } while (cursor);
+    } catch (e) { /* 反馈清理失败不连累主注销流程 */ }
+
+    /* ②c 订单：**不能删**（财务留痕），但必须对该账号全部订单匿名化 acct/payNote。
+       旧实现只读 orderu: 索引最近 30 单；这里改为全量分页 list('order:')、逐单比对 acct。 */
+    try {
+      let cursor, n = 0;
+      do {
+        const page = await kv.list({ prefix: 'order:', cursor: cursor }).catch(() => ({ keys: [], list_complete: true }));
+        for (const item of (page.keys || [])) {
+          const name = item && item.name;
+          if (name) {
+            let o = null;
+            try { o = JSON.parse((await kv.get(name)) || 'null'); } catch (e) {}
+            if (o && String((o.acct) || '').trim().toLowerCase() === acct) {
+              o.acct = '[已注销]';
+              o.payNote = '';
+              o.anonymized = true;
+              try {
+                await kv.put(name, JSON.stringify(o), { expirationTtl: ttlLeftOf(item, 400 * 86400) });
+                ordersAnon++;
+              } catch (e) { failed++; }
+            }
+          }
+          if (++n >= SCAN_CAP) break;
+        }
+        cursor = page.list_complete ? undefined : page.cursor;
+        if (n >= SCAN_CAP) break;
+      } while (cursor);
+    } catch (e) { /* 订单匿名化失败不连累主注销流程 */ }
+
+    /* ②d 审计：管理动作账本只增不删，但 detail 里夹带邮箱（acct / students 逗号串 / diffs 等）。
+       对该账号的邮箱做深度脱敏，到期时间沿用原记录，绝不续成永久。 */
+    try {
+      let cursor, n = 0;
+      do {
+        const page = await kv.list({ prefix: 'audit:', cursor: cursor }).catch(() => ({ keys: [], list_complete: true }));
+        for (const item of (page.keys || [])) {
+          const name = item && item.name;
+          if (name) {
+            let rec = null;
+            try { rec = JSON.parse((await kv.get(name)) || 'null'); } catch (e) {}
+            if (rec && redactEmailDeep(rec, acct)) {
+              try {
+                await kv.put(name, JSON.stringify(rec), { expirationTtl: ttlLeftOf(item, 31536000) });
+                auditsAnon++;
+              } catch (e) { failed++; }
+            }
+          }
+          if (++n >= SCAN_CAP) break;
+        }
+        cursor = page.list_complete ? undefined : page.cursor;
+        if (n >= SCAN_CAP) break;
+      } while (cursor);
+    } catch (e) { /* 审计脱敏失败不连累主注销流程 */ }
+
     /* ③ 账号本体最后删：上面的删除失败时用户仍可重新登录再次注销 */
     await del(acctKey(acct));
     return json({ ok: true, deleted: deleted, failed: failed,
+      sessions: sessions, feedback: feedback, fbImages: fbImages, ordersAnon: ordersAnon, auditsAnon: auditsAnon,
       msg: failed ? '账号已注销，但部分历史记录清理失败，可稍后重试' : '账号已注销，本地数据也请一并清除' });
   }
 

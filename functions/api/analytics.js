@@ -37,77 +37,90 @@ function ttlSeconds(){
 
 export async function onRequest(context){
   const { request, env } = context;
-  const json = (obj, status) => new Response(JSON.stringify(obj), {
-    status: status || 200,
-    headers: Object.assign({ 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store' }, corsHeaders(request, env, CORS_OPTS))
-  });
-  if (request.method === 'OPTIONS') return preflight(request, env, CORS_OPTS);
-  if (request.method !== 'POST') return json({ ok:false, error:'method' }, 405);
-  if (!env || !env.SYNC_KV) return json({ ok:false, error:'no_kv' }, 503);
-  let body;
-  try{ body = await request.json(); }catch(e){ return json({ ok:false, error:'bad_json' }, 400); }
-  if (!body || typeof body !== 'object') return json({ ok:false, error:'bad_json' }, 400);
+  const json = (obj, status) => {
+    let cors = {};
+    try{ cors = corsHeaders(request, env, CORS_OPTS); }catch(e){}
+    return new Response(JSON.stringify(obj), {
+      status: status || 200,
+      headers: Object.assign({ 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store' }, cors)
+    });
+  };
+  /* ANA-04：轻量兜底——KV 异常/解析异常也返回 JSON，Cloudflare 不会吐 HTML 栈。 */
+  try {
+    if (request.method === 'OPTIONS') return preflight(request, env, CORS_OPTS);
+    if (request.method !== 'POST') return json({ ok:false, error:'method' }, 405);
+    if (!env || !env.SYNC_KV) return json({ ok:false, error:'no_kv' }, 503);
+    let body;
+    try{ body = await request.json(); }catch(e){ return json({ ok:false, error:'bad_json' }, 400); }
+    if (!body || typeof body !== 'object') return json({ ok:false, error:'bad_json' }, 400);
 
-  const opts = { expirationTtl: ttlSeconds() };
+    const opts = { expirationTtl: ttlSeconds() };
 
-  /* ── 批量上报（ANA-01）：body.events = [...最多 10 条] ──────────────
-     逐条复用单条的校验与去重；非法条目跳过不连累整批。
-     同一天键只读一次，整批累计完只写一次（跨天则每个天键各读/写一次）。 */
-  if (Array.isArray(body.events)) {
-    const events = body.events;
-    if (events.length > MAX_BATCH) return json({ ok:false, error:'too_many' }, 400);
-    const fallbackVisitor = String(body.visitor || '').slice(0, 80);
-    const groups = new Map();
-    let accepted = 0, skipped = 0;
-    for (const it of events) {
-      const v = normalizeItem(it, fallbackVisitor);
-      if (!v) { skipped++; continue; }
-      accepted++;
-      let g = groups.get(v.day);
-      if (!g) { g = { items: [] }; groups.set(v.day, g); }
-      g.items.push(v);
-    }
-    for (const [day, g] of groups) {
-      const key = 'funnel:' + day;
-      const raw = await env.SYNC_KV.get(key);
-      let stat = {};
-      try{ stat = JSON.parse(raw || '{}') || {}; }catch(e){ stat = {}; }
-      if (!stat.days) stat.days = {};
-      if (!stat.ids) stat.ids = [];
-      let changed = false;
-      for (const v of g.items) {
-        if (stat.ids.length >= 20000 || stat.ids.includes(v.eid)) continue;
-        stat.ids.push(v.eid);
-        stat[v.event] = (parseInt(stat[v.event], 10) || 0) + 1;
-        stat.days[day] = stat.days[day] || {};
-        stat.days[day][v.event] = (parseInt(stat.days[day][v.event], 10) || 0) + 1;
-        changed = true;
+    /* ── 批量上报（ANA-01）：body.events = [...最多 10 条] ──────────────
+       逐条复用单条的校验与去重；非法条目跳过不连累整批。
+       同一天键只读一次，整批累计完只写一次（跨天则每个天键各读/写一次）。 */
+    if (Array.isArray(body.events)) {
+      const events = body.events;
+      if (events.length > MAX_BATCH) return json({ ok:false, error:'too_many' }, 400);
+      const fallbackVisitor = String(body.visitor || '').slice(0, 80);
+      const groups = new Map();
+      let accepted = 0, skipped = 0;
+      for (const it of events) {
+        const v = normalizeItem(it, fallbackVisitor);
+        if (!v) { skipped++; continue; }
+        /* ANA-02：批量只接受当天 UTC 日键（容差 0）。匿名构造的历史日键会为过去每天新建 KV 键，
+           放大写配额并污染看板；单条旧兼容路径不改。 */
+        if (v.day !== dayKey(new Date())) { skipped++; continue; }
+        accepted++;
+        let g = groups.get(v.day);
+        if (!g) { g = { items: [] }; groups.set(v.day, g); }
+        g.items.push(v);
       }
-      if (changed) await env.SYNC_KV.put(key, JSON.stringify(stat), opts);
+      for (const [day, g] of groups) {
+        const key = 'funnel:' + day;
+        const raw = await env.SYNC_KV.get(key);
+        let stat = {};
+        try{ stat = JSON.parse(raw || '{}') || {}; }catch(e){ stat = {}; }
+        if (!Array.isArray(stat.days)) stat.days = {};
+        /* ANA-03：历史 KV 里 ids 可能是字符串/对象，直接 .length/.includes 会 500；守卫成数组。 */
+        if (!Array.isArray(stat.ids)) stat.ids = [];
+        let changed = false;
+        for (const v of g.items) {
+          if (stat.ids.length >= 20000 || stat.ids.includes(v.eid)) continue;
+          stat.ids.push(v.eid);
+          stat[v.event] = (parseInt(stat[v.event], 10) || 0) + 1;
+          stat.days[day] = stat.days[day] || {};
+          stat.days[day][v.event] = (parseInt(stat.days[day][v.event], 10) || 0) + 1;
+          changed = true;
+        }
+        if (changed) await env.SYNC_KV.put(key, JSON.stringify(stat), opts);
+      }
+      return json({ ok:true, accepted: accepted, skipped: skipped });
     }
-    return json({ ok:true, accepted: accepted, skipped: skipped });
-  }
 
-  /* ── 单条上报（兼容旧调用）：失败语义保持不变（bad_event / bad_params） ── */
-  const event = String(body.event || '');
-  if (!ALLOW.has(event)) return json({ ok:false, error:'bad_event' }, 400);
-  const eid = String(body.eid || '').slice(0, 160);
-  const visitor = String(body.visitor || '').slice(0, 80);
-  const eidEvent = eid.split(':')[1];
-  if (!EID_RE.test(eid) || eidEvent !== event || !visitor) return json({ ok:false, error:'bad_params' }, 400);
-  const day = eid.slice(0, 8);
-  const key = 'funnel:' + day;
-  const raw = await env.SYNC_KV.get(key);
-  let stat = {};
-  try{ stat = JSON.parse(raw || '{}') || {}; }catch(e){ stat = {}; }
-  if (!stat.days) stat.days = {};
-  if (!stat.ids) stat.ids = [];
-  if (stat.ids.length < 20000 && !stat.ids.includes(eid)) {
-    stat.ids.push(eid);
-    stat[event] = (parseInt(stat[event], 10) || 0) + 1;
-    stat.days[day] = stat.days[day] || {};
-    stat.days[day][event] = (parseInt(stat.days[day][event], 10) || 0) + 1;
-    await env.SYNC_KV.put(key, JSON.stringify(stat), opts);
+    /* ── 单条上报（兼容旧调用）：失败语义保持不变（bad_event / bad_params） ── */
+    const event = String(body.event || '');
+    if (!ALLOW.has(event)) return json({ ok:false, error:'bad_event' }, 400);
+    const eid = String(body.eid || '').slice(0, 160);
+    const visitor = String(body.visitor || '').slice(0, 80);
+    const eidEvent = eid.split(':')[1];
+    if (!EID_RE.test(eid) || eidEvent !== event || !visitor) return json({ ok:false, error:'bad_params' }, 400);
+    const day = eid.slice(0, 8);
+    const key = 'funnel:' + day;
+    const raw = await env.SYNC_KV.get(key);
+    let stat = {};
+    try{ stat = JSON.parse(raw || '{}') || {}; }catch(e){ stat = {}; }
+    if (!Array.isArray(stat.days)) stat.days = {};
+    if (!Array.isArray(stat.ids)) stat.ids = [];
+    if (stat.ids.length < 20000 && !stat.ids.includes(eid)) {
+      stat.ids.push(eid);
+      stat[event] = (parseInt(stat[event], 10) || 0) + 1;
+      stat.days[day] = stat.days[day] || {};
+      stat.days[day][event] = (parseInt(stat.days[day][event], 10) || 0) + 1;
+      await env.SYNC_KV.put(key, JSON.stringify(stat), opts);
+    }
+    return json({ ok:true });
+  } catch (e) {
+    return json({ ok:false, error:'internal' }, 500);
   }
-  return json({ ok:true });
 }

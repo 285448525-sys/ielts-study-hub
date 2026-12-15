@@ -171,12 +171,15 @@
     var backTx = back.querySelector('.site-back-txt') || back;
     var f = '';
     try{ f = new URLSearchParams(location.search).get('from') || ''; }catch(_){}
-    /* 与 nextAfterLogin 同一份白名单：带 ?from=<已知页> 就回那页，文案跟着变；否则回产品介绍 */
+    var plan = '';
+    try{ plan = new URLSearchParams(location.search).get('plan') || ''; }catch(_){}
+    var extra = (f === 'pay' && plan) ? ('?plan=' + encodeURIComponent(plan)) : '';
+    /* 与 nextAfterLogin 同一份白名单（补 pay）：带 ?from=<已知页> 就回那页，文案跟着变；否则回产品介绍 */
     var BACK = { settings:'设置页', plans:'计划页', speaking:'口语页', practice:'单词页',
-                 writing:'写作页', review:'回顾页', corpus:'句子页', vip:'会员页' };
+                 writing:'写作页', review:'回顾页', corpus:'句子页', vip:'会员页', pay:'付款页' };
     if(BACK[f]){
       backTx.textContent = '返回' + BACK[f];
-      back.href = (f === 'settings' ? 'settings.html' : f + '.html');
+      back.href = (f === 'settings' ? 'settings.html' : f + '.html') + extra;
     } else {
       backTx.textContent = '返回产品介绍';
       back.href = 'index.html';        /* 默认落点 = 落地页（产品介绍） */
@@ -235,7 +238,7 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
         localStorage.setItem(HUB_KEY, JSON.stringify({ v:1, settings:{ syncCode: acct, autoSync: true, aiChannel:'auto' } }));
       }
     }catch(e){}
-    location.href = nextAfterLogin();
+    location.href = nextAfterLoginWithPlan();
   }
   /* 10/4 00:20（她 23:37 回话「登录后回哪？我就是想着回设置页呀」）：
      设置页未登录态的「去登录 →」带 ?from=settings，登录/注册成功后要回设置页而不是 home.html。
@@ -250,7 +253,24 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
                   corpus:'corpus.html', vip:'vip.html', pay:'pay.html' };
     return ALLOW[f] || 'home.html';
   }
-  window.nextAfterLogin = nextAfterLogin;   // 供验收探针读（生产无副作用）
+  /* PAY-LOGIN-PLAN：付款来源的 ?plan= 存进 sessionStorage；回跳时用 encodeURIComponent 原样带上。 */
+  function payPlanForLogin(){
+    var q = null;
+    try{ q = new URLSearchParams(location.search); }catch(_){ return ''; }
+    if(q.get('from') !== 'pay') return '';
+    var plan = q.get('plan') || '';
+    try{ if(plan) sessionStorage.setItem('hub_pay_return_plan', plan); }catch(e){}
+    return plan;
+  }
+  var payPlanAfterLogin = payPlanForLogin();
+  function nextAfterLoginWithPlan(){
+    var dest = nextAfterLogin();
+    if(dest !== 'pay.html') return dest;
+    var plan = payPlanAfterLogin;
+    try{ plan = plan || sessionStorage.getItem('hub_pay_return_plan') || ''; }catch(e){}
+    return plan ? (dest + '?plan=' + encodeURIComponent(plan)) : dest;
+  }
+  window.nextAfterLogin = nextAfterLoginWithPlan;   // 供验收探针读（生产无副作用）：含付款档位回传
   function post(payload){
     return fetch('api/auth', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) })
       .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return { status:r.status, j:j }; }); });

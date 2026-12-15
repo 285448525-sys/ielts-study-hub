@@ -632,8 +632,19 @@ function bindDeleteAccount(){
           如需连本机一起清空，由用户自行清除本浏览器中本站的数据（页面不再代替用户删除）。 */
     try{
       DATA.settings = DATA.settings || {};
+      /* ACCT-02：必须连 relayToken（AI Key）一起清空 —— hubSave 会调 saveCredsMirror，
+         把 syncCode / relayToken 原样写回 localStorage 主 blob 与隔离凭证键；
+         只清 syncCode 会让 Key 跟着主 blob 留在本机，注销后仍可被 callRelay 读走。 */
       DATA.settings.syncCode = '';
+      DATA.settings.relayToken = '';
       DATA.settings.autoSync = false;
+      /* 身份字段的云端合并时间戳一并作废，避免下次合并又把这些字段判成「本机较新」带回来 */
+      try{
+        if(DATA.settings._fieldTs){
+          delete DATA.settings._fieldTs.syncCode;
+          delete DATA.settings._fieldTs.relayToken;
+        }
+      }catch(e){}
     }catch(e){}
     /* 3) 落盘：只把账号字段写回，学习数据一条不少 */
     try{ if(typeof hubSave === 'function') hubSave(); }catch(e){}
