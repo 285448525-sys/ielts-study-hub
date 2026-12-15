@@ -48,10 +48,11 @@ export function originAllowed(origin, request, env) {
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
   } catch (e) { return false; }
 
-  /* 同源：Origin 的 host 与请求 host 一致 → 永远放行（本地探针、pages.dev 直连、自定义域都覆盖） */
+  /* 同源：用完整 origin（协议 + 主机 + 端口）比较，避免 http 源在 https 站点上
+     仅凭 host 相同就被放行。本地探针、pages.dev 直连、自定义域仍按自身 origin 命中。 */
   try {
-    const reqHost = String((request && request.headers.get('host')) || '').toLowerCase();
-    if (reqHost && new URL(o).host.toLowerCase() === reqHost) return true;
+    const reqOrigin = new URL(request.url).origin.toLowerCase();
+    if (reqOrigin && reqOrigin !== 'null' && new URL(o).origin.toLowerCase() === reqOrigin) return true;
   } catch (e) {}
 
   const list = allowedList(env);
