@@ -380,8 +380,11 @@ function mergeData(local, cloud){
     const cl = (lTs[f] != null) ? lTs[f] : 0;
     const cc = (cTs[f] != null) ? cTs[f] : 0;
     if(cEmpty) continue;                       // 云端未填：永不覆盖本机（无论本机是否填写）
-    if(lEmpty){                                 // 本机未填、云端有值 → 取云端（含云端时间戳）
-      out.settings[f] = cs[f]; out.settings._fieldTs[f] = cc; changes++; continue;
+    if(lEmpty){                                 // 本机已清空、云端有值：只有云端清空时间更晚才恢复
+      if(cc > cl){
+        out.settings[f] = cs[f]; out.settings._fieldTs[f] = cc; changes++;
+      }
+      continue;
     }
     // 两端都已填：较新者胜；时间戳相同则取云端（保留恢复能力），仅值不同才计为合并应用
     if(cc > cl){ out.settings[f] = cs[f]; out.settings._fieldTs[f] = cc; changes++; }

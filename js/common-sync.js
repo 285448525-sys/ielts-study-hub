@@ -446,8 +446,9 @@ async function cloudUpload(showToast, force, opts){
            进度类一律走 toast（全站现成件），状态行只留 error 与真正的结果。 */
         if(window.toast) window.toast('云端有新版本，先合并再上传…');
         const dl = await cloudDownload(true);
-        // cloudDownload 已把 _cloudBaseTs 更新到服务端最新 ts
+        // cloudDownload 已把 _cloudBaseTs 更新到服务端最新 ts；失败时按真实原因提示，别谎称已重试
         if(dl) return await cloudUpload(showToast, true, { retry: tries, noLock: opts.noLock, allowMissingOfficial: opts.allowMissingOfficial });
+        throw new Error('云端冲突后重新下载失败，请先检查登录状态/网络，再点「立即同步」');
       }
       throw new Error('云端在此期间被其他设备更新，已自动重试仍未成功，请点「立即同步」再试一次');
     }
@@ -508,6 +509,9 @@ function flushCloudUpload(){
   try{
     stampSyncItemsForUpload();   // 关页/切后台补传也要先打戳，保证云端拿到时间戳
     const _payloadObj = { data: stripCloudFields(DATA), ts: Date.now(), deviceId: getDeviceId() };
+    /* 关页补传也走乐观锁：没有 baseTs 时服务端会无条件覆盖，可能把另一台设备刚写的数据整份回滚。
+       beacon 无法读响应（409 不可见），所以即便已发出也不写自回声哈希，留给下次正常同步处理冲突。 */
+    if(_cloudBaseTs) _payloadObj.baseTs = _cloudBaseTs;
     const payload = JSON.stringify(_payloadObj);
     if(payload.length > 60 * 1024) return; // sendBeacon 传不了，交给下次自动上传或手动同步
     /* sendBeacon 不能带自定义头；token 放在 POST body，避免凭证出现在 URL/日志里。
@@ -517,7 +521,7 @@ function flushCloudUpload(){
     try{
       sent = !!navigator.sendBeacon('/api/sync', new Blob([JSON.stringify(Object.assign({}, _payloadObj, { token: tok }))], { type: 'application/json' }));
     }catch(e){ sent = false; }
-    if(sent){ try{ _lastUploadedCloudHash = hashData(_payloadObj.data); }catch(e){} }
+    /* 不写 _lastUploadedCloudHash：beacon 的响应（409/401）读不到，写了会把失败当成已同步。 */
   }catch(e){}
 }
 window.addEventListener('beforeunload', flushCloudUpload);
