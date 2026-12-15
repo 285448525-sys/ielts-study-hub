@@ -44,24 +44,32 @@
 //                                 全仓无读方）；存量旧键 TTL 到期自然消失，别再加回来。
 //   aiqmv:<acct>:<YYYY-MM>        面板「本月 AI 次数」（TTL 400 天，自然月 UTC，只写一次）
 
-/* 10/10 CORS 收紧（保密性加固 P0）：
-   优先用显式配置 AI_ALLOW_ORIGIN；否则用 onRequest 里算好的同源判定：
-     · 同源（Origin 的 host == 请求 host）→ 回显该 Origin；
-     · 异源 → 置 'null'（浏览器直接拒绝，拦住「别的网站借用户浏览器调本站 AI」）；
-     · 无 Origin（curl / 服务端脚本）→ 回 '*'，但这类请求**本来就不受 CORS 约束**，
-       所以那道闸（防盗刷额度）交给 Cloudflare Edge 的 Rate Limiting，不在这里假装能挡。
-       ⚠️ 浏览器请求会带 X-Session / X-Ai-Task，预检白名单必须放行；成功响应要暴露 X-Ai-Task。 */
+/* CORS（SEC-01 统一口径，见 _cors.js）：
+   同源（Origin 的 host == 请求 host）永远放行；跨域只放行 ALLOW_ORIGIN 白名单 / pages.dev 预览。
+   历史上本文件另有 AI_ALLOW_ORIGIN 专项配置：这里把它**并入**白名单，而不是丢弃
+   （既不放宽：异源仍需在白名单内；也不破坏已部署的显式配置）。
+   ⚠️ 浏览器请求会带 X-Session / X-Ai-Task，预检白名单必须放行；成功响应要暴露 X-Ai-Task。 */
 import { readSession } from './auth.js';
+import { corsHeaders, preflight } from './_cors.js';
 
-function corsHeaders(env) {
-  return {
-    'access-control-allow-origin': (env && env.__allowOrigin) || (env && env.AI_ALLOW_ORIGIN) || '*',
-    'access-control-allow-methods': 'POST, OPTIONS',
-    'access-control-allow-headers': 'Content-Type, X-Session, X-Ai-Task',
-    'access-control-expose-headers': 'X-Ai-Task',
-    'access-control-max-age': '86400',
-    'vary': 'Origin',
-  };
+const AI_CORS_OPTS = {
+  methods: 'POST, OPTIONS',
+  headers: 'Content-Type, X-Session, X-Ai-Task',
+  expose: 'X-Ai-Task',
+};
+
+/* 把 AI_ALLOW_ORIGIN（历史专用配置）并进通用白名单；不改 context.env。 */
+function corsEnv(env) {
+  const ai = String((env && env.AI_ALLOW_ORIGIN) || '').trim();
+  if (!ai) return env;
+  const merged = [String((env && env.ALLOW_ORIGIN) || '').trim(), ai].filter(Boolean).join(',');
+  return Object.assign({}, env, { ALLOW_ORIGIN: merged });
+}
+
+/* 本请求的 CORS 头：request 由 onRequest 挂在 env.__request 上（env 是每请求副本，不跨请求共享）。 */
+function corsFor(env) {
+  const e = corsEnv(env);
+  return corsHeaders(e && e.__request, e, AI_CORS_OPTS);
 }
 
 const DEFAULT_BASE = 'https://api.deepseek.com/v1';
@@ -247,7 +255,7 @@ function json(obj, status, env) {
     headers: Object.assign({
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
-    }, corsHeaders(env)),
+    }, corsFor(env)),
   });
 }
 
@@ -301,22 +309,13 @@ async function sumBuckets(kv, prefix, day) {
 
 export async function onRequest(context) {
   const { request } = context;
-  /* 10/10 同源校验：没显式配 AI_ALLOW_ORIGIN 时，按「Origin 的 host 是否等于请求 host」判定，
-     结果挂在 env.__allowOrigin 上供 corsHeaders 读取（这样不用改 20 多个 json() 调用点）。
-     ⚠️ Object.assign 造副本而不是改 context.env —— CF 的 env 不该被就地污染。 */
+  /* env 是每请求副本（不就地污染 context.env）；把 request 挂上去，供 json()/corsFor()
+     在不改 20 多个 json() 调用点的前提下取到本次请求的 Origin/Host。 */
   const env = Object.assign({}, context.env);
-  if (!env.AI_ALLOW_ORIGIN) {
-    try {
-      const o = request.headers.get('Origin') || '';
-      if (o) {
-        const h = request.headers.get('host') || '';
-        env.__allowOrigin = (h && new URL(o).host === h) ? o : 'null';
-      }
-    } catch (e) { env.__allowOrigin = 'null'; }
-  }
+  env.__request = request;
 
   if (request.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: corsHeaders(env) });
+    return preflight(request, corsEnv(env), AI_CORS_OPTS);
   }
   if (request.method !== 'POST') {
     return json({ ok: false, error: '只支持 POST' }, 405, env);
@@ -677,6 +676,6 @@ export async function onRequest(context) {
       'cache-control': 'no-store',
       'x-ai-model': model,
       ...(quotaTaskToken ? { 'x-ai-task': quotaTaskToken } : {}),
-    }, corsHeaders(env)),
+    }, corsFor(env)),
   });
 }

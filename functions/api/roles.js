@@ -34,24 +34,9 @@
 //   历史上三处拷贝不同步 → 401 → token 被清）。
 
 import { ACCT_RE, acctKey, readSession } from './auth.js';
+import { corsHeaders, preflight } from './_cors.js';
 
-const CORS = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'GET, POST, OPTIONS',
-  'access-control-allow-headers': 'Content-Type, X-Session',
-  'access-control-max-age': '86400',
-};
-
-function json(obj, status) {
-  return new Response(JSON.stringify(obj), {
-    status: status || 200,
-    headers: Object.assign({
-      'content-type': 'application/json; charset=utf-8',
-      // 🔴 角色必须「取消即生效」：一旦被缓存，取消管理员后入口还会挂着 → 明确 no-store
-      'cache-control': 'no-store',
-    }, CORS),
-  });
-}
+const CORS_OPTS = { methods: 'GET, POST, OPTIONS' };
 
 /* 从 X-Session 解出邮箱；任何异常都返回空串（fail closed） */
 async function sessionEmail(request, env) {
@@ -297,7 +282,15 @@ function buildView(D) {
 
 export async function onRequest(context) {
   const { request, env } = context;
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  const json = (obj, status) => new Response(JSON.stringify(obj), {
+    status: status || 200,
+    headers: Object.assign({
+      'content-type': 'application/json; charset=utf-8',
+      // 🔴 角色必须「取消即生效」：一旦被缓存，取消管理员后入口还会挂着 → 明确 no-store
+      'cache-control': 'no-store',
+    }, corsHeaders(request, env, CORS_OPTS)),
+  });
+  if (request.method === 'OPTIONS') return preflight(request, env, CORS_OPTS);
   if (request.method !== 'GET' && request.method !== 'POST') {
     return json({ ok: false, error: 'method not allowed' }, 405);
   }

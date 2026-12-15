@@ -1,0 +1,362 @@
+// Cloudflare Pages Function: /api/order —— 订单、收款确认与会员自动开通（PAY-01 · A 档）
+//
+// 现状（上线前）：pay.html 是「个人收款码 + 加站长微信」，付款后站长在 admin 手工开会员，
+//   **没有订单号、没有付款记录、没有退款留痕** —— 一旦超过几十人就对不上账。
+// 本文件补上「人工收款也要能对账」的最小闭环（A 档：不做支付回调，商户资质到位后再接 B 档）。
+//
+// 用户侧（session token 走 X-Session / body.token）：
+//   create      { plan }                         → 建单，服务端定金额（前端传价一律不认）
+//   submit      { id, payMethod?, note? }        → 「我已转账」，pending → submitted
+//   my_orders   {}                               → 我最近的订单（最多 30 单）
+//   get         { id }                           → 单笔（只能看自己的；管理员可看任意）
+//   cancel      { id, reason? }                  → 尚未确认的单，用户自己取消
+//
+// 管理员侧（root 角色 session 或 X-Admin-Key，口径同 admin.js）：
+//   admin_list    { status?, limit? }            → 订单列表（默认最近 200）
+//   dashboard     {}                              → 近 7 天经营看板（漏斗/已收金额/待确认）
+//   admin_confirm { id, note? }                  → 确认到账 → 幂等开会员
+//   admin_refund  { id, amount?, reason? }       → 登记退款（不自动回收已用时长，但留痕）
+//   admin_cancel  { id, reason? }                → 作废未确认单
+//
+// KV 键（SYNC_KV）：
+//   order:<id>      { id, acct, plan, planName, days, amount, status, createdAt,
+//                     submittedAt, payMethod, payNote, paidAt, grantedExpire, confirmedBy,
+//                     refundedAt, refundAmount, refundReason, canceledAt, cancelReason }
+//                   status: pending | submitted | paid | refunded | canceled
+//   orderu:<acct>   最近 30 单的 id 数组（用户「我的订单」索引用，避免全表 list）
+//   orderlock:<id>  确认/退款的处理锁（TTL 60s，防重复点击双发会员）
+//   audit:<ts>-<rnd> 管理动作审计（与 admin.js 同结构，面板「操作审计」可看到）
+//   orderev:<day>   漏斗可信事件（见 _stats.js）
+//
+// 🔴 金额以后端 PLANS 为准；body.amount 若传了且与档位价不符 → 422（挡住过期缓存页）。
+// 🔴 会员发放幂等：状态非 paid 才发；发完即写 status=paid + grantedExpire。
+//    并发双击由 orderlock 兜住（KV 无原子锁，但 60s 窗口足够挡住人工重复点击）。
+import { readSession } from './auth.js';
+import { corsHeaders, preflight } from './_cors.js';
+import { checkAdmin } from './_admin.js';
+import { planOf, grantPlan, vipPublic } from './_vip.js';
+import { recordOrderEvent, readOrderEvents, utcDay } from './_stats.js';
+
+const ORDER_TTL = 400 * 86400;       // 订单留 400 天（对账够用，KV 不无限涨）
+const ORDERS_PER_USER = 30;          // 每人索引里保留最近 30 单
+const ADMIN_LIST_LIMIT = 200;
+const STATUSES = ['pending', 'submitted', 'paid', 'refunded', 'canceled'];
+
+function json(obj, status, request, env) {
+  return new Response(JSON.stringify(obj), {
+    status: status || 200,
+    headers: Object.assign({
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+    }, corsHeaders(request, env)),
+  });
+}
+
+function randId() {
+  const b = new Uint8Array(4);
+  crypto.getRandomValues(b);
+  const rnd = Array.from(b, v => v.toString(16).padStart(2, '0')).join('');
+  return 'o' + Date.now().toString(36) + rnd.slice(0, 6);
+}
+
+async function audit(kv, act, detail) {
+  try {
+    const b = new Uint8Array(4);
+    crypto.getRandomValues(b);
+    const id = Date.now() + '-' + Array.from(b, v => v.toString(16).padStart(2, '0')).join('');
+    const rec = { ts: Date.now(), act: act, detail: detail || {} };
+    await kv.put('audit:' + id, JSON.stringify(rec), { expirationTtl: 31536000 });
+  } catch (e) { /* 审计写失败不连累主操作 */ }
+}
+
+function publicOrder(o, isAdmin) {
+  if (!o) return null;
+  const base = {
+    id: o.id,
+    plan: o.plan,
+    planName: o.planName,
+    days: o.days,
+    amount: o.amount,
+    status: o.status,
+    createdAt: o.createdAt,
+    submittedAt: o.submittedAt || 0,
+    payMethod: o.payMethod || '',
+    paidAt: o.paidAt || 0,
+    grantedExpire: o.grantedExpire || 0,
+    refundedAt: o.refundedAt || 0,
+    refundAmount: o.refundAmount || 0,
+    refundReason: o.refundReason || '',
+    canceledAt: o.canceledAt || 0,
+  };
+  /* 邮箱只给本人 / 管理员：用户接口绝不回别人的邮箱 */
+  if (isAdmin) { base.acct = o.acct; base.payNote = o.payNote || ''; base.confirmedBy = o.confirmedBy || ''; }
+  else base.acct = o.acct;
+  return base;
+}
+
+async function readOrder(kv, id) {
+  if (!/^o[0-9a-z]{6,40}$/.test(String(id || ''))) return null;
+  try { return JSON.parse((await kv.get('order:' + id)) || 'null'); } catch (e) { return null; }
+}
+
+async function saveOrder(kv, o) {
+  await kv.put('order:' + o.id, JSON.stringify(o), { expirationTtl: ORDER_TTL });
+}
+
+/* 用户索引：新单插到最前，保留最近 30 单 */
+async function indexOrder(kv, acct, id) {
+  const key = 'orderu:' + acct;
+  let list = [];
+  try { list = JSON.parse((await kv.get(key)) || '[]'); } catch (e) { list = []; }
+  if (!Array.isArray(list)) list = [];
+  list = [id].concat(list.filter(x => x !== id)).slice(0, ORDERS_PER_USER);
+  try { await kv.put(key, JSON.stringify(list)); } catch (e) { /* 索引失败不影响下单：管理员仍能按 order: 前缀看到 */ }
+}
+
+export async function onRequest(context) {
+  const { request, env } = context;
+  if (request.method === 'OPTIONS') return preflight(request, env);
+  if (request.method !== 'POST') return json({ ok: false, error: '只支持 POST' }, 405, request, env);
+  if (!env || !env.SYNC_KV) return json({ ok: false, error: 'kv_not_bound', msg: '云端存储未绑定（SYNC_KV）' }, 503, request, env);
+
+  const kv = env.SYNC_KV;
+  let body = null;
+  try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'bad_json', msg: '请求体不是合法 JSON' }, 400, request, env); }
+  const action = String((body && body.action) || '');
+
+  /* ---- 管理员动作先分流：不走用户 session 校验，但必须过 root/ADMIN_KEY ---- */
+  if (action.indexOf('admin_') === 0) {
+    const gate = await checkAdmin(request, env);
+    if (!gate.ok) return json({ ok: false, error: gate.error, msg: gate.msg }, gate.status, request, env);
+    return handleAdmin(request, env, kv, body, gate);
+  }
+
+  /* ---- 用户动作：一律要登录（token 只认 X-Session / body.token，不收 ?session=） ---- */
+  const sess = await readSession(kv, request, body, false);
+  if (!sess) return json({ ok: false, error: 'unauthorized', msg: '登录已过期，请重新登录' }, 401, request, env);
+  const acct = sess.acct;
+
+  if (action === 'create') {
+    const plan = planOf(body.plan);
+    if (!plan) return json({ ok: false, error: 'bad_plan', msg: '套餐不存在，回会员页重新选一次' }, 422, request, env);
+    /* 前端若传了金额：只用于核对，绝不采用 */
+    if (body.amount != null && Number(body.amount) !== plan.price) {
+      return json({ ok: false, error: 'bad_amount', msg: '页面价格已更新，请刷新后重新下单' }, 422, request, env);
+    }
+    let account = null;
+    try { account = JSON.parse((await kv.get('user:e:' + acct)) || 'null'); } catch (e) {}
+    if (!account) return json({ ok: false, error: 'no_user', msg: '账号不存在，先登录再下单' }, 404, request, env);
+
+    const now = Date.now();
+    const order = {
+      id: randId(),
+      acct: acct,
+      plan: plan.id,
+      planName: plan.name,
+      days: plan.days,
+      amount: plan.price,
+      status: 'pending',
+      createdAt: now,
+    };
+    await saveOrder(kv, order);
+    await indexOrder(kv, acct, order.id);
+    await recordOrderEvent(kv, 'created', { plan: plan.id });
+    await audit(kv, 'order_create', { id: order.id, acct: acct, plan: plan.id, amount: plan.price });
+    return json({ ok: true, order: publicOrder(order, false) }, 200, request, env);
+  }
+
+  if (action === 'submit') {
+    const order = await readOrder(kv, body.id);
+    if (!order) return json({ ok: false, error: 'not_found', msg: '订单不存在' }, 404, request, env);
+    if (order.acct !== acct) return json({ ok: false, error: 'forbidden', msg: '这不是你的订单' }, 403, request, env);
+    if (order.status === 'paid' || order.status === 'refunded') {
+      return json({ ok: true, order: publicOrder(order, false), msg: '这单已经处理过了' }, 200, request, env);
+    }
+    if (order.status === 'canceled') return json({ ok: false, error: 'canceled', msg: '这单已取消，重新下一单' }, 409, request, env);
+    order.status = 'submitted';
+    order.submittedAt = Date.now();
+    order.payMethod = (String(body.payMethod || '') === 'alipay') ? 'alipay' : 'wechat';
+    order.payNote = String(body.note || '').slice(0, 120);
+    await saveOrder(kv, order);
+    await recordOrderEvent(kv, 'submitted', { plan: order.plan });
+    return json({ ok: true, order: publicOrder(order, false) }, 200, request, env);
+  }
+
+  if (action === 'my_orders') {
+    let ids = [];
+    try { ids = JSON.parse((await kv.get('orderu:' + acct)) || '[]'); } catch (e) { ids = []; }
+    if (!Array.isArray(ids)) ids = [];
+    const orders = [];
+    for (const id of ids.slice(0, ORDERS_PER_USER)) {
+      const o = await readOrder(kv, id);
+      if (o && o.acct === acct) orders.push(publicOrder(o, false));
+    }
+    /* 顺手回会员状态，pay.html 可以据此显示「已开通」 */
+    let vip = null;
+    try { vip = vipPublic(JSON.parse((await kv.get('vip:' + acct)) || 'null')); } catch (e) {}
+    return json({ ok: true, orders: orders, vip: vip }, 200, request, env);
+  }
+
+  if (action === 'get') {
+    const order = await readOrder(kv, body.id);
+    if (!order) return json({ ok: false, error: 'not_found', msg: '订单不存在' }, 404, request, env);
+    if (order.acct !== acct) return json({ ok: false, error: 'forbidden', msg: '这不是你的订单' }, 403, request, env);
+    return json({ ok: true, order: publicOrder(order, false) }, 200, request, env);
+  }
+
+  if (action === 'cancel') {
+    const order = await readOrder(kv, body.id);
+    if (!order) return json({ ok: false, error: 'not_found', msg: '订单不存在' }, 404, request, env);
+    if (order.acct !== acct) return json({ ok: false, error: 'forbidden', msg: '这不是你的订单' }, 403, request, env);
+    if (order.status === 'paid' || order.status === 'refunded') {
+      return json({ ok: false, error: 'already_done', msg: '订单已开通，不能取消；需要退款请联系站长' }, 409, request, env);
+    }
+    order.status = 'canceled';
+    order.canceledAt = Date.now();
+    order.cancelReason = String(body.reason || '用户取消').slice(0, 80);
+    await saveOrder(kv, order);
+    await recordOrderEvent(kv, 'canceled', { plan: order.plan });
+    return json({ ok: true, order: publicOrder(order, false) }, 200, request, env);
+  }
+
+  return json({ ok: false, error: 'bad_action', msg: '未知 action' }, 400, request, env);
+}
+
+/* ================= 管理员动作 ================= */
+async function handleAdmin(request, env, kv, body, gate) {
+  const action = String(body.action || '');
+
+  /* 经营看板（ANA-01）：近 7 天服务端可信漏斗 + 待处理订单 + 已收金额。
+     所有数字来自 KV 真实订单/事件，前端不自己拼数字。 */
+  if (action === 'dashboard') {
+    const events = await readOrderEvents(kv, 7);
+    /* 「浏览」来自客户端埋点 funnel:<UTC日>（ANA-01），仅供看板展示、不参与任何权限判断。
+       与订单可信事件区分：这里只取 pricing_view 计数字段。 */
+    for (const e of events) {
+      let funnel = {};
+      try { funnel = JSON.parse((await kv.get('funnel:' + e.day)) || '{}') || {}; } catch (err) { funnel = {}; }
+      e.pricing_view = parseInt(funnel.pricing_view, 10) || 0;
+    }
+    let pendingSub = 0;
+    let pendingNew = 0;
+    let revenue = 0;
+    for (const e of events) revenue += Number(e.amount) || 0;
+    try {
+      const keys = [];
+      let cursor;
+      do {
+        const page = await kv.list({ prefix: 'order:', cursor: cursor });
+        for (const k of (page.keys || [])) keys.push(k.name);
+        cursor = page.list_complete ? undefined : page.cursor;
+        if (keys.length > 4000) break;
+      } while (cursor);
+      for (const k of keys) {
+        let o = null;
+        try { o = JSON.parse((await kv.get(k)) || 'null'); } catch (e) {}
+        if (!o || o.status !== 'submitted' && o.status !== 'pending') continue;
+        if (o.status === 'submitted') pendingSub++; else pendingNew++;
+      }
+    } catch (e) { /* 看板降级：待处理数为 0，不影响主流程 */ }
+    return json({ ok: true, events: events,
+      pending: { submitted: pendingSub, pending: pendingNew },
+      revenue: Math.round(revenue * 100) / 100,
+      msg: '近 7 天按 UTC 日统计' }, 200, request, env);
+  }
+
+  if (action === 'admin_list') {
+    const want = String(body.status || '').trim();
+    if (want && STATUSES.indexOf(want) < 0) return json({ ok: false, error: 'bad_status' }, 422, request, env);
+    const limit = Math.min(ADMIN_LIST_LIMIT, Math.max(1, parseInt(body.limit, 10) || ADMIN_LIST_LIMIT));
+    const keys = [];
+    let cursor;
+    do {
+      const page = await kv.list({ prefix: 'order:', cursor: cursor });
+      for (const k of (page.keys || [])) keys.push(k.name);
+      cursor = page.list_complete ? undefined : page.cursor;
+      if (keys.length > 4000) break;   // 兜底：单次不要拉爆 Worker
+    } while (cursor);
+    const out = [];
+    for (const name of keys) {
+      let o = null;
+      try { o = JSON.parse((await kv.get(name)) || 'null'); } catch (e) {}
+      if (!o) continue;
+      if (want && o.status !== want) continue;
+      out.push(publicOrder(o, true));
+    }
+    out.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    return json({ ok: true, orders: out.slice(0, limit), total: out.length }, 200, request, env);
+  }
+
+  if (action === 'admin_confirm') {
+    const id = String(body.id || '');
+    const lockKey = 'orderlock:' + id;
+    let locked = false;
+    try {
+      if (await kv.get(lockKey)) return json({ ok: false, error: 'busy', msg: '这一单正在处理，稍后刷新看结果' }, 409, request, env);
+      await kv.put(lockKey, '1', { expirationTtl: 60 });
+      locked = true;
+    } catch (e) { /* 锁写失败不挡路：下面仍然靠 status 判定幂等 */ }
+    try {
+      const order = await readOrder(kv, id);
+      if (!order) return json({ ok: false, error: 'not_found', msg: '订单不存在' }, 404, request, env);
+      if (order.status === 'refunded') return json({ ok: false, error: 'refunded', msg: '这单已退款，不能再确认' }, 409, request, env);
+      /* 幂等：已经开过的直接回结果，不重复加天数 */
+      if (order.status === 'paid') {
+        return json({ ok: true, order: publicOrder(order, true), msg: '这单已确认过，未重复加天数' }, 200, request, env);
+      }
+      const granted = await grantPlan(kv, order.acct, order.plan, 'order:' + order.id);
+      if (!granted) return json({ ok: false, error: 'bad_plan', msg: '订单里的套餐已不存在，请人工处理' }, 422, request, env);
+      order.status = 'paid';
+      order.paidAt = Date.now();
+      order.grantedExpire = granted.vip && granted.vip.expire;
+      order.confirmedBy = gate.via === 'root' ? ('root:' + gate.acct) : 'admin_key';
+      if (body.note) order.payNote = (String(order.payNote || '') + ' | ' + String(body.note)).slice(0, 160);
+      await saveOrder(kv, order);
+      await recordOrderEvent(kv, 'paid', { amount: order.amount, plan: order.plan });
+      await audit(kv, 'order_confirm', {
+        id: order.id, acct: order.acct, plan: order.plan, amount: order.amount,
+        days: order.days, expire: order.grantedExpire, via: gate.via,
+      });
+      return json({ ok: true, order: publicOrder(order, true), grantedExpire: order.grantedExpire }, 200, request, env);
+    } finally {
+      if (locked) { try { await kv.delete(lockKey); } catch (e) {} }
+    }
+  }
+
+  if (action === 'admin_refund') {
+    const id = String(body.id || '');
+    const order = await readOrder(kv, id);
+    if (!order) return json({ ok: false, error: 'not_found', msg: '订单不存在' }, 404, request, env);
+    if (order.status === 'refunded') return json({ ok: true, order: publicOrder(order, true), msg: '这单已登记过退款' }, 200, request, env);
+    if (order.status !== 'paid' && order.status !== 'submitted') {
+      return json({ ok: false, error: 'bad_status', msg: '只有已确认或待确认的订单可以登记退款' }, 409, request, env);
+    }
+    const amount = Math.max(0, Math.min(Number(body.amount == null ? order.amount : body.amount) || 0, 100000));
+    order.status = 'refunded';
+    order.refundedAt = Date.now();
+    order.refundAmount = amount;
+    order.refundReason = String(body.reason || '').slice(0, 100);
+    await saveOrder(kv, order);
+    await recordOrderEvent(kv, 'refunded', { amount: amount, plan: order.plan });
+    await audit(kv, 'order_refund', { id: order.id, acct: order.acct, amount: amount, reason: order.refundReason, via: gate.via });
+    /* 口径：退款登记**不自动扣回**已用时长（legal.html 承诺的是「7 天内未超免费额度可退」，
+       是否续用由站长与用户约定）。这里只留痕。 */
+    return json({ ok: true, order: publicOrder(order, true) }, 200, request, env);
+  }
+
+  if (action === 'admin_cancel') {
+    const id = String(body.id || '');
+    const order = await readOrder(kv, id);
+    if (!order) return json({ ok: false, error: 'not_found', msg: '订单不存在' }, 404, request, env);
+    if (order.status === 'paid') return json({ ok: false, error: 'paid', msg: '已开通的单请走退款登记' }, 409, request, env);
+    order.status = 'canceled';
+    order.canceledAt = Date.now();
+    order.cancelReason = String(body.reason || '站长作废').slice(0, 80);
+    await saveOrder(kv, order);
+    await recordOrderEvent(kv, 'canceled', { plan: order.plan });
+    await audit(kv, 'order_cancel', { id: order.id, acct: order.acct, reason: order.cancelReason, via: gate.via });
+    return json({ ok: true, order: publicOrder(order, true) }, 200, request, env);
+  }
+
+  return json({ ok: false, error: 'bad_action', msg: '未知 action' }, 400, request, env);
+}

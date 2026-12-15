@@ -26,13 +26,7 @@
 // 绝不因「没登录」拒绝——反馈是低频善意的入口，把门关死只会让人转去微信。
 
 import { readSession } from './auth.js';
-
-const CORS = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'POST, OPTIONS',
-  'access-control-allow-headers': 'Content-Type, X-Session',
-  'access-control-max-age': '86400',
-};
+import { corsHeaders, preflight } from './_cors.js';
 
 const MAX_TEXT = 1000;          // 文字上限（她要能写清楚问题，但不许当留言板）
 const MAX_IMGS = 3;             // 最多 3 张图
@@ -42,16 +36,6 @@ const MAX_TOTAL_KB = 420;       // 一条反馈图片总体积上限（KV 单值
 const DAILY_LIMIT = 5;          // 同 IP 每日条数（她 10/2 认可的建议值）
 const TOTAL_LIMIT = 5000;       // 全站总量保护：超了直接拒收，提示转微信
 const IMG_MIME = ['image/jpeg', 'image/png'];   // 前端一律转 JPEG；PNG 白名单留着（1x1 探针/特殊图）
-
-function json(obj, status) {
-  return new Response(JSON.stringify(obj), {
-    status: status || 200,
-    headers: Object.assign({
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-    }, CORS),
-  });
-}
 
 function dayKeyUTC(d) {
   const p = n => String(n).padStart(2, '0');
@@ -111,7 +95,14 @@ function pickEnv(raw) {
 
 export async function onRequest(context) {
   const { request, env } = context;
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  const json = (obj, status) => new Response(JSON.stringify(obj), {
+    status: status || 200,
+    headers: Object.assign({
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+    }, corsHeaders(request, env)),
+  });
+  if (request.method === 'OPTIONS') return preflight(request, env);
   /* 探活：GET —— 只报「KV 绑没绑」+ 当前限额，绝不写任何键
      （红线：生产 /api/sync 绝不用 curl 发 PUT，这里同源同纪律；探活必须放在 POST 拦截之前，否则不可达） */
   if (request.method === 'GET') {

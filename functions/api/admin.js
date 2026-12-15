@@ -41,42 +41,11 @@
 
 import { PERM_DEFAULTS, loadPermCfg } from './roles.js';   // 11-14 第三批：权限默认矩阵与配置校验唯一权威来源
 import { rotateAuthGen, readSession } from './auth.js';
+import { corsHeaders, preflight } from './_cors.js';
+import { vipTierDays, VIP_PERMANENT_EXPIRE } from './_vip.js';   // 档位/永久会员常量唯一来源
 
-/* 会员档位只升不降：30 天会员续 7 天仍是月卡档，7 天卡续两次仍是周卡档。 */
-function vipTierDays(vip) {
-  if (!vip || typeof vip !== 'object') return 0;
-  const explicit = Number(vip.planDays || vip.grantedDays || 0);
-  if (explicit > 0) return explicit;
-  const plan = String(vip.plan || '').toLowerCase();
-  if (plan === 'week' || plan === '7d') return 7;
-  if (plan === 'month' || plan === '30d') return 30;
-  if (plan === 'quarter' || plan === '90d') return 90;
-  if (plan === 'permanent') return 3650;
-  if (vip.grantedAt && vip.expire && vip.expire > vip.grantedAt) {
-    const inferredDays = Math.round((vip.expire - vip.grantedAt) / 86400000);
-    if (inferredDays > 0 && inferredDays <= 14) return 7;
-    if (inferredDays >= 29 && inferredDays <= 92) return inferredDays <= 31 ? 30 : 90;
-  }
-  return 0;
-}
-
-const CORS = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'POST, OPTIONS',
-  'access-control-allow-headers': 'Content-Type, X-Admin-Key, X-Session',
-  'access-control-max-age': '86400',
-};
+const CORS_OPTS = { headers: 'Content-Type, X-Admin-Key, X-Session' };
 const INV_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // 与旧恢复码同口径：去易混字符
-
-function json(obj, status) {
-  return new Response(JSON.stringify(obj), {
-    status: status || 200,
-    headers: Object.assign({
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-    }, CORS),
-  });
-}
 
 function dayKeyUTC(d) {
   const p = n => String(n).padStart(2, '0');
@@ -308,7 +277,14 @@ async function aggPeriod(kv, prefix, period) {
 
 export async function onRequest(context) {
   const { request, env } = context;
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  const json = (obj, status) => new Response(JSON.stringify(obj), {
+    status: status || 200,
+    headers: Object.assign({
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+    }, corsHeaders(request, env, CORS_OPTS)),
+  });
+  if (request.method === 'OPTIONS') return preflight(request, env, CORS_OPTS);
   if (request.method !== 'POST') return json({ ok: false, error: '只支持 POST' }, 405);
   if (!env || !env.SYNC_KV) return json({ ok: false, error: 'kv_not_bound', msg: '云端存储未绑定（SYNC_KV）' }, 503);
   const kv = env.SYNC_KV;
@@ -320,7 +296,7 @@ export async function onRequest(context) {
   if (root) {
     let rootBody = {};
     try { rootBody = await request.json(); } catch (e) {}
-    return handleAdmin(context, rootBody);
+    return handleAdmin(context, rootBody, json);
   }
   if (!env.ADMIN_KEY) return json({ ok: false, error: sess ? 'forbidden' : 'no_admin_key', msg: sess ? '当前账号没有站长权限' : '未配置 ADMIN_KEY 环境变量（Cloudflare 后台 → Settings → Environment variables）' }, sess ? 403 : 503);
   const key = String(request.headers.get('X-Admin-Key') || '');
@@ -328,10 +304,10 @@ export async function onRequest(context) {
 
   let body = {};
   try { body = await request.json(); } catch (e) {}
-  return handleAdmin(context, body);
+  return handleAdmin(context, body, json);
 }
 
-async function handleAdmin(context, body) {
+async function handleAdmin(context, body, json) {
   const { env } = context;
   const kv = env.SYNC_KV;
   const action = body.action;
@@ -585,7 +561,6 @@ async function handleAdmin(context, body) {
 
     /* 会员列表：vip:<acct> = { type, expire(ms), grantedAt, note }；到期剩余天数一并算好。
        永久会员（她 10/1：站长本人）expire=9999999999999（2286 年）→ permanent 标记，前端显示「永久」不显示天数。 */
-    const VIP_PERMANENT_EXPIRE = 9999999999999;
     const vipKeys = await listAll(kv, 'vip:');
     const now = Date.now();
     const vips = [];
@@ -713,7 +688,6 @@ async function handleAdmin(context, body) {
     let cur = null;
     try { cur = JSON.parse((await kv.get('vip:' + acct)) || 'null'); } catch (e) {}
     /* 未过期则从现到期日顺延（续费不吃亏），已过期/新开从现在起算；永久=直接覆盖成超大值 */
-    const VIP_PERMANENT_EXPIRE = 9999999999999;   // = 2286-11-20，够「永久」；date(0) 时代之上任意巨大值均可
     const now = Date.now();
     const prevExpire = (cur && cur.expire) || 0;
     const active = !permanent && prevExpire > now && prevExpire < VIP_PERMANENT_EXPIRE;

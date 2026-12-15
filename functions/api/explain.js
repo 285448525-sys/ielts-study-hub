@@ -24,23 +24,9 @@
 //       否则只返回 free。与 /api/sync 共用统一登录凭证校验。
 
 import { readSession } from './auth.js';
+import { corsHeaders, preflight } from './_cors.js';
 
-const CORS = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'GET, OPTIONS',
-  'access-control-allow-headers': 'Content-Type, X-Session',
-  'access-control-max-age': '86400',
-};
-
-function json(obj, status) {
-  return new Response(JSON.stringify(obj), {
-    status: status || 200,
-    headers: Object.assign({
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-    }, CORS),
-  });
-}
+const CORS_OPTS = { methods: 'GET, OPTIONS' };
 
 /* 从统一登录凭证和会员记录解出「当前请求是否具备付费权限」。
    任何异常一律当作「无付费权限」（fail closed），绝不因为报错而放行。 */
@@ -76,8 +62,16 @@ export function filterItems(items, allowPaid) {
 export async function onRequest(context) {
   const { request, env } = context;
 
+  const json = (obj, status) => new Response(JSON.stringify(obj), {
+    status: status || 200,
+    headers: Object.assign({
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+    }, corsHeaders(request, env, CORS_OPTS)),
+  });
+
   if (request.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: CORS });
+    return preflight(request, env, CORS_OPTS);
   }
   if (request.method !== 'GET') {
     return json({ ok: false, error: 'method not allowed' }, 405);

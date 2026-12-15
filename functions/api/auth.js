@@ -36,12 +36,12 @@
 //   · 老的「register 允许无密码号直接设密码」通道一并删除：它正是「第一个知道号码的人接管该号」
 //     的漏洞面，留着等于给已下线的手机号通道开一扇后门。
 
-const CORS = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'POST, OPTIONS',
-  'access-control-allow-headers': 'Content-Type, X-Session',
-  'access-control-max-age': '86400',
-};
+/* 🔴 SEC-01（12-15）：CORS 不再回 `*` —— 见 _cors.js 的来源白名单说明。
+   每个请求按 Origin 现算，白名单外的 Origin 不回 ACAO（浏览器拒绝）。 */
+import { corsHeaders, preflight } from './_cors.js';
+/* 🔴 PAY-01（12-15）：会员口径（发天/判档/短卡配额）抽到 _vip.js 共用，
+   本文件与 admin.js、order.js 引用同一份。**不许再在本文件里写副本。** */
+import { addVipDays, isShortPlanQuota, vipTierDays, vipPublic } from './_vip.js';
 /* 🔴 10/5 17:10 修正诊断（此前误诊为 CPU/PBKDF2，已撤销）：
    debug 字段实测 err = "KV put() limit exceeded for the day." ——
    **真凶 = KV 免费版每日写入配额（1000 次/天）耗尽**，不是 CPU。
@@ -126,64 +126,9 @@ async function grantInvite(kv, inviteCode, invitedAcct) {
   return { ok: true, earnedDays: st.earnedDays };
 }
 
-/* 给账号加会员天数（在现有 expire 上累加，已过期则从现在起算）。
-   note 仅用于站长邀请码的新开记录；已有 note / grantedAt 一律保留，续期不改备注。 */
-async function addVipDays(kv, acct, days, note) {
-  let cur = null;
-  try { cur = JSON.parse((await kv.get('vip:' + acct)) || 'null'); } catch (e) {}
-  const now = Date.now();
-  const prevExpire = (cur && cur.expire) || 0;
-  const active = prevExpire > now;
-  const base = active ? prevExpire : now;
-  const expire = base + days * 86400000;
-  const next = (cur && typeof cur === 'object') ? cur : {};
-  const prevTierDays = active ? vipTierDays(cur) : 0;
-  next.type = next.type || (note ? 'base' : 'invite');
-  next.expire = expire;
-  /* 有效期内的历史大档不降级：30 天会员续 7 天，前面的全额期仍是全额。
-     但已经过期的旧档不再参与：过期后再买 7 天卡就是 7 天档，不能靠历史大档白拿全额。 */
-  const planDays = Math.max(days, prevTierDays || 0);
-  next.planDays = planDays;
-  next.plan = planDays <= 7 ? 'week' : (planDays <= 30 ? 'month' : 'quarter');
-  /* fullUntil 记录“全额配额期”到哪一刻：新买 30/90 天从本次顺延起点重算；
-     7 天卡不新增全额期。老记录没有该字段时按原档位保守推算剩余全额段。 */
-  let prevFullUntil = Number(next.fullUntil || 0);
-  if (!prevFullUntil && active && prevTierDays > 7) {
-    prevFullUntil = Math.min(prevExpire, now + prevTierDays * 86400000);
-  }
-  next.fullUntil = days > 7 ? (base + days * 86400000) : prevFullUntil;
-  next.grantedAt = next.grantedAt || now;
-  if (note && !next.note) { next.note = note; next.grantedAt = next.grantedAt || now; }
-  await kv.put('vip:' + acct, JSON.stringify(next));
-}
+/* addVipDays / vipTierDays / isShortPlanQuota 已移到 ./_vip.js（PAY-01）。
+   业务口径一行未改 —— 有效期内顺延不降级、过期重算、7 天卡不新增全额期。 */
 
-/* 只认可靠档位；老记录用首次开通到到期的总天数做保守推断。
-   7/14 天视为周卡档，29~31 天视为月卡档，更长的视为季卡档。 */
-function vipTierDays(vip) {
-  if (!vip || typeof vip !== 'object') return 0;
-  const explicit = Number(vip.planDays || vip.grantedDays || 0);
-  if (explicit > 0) return explicit;
-  const plan = String(vip.plan || '').toLowerCase();
-  if (plan === 'week' || plan === '7d') return 7;
-  if (plan === 'month' || plan === '30d') return 30;
-  if (plan === 'quarter' || plan === '90d') return 90;
-  if (plan === 'permanent') return 3650;
-  if (vip.grantedAt && vip.expire && vip.expire > vip.grantedAt) {
-    const inferredDays = Math.round((vip.expire - vip.grantedAt) / 86400000);
-    if (inferredDays > 0 && inferredDays <= 14) return 7;
-    if (inferredDays >= 29 && inferredDays <= 92) return inferredDays <= 31 ? 30 : 90;
-  }
-  return 0;
-}
-
-function isShortPlanQuota(vip) {
-  if (!vip || !vip.expire || vip.expire >= 9999999999999) return false;
-  const fullUntil = Number(vip.fullUntil || 0);
-  if (fullUntil > 0) return Date.now() >= fullUntil;
-  const tierDays = vipTierDays(vip);
-  if (tierDays > 0) return tierDays <= 7;
-  return false;
-}
 /* 🔴 10/21：账号 → KV 键名统一入口。邮箱-only 后只剩 user:e:<email> 一种形态。
    老手机号/用户名账号的 user:<acct> 键仍在云端（数据一条没删），但已无登录入口；
    这里保留 else 分支，是为了 admin 面板清理存量探针账号时键名能对上，不是给新账号用的。 */
@@ -192,13 +137,15 @@ export function acctKey(acct) {
   return a.indexOf('@') >= 0 ? 'user:e:' + a : 'user:' + a;
 }
 
-function json(obj, status) {
+/* json(obj, status, cors)。handleRequest 内部会用闭包包一层不带 cors 的同名函数，
+   40 多个调用点因此不用改。 */
+function makeJson(obj, status, cors) {
   return new Response(JSON.stringify(obj), {
     status: status || 200,
     headers: Object.assign({
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
-    }, CORS),
+    }, cors || {}),
   });
 }
 
@@ -280,6 +227,36 @@ async function codeFailAdd(kv, email) {
 }
 const codeFailClear = (kv, email) => kv.delete('ecfail:' + email).catch(() => {});
 
+/* ═══ KV-01（12-15）验证码键合并：`ec:<email>` 一个 JSON 存三件事 ═══
+   原实现「码 / 60s 冷却 / 当日发送数」= 三个键三次写（10/13 起），每次发信 4 写（含发送锁）。
+   现在：{ code, exp(码有效期 ms), cd(下次可发 ms), day(UTC 日), n(当日已发) } 一次读写。
+   老格式（裸验证码字符串 + ec_cd:/ec_d: 键）**继续兼容读**：读到裸字符串按 KV TTL 判有效期，
+   冷却与当日计数当作 0 —— 存量用户在 10 分钟过渡期内不会被打回。
+   ⚠️ 顺序铁律不变（10/22 线上故障修过的）：**先发信成功，再写这个键**；
+      发信失败不产生冷却、不计当日次数，用户可立刻重试。 */
+function ecState(raw) {
+  if (!raw) return null;
+  try {
+    const o = JSON.parse(raw);
+    if (o && typeof o === 'object' && typeof o.code === 'string') {
+      return { code: o.code, exp: Number(o.exp) || 0, cd: Number(o.cd) || 0,
+        day: String(o.day || ''), n: parseInt(o.n, 10) || 0 };
+    }
+  } catch (e) { /* 不是 JSON → 老格式裸码 */ }
+  return { code: String(raw), exp: 0, cd: 0, day: '', n: 0, legacy: true };
+}
+function ecValid(p, code) {
+  if (!p || !p.code || !code || p.code !== code) return false;
+  if (p.legacy) return true;                 // 老键的 TTL 就是有效期
+  return p.exp > Date.now();
+}
+/* 键的 TTL：活过当天（面板/计数要用）+ 1 小时余量；码本身的有效期靠内部 exp 判。 */
+function ecTtl(nowMs) {
+  const d = new Date(nowMs);
+  const endOfDay = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) + 3600 * 1000;
+  return Math.max(3600, Math.ceil((endOfDay - nowMs) / 1000));
+}
+
 async function authGenOf(kv, acct) {
   try { return parseInt((await kv.get('authgen:' + acct)) || '0', 10) || 0; } catch (e) { return 0; }
 }
@@ -336,23 +313,27 @@ export async function onRequest(context) {
     /* 🔴 10/5 17:10：分类已按 debug 实测修正 —— 真凶是「KV put() limit exceeded for the day」，
        不是 CPU（16:45 那版误诊，PBKDF2 已撤销降级恢复 10 万）。
        响应不再带 debug 字段（信息已确认，不往外漏内部细节）。 */
+    const cors = corsHeaders(context.request, context.env);
     const msg = String((err && err.message) || err || '');
     if (/KV put\(\) limit exceeded|KV .* limit/i.test(msg)) {
-      return json({ ok: false, error: 'kv_busy',
-        msg: '云端存储今日写入配额已用完（每天北京时间 8 点重置）。你的密码和本机数据都没问题，明早即可正常注册/登录/同步。' }, 503);
+      return makeJson({ ok: false, error: 'kv_busy',
+        msg: '云端存储今日写入配额已用完（每天北京时间 8 点重置）。你的密码和本机数据都没问题，明早即可正常注册/登录/同步。' }, 503, cors);
     }
     if (/crypto|1101|Worker exceeded|K exceeded|CPU|quota/i.test(msg)) {
-      return json({ ok: false, error: 'server_busy',
-        msg: '服务暂时繁忙，请稍后再试 —— 你的密码和本机数据都没问题。' }, 503);
+      return makeJson({ ok: false, error: 'server_busy',
+        msg: '服务暂时繁忙，请稍后再试 —— 你的密码和本机数据都没问题。' }, 503, cors);
     }
-    return json({ ok: false, error: 'server_error',
-      msg: '服务出错了，请稍后再试' }, 500);
+    return makeJson({ ok: false, error: 'server_error',
+      msg: '服务出错了，请稍后再试' }, 500, cors);
   }
 }
 
 async function handleRequest(context) {
   const { request, env } = context;
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  /* SEC-01：CORS 按 Origin 现算；本函数内所有 json() 都走这个闭包，行为与原 `*` 唯一差别是白名单外不回 ACAO */
+  const cors = corsHeaders(request, env);
+  const json = (obj, status) => makeJson(obj, status, cors);
+  if (request.method === 'OPTIONS') return preflight(request, env);
   if (request.method !== 'POST') return json({ ok: false, error: '只支持 POST' }, 405);
   if (!env || !env.SYNC_KV) return json({ ok: false, error: 'kv_not_bound', msg: '云端存储未绑定（SYNC_KV）' }, 503);
 
@@ -394,11 +375,14 @@ async function handleRequest(context) {
     const _p = n => String(n).padStart(2, '0');
     const _d = new Date();
     const day = _d.getUTCFullYear() + _p(_d.getUTCMonth() + 1) + _p(_d.getUTCDate());
-    const cdKey = 'ec_cd:' + email;
-    if (await kv.get(cdKey)) {
-      return json({ ok: false, error: 'too_soon', msg: '验证码刚发过，60 秒后再试一次' }, 429);
+    /* KV-01：冷却 + 当日计数都从同一个 `ec:` JSON 读（原 ec_cd:/ec_d: 两个键退役，但仍兼容老值） */
+    const ecKey = 'ec:' + email;
+    const ecPrev = ecState(await kv.get(ecKey));
+    if (ecPrev && ecPrev.cd > Date.now()) {
+      const left = Math.max(1, Math.ceil((ecPrev.cd - Date.now()) / 1000));
+      return json({ ok: false, error: 'too_soon', msg: '验证码刚发过，' + left + ' 秒后再试一次' }, 429);
     }
-    const dayCnt = parseInt((await kv.get('ec_d:' + email + ':' + day)) || '0', 10) + 1;
+    const dayCnt = ((ecPrev && ecPrev.day === day) ? ecPrev.n : 0) + 1;
     if (dayCnt > 5) {
       return json({ ok: false, error: 'too_many', msg: '今天验证码发得够多了，明天再试（或先用账号密码登录）' }, 429);
     }
@@ -482,13 +466,18 @@ async function handleRequest(context) {
                   : '验证码没发出去（网络问题），稍后再试' };
       return json({ ok: false, error: f.error, code: f.code, msg: f.msg });
     }
-    /* 发信成功：现在才写三个键（顺序 = 码 → 冷却 → 当日计数）。
+    /* 发信成功：现在才写**一个**键（码 + 冷却 + 当日计数打包）。
        ⚠️ 这里不能失败：码已进用户邮箱，写不进去就验不了。写入抛异常（配额满）时
        返回明确错误，让她直接用收到的码 / 明早再试，**不能返回 ok 假装成功**。 */
     try {
-      await kv.put('ec:' + email, code, { expirationTtl: 600 });
-      await kv.put(cdKey, '1', { expirationTtl: 60 });
-      await kv.put('ec_d:' + email + ':' + day, String(dayCnt), { expirationTtl: 86400 });
+      const nowMs = Date.now();
+      await kv.put(ecKey, JSON.stringify({
+        code: code,
+        exp: nowMs + 600 * 1000,      // 码 10 分钟有效（与原 TTL 一致，写在内部便于合并后判过期）
+        cd: nowMs + 60 * 1000,        // 60 秒内不许再发
+        day: day,
+        n: dayCnt,                    // 当日已发封数
+      }), { expirationTtl: ecTtl(nowMs) });
       try { if (await kv.get('ecfail:' + email)) await codeFailClear(kv, email); } catch (e) {}
     } catch (e) {
       if (/limit/i.test(String(e && e.message))) {
@@ -520,8 +509,8 @@ async function handleRequest(context) {
     if (await codeFailLocked(kv, email)) {
       return json({ ok: false, error: 'code_locked', msg: '尝试次数过多，请 15 分钟后再试' }, 429);
     }
-    const saved = await kv.get('ec:' + email);
-    if (!saved || saved !== code) {
+    const saved = ecState(await kv.get('ec:' + email));
+    if (!ecValid(saved, code)) {
       await codeFailAdd(kv, email);
       return json({ ok: false, error: 'bad_code', msg: '验证码不对或已过期，重新发一个试试' }, 400);
     }
@@ -643,8 +632,8 @@ async function handleRequest(context) {
     if (await codeFailLocked(kv, email)) {
       return json({ ok: false, error: 'code_locked', msg: '尝试次数过多，请 15 分钟后再试' }, 429);
     }
-    const saved = await kv.get('ec:' + email);
-    if (!saved || saved !== code) {
+    const saved = ecState(await kv.get('ec:' + email));
+    if (!ecValid(saved, code)) {
       await codeFailAdd(kv, email);
       return json({ ok: false, error: 'bad_code', msg: '验证码不对或已过期，重新发一个试试' }, 400);
     }
@@ -792,6 +781,113 @@ async function handleRequest(context) {
       weekly: { used: weeklyUsed, total: freeWeekly },
       heavy: heavy,
     });
+  }
+
+  /* me：一次登录态查询把「账号 + 会员 + 邀请码 + 额度」打包给前端。
+     pay.js 原本调 action:'me' 却没这个分支 → 前端把 400 当没登录。
+     这里只读不写 KV；客户端用它刷新会员卡片 / 支付页状态。 */
+  if (action === 'me') {
+    const sess = await sessionOf(kv, request, body);
+    if (!sess) return json({ ok: false, error: 'unauthorized', msg: '登录已过期，请重新登录' }, 401);
+    let vip = null;
+    try { vip = vipPublic(JSON.parse((await kv.get('vip:' + sess.acct)) || 'null')); } catch (e) {}
+    let code = '';
+    try { code = await inviteCodeOf(kv, sess.acct); } catch (e) {}
+    return json({ ok: true, acct: sess.acct, vip, inviteCode: code });
+  }
+
+  /* delete_account（ACCT-01）：自助注销。
+     二次验证：当前密码 **或** 邮箱验证码（与找回密码同一套 ecfail 锁定）。
+     删除顺序（KV 无事务，必须按风险排）：
+       ① 先递增 authgen + 删当前 session → 所有旧凭证立即作废（即使后续删除中途失败，账号已进不来）；
+       ② 再删资料 / 同步数据 / 会员 / 订单索引 / 邀请战绩 / 配额等；
+       ③ 最后删 user:e: 本体 —— 万一上面有删除失败，用户还能登录重试；
+          inviteCode 反查键 inv2e: 若已被本人使用（值 = 本人邮箱）则删除，值为他人则保留（不牵连别人）。
+     ⚠️ KV 删除也算写配额；这里用 list({prefix}) 分页枚举配额键，单批上限防止一次请求跑爆 Worker。 */
+  if (action === 'delete_account') {
+    const sess = await sessionOf(kv, request, body);
+    if (!sess) return json({ ok: false, error: 'unauthorized', msg: '登录已过期，请重新登录' }, 401);
+    const acct = sess.acct;
+    const password = String(body.password || '');
+    const code = String(body.code || '').trim();
+    if (!password && !/^\d{6}$/.test(code)) {
+      return json({ ok: false, error: 'need_verify', msg: '请输入密码或邮箱验证码确认注销' }, 400);
+    }
+    if (password) {
+      let rec = null;
+      try { rec = JSON.parse((await kv.get(acctKey(acct))) || 'null'); } catch (e) {}
+      if (!rec || !rec.hash || !hashEqual(await pbkdf2(password, rec.salt), rec.hash)) {
+        return json({ ok: false, error: 'bad_password', msg: '密码不正确，注销未执行' }, 401);
+      }
+    } else {
+      if (await codeFailLocked(kv, acct)) {
+        return json({ ok: false, error: 'code_locked', msg: '尝试次数过多，请 15 分钟后再试' }, 429);
+      }
+      const saved = ecState(await kv.get('ec:' + acct));
+      if (!ecValid(saved, code)) {
+        await codeFailAdd(kv, acct);
+        return json({ ok: false, error: 'bad_code', msg: '验证码不对或已过期，注销未执行' }, 400);
+      }
+      await codeFailClear(kv, acct);
+    }
+
+    /* ① 先让登录态全部失效：改代次 + 删当前 token（两个键写失败也要继续，不能让用户卡在半注销） */
+    try { await rotateAuthGen(kv, acct); } catch (e) {}
+    try { await kv.delete('sess:' + sess.tok); } catch (e) {}
+
+    /* ② 枚举需要删除的键：精确键 + 有边界的 list 前缀，避免全库扫描与误删他人 */
+    /* 订单索引要在批量删除前读走：下面 keys 里包含 orderu:，删掉后就读不到订单 id 了。 */
+    let orderIds = [];
+    try { const arr = JSON.parse((await kv.get('orderu:' + acct)) || '[]'); if (Array.isArray(arr)) orderIds = arr.slice(0, 30); } catch (e) {}
+    const keys = [
+      'sync:e:' + acct, 'meta:e:' + acct, 'vip:' + acct,
+      'invst:' + acct, 'fail:' + acct, 'ecfail:' + acct, 'ec:' + acct,
+      'ec_lock:' + acct, 'role:' + acct, 'bind:' + acct, 'manual:' + acct,
+      'orderu:' + acct,
+    ];
+    const prefixes = ['aiqa:', 'aiqw:', 'aiqwv:', 'aiqmv:', 'aiqmo:', 'aiqv2:', 'aiqtask:', 'aiqt:', 'aiqm:'];
+    let deleted = 0, failed = 0;
+    const del = async k => {
+      try { await kv.delete(k); deleted++; } catch (e) { failed++; }
+    };
+    for (const k of keys) await del(k);
+    for (const p of prefixes) {
+      /* aiqa:<acct>:... / aiqw:<acct>:... 等，前缀第二截必须是本账号，绝不按裸前缀全删 */
+      let cursor;
+      do {
+        const page = await kv.list({ prefix: p + acct, cursor: cursor }).catch(() => ({ keys: [], list_complete: true }));
+        for (const item of (page.keys || [])) {
+          const name = item.name;
+          const tail = name.slice((p + acct).length);
+          if (!tail || (tail.charAt(0) !== ':' && tail.charAt(0) !== '@')) continue;  // 防 aiqa:user@... 撞前缀
+          await del(name);
+        }
+        cursor = page.list_complete ? undefined : page.cursor;
+        if (deleted + failed > 500) break;  // 单次上限；剩余交给重试
+      } while (cursor);
+    }
+    /* 邀请码反查：只删确实指向本人的映射；root 角色若被删，站长可用 ADMIN_KEY 继续管理 */
+    try {
+      const codeOfMe = await inviteCodeOf(kv, acct);
+      if (codeOfMe && (await kv.get('inv2e:' + codeOfMe)) === acct) await del('inv2e:' + codeOfMe);
+    } catch (e) {}
+    /* 订单不物理删除（财务留痕）：把索引删掉、主体订单移除邮箱等个人信息，保留金额与状态用于对账 */
+    try {
+      for (const id of orderIds) {
+        const k = 'order:' + id;
+        let o = null;
+        try { o = JSON.parse((await kv.get(k)) || 'null'); } catch (e) {}
+        if (o && o.acct === acct) {
+          delete o.acct; delete o.payNote;
+          o.anonymized = true;
+          try { await kv.put(k, JSON.stringify(o), { expirationTtl: 400 * 86400 }); } catch (e) { /* 保留原件也不影响注销安全 */ }
+        }
+      }
+    } catch (e) {}
+    /* ③ 账号本体最后删：上面的删除失败时用户仍可重新登录再次注销 */
+    await del(acctKey(acct));
+    return json({ ok: true, deleted: deleted, failed: failed,
+      msg: failed ? '账号已注销，但部分历史记录清理失败，可稍后重试' : '账号已注销，本地数据也请一并清除' });
   }
 
   /* ---------- 登出 ---------- */

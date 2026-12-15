@@ -30,22 +30,23 @@
 // 部署：先建 KV 命名空间 + 在 wrangler.toml 绑定 SYNC_KV，再 `wrangler pages deploy .`
 
 import { readSession } from './auth.js';
+import { corsHeaders, preflight } from './_cors.js';
 
-const CORS = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'GET, PUT, POST, DELETE, OPTIONS',
-  'access-control-allow-headers': 'Content-Type, X-Session',
-  'access-control-max-age': '86400',
-};
+const CORS_OPTS = { methods: 'GET, PUT, POST, DELETE, OPTIONS' };
 
-function json(obj, status) {
-  return new Response(JSON.stringify(obj), {
-    status: status || 200,
-    headers: Object.assign({
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-    }, CORS),
-  });
+/* 每个请求绑定一次 request/env，返回本请求专用的 json()。
+   响应头统一走 _cors.js 的 Origin 白名单（SEC-01），不再回 '*'。 */
+function jsonFor(request, env) {
+  const cors = corsHeaders(request, env, CORS_OPTS);
+  return function json(obj, status) {
+    return new Response(JSON.stringify(obj), {
+      status: status || 200,
+      headers: Object.assign({
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+      }, cors),
+    });
+  };
 }
 
 /* djb2 字符串哈希 —— 必须与前端 js/common.js 的 hashData() 逐位一致，
@@ -77,8 +78,9 @@ function metaFromRaw(raw) {
    与 14:46 那次「云同步挂掉」是同一个配额的第二次烧穿）。
    配额北京时间早 8 点重置，代码无法绕过；能做的是把错误说成人话 + 保证本机数据不动。 */
 export async function onRequest(context) {
+  const json = jsonFor(context.request, context.env);
   try {
-    return await handleRequest(context);
+    return await handleRequest(context, json);
   } catch (err) {
     const msg = String((err && err.message) || err || '');
     if (/KV put\(\) limit exceeded|KV .* limit/i.test(msg)) {
@@ -93,12 +95,12 @@ export async function onRequest(context) {
   }
 }
 
-async function handleRequest(context) {
+async function handleRequest(context, json) {
   const { request, env } = context;
 
-  // 预检请求：直接回 204 + CORS 头，不进入业务逻辑
+  // 预检请求：直接回 204 + CORS 头（白名单外显式越权 → 403），不进入业务逻辑
   if (request.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: CORS });
+    return preflight(request, env, CORS_OPTS);
   }
 
   const url = new URL(request.url);
@@ -144,7 +146,7 @@ async function handleRequest(context) {
       headers: Object.assign({
         'content-type': 'application/json; charset=utf-8',
         'cache-control': 'no-store',
-      }, CORS),
+      }, corsHeaders(request, env, CORS_OPTS)),
     });
   }
 

@@ -1,18 +1,27 @@
 /* 漏斗埋点上报：只收白名单事件，服务端按 UTC 日合并成一个 KV 键。
    匿名访客 ID 和 event_id 仅用于去重，不存邮箱、不进 DATA、不写用户学习数据。 */
-const CORS = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'POST, OPTIONS',
-  'access-control-allow-headers': 'Content-Type',
-  'access-control-max-age': '86400'
-};
-const ALLOW = new Set(['home_view', 'exam_start', 'exam_submit', 'register_success', 'day_return']);
+import { corsHeaders, preflight } from './_cors.js';
 
-function json(obj, status){
-  return new Response(JSON.stringify(obj), {
-    status: status || 200,
-    headers: Object.assign({ 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store' }, CORS)
-  });
+const CORS_OPTS = { headers: 'Content-Type' };
+const ALLOW = new Set([
+  'home_view', 'exam_start', 'exam_submit', 'register_success', 'day_return',
+  /* ANA-01：付费漏斗与登录漏斗新增事件（服务端白名单是唯一准入判据） */
+  'pricing_view', 'pay_click', 'register_start', 'login_success',
+]);
+const MAX_BATCH = 10;   // 批量上报单次上限（ANA-01）
+const EID_RE = /^[0-9]{8}:[a-z_]+:[A-Za-z0-9-]+$/;
+
+/* 单条事件校验：合法 → { event, eid, visitor, day }；非法 → null（批量里跳过，不连累整批）。
+   visitor 允许逐条给，也允许整批共用 body.visitor。规则与单条上报完全一致。 */
+function normalizeItem(it, fallbackVisitor) {
+  if (!it || typeof it !== 'object') return null;
+  const event = String(it.event || '');
+  if (!ALLOW.has(event)) return null;
+  const eid = String(it.eid || '').slice(0, 160);
+  const visitor = String(it.visitor || fallbackVisitor || '').slice(0, 80);
+  const eidEvent = eid.split(':')[1];
+  if (!EID_RE.test(eid) || eidEvent !== event || !visitor) return null;
+  return { event: event, eid: eid, visitor: visitor, day: eid.slice(0, 8) };
 }
 function dayKey(d){
   const p = n => String(n).padStart(2, '0');
@@ -28,20 +37,66 @@ function ttlSeconds(){
 
 export async function onRequest(context){
   const { request, env } = context;
-  if (request.method === 'OPTIONS') return new Response(null, { status:204, headers:CORS });
+  const json = (obj, status) => new Response(JSON.stringify(obj), {
+    status: status || 200,
+    headers: Object.assign({ 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store' }, corsHeaders(request, env, CORS_OPTS))
+  });
+  if (request.method === 'OPTIONS') return preflight(request, env, CORS_OPTS);
   if (request.method !== 'POST') return json({ ok:false, error:'method' }, 405);
   if (!env || !env.SYNC_KV) return json({ ok:false, error:'no_kv' }, 503);
   let body;
   try{ body = await request.json(); }catch(e){ return json({ ok:false, error:'bad_json' }, 400); }
+  if (!body || typeof body !== 'object') return json({ ok:false, error:'bad_json' }, 400);
+
+  const opts = { expirationTtl: ttlSeconds() };
+
+  /* ── 批量上报（ANA-01）：body.events = [...最多 10 条] ──────────────
+     逐条复用单条的校验与去重；非法条目跳过不连累整批。
+     同一天键只读一次，整批累计完只写一次（跨天则每个天键各读/写一次）。 */
+  if (Array.isArray(body.events)) {
+    const events = body.events;
+    if (events.length > MAX_BATCH) return json({ ok:false, error:'too_many' }, 400);
+    const fallbackVisitor = String(body.visitor || '').slice(0, 80);
+    const groups = new Map();
+    let accepted = 0, skipped = 0;
+    for (const it of events) {
+      const v = normalizeItem(it, fallbackVisitor);
+      if (!v) { skipped++; continue; }
+      accepted++;
+      let g = groups.get(v.day);
+      if (!g) { g = { items: [] }; groups.set(v.day, g); }
+      g.items.push(v);
+    }
+    for (const [day, g] of groups) {
+      const key = 'funnel:' + day;
+      const raw = await env.SYNC_KV.get(key);
+      let stat = {};
+      try{ stat = JSON.parse(raw || '{}') || {}; }catch(e){ stat = {}; }
+      if (!stat.days) stat.days = {};
+      if (!stat.ids) stat.ids = [];
+      let changed = false;
+      for (const v of g.items) {
+        if (stat.ids.length >= 20000 || stat.ids.includes(v.eid)) continue;
+        stat.ids.push(v.eid);
+        stat[v.event] = (parseInt(stat[v.event], 10) || 0) + 1;
+        stat.days[day] = stat.days[day] || {};
+        stat.days[day][v.event] = (parseInt(stat.days[day][v.event], 10) || 0) + 1;
+        changed = true;
+      }
+      if (changed) await env.SYNC_KV.put(key, JSON.stringify(stat), opts);
+    }
+    return json({ ok:true, accepted: accepted, skipped: skipped });
+  }
+
+  /* ── 单条上报（兼容旧调用）：失败语义保持不变（bad_event / bad_params） ── */
   const event = String(body.event || '');
   if (!ALLOW.has(event)) return json({ ok:false, error:'bad_event' }, 400);
   const eid = String(body.eid || '').slice(0, 160);
   const visitor = String(body.visitor || '').slice(0, 80);
   const eidEvent = eid.split(':')[1];
-  if (!/^[0-9]{8}:[a-z_]+:[A-Za-z0-9-]+$/.test(eid) || eidEvent !== event || !visitor) return json({ ok:false, error:'bad_params' }, 400);
+  if (!EID_RE.test(eid) || eidEvent !== event || !visitor) return json({ ok:false, error:'bad_params' }, 400);
   const day = eid.slice(0, 8);
   const key = 'funnel:' + day;
-  const opts = { expirationTtl: ttlSeconds() };
   const raw = await env.SYNC_KV.get(key);
   let stat = {};
   try{ stat = JSON.parse(raw || '{}') || {}; }catch(e){ stat = {}; }
