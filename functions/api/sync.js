@@ -105,25 +105,34 @@ async function handleRequest(context, json) {
 
   const url = new URL(request.url);
 
-  // 关页 sendBeacon 无法带自定义头：只给 POST 预读一次 body 用于取 token；
-  // 后续写盘路径复用同一份解析结果，绝不让 token 进 URL / KV / 响应。
-  let beaconBody = null;
-  if (request.method === 'POST') {
-    try {
-      const raw = await request.clone().text();
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') beaconBody = parsed;
-      }
-    } catch (e) { /* 非法 JSON 留给下面的统一校验返回 400 */ }
-  }
-
-  // ⭐ 10/1 鉴权：X-Session 头，关页 sendBeacon 才用 body.token；统一查 session → 解出账号。
-  //    无 token / token 过期 / 非法 → 401，前端据此提示重新登录（本机数据绝不动）。
   // KV 未绑定：给出明确提示而非抛错（避免浏览器收到无 CORS 头的 500 → Failed to fetch）
   if (!env || !env.SYNC_KV) {
     return json({ ok: false, error: '云端存储未启用（请在 Cloudflare Pages 设置里绑定 SYNC_KV 命名空间）' }, 503);
   }
+  /* 关页 sendBeacon 无法带自定义头：只有「头部无 session 且本次是 POST」才需要读 body 取 token。
+     先做体积闸再解析，避免匿名超大 body 在鉴权前被完整 JSON.parse；
+     有 X-Session 的正常请求完全不预读，body 只由后面的写盘路径读一次。 */
+  let beaconBody = null;
+  let preBuf = null;
+  const MAX_BODY = 5 * 1024 * 1024;
+  const hasHeaderSession = !!String(request.headers.get('X-Session') || '').trim();
+  if (request.method === 'POST' && !hasHeaderSession) {
+    try {
+      preBuf = await request.clone().arrayBuffer();
+    } catch (e) {
+      return json({ ok: false, error: '读取请求体失败' }, 400);
+    }
+    if (preBuf.byteLength > MAX_BODY) {
+      return json({ ok: false, error: '请求体超过 5MB 限制' }, 413);
+    }
+    try {
+      const parsed = JSON.parse(new TextDecoder().decode(preBuf));
+      if (parsed && typeof parsed === 'object') beaconBody = parsed;
+    } catch (e) { /* 非法 JSON 留给下面的统一校验返回 400 */ }
+  }
+
+  // ⭐ 10/1 鉴权：X-Session 头优先，关页 sendBeacon 才用 body.token；统一查 session → 解出账号。
+  //    无 token / token 过期 / 非法 → 401，前端据此提示重新登录（本机数据绝不动）。
   const sess = await readSession(env.SYNC_KV, request, beaconBody, false);
   let acct = sess ? sess.acct : '';
   if (!acct) {
@@ -164,16 +173,19 @@ async function handleRequest(context, json) {
   }
 
   if (request.method === 'PUT' || request.method === 'POST') {
-    // 先读原始字节，限制请求体大小，防止超大 JSON 耗尽 Worker 内存 / KV 写入配额
-    const MAX_BODY = 5 * 1024 * 1024; // 5MB
+    // body 已由上面的体积闸校验：有 X-Session 时在这里读一次，beacon 路径复用预读的字节。
     let buf;
-    try {
-      buf = await request.arrayBuffer();
-    } catch (e) {
-      return json({ ok: false, error: '读取请求体失败' }, 400);
-    }
-    if (buf.byteLength > MAX_BODY) {
-      return json({ ok: false, error: '请求体超过 5MB 限制' }, 413);
+    if (preBuf) {
+      buf = preBuf;
+    } else {
+      try {
+        buf = await request.arrayBuffer();
+      } catch (e) {
+        return json({ ok: false, error: '读取请求体失败' }, 400);
+      }
+      if (buf.byteLength > MAX_BODY) {
+        return json({ ok: false, error: '请求体超过 5MB 限制' }, 413);
+      }
     }
     let body;
     try {
