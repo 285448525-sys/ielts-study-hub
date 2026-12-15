@@ -104,6 +104,7 @@
   var EX = null;              // 当前做题会话
   var _timer = null;
   var _visibleHookTimer = null;   // 只挂一次 visibilitychange，补后台节流丢掉的墙钟时间
+  var _currentTick = null;        // 当前这场考试用的 tick（startTimer 重建后由它接管）
   var _ftTimer = null;        // 顶栏计时小徽章刷新interval（10/13）
   /* EXAM-TIMER-CHOICE-1（10-31）：选择框选完 → 到 json 拉回来建 EX 之间有个异步间隔，
      这段窗口里把「本次进场的时长」先存这里，startUnitExam / 完整模考渲染时取走并清空。
@@ -5055,12 +5056,13 @@ window.__reportExamState = reportExamState;
       if(EX) EX._leftSec = noTimer ? -used : left;
       if(!noTimer && left <= 0){ stopTimer(); doSubmit(); return; }
     }
+    _currentTick = tick;
     if(_visibleHookTimer == null){
       _visibleHookTimer = 1;
       document.addEventListener('visibilitychange', function(){
-        if(document.hidden || !_timer) return;
+        if(document.hidden || !_timer || !_currentTick) return;
         /* 切前台把「上次 tick 之后的时间」按墙钟补齐；计时器本身照跑（旧 interval 会在后台被节流）。 */
-        tick();
+        _currentTick();
       });
     }
     tick(); _timer = setInterval(tick, 1000);
@@ -5070,7 +5072,7 @@ window.__reportExamState = reportExamState;
     var m = Math.floor(Math.max(0, Number(s) || 0) / 60);
     return '已用 ' + m + ' min';
   }
-  function stopTimer(){ if(_timer){ clearInterval(_timer); _timer = null; } }
+  function stopTimer(){ if(_timer){ clearInterval(_timer); _timer = null; } _currentTick = null; }
 
   /* ===== Pause / Resume（10/13 她报「Pause 是个摆设」→ 本批实现）=====
      语义按成熟站双模式口径：真机考录音不可暂停（BC 官方 FAQ「The Listening and Speaking tests
