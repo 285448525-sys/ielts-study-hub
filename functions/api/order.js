@@ -202,6 +202,28 @@ async function handleRequest(context) {
   if (action === 'create') {
     const plan = planOf(body.plan);
     if (!plan) return json({ ok: false, error: 'bad_plan', msg: '套餐不存在，回会员页重新选一次' }, 422, request, env);
+    /* 建单一次写 4 个 KV 键。限流：同账号每天最多 12 单、同 IP 每天最多 30 单，
+       挡住循环下单把全站共享的 1000 次/日写配额烧穿。计数键按 UTC 日分片 + TTL 自愈。 */
+    const _p = n => String(n).padStart(2, '0');
+    const _d = new Date();
+    const day = _d.getUTCFullYear() + _p(_d.getUTCMonth() + 1) + _p(_d.getUTCDate());
+    const ipRaw = String((request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || '')).split(',')[0].trim();
+    const rateKeys = ['orderrate:' + acct + ':' + day, 'orderip:' + (ipRaw || 'unknown') + ':' + day];
+    const limits = [12, 30];
+    for (let i = 0; i < rateKeys.length; i++) {
+      let used = 0;
+      try { used = parseInt((await kv.get(rateKeys[i])) || '0', 10) || 0; } catch (e) {}
+      if (used >= limits[i]) {
+        return json({ ok: false, error: 'too_many', msg: '今天下单太频繁了，先处理已有订单或明天再试' }, 429, request, env);
+      }
+    }
+    try { await Promise.all(rateKeys.map(k => kv.put(k, '1', { expirationTtl: 172800 }))); }
+    catch (e) {
+      if (/limit/i.test(String(e && e.message))) {
+        return json({ ok: false, error: 'kv_busy', msg: '云端存储今日写入配额已用完，明早再试' }, 503, request, env);
+      }
+      /* 非配额异常：限流退化（不阻断下单），避免把用户正常支付挡在门外 */
+    }
     /* 前端若传了金额：只用于核对，绝不采用 */
     if (body.amount != null && Number(body.amount) !== plan.price) {
       return json({ ok: false, error: 'bad_amount', msg: '页面价格已更新，请刷新后重新下单' }, 422, request, env);
@@ -236,12 +258,14 @@ async function handleRequest(context) {
       return json({ ok: true, order: publicOrder(order, false), msg: '这单已经处理过了' }, 200, request, env);
     }
     if (order.status === 'canceled') return json({ ok: false, error: 'canceled', msg: '这单已取消，重新下一单' }, 409, request, env);
+    /* submitted 重复提交只刷新备注，不重复记漏斗事件（看板 submitted 数不虚增）。 */
+    const wasSubmitted = order.status === 'submitted';
     order.status = 'submitted';
     order.submittedAt = Date.now();
     order.payMethod = (String(body.payMethod || '') === 'alipay') ? 'alipay' : 'wechat';
     order.payNote = String(body.note || '').slice(0, 120);
     await saveOrder(kv, order);
-    await recordOrderEvent(kv, 'submitted', { plan: order.plan });
+    if (!wasSubmitted) await recordOrderEvent(kv, 'submitted', { plan: order.plan });
     return json({ ok: true, order: publicOrder(order, false) }, 200, request, env);
   }
 
@@ -273,6 +297,11 @@ async function handleRequest(context) {
     if (order.acct !== acct) return json({ ok: false, error: 'forbidden', msg: '这不是你的订单' }, 403, request, env);
     if (order.status === 'paid' || order.status === 'refunded') {
       return json({ ok: false, error: 'already_done', msg: '订单已开通，不能取消；需要退款请联系站长' }, 409, request, env);
+    }
+    /* 已提交（用户说已转账、站长待核账）的单不允许用户自己取消：否则站长收到转账后
+       发现单已 canceled，无法 confirm 开会员，钱单两空。要取消请走站长确认流程。 */
+    if (order.status === 'submitted') {
+      return json({ ok: false, error: 'submitted', msg: '已提交付款信息的订单不能自行取消，请联系站长处理' }, 409, request, env);
     }
     order.status = 'canceled';
     order.canceledAt = Date.now();
