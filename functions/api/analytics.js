@@ -83,7 +83,7 @@ export async function onRequest(context){
         const raw = await env.SYNC_KV.get(key);
         let stat = {};
         try{ stat = JSON.parse(raw || '{}') || {}; }catch(e){ stat = {}; }
-        if (!Array.isArray(stat.days)) stat.days = {};
+        if (!stat.days || typeof stat.days !== 'object' || Array.isArray(stat.days)) stat.days = {};
         /* ANA-03：历史 KV 里 ids 可能是字符串/对象，直接 .length/.includes 会 500；守卫成数组。 */
         if (!Array.isArray(stat.ids)) stat.ids = [];
         let changed = false;
@@ -91,7 +91,7 @@ export async function onRequest(context){
           if (stat.ids.length >= 20000 || stat.ids.includes(v.eid)) continue;
           stat.ids.push(v.eid);
           stat[v.event] = (parseInt(stat[v.event], 10) || 0) + 1;
-          stat.days[day] = stat.days[day] || {};
+          if (!stat.days[day] || typeof stat.days[day] !== 'object' || Array.isArray(stat.days[day])) stat.days[day] = {};
           stat.days[day][v.event] = (parseInt(stat.days[day][v.event], 10) || 0) + 1;
           changed = true;
         }
@@ -113,12 +113,12 @@ export async function onRequest(context){
     const raw = await env.SYNC_KV.get(key);
     let stat = {};
     try{ stat = JSON.parse(raw || '{}') || {}; }catch(e){ stat = {}; }
-    if (!Array.isArray(stat.days)) stat.days = {};
+    if (!stat.days || typeof stat.days !== 'object' || Array.isArray(stat.days)) stat.days = {};
     if (!Array.isArray(stat.ids)) stat.ids = [];
     if (stat.ids.length < 20000 && !stat.ids.includes(eid)) {
       stat.ids.push(eid);
       stat[event] = (parseInt(stat[event], 10) || 0) + 1;
-      stat.days[day] = stat.days[day] || {};
+      if (!stat.days[day] || typeof stat.days[day] !== 'object' || Array.isArray(stat.days[day])) stat.days[day] = {};
       stat.days[day][event] = (parseInt(stat.days[day][event], 10) || 0) + 1;
       await env.SYNC_KV.put(key, JSON.stringify(stat), opts);
     }
