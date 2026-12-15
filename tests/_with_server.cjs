@@ -11,6 +11,15 @@ const NODE = process.execPath;
 const target = process.argv[2];
 const PORT = Number(process.argv[3]) || 8778;
 
+/* 空目标守卫：不带脚本名直接 `node tests/_with_server.cjs`（旧 probe/probe:one）会 spawnSync(undefined)
+   直接报错，看不出怎么用。这里给出用法示例后退出，避免「一跑就崩」的困惑。 */
+if (!target) {
+  console.error('用法：node tests/_with_server.cjs <探针脚本> [端口]');
+  console.error('示例：node tests/_with_server.cjs tests/_probe_nightly_smoke_1215.cjs');
+  console.error('      （package.json 的 npm run probe 已内置默认探针，可直接跑）');
+  process.exit(1);
+}
+
 /* 🔴 10/19：Node 兜底改成**独立子进程** tests/_static_server.cjs。
    原来是 `srv = nodeServer()` 在本进程里起服务器，而下一步就是 spawnSync 阻塞等探针 ——
    本进程事件循环被卡死，服务器一个请求都答不了，探针全部 goto 超时（内置 Python 好的时候

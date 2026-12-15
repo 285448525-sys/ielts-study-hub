@@ -176,6 +176,7 @@ js/data.js.bak_*
 
 # 10/19 追加：维护脚本目录（站点运行不需要，10/19 已除名；防将来误 add）
 # 12-15 DATA-01/OBS-01：备份与健康检查脚本需入库以便复现；_redirects 已阻断 /scripts/* 外部访问。
+/scripts/*
 !/scripts/backup-kv.mjs
 !/scripts/check-health.mjs
 

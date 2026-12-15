@@ -5,7 +5,7 @@
 
 ## 根因（精确定位）
 `js/timer.js` 顶部用 `var active = null` 声明活跃计时态。
-软导航（`common.js` 的 `runPageScript`）用 `window.eval` 重跑 timer.js，每次 eval 都会**重新声明并把 `active` 重置为 `null`**。
+软导航（`common-shell.js` 的 `runPageScript`）用 `window.eval` 重跑 timer.js，每次 eval 都会**重新声明并把 `active` 重置为 `null`**。
 而 `common.js` 的全局徽标 / 跨页结束逻辑（`getActiveSession` / `stopActiveSession` / `sideStopClick`）全部读 `window.active`，但 timer.js 从未把 `active` 同步到 `window.active`。
 
 → 点计时模块卡软导航回计时页时，旧 `active` 被清空；恢复逻辑只从 `DATA.activeTimer`（云端镜像，`persistMirror` 走 `hubSave` 防抖上传，刚开计时几秒内可能还没同步上去）和 `loadActive()` 本地锚点找。若两者时机都不对齐，恢复失败 → 计时清零。
@@ -26,7 +26,7 @@
 ✅ 计时数值与运行状态在切换/误触计时模块页面后正确保持，不再被重置。
 
 ## 部署
-- 改动文件：`C:\Users\Camille\Desktop\雅思\ielts-study-hub\js\timer.js`（1 file）
+- 改动文件：`js/timer.js`（1 file，仓库相对路径）
 - commit `d386bb0`，已 `git push origin main`（`5e1f692..d386bb0`）→ Cloudflare Pages 自动部署
 - 红线：未动 timer.html / css / 其他页面，未引入新依赖
 

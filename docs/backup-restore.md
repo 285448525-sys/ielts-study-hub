@@ -96,7 +96,9 @@ node scripts/backup-kv.mjs --concurrency 2
 ## 2. 备份保存
 
 1. **绝不入 Git**：仓库 `.gitignore` 已加入 `/backups/` 与 `*.jsonl`。每次备份后仍要
-   `git status` 复核；`scripts/`、`docs/` 本身也在忽略清单里，防止随 Pages 静态发布。
+   `git status` 复核；`docs/*` 与 `scripts/*` 默认整目录忽略，仅放行本文件与
+   `scripts/backup-kv.mjs`、`scripts/check-health.mjs` 两支维护脚本（便于复现），
+   其余文件不会入库；`_redirects` 已阻断 `/docs/*`、`/scripts/*` 的外部访问，防止随 Pages 静态发布。
 2. 目录建议：`~/kv-backups/2026/12/`，文件名自带 UTC 时间戳，按名排序即时间顺序。
 3. 至少两份异地：本机加密盘 + 私有云盘/对象存储（关闭公开访问、开启版本与 MFA）。
    上传前可压成加密包（如 `age`/`gpg`），密码与备份分开保管。

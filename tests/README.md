@@ -68,8 +68,8 @@
 | 回归白名单 | `_probe_nav_1017.cjs` | 软导航耗时拆三段（拿文档 / 换 DOM / 跑脚本） |
 | 回归白名单 | `_probe_nextstep_1018.cjs` | 成绩卡「下一步」三卡 |
 | 回归白名单 | `_probe_noans_1017.cjs` | 没有答案的篇目交卷后的行为 |
-| 回归白名单 | `_probe_noans2_1017.cjs` | 没有答案的篇目要拦住不给判分 |
-| 回归白名单 | `_probe_prac42_1023.cjs` | 背词页 4-2（空态 / 今日卡 / 批量条 / 列表） |
+| 已退役 | `_archived/_probe_noans2_1017_已退役_2026-11-18.cjs` | 没有答案的篇目要拦住不给判分（11-18 题库重建后真实题库已无无答案篇目，退役进 `_archived/`，白名单该行已注释） |
+| 已退役 | `_archived/_probe_prac42_1023_已退役_2026-11-18.cjs` | 背词页 4-2（它验的 `#wordList` / `#bankActionBar` 全在 `#wmLegacy` 死树里，11-16 改版后不可达，退役进 `_archived/`） |
 | 回归白名单 | `_probe_pracdarks_1023.cjs` | 背词页 4-1 三处深色 bug |
 | 回归白名单 | `_probe_q6eval_1024.cjs` | eval 输入面收紧：该跑的跑、不该跑的拒 |
 | 回归白名单 | `_probe_qtype_1017.cjs` | 按题型看正确率（交卷 → 明细 → 落盘 → 回顾） |
@@ -128,14 +128,22 @@
 
 搬进来时按三条判据筛的：①不在回归白名单；②不是基建/夹具；③没被任何脚本 require、没被产品注释点名、最近 3 天没改过。
 
-| `_probe_perfwrite_1104.cjs` | 在途 | PERF-WRITE-1（v761）：一次作答只落一次盘。八项判据 × 390/1280：①OB_KEY 每答写入 ≤2.3 次（基线 3.2）②HUB_KEY 写入≈题数 ③单题落盘阻塞 ≤45ms ④续背回归 ⑤答错降级 ⑥跨天补写 ⑦已掌握写盘 ⑧零 pageerror。用 `addInitScript` 包 `Storage.prototype.setItem` 按调用栈归类（answer/next/mastered/book/other），**不要替换 wbSave**（会打断作答链）。`_base.txt` 可切本地/线上。 |
+| 文件 | 状态 | 说明 |
+|---|---|---|
+| `_probe_noans2_1017_已退役_2026-11-18.cjs` | 已归档 | 无答案篇目不判分（退役原因见上方概览表）。 |
+| `_probe_prac42_1023_已退役_2026-11-18.cjs` | 已归档 | 背词页 4-2（`#wmLegacy` 死树，不可达后退役）。 |
+
+> 注：`_probe_perfwrite_1104.cjs` **不在** `_archived/`，它仍在根目录留活（见下方 11-04 夜班「留活」表）。
 
 ## 11-04 夜班（v761–v765）探针
 
 **已归档（`_archived/`，一次性用完，见 `_archived/` 目录）**：`_probe_perfall/_probe_perfbw/_probe_perfclick/_probe_perfdisk/_probe_perfredeploy/_probe_perfslow/_probe_perfw0/_probe_perfw0verify/_probe_perfword/_probe_perfword2/_probe_sfxbaseline/_probe_sfxnow/_probe_slim1_weaknet/_probe_swthrottle/_probe_swtimeline/_probe_w1preload/_probe_w1preload2/_slowsrv_1104.cjs` + `swricprobe.js`（19 支），
 以及 32 支 `_probe_slim2_*.cjs` 探索版（`_1104.cjs/_min/_warm/_key/_race/_mech/_dictenter/_idlemech/_wavdiag/_range206/_pauseabort/_concur/_concurrency/_onlinewav/_onlinewarm/_ric/_206put/_206clean/_httpcache/_httpcache2/_autoplay/_judge8/_activate/_netinfo/_noplay/_noplay2/_order/_warmonly/_idle8s/_idlekick/_mediastatus`）+ `_probe_slimverify_1104.cjs`。
+> ⚠️ 以上 11-04 批次多为本机一次性产物、未入库，**当前 checkout 未保留**（`_archived/` 现只剩上面 2 支退役探针）；此段仅作历史名录追溯。
 
 **留活（根目录，仍有验收职责）**：
+
+> ⚠️ 本批 11-04 留活探针多为本机一次性产物、未入库，**当前 checkout 仅 `_probe_perfwrite_1104.cjs` 还在**，其余（`_probe_slim2deploy/_slim2key6/_slim2neg/_slim2sfx/_perfnav/_t13accept/_t18traffic` 及 `_logserv_t13`/`_probe_t13ab`/`_probe_t13traffic*`）**文件不在本工作区**，下表仅为历史名录。
 
 | 文件 | 状态 | 说明 |
 |---|---|---|
@@ -160,7 +168,7 @@
 6. **听写模式必须走页面内 `pcSave({questionMode:'dictation'})`**，直接写 localStorage 会被 DATA 载入/云合并覆盖回 visual；且 `ielts_hub_obank_v1.active` 要是真实库。
 7. **v767 起 `warmCache` 主动延后 4000ms**（`new Promise(res => setTimeout(res, 4000))`，为消 T18 的重复下载）。测 warmCache 的探针**必须等 >4 秒**，写死 2500ms 会在它还没开始跑时数缓存 → 永远 0/5 假红。断网类判据同理：要等 SW 接管 + warmCache 落地完成再断网。
 8. **数「零流量」不能数请求条数，只能数字节。** `Audio` 元素必然发出一条 media 请求，命中 SW 缓存时那条记录依然出现，只是 `encodedDataLength = 0`。按条数判会得到永假红。
-9. **音效文件清单别凭直觉写**：`bubble` 是 `1~8.wav` + **`enter.mp3`（不是 9.wav）**，`mechanical` 是 `1~5.wav`（见 `js/wd-dict.js:19-20` `KEY_SOUNDS`）。写错路径时 SPA 会返回 `index.html`（200 + text/html），播放报 `error`，造出假红。
+9. **音效文件清单别凭直觉写**：`bubble` 是 `1~8.wav` + **`enter.mp3`（不是 9.wav）**，`mechanical` 是 `1~5.wav`（见 `js/wd-dict.js:12-19` `KEY_SOUNDS`）。写错路径时 SPA 会返回 `index.html`（200 + text/html），播放报 `error`，造出假红。
 10. **SW 内部的 `fetch(req)` 回源不在页面的 Network 域里**，页面侧 CDP 只看得到 `fromSW:true` + `bytes:0`。要观测 SWR 是否 revalidate，必须 attach 到 `service_worker` target（`Target.attachToTarget` + 扁平化会话），否则会误判成「没有网络活动」。
 
 11. **测她报的 bug，必须先复刻她的进入路径（软导航 vs 直开）。** 这一条是 11-04 计划页塌陷换来的最大教训：B1 连续三轮用 `page.goto` 直开测「复现不出」，A1 扫码线也复现不出，结论都写成「她那边的问题」。真实病根是 `js/common-shell.js` 的 `swapPageStyles()` 软导航时把 `css/p/xxx.css` **appendChild 到 head 末尾**，落到页面内联 `<style>` 之后 —— 同特异度 `(0,1,0)` 后出现者胜，直开正常、软导航必塌。**她从来都是点顶栏导航进来的。** 判据：任何「布局/样式」类报障，两路都要测 —— `page.goto(页)` 与「首页 → 点顶栏进该页」，两者结果不一致本身就是 bug 线。
@@ -215,7 +223,7 @@
 ① **rAF 逐帧日志记录的是「DOM 变了几次」，不等于「用户看见几次」**。直开 `?tab=msg` 时 hero 在 1px 上停了 339~3599ms，看着像大问题，但对照 `performance.getEntriesByType('paint')` 才发现这段**整个落在 first-paint 之前** —— 页面还没画出任何东西，用户根本看不见。判「闪烁看不看得见」必须把状态切换时刻和 `first-paint` / `first-contentful-paint` 对齐，只看 rAF 序列会自己吓自己。
 ② **同一个 CLS 数字要拿改前基线对一遍再定性**。本笔直开 `?tab=msg` 的 CLS=0.01102，看着像本笔引入的位移；但把 v781 的 HTML 用 route 注入跑同样三次，**CLS 也是 0.01102** —— 那个位移来自公告 JSON 异步到达后列表才渲染，与本笔无关。CLS 只说明「有位移」，不说明「是谁造成的」。
 
-**第 20 条铁律（v783 新手页换来的，最要紧的一条）**：**窄档测「能不能滚」必须用触屏上下文**。本站 `css/common.css:2294` 有 `@media(max-width:860px){ html,body{height:100%;overflow:hidden} }`，滚动交给 `body.has-dock main.container{overflow-y:auto}`；而 `has-dock` 只在 `js/common.js:2004` 匹配 `(max-width:860px) and (hover:none) and (pointer:coarse)` 时才注入。用普通 `{viewport:{width:360}}` 跑，没有触屏特征 → `has-dock` 不注入 → `html/body` 锁死、`main` 不滚 → 必然得出「整页滚不动」的假红。
+**第 20 条铁律（v783 新手页换来的，最要紧的一条）**：**窄档测「能不能滚」必须用触屏上下文**。本站 `css/common.css:2313` 有 `html:has(body.has-dock),body.has-dock{height:100%;overflow:hidden}`，滚动交给 `body.has-dock main.container{overflow-y:auto}`；而 `has-dock` 只在 `js/common.js:2037` 匹配 `(max-width:860px) and (hover:none) and (pointer:coarse)` 时才注入。用普通 `{viewport:{width:360}}` 跑，没有触屏特征 → `has-dock` 不注入 → `html/body` 锁死、`main` 不滚 → 必然得出「整页滚不动」的假红。
 正确写法：`newContext({viewport:{width:360,height:800}, hasTouch:true, isMobile:true, deviceScaleFactor:2})`。改后实测 main 可滚 4749px（360 档）、前几页 plans/review 也可滚，help/announce/corpus 因内容本就一屏内 `maxScroll=0` 属正常。
 
 **第 21 条铁律（v784 法律页换来的，两条）**：
