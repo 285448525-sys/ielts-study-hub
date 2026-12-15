@@ -42,9 +42,13 @@ const ORDERS_PER_USER = 30;          // 每人索引里保留最近 30 单
 const ADMIN_LIST_LIMIT = 200;
 const BOUNDED_READ_BATCH = 6;        // KV 批量读并发上限（每批 Promise.all）
 const ADMIN_KEY_CAP = 4000;          // 管理列表拉键上限（保留原口径）
-const DASH_KEY_CAP = 1000;           // 看板扫描上限：看板只看待处理量，有界且早停，不拉全表
 const STATUSES = ['pending', 'submitted', 'paid', 'refunded', 'canceled'];
-
+/* dashboard 虽无 admin_ 前缀，也必须走管理员口：admin.html 的 orderApi('dashboard')
+   发的是 {action:'dashboard'}，原来只按前缀分流会被误当普通用户 action → 400 bad_action，
+   看板一直是坏的。这里用显式动作名单，不靠命名约定猜。 */
+const ADMIN_ACTIONS = ['dashboard'].concat(
+  ['admin_list', 'admin_confirm', 'admin_refund', 'admin_cancel']);
+const DASH_KEY_CAP = 1000;           // 看板扫描上限：看板只看待处理量，有界且早停，不拉全表
 function json(obj, status, request, env) {
   return new Response(JSON.stringify(obj), {
     status: status || 200,
@@ -177,7 +181,7 @@ async function handleRequest(context) {
   const action = String((body && body.action) || '');
 
   /* ---- 管理员动作先分流：不走用户 session 校验，但必须过 root/ADMIN_KEY ---- */
-  if (action.indexOf('admin_') === 0) {
+  if (ADMIN_ACTIONS.indexOf(action) >= 0 || action.indexOf('admin_') === 0) {
     const gate = await checkAdmin(request, env);
     if (!gate.ok) return json({ ok: false, error: gate.error, msg: gate.msg }, gate.status, request, env);
     return handleAdmin(request, env, kv, body, gate);
@@ -336,7 +340,9 @@ async function handleAdmin(request, env, kv, body, gate) {
     try {
       const order = await readOrder(kv, id);
       if (!order) return json({ ok: false, error: 'not_found', msg: '订单不存在' }, 404, request, env);
-      if (order.status === 'refunded') return json({ ok: false, error: 'refunded', msg: '这单已退款，不能再确认' }, 409, request, env);
+      if (order.status === 'refunded' || order.status === 'canceled') {
+        return json({ ok: false, error: 'invalid_status', msg: '这单已' + (order.status === 'refunded' ? '退款' : '取消') + '，不能再确认' }, 409, request, env);
+      }
       /* 幂等：已经开过的直接回结果，不重复加天数 */
       if (order.status === 'paid') {
         return json({ ok: true, order: publicOrder(order, true), msg: '这单已确认过，未重复加天数' }, 200, request, env);
