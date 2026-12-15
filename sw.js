@@ -9,7 +9,7 @@
      SW 不参与离线态的判定与渲染，缓存策略本文件零改动。
      本文件 activate 时发的 `SW_UPDATED` 消费端也在 common.js（maybeShowSwUpdatePrompt，
      design/78）：页面收到后只弹提示条，**是否刷新由用户点击决定，SW 侧绝不自动 reload**。 */
-const CACHE = 'ielts-hub-v1000'; // 12-16 v1000 = 修写作草稿覆盖/交卷计时按钮/评分解锁、支付 submitted 取消入口、口语草稿离页落盘后刷新离线缓存； // 12-16 v999 = 模考倒计时切回前台补算与 current tick 修正后刷新离线缓存； // 12-15 v998 = 修反馈附件 TTL、后台账号转义、AI 上游配置校验与模考倒计时后台漂移后刷新离线缓存； // 12-15 v997 = 修公共 JS 版本串、KV 限流与 AI 任务牌签名、同步/合并边界后刷新离线缓存； // 12-15 v996 = 修回顾页整卷记录分类； // 12-15 v995 = 修 AI 讲解 HTML 注入与计时提示分钟； // 12-15 v994 = 修关页上传 token 进 body、退出登录残留 AI Key/角色缓存； // 12-15 v993 = 再修回顾页脏数据白屏与倒计时/历史筛选； // 12-15 v992 = 修复后台存储型 XSS、订单状态边界、看板漏新单、beacon token 泄漏后刷新离线缓存； // 12-15 v991 = 商业化整改（订单/注销/埋点/同步节流/CORS）后刷新离线缓存； // 12-14 v990 = 删除服药功能，清理页面/脚本/样式与预缓存清单； // 12-14 v989 = 单词模块交互与设置显示修复后刷新离线缓存； // 12-10 v988 = 全站 21 页样式壳从 common.css 换成压缩副本 common.min.css（离线预缓存清单同步换源），引用串统一升 20261210a； // 12-06 v987 = 体验细节修复（落地页 hero 数字与权益表列宽、顶栏搜索与铃铛、首页 0 词、词库商城、口语筛选框）；历史版本注记沉 memories/ielts-study-hub/archive/sw_历史注记_2026-12-10.md
+const CACHE = 'ielts-hub-v1001'; // 12-16 v1001 = 修 history/rec-all 脏数据 NaN、登录页加载 common-sync、SW 根路径离线兜底、补教师/材料等预缓存后刷新离线缓存； // 12-16 v1000 = 修写作草稿覆盖/交卷计时按钮/评分解锁、支付 submitted 取消入口、口语草稿离页落盘后刷新离线缓存； // 12-16 v999 = 模考倒计时切回前台补算与 current tick 修正后刷新离线缓存； // 12-15 v998 = 修反馈附件 TTL、后台账号转义、AI 上游配置校验与模考倒计时后台漂移后刷新离线缓存； // 12-15 v997 = 修公共 JS 版本串、KV 限流与 AI 任务牌签名、同步/合并边界后刷新离线缓存； // 12-15 v996 = 修回顾页整卷记录分类； // 12-15 v995 = 修 AI 讲解 HTML 注入与计时提示分钟； // 12-15 v994 = 修关页上传 token 进 body、退出登录残留 AI Key/角色缓存； // 12-15 v993 = 再修回顾页脏数据白屏与倒计时/历史筛选； // 12-15 v992 = 修复后台存储型 XSS、订单状态边界、看板漏新单、beacon token 泄漏后刷新离线缓存； // 12-15 v991 = 商业化整改（订单/注销/埋点/同步节流/CORS）后刷新离线缓存； // 12-14 v990 = 删除服药功能，清理页面/脚本/样式与预缓存清单； // 12-14 v989 = 单词模块交互与设置显示修复后刷新离线缓存； // 12-10 v988 = 全站 21 页样式壳从 common.css 换成压缩副本 common.min.css（离线预缓存清单同步换源），引用串统一升 20261210a； // 12-06 v987 = 体验细节修复（落地页 hero 数字与权益表列宽、顶栏搜索与铃铛、首页 0 词、词库商城、口语筛选框）；历史版本注记沉 memories/ielts-study-hub/archive/sw_历史注记_2026-12-10.md
 /* 核心壳预缓存清单（Node 脚本枚举目录生成，2026-09-20；与 14 页实际引用核对无遗漏）。
    不含 js/vendor/xlsx.full.min.js（861KB 体积大 → 走运行时 SWR 缓存）。 */
   /* SW-INSTALL-SLIM-1（11-04 夜，领头牛终裁 47 条/2504KB 版）：install 只装 47 条，按「掉了最疼」排序——
@@ -193,6 +193,7 @@ self.addEventListener('activate', e => {
    单条失败同会话内退避最多 3 次。
 */
 const IDLE_PRECACHE = [
+  '/js/teacher.js', '/css/p/teacher.css', '/css/p/materials-workbench.css', '/css/p/landing-fonts.css',   // 12-16 补：教师面板/材料工作台/落地页字体，离线兜底
   '/js/bank-records.js', '/js/bank-side.js',   // 11-13 BANK-EXTEND-1 第 1 期：机经三板块增强模块，离线兜底；上方 92 条 / 139 条为 v764 当时账面，不篡改历史叙述
   '/js/es-b.js',   // 11-12 笔8 新增：空状态 B 共享增强模块，离线兜底；上方 92 条 / 139 条为 v764 当时账面，不篡改历史叙述
   '/js/phrase-drill.js', '/css/p/phrase-drill.css', '/data/phrase-drill.json',   // 12-02 单词模块侧栏「词组」：脚本/样式/角色表，离线兜底
@@ -335,6 +336,12 @@ async function handleNavigate(req, url){
   if(!cached && /\.html$/.test(url.pathname) === false){
     const alt = await caches.match(url.pathname + '.html');
     if(alt) cached = alt;
+  }
+  /* 根路径离线兜底：访问 '/' 时 pathname 是 '/'，预缓存里存的是 '/index.html'，上面两处都命中不到
+     （'/' 既不是 .html，'/'+'.html'='/..html' 也不存在）→ 离线打开首页会掉进 503。补一次目录索引查询。 */
+  if(!cached && /\/$/.test(url.pathname)){
+    const idx = await caches.match(url.pathname + 'index.html');
+    if(idx) cached = idx;
   }
   if(cached) return cached;
   /* 10/5：管理员页面**绝不能回退到学习主页** —— 那既是误导（她会以为自己在看学习站）

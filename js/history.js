@@ -25,7 +25,7 @@ function renderRecordStats(){
 
   // 2) 近 30 天活跃天数 —— 与热力图同一个 30 天窗口
   const byDay = {};
-  sessions.forEach(s => { if(s && s.date) byDay[s.date] = (byDay[s.date] || 0) + (s.durationSec || 0); });
+  sessions.forEach(s => { if(s && s.date && Number.isFinite(s.durationSec)) byDay[s.date] = (byDay[s.date] || 0) + s.durationSec; });
   const activeEl = document.getElementById('rvStatActive');
   if(activeEl){
     let active = 0;
@@ -40,7 +40,7 @@ function renderRecordStats(){
   const focusEl = document.getElementById('rvStatFocus');
   const unitEl = document.getElementById('rvStatFocusUnit');
   if(focusEl){
-    const sec = sessions.reduce((a, s) => a + (s && s.durationSec ? s.durationSec : 0), 0);
+    const sec = sessions.reduce((a, s) => a + (s && Number.isFinite(s.durationSec) ? s.durationSec : 0), 0);
     if(sec >= 3600){
       focusEl.textContent = (Math.round(sec / 360) / 10).toFixed(1);
       if(unitEl) unitEl.textContent = '小时';

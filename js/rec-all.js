@@ -29,9 +29,11 @@
     : String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-  /* 整卷：四科 + 总分 */
+  /* 整卷：四科 + 总分。任一项缺失或非数字 → 返回 null（展示层显示「—」而非 NaN）。 */
   function overall(l, r, w, s) {
-    return Math.round(((Number(l) + Number(r) + Number(w) + Number(s)) / 4) * 2) / 2;
+    const vals = [l, r, w, s];
+    if (!vals.every(v => v != null && Number.isFinite(Number(v)))) return null;
+    return Math.round((vals.reduce((a, v) => a + Number(v), 0) / 4) * 2) / 2;
   }
 
   /* ---- 读三个源，归一成行 ---- */
@@ -43,8 +45,8 @@
       out.push({
         kind: 'whole',
         date: String(x.date || ''),
-        title: '听 ' + x.listening + ' · 读 ' + x.reading + ' · 写 ' + x.writing + ' · 说 ' + x.speaking,
-        main: lo.toFixed(1),
+        title: '听 ' + (x.listening == null ? '—' : x.listening) + ' · 读 ' + (x.reading == null ? '—' : x.reading) + ' · 写 ' + (x.writing == null ? '—' : x.writing) + ' · 说 ' + (x.speaking == null ? '—' : x.speaking),
+        main: lo == null ? '—' : lo.toFixed(1),
         mainLabel: '总分',
         id: x.id,
         hasDetail: false
