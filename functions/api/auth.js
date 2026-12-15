@@ -631,7 +631,15 @@ async function handleRequest(context) {
     if (await failLock(kv, '', acct, false)) return json({ ok: false, error: 'locked', msg: '尝试次数过多，请 15 分钟后再试' }, 429);
     let rec = null;
     try { rec = JSON.parse((await kv.get(acctKey(acct))) || 'null'); } catch (e) {}
-    if (!rec) return json({ ok: false, error: 'no_user', msg: '这个邮箱还没注册过，先注册（收一次验证码）再登录' }, 404);
+    if (!rec) {
+      /* 账号不存在与密码错误统一返回同一错误码/状态，且照样跑一次 PBKDF2：
+         原来返回 no_user/404 且在哈希前早退，能枚举邮箱是否注册，也有明显时序差。 */
+      try { await pbkdf2(password, '0000000000000000'); } catch (e) {}
+      /* 不存在账号也累计同一失败计数：否则「存在账号第 11 次返回 locked/429、不存在账号永远 401」
+         仍能反推邮箱是否注册（锁定状态这一维泄露存在性），且不存在账号可被无限次打 PBKDF2。 */
+      try { await failLock(kv, '', acct, true); } catch (e) {}
+      return json({ ok: false, error: 'bad_credentials', msg: '账号或密码不正确' }, 401);
+    }
     const h = await pbkdf2(password, rec.salt);
     if (!hashEqual(h, rec.hash)) {
       await failLock(kv, '', acct, true);
