@@ -175,8 +175,9 @@ export async function onRequest(context) {
     read: 0,
   };
   /* 图片先写：正文里只存张数，admin 列表不碰图片体；正文写成功才算这条成立 */
-  if (imgs.length) await kv.put('fbimg:' + id, JSON.stringify(imgs));
-  await kv.put('fb:' + id, JSON.stringify(rec));
+  const FEEDBACK_TTL = 180 * 86400;       // 反馈正文/图片保留 180 天，避免附件无限占 KV
+  if (imgs.length) await kv.put('fbimg:' + id, JSON.stringify(imgs), { expirationTtl: FEEDBACK_TTL });
+  await kv.put('fb:' + id, JSON.stringify(rec), { expirationTtl: FEEDBACK_TTL });
   await kv.put('fbseq', String(seq + 1));
   /* 限频计数：当前桶 +1（不是「当天总数」——那会指数膨胀；桶值单调递增，sumBuckets 才能正确累加） */
   const bKey = 'fbr:' + ip + ':' + day + ':' + bucketOf(now);
