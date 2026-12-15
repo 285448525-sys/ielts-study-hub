@@ -54,7 +54,8 @@ function renderRecordStats(){
 function renderHeatmap(){
   const sessions = Array.isArray(DATA.sessions) ? DATA.sessions : [];   // h 类：corrupt/legacy 数据缺 sessions 不再崩整页
   const byDay = {};
-  sessions.forEach(s => byDay[s.date] = (byDay[s.date]||0) + s.durationSec);
+  // 与 renderRecordStats:28 同一口径：云同步/旧版本可能带来 null 或坏记录，先挡再聚合
+  sessions.forEach(s => { if(s && s.date && Number.isFinite(s.durationSec)) byDay[s.date] = (byDay[s.date]||0) + s.durationSec; });
   const days = [];
   for(let i=29;i>=0;i--){
     const d = new Date(); d.setDate(d.getDate()-i);
@@ -84,6 +85,7 @@ function renderDays(){
   const getWeekday = dStr => wd[new Date(dStr.replace(/-/g,'/')).getDay()];
   const byDay = {};
   (Array.isArray(DATA.sessions) ? DATA.sessions : []).forEach(s => {
+    if(!s || !s.date || !Number.isFinite(s.durationSec)) return;
     byDay[s.date] = byDay[s.date] || [];
     byDay[s.date].push(s);
   });

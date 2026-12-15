@@ -1000,7 +1000,7 @@ details.more .body{padding:0 16px 8px}
     if(o.status === 'pending' || o.status === 'submitted'){
       b.push('<button class="btn small" data-ordconfirm="' + id + '" type="button">确认到账</button>');
     }
-    if(o.status === 'paid' || o.status === 'submitted'){
+    if(o.status === 'paid'){
       b.push('<button class="btn ghost small" data-ordrefund="' + id + '" type="button">登记退款</button>');
     }
     if(o.status === 'pending' || o.status === 'submitted'){
@@ -1412,12 +1412,12 @@ details.more .body{padding:0 16px 8px}
       }
       todo.innerHTML = items.map(function(it){
         return '<li>' + (it.n !== '' ? ('<span class="cnt' + (it.gray ? ' gray' : '') + '">' + it.n + '</span>') : '')
-          + '<div><b>' + it.t + '</b><span>' + it.s + '</span></div>' + (it.act || '') + '</li>';
+          + '<div><b>' + esc(it.t) + '</b><span>' + esc(it.s) + '</span></div>' + (it.act || '') + '</li>';
       }).join('') || '<li><div><b>没有待处理的事</b><span>数据看起来正常。</span></div></li>';
       if(strip){
         if(items.length){
           strip.innerHTML = '<span class="dot"></span><span>有 <b>' + items.length + '</b> 件事等你处理'
-            + '，最急的是：' + items[0].t + '</span><a class="more" href="#todoList">查看 →</a>';
+            + '，最急的是：' + esc(items[0].t) + '</span><a class="more" href="#todoList">查看 →</a>';
         } else strip.innerHTML = '';
       }
       var go = $('flagGoFb');
@@ -1529,10 +1529,10 @@ details.more .body{padding:0 16px 8px}
                              : '<span class="muted">—</span>';
       var tr = document.createElement('tr');
       tr.innerHTML = '<td>' + shown + '</td>'
-        + '<td style="cursor:pointer" title="点击复制" data-acct="' + u.acct + '"><b>' + u.acct + '</b></td>'
+        + '<td style="cursor:pointer" title="点击复制" data-acct="' + esc(u.acct) + '"><b>' + esc(u.acct) + '</b></td>'
         + '<td>' + fmtTs(u.created) + '</td>'
         + '<td style="white-space:nowrap">' + vTag
-          + ' <button class="mini" data-judge="' + u.acct + '" data-to="' + (u.verdict === 'real' ? 'probe' : 'real') + '" type="button">改</button></td>'
+          + ' <button class="mini" data-judge="' + esc(u.acct) + '" data-to="' + (u.verdict === 'real' ? 'probe' : 'real') + '" type="button">改</button></td>'
         + '<td>' + (DATA.usageLoaded ? ((DATA.usage || {})[u.acct] || 0)
             : '<span class="muted" title="点上方「显示今日用量」加载">—</span>') + '</td>'
         + '<td>' + (uWeek[u.acct] || 0) + '</td>'
@@ -1549,12 +1549,12 @@ details.more .body{padding:0 16px 8px}
     $('vipEmpty').style.display = vips.length ? 'none' : '';
     vips.forEach(function(v){
       var tr = document.createElement('tr');
-      tr.innerHTML = '<td><b>' + v.acct + '</b></td>'
+      tr.innerHTML = '<td><b>' + esc(v.acct) + '</b></td>'
         + '<td>' + (v.type || 'base') + '</td>'
         + '<td>' + fmtTs(v.expire) + '</td>'
         + '<td>' + ((v.permanent || (v.daysLeft||0) > 0) ? '<span class="tag ok">' + (v.permanent ? '永久' : ('剩 ' + v.daysLeft + ' 天')) + '</span>' : '<span class="tag full">已过期</span>') + '</td>'
-        + '<td>' + (v.note ? v.note : '<span class="muted">—</span>') + '</td>'
-        + '<td><button class="btn danger small" data-vrevoke="' + v.acct + '" type="button">撤销</button></td>';
+        + '<td>' + (v.note ? esc(v.note) : '<span class="muted">—</span>') + '</td>'
+        + '<td><button class="btn danger small" data-vrevoke="' + esc(v.acct) + '" type="button">撤销</button></td>';
       vb.appendChild(tr);
     });
 
@@ -1885,8 +1885,8 @@ details.more .body{padding:0 16px 8px}
       var tr = document.createElement('tr');
       tr.innerHTML = '<td style="white-space:nowrap">' + fmtTs(a.ts) + '</td>'
         + '<td><span class="tag ok">' + (AUDIT_LABEL[a.act] || a.act) + '</span></td>'
-        + '<td><b>' + ((a.detail && a.detail.acct) || (a.detail && a.detail.code) || '—') + '</b></td>'
-        + '<td class="muted">' + auditDetailText(a.detail) + '</td>';
+        + '<td><b>' + esc((a.detail && a.detail.acct) || (a.detail && a.detail.code) || '—') + '</b></td>'
+        + '<td class="muted">' + esc(auditDetailText(a.detail)) + '</td>';
       tb.appendChild(tr);
     });
   }
@@ -1925,7 +1925,7 @@ details.more .body{padding:0 16px 8px}
        她 Cloudflare 后台配的 AI_MODEL 我读不到，只有上游响应里的 model 字段能作证。
        缓存命中的输入价只有未命中的 2%，本站 prompt 长且固定、命中率高，所以单列出来。 */
     var mdl = DATA.todayModel || '';
-    var mdlTxt = mdl ? ('　·　<b>实际用的模型：' + mdl + '</b>') : '';
+    var mdlTxt = mdl ? ('　·　<b>实际用的模型：' + esc(mdl) + '</b>') : '';
     var hitTxt = '';
     if (DATA.todayPch > 0 && DATA.priceHit != null){
       hitTxt = '　·　今日输入里 <b>' + (DATA.todayPch / 1000).toFixed(0) + 'K</b> 走了缓存（单价 ¥' + Number(DATA.priceHit).toFixed(4) + '）';

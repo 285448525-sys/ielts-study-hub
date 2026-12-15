@@ -878,6 +878,18 @@ async function handleAdmin(context, body, json) {
     if (!role) {
       /* 取消：删角色键。绑定名单保留 —— 以后重新授权时名单还在，不用重录；
          但在没有 role 的情况下名单没有任何效力（/api/roles 先判角色再判名单）。 */
+      if (prev === 'root') {
+        /* 防呆：取消最后一个 root 会让 root 面板和接口全部失效；
+           ADMIN_KEY 未配置时连恢复入口都没有，属于不可逆权限丢失。 */
+        const keys = await listAll(kv, 'role:');
+        let roots = 0;
+        for (const k of keys) {
+          try { if ((await kv.get(k)) === 'root') roots++; } catch (e) {}
+        }
+        if (roots <= 1) {
+          return json({ ok: false, error: 'last_root', msg: '不能取消最后一个系统管理员；请先指定另一位系统管理员' }, 409);
+        }
+      }
       await kv.delete('role:' + acct);
       await audit(kv, 'role_revoke', { acct: acct, prev: prev || '', keptBind: true });
       return json({ ok: true, acct: acct, role: '' });

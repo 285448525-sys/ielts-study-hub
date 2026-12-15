@@ -39,7 +39,9 @@ export async function onRequest(context) {
 
   let upstream;
   try {
-    upstream = await fetch(target, { method: 'GET', headers: upHeaders, redirect: 'follow' });
+    // redirect:'manual'：u 已锁死为单主机纯路径，上游若再跳到别的主机，绝不能替它跨主机取回，
+    // 否则「只代理 static.9fnnn.com」的红线会被一个 302 绕过。3xx 一律按失败处理。
+    upstream = await fetch(target, { method: 'GET', headers: upHeaders, redirect: 'manual' });
   } catch (e) {
     return new Response('audio upstream unreachable', {
       status: 502,

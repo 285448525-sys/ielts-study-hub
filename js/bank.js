@@ -3992,7 +3992,7 @@ window.__reportExamState = reportExamState;
     }
     var out = box.querySelector('.ex-ai-out-b');
     if(!out) return;
-    if(EX._aiCache && EX._aiCache[qn]){ out.innerHTML = String(EX._aiCache[qn]).replace(/\n/g, '<br>'); return; }
+    if(EX._aiCache && EX._aiCache[qn]){ out.innerHTML = esc(EX._aiCache[qn]).replace(/\n/g, '<br>'); return; }
     if(typeof callRelay !== 'function'){ out.textContent = 'AI 这会儿不可用，稍后再点一次。'; return; }
     var stem = aiStemOf(qn);
     if(btn){ btn.disabled = true; btn.textContent = '讲解中…'; }
@@ -4006,7 +4006,7 @@ window.__reportExamState = reportExamState;
       var clean = String(text || '').trim();
       if(!clean) throw new Error('empty');
       EX._aiCache = EX._aiCache || {}; EX._aiCache[qn] = clean;
-      out.innerHTML = clean.replace(/\n/g, '<br>');
+      out.innerHTML = esc(clean).replace(/\n/g, '<br>');
     }).catch(function(err){
       out.textContent = 'AI 没讲成，过一分钟再点一次。' + (err && err.message ? '（' + String(err.message).slice(0, 40) + '）' : '');
     }).then(function(){

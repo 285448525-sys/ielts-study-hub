@@ -5,8 +5,8 @@ const { spawn, spawnSync } = require('child_process');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const ROOT = process.env.PROBE_ROOT || 'C:\\Users\\Camille\\Desktop\\雅思\\02_网站项目\\ielts-study-hub';
-const PY = process.env.PROBE_PY || 'C:\\Users\\Camille\\.workbuddy\\binaries\\python\\versions\\3.13.12\\python.exe';
+const ROOT = process.env.PROBE_ROOT || path.resolve(__dirname, '..');
+const PY = process.env.PROBE_PY || 'python3';
 const NODE = process.execPath;
 const target = process.argv[2];
 const PORT = Number(process.argv[3]) || 8778;
@@ -50,7 +50,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
        还会把线上状态误报成本地回归（10/5 23:45 一次假 FAIL 的根因）。
        传 baseURL 覆盖，探针默认打本地。 */
     env: { ...process.env, BASE: 'http://127.0.0.1:' + PORT,
-           NODE_PATH: 'C:\\Users\\Camille\\.workbuddy\\binaries\\node\\workspace\\node_modules' }
+           NODE_PATH: process.env.NODE_PATH || path.join(ROOT, 'node_modules') }
   });
   if (srv) { try { srv.kill(); } catch (e) {} }
   process.exit(r.status === null ? 1 : r.status);

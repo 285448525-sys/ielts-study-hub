@@ -243,9 +243,19 @@ async function authChangePassword(oldPassword, newPassword){
 async function authLogout(){
   try{ await authApiPost({ action:'logout', token: authToken() }); }catch(e){}
   setAuthToken('');
+  /* 退出登录 ≠ 账号注销：本机学习数据保留，但身份/凭证一律不留。
+     与 settings.js 的注销收尾同一口径，否则 AI Key 会借凭证镜像留在 localStorage，
+     下次点「AI 解析」仍能被 callRelay 读走。 */
   DATA.settings.syncCode = '';
+  DATA.settings.relayToken = '';
   DATA.settings.autoSync = false;
-  hubSave();
+  if(DATA.settings._fieldTs && typeof DATA.settings._fieldTs === 'object'){
+    delete DATA.settings._fieldTs.syncCode;
+    delete DATA.settings._fieldTs.relayToken;
+  }
+  /* 角色只是服务端结论的展示缓存；退出后不清，换号登录会短暂沿用上一人的管理员入口。 */
+  try{ if(typeof ROLE_CACHE_KEY === 'string') localStorage.removeItem(ROLE_CACHE_KEY); }catch(e){}
+  hubSave();   // 内部会 saveCredsMirror() 把清空后的凭证镜像写回
   renderSyncState();
   toast('已退出登录（本机数据保留）');
 }

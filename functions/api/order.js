@@ -59,6 +59,9 @@ function json(obj, status, request, env) {
   });
 }
 
+/* 终态：已退款/已取消的单不再计入待处理；状态变更也一律拒绝（见 confirm/cancel）。 */
+const TERMINAL_ORDER_STATUS = { refunded: true, canceled: true };
+
 function randId() {
   const b = new Uint8Array(4);
   crypto.getRandomValues(b);
@@ -120,18 +123,22 @@ async function indexOrder(kv, acct, id) {
   try { await kv.put(key, JSON.stringify(list)); } catch (e) { /* 索引失败不影响下单：管理员仍能按 order: 前缀看到 */ }
 }
 
-/* 有界拉键：kv.list 自带 limit 截断（单页上限 1000），到 cap 立即早停，不一次拉全表。
-   返回键名数组；分页/网络错误向上抛，由调用方决定降级还是走全局兜底。 */
+/* 有界拉键：kv.list 按 UTF-8 字典序升序列键，而订单 id 的时间戳前缀也随创建时间递增。
+   只取前 cap 个键 = 只看到最老的订单，订单量一过 cap，看板与列表就会漏掉最新待确认单。
+   正确姿势：仍逐页取键，但滑窗只看最后 cap 个，读键数封顶、内存有界。
+   分页/网络错误向上抛，由调用方决定降级还是走全局兜底。 */
 async function fetchOrderKeys(kv, cap) {
-  const keys = [];
+  const tail = [];
   let cursor;
   do {
     const page = await kv.list({ prefix: 'order:', cursor: cursor, limit: 1000 });
-    for (const k of (page.keys || [])) keys.push(k.name);
+    for (const k of (page.keys || [])) {
+      tail.push(k.name);
+      if (tail.length > cap) tail.shift();
+    }
     cursor = page.list_complete ? undefined : page.cursor;
-    if (keys.length >= cap) break;
   } while (cursor);
-  return keys;
+  return tail;
 }
 
 /* 有界并发批读：每批最多 BOUNDED_READ_BATCH 个，Promise.all + 单键 try/catch。
@@ -298,9 +305,10 @@ async function handleAdmin(request, env, kv, body, gate) {
     let revenue = 0;
     for (const e of events) revenue += Number(e.amount) || 0;
     try {
-      const keys = await fetchOrderKeys(kv, DASH_KEY_CAP);   // 有界 + 早停
+      const keys = await fetchOrderKeys(kv, DASH_KEY_CAP);   // 有界 + 只留最新 cap 个键
       const orders = await readOrdersBatched(kv, keys);      // 并发 ≤ 6，单键失败跳过
       for (const o of orders) {
+        if (TERMINAL_ORDER_STATUS[o.status]) continue;
         if (o.status === 'submitted') pendingSub++;
         else if (o.status === 'pending') pendingNew++;
       }
@@ -387,8 +395,10 @@ async function handleAdmin(request, env, kv, body, gate) {
     const order = await readOrder(kv, id);
     if (!order) return json({ ok: false, error: 'not_found', msg: '订单不存在' }, 404, request, env);
     if (order.status === 'refunded') return json({ ok: true, order: publicOrder(order, true), msg: '这单已登记过退款' }, 200, request, env);
-    if (order.status !== 'paid' && order.status !== 'submitted') {
-      return json({ ok: false, error: 'bad_status', msg: '只有已确认或待确认的订单可以登记退款' }, 409, request, env);
+    /* 只给真正已确认到账的单登记退款：submitted 只是用户说「我转了」，站长没核账；
+       若允许此时退款，会虚增退款额，之后同一单仍能 confirm 再开会员。 */
+    if (order.status !== 'paid') {
+      return json({ ok: false, error: 'bad_status', msg: '只有已确认到账的订单可以登记退款' }, 409, request, env);
     }
     const amount = Math.max(0, Math.min(Number(body.amount == null ? order.amount : body.amount) || 0, 100000));
     order.status = 'refunded';
@@ -407,7 +417,12 @@ async function handleAdmin(request, env, kv, body, gate) {
     const id = String(body.id || '');
     const order = await readOrder(kv, id);
     if (!order) return json({ ok: false, error: 'not_found', msg: '订单不存在' }, 404, request, env);
-    if (order.status === 'paid') return json({ ok: false, error: 'paid', msg: '已开通的单请走退款登记' }, 409, request, env);
+    /* paid 走退款登记；refunded / canceled 是终态，不能再用作废覆盖（会抹掉退款对账口径） */
+    if (order.status === 'paid' || order.status === 'refunded' || order.status === 'canceled') {
+      const why = order.status === 'paid' ? '已开通的单请走退款登记'
+        : (order.status === 'refunded' ? '已退款的单不能再作废' : '这单已经作废');
+      return json({ ok: false, error: 'invalid_status', msg: why }, 409, request, env);
+    }
     order.status = 'canceled';
     order.canceledAt = Date.now();
     order.cancelReason = String(body.reason || '站长作废').slice(0, 80);

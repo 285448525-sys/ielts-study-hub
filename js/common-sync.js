@@ -492,9 +492,9 @@ async function cloudUpload(showToast, force, opts){
   }
 }
 /* 页面关闭/切后台前，若还有未上传的变更，尽量上传一次。
-   sendBeacon 限制约 64KB，无法携带自定义头，故把 session token 放 URL 参数 session=（sync.js 兼容）。
-   数据超过 60KB 时不在 beforeunload 中强传（会失败或阻塞），下次打开页面后 60s 内会自动补传，
-   或用户可手动点「立即同步到云端」。 */
+   sendBeacon 不能带自定义头，凭证只放在本次 POST 的 JSON body（token 字段），
+   绝不进 URL / 日志；后端 /api/sync 会在鉴权前解析该字段。数据超过 60KB 时不在
+   beforeunload 中强传（会失败或阻塞），下次打开页面后 60s 内会自动补传，或手动同步。 */
 function flushCloudUpload(){
   if(!_pendingUpload) return;
   if(!DATA.settings.autoSync || !DATA.settings.syncCode) return;
@@ -510,8 +510,14 @@ function flushCloudUpload(){
     const _payloadObj = { data: stripCloudFields(DATA), ts: Date.now(), deviceId: getDeviceId() };
     const payload = JSON.stringify(_payloadObj);
     if(payload.length > 60 * 1024) return; // sendBeacon 传不了，交给下次自动上传或手动同步
-    navigator.sendBeacon('/api/sync?session=' + encodeURIComponent(tok), new Blob([payload], { type: 'application/json' }));
-    try{ _lastUploadedCloudHash = hashData(_payloadObj.data); }catch(e){}   // v7.1：beacon 也记自回声基线
+    /* sendBeacon 不能带自定义头；token 放在 POST body，避免凭证出现在 URL/日志里。
+       失败（含 false / 抛错）绝不写「已上传」基线，_pendingUpload 留给下次自动/手动同步补传，
+       防止关页前这批数据被当成已同步。 */
+    let sent = false;
+    try{
+      sent = !!navigator.sendBeacon('/api/sync', new Blob([JSON.stringify(Object.assign({}, _payloadObj, { token: tok }))], { type: 'application/json' }));
+    }catch(e){ sent = false; }
+    if(sent){ try{ _lastUploadedCloudHash = hashData(_payloadObj.data); }catch(e){} }
   }catch(e){}
 }
 window.addEventListener('beforeunload', flushCloudUpload);

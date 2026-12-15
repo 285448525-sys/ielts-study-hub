@@ -420,7 +420,7 @@ function renderMiniRecords(){
     const tip = multi ? (' title="共 ' + g.segCount + ' 段：' + g.segs.map((s, i) => {
       const st = s.startTs ? new Date(s.startTs) : null;
       const hh2 = st ? String(st.getHours()).padStart(2,'0') : '--';
-      const mm2 = st ? String(t.getMinutes()).padStart(2,'0') : '--';
+      const mm2 = st ? String(st.getMinutes()).padStart(2,'0') : '--';
       return '第 ' + (i + 1) + ' 段 ' + hh2 + ':' + mm2 + ' ' + fmtHM(Number(s.durationSec || 0));
     }).join(' · ') + '"') : '';
     /* W-TIMER（10-25）：行结构按设计稿 .tm-rec-row 重排 —— 名字 / N 段 / 「时长 · 起止」，

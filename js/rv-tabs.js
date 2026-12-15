@@ -49,6 +49,9 @@
     var p=kind==='ok'?'<path d="M20 6 9 17l-5-5"/>':'<path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/>';
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
   }
+  /* rec-all.collect() 为兼容原删除转发，把「整卷机经」也标成 kind:'part'，真实粒度在 gran。
+     展示/筛选按 gran 归到整卷；data-kind 仍保留原 kind，详情与删除照旧定位 mockRecords。 */
+  function displayKind(r){return (r&&(r.gran==='whole'||r.kind==='whole'))?'whole':(r&&r.kind)}
 
   function renderNav(){
     var nav=$('rvNav');
@@ -267,7 +270,7 @@
   }
 
   function renderRecords(){
-    var all=recItems(),typed=all.filter(function(r){return state.recType==='all'||r.kind===state.recType});
+    var all=recItems(),typed=all.filter(function(r){return state.recType==='all'||displayKind(r)===state.recType});
     var list=typed;
     if(state.recRange==='days'){var from=dayOffset(-10);list=typed.filter(function(r){return String(r.date||'')>=from})}
     else if(state.recRange==='five')list=typed.slice(0,5);
@@ -291,9 +294,10 @@
     }
     var labels={whole:'整卷',part:'分项',speaking:'口语'};
     $('recAll').innerHTML=list.map(function(r){
-      return '<button class="rva-rec-row" type="button" data-rv-record="'+esc(r.id)+'" data-kind="'+esc(r.kind)+'">'
+      var shownKind=displayKind(r),rawKind=esc(r.kind);
+      return '<button class="rva-rec-row" type="button" data-rv-record="'+esc(r.id)+'" data-kind="'+rawKind+'">'
         +'<span class="rva-rec-date">'+esc(md(r.date))+'</span>'
-        +'<span class="rva-tag '+esc(r.kind)+'">'+esc(labels[r.kind]||'记录')+'</span>'
+        +'<span class="rva-tag '+esc(shownKind)+'">'+esc(labels[shownKind]||'记录')+'</span>'
         +'<span class="rva-rec-title">'+esc(r.title)+'</span>'
         +'<span class="rva-rec-score">'+esc(r.main)+'<small>'+esc(r.mainLabel)+'</small></span>'
         +'<span class="rva-rec-arrow">›</span></button>';

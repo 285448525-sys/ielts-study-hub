@@ -1,7 +1,7 @@
 // Cloudflare Pages Function: /api/sync
 // 按「登录账号」读写 KV（SYNC_KV）。
 //   ⭐ 10/21 起账号 = 邮箱 + 密码（/api/auth：email_register/login/change/email_reset/logout），
-//   本接口凭 session token（X-Session 头，sendBeacon 兜底走 ?session= 参数）读写数据——
+//   本接口凭 session token（X-Session 头；关页 sendBeacon 兜底走 POST body.token）读写数据——
 //   「手机号即凭证」的旧通道（X-Sync-Key / ?code=）已彻底下线，那正是本次改造要还的账。
 //   相同账号 = 同一份云端数据（多设备共享）。
 //
@@ -105,13 +105,26 @@ async function handleRequest(context, json) {
 
   const url = new URL(request.url);
 
-  // ⭐ 10/1 鉴权：X-Session 头（sendBeacon 兜底走 ?session= 参数）→ 统一查 session → 解出账号。
+  // 关页 sendBeacon 无法带自定义头：只给 POST 预读一次 body 用于取 token；
+  // 后续写盘路径复用同一份解析结果，绝不让 token 进 URL / KV / 响应。
+  let beaconBody = null;
+  if (request.method === 'POST') {
+    try {
+      const raw = await request.clone().text();
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') beaconBody = parsed;
+      }
+    } catch (e) { /* 非法 JSON 留给下面的统一校验返回 400 */ }
+  }
+
+  // ⭐ 10/1 鉴权：X-Session 头，关页 sendBeacon 才用 body.token；统一查 session → 解出账号。
   //    无 token / token 过期 / 非法 → 401，前端据此提示重新登录（本机数据绝不动）。
   // KV 未绑定：给出明确提示而非抛错（避免浏览器收到无 CORS 头的 500 → Failed to fetch）
   if (!env || !env.SYNC_KV) {
     return json({ ok: false, error: '云端存储未启用（请在 Cloudflare Pages 设置里绑定 SYNC_KV 命名空间）' }, 503);
   }
-  const sess = await readSession(env.SYNC_KV, request, null, true);
+  const sess = await readSession(env.SYNC_KV, request, beaconBody, false);
   let acct = sess ? sess.acct : '';
   if (!acct) {
     return json({ ok: false, error: 'unauthorized', msg: '登录已过期，请重新登录' }, 401);
