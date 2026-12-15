@@ -2311,6 +2311,7 @@ function examResetLock(){
   const ta = $('#examEssay'); if(ta) ta.readOnly = false;
   const m = $('#examTimeUpModal'); if(m) m.hidden = true;
   const wrap = $('#examTimerWrap'); if(wrap) wrap.classList.remove('over','warn');
+  const tb = $('#examTimerBtn'); if(tb) tb.disabled = false;
 }
 function examSaveDraft(){
   try{
@@ -2377,7 +2378,8 @@ function examStartTimer(mode, limitMs){
   examResetLock();
   if(examTimer.tick) clearInterval(examTimer.tick);
   examTimer.tick = setInterval(examTick, 1000); examTick();
-  const tb = $('#examTimerBtn'); if(tb) tb.textContent = '暂停';
+  /* 空白卷早退不会再停表/禁用按钮；这里兜底把上一场「Submitted」的禁用态解开。 */
+  const tb = $('#examTimerBtn'); if(tb){ tb.textContent = '暂停'; tb.disabled = false; }
 }
 function examPauseTimer(){
   if(!examTimer.running) return;
@@ -2516,6 +2518,9 @@ function startWritingFull(){
     WRT_FULL.active = true;
     WRT_FULL.items = { small, big };
     WRT_FULL.idx = 0;
+    /* 新一场完整模考必须清掉上一场的双篇草稿：idx 0/1 会复用同一组键，
+       不清就会让上一场的 Task1/Task2 文本覆盖新题目下的作答框。 */
+    WRT_FULL.drafts = {};
     WRT_FULL.timerMin = (min > 0) ? Math.round(min) : 0;
     /* 总时长：选了计时就按选的（默认 60 分钟 = 官方 Task1 20 + Task2 40）；不计时给 0 */
     WRT_FULL.deadline = Date.now() + WRT_FULL.timerMin * 60 * 1000;
@@ -2534,8 +2539,12 @@ function wrtRestoreDraft(){
   var ta = document.querySelector('#examPractice textarea');
   if(ta){
     var v = WRT_FULL.drafts[WRT_FULL.idx];
-    ta.value = (typeof v === 'string') ? v : '';
-    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    /* 只有本场内存里确实存过草稿才恢复。没有草稿时保留 textarea 已经由
+       localStorage/「继续写」恢复出来的内容，不能用空串反手覆盖。 */
+    if(typeof v === 'string'){
+      ta.value = v;
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    }
   }
 }
 
@@ -2999,17 +3008,6 @@ function openExamCustomDirect(timerMin){
 }
 
 function examStopAndScore(){
-  /* 🔴 WRT-TIMER-2（10-27 她：「这个页面提交了之后还会继续计时这个也有问题，逻辑不对」）：
-     病根 = 这个函数从头到尾**没有停过表**。它只是把卷子送去 AI 评分，
-     examTimer.tick 那个 setInterval 一直在跑，所以点了提交、右栏已经在出分了，
-     左上角计时还在往上走 —— 逻辑上提交=交卷，计时必须当场停。
-     放在最前面（早于任何早退分支）：空白卷提示、异常弹回都不该让表继续走。
-     ⚠️ 只停表，不动已有分数/记录/界面。 */
-  examStopTimer();
-  /* WRT-TIMER-2 配套：按钮也得一起收起来。否则「Pause/Resume」还挂着，
-     用户点一下 examResumeTimer() 就又把表跑起来了 —— 停表停了个寂寞。 */
-  const _tb0 = $('#examTimerBtn');
-  if(_tb0){ _tb0.textContent = 'Submitted'; _tb0.disabled = true; }
   // 自动评分（复用官方 4 维度 prompt）。此处独立实现，避免依赖 scoreEssay 的 DOM。
   const essay = $('#examEssay').value.trim();
   const cur = examTimer.cur || {};
@@ -3035,6 +3033,10 @@ function examStopAndScore(){
      放在「校验通过、真要发请求」这个点之后（空白卷 return 之前不能停表：
      那时她还留在练习态，表得继续走）。 */
   examStopTimer();
+  /* WRT-TIMER-2 配套：按钮也得一起收起来。否则「Pause/Resume」还挂着，
+     用户点一下 examResumeTimer() 就又把表跑起来了 —— 停表停了个寂寞。 */
+  const _tb0 = $('#examTimerBtn');
+  if(_tb0){ _tb0.textContent = 'Submitted'; _tb0.disabled = true; }
   const box = $('#examResult');
   box.hidden = false;
   box.innerHTML = wtScoringHtml('AI 正在批改中');   /* WRT-PENDANT-1 */
@@ -3082,6 +3084,11 @@ ${ANCHOR_TABLE_EN}
   (async () => {
     try{
       const content = await callRelay('writing_score', messages, 0.4, { max_tokens: 8192, json_mode: true });   /* WRT-JSONTRUNC-1 + WRT-JSONLOOSE-1 */
+      /* 评分请求已经成功返回 = 本场已交卷，立刻释放全站考试锁；即使下面 AI 格式异常
+         走了早退，也不该把用户继续锁在“考试进行中”。
+         但完整模考里 Task1 到点走 examTimeUpSubmit 也会进这里，此时 WRT_FULL.active 仍为 true、
+         Task2 未做，不能在交 Task1 时就解锁导航 —— 只在非模考（或模考最后一篇 active 已置 false）时解锁。 */
+      if(!(typeof WRT_FULL !== 'undefined' && WRT_FULL && WRT_FULL.active)) examExitLock(false);
       /* 同 1114：先 wtValid 拦残缺，再 wtBandUp 做 +0.5（88659bd3 曾把上浮弄丢） */
       /* WRT-TRUNC-1：wtValid 拦下残缺对象后先试截断兜底 —— 她那次 AI 已给出 5.5 与多数语法，
          整份显示原文等式逼她重交，不是她要的结果。救得回就渲染，救不回才降级。 */
