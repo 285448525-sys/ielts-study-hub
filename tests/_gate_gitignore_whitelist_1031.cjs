@@ -49,7 +49,8 @@ const whiteSet = new Set(white);
 /* _anc_seed / _review_util 是夹具，不是回归探针本身；_with_server / _static_server 是基建。
    这四类允许只放行不登记。 */
 const FIXTURE = new Set(['_anc_seed.cjs', '_review_util.cjs', '_with_server.cjs', '_static_server.cjs',
-  '_gate_gitignore_whitelist_1031.cjs', '_regress_1017.cjs']);   // _regress 就是白名单本身，不自引用
+  '_gate_gitignore_whitelist_1031.cjs', '_regress_1017.cjs',   // _regress 就是白名单本身，不自引用
+  '_ci_static.cjs']);   // CI-01 静态门禁（12-15）：CI 要跑它、必须放行；它不是回归探针，故只登记在基建豁免集
 const extra = allowed.filter(f => !whiteSet.has(f) && !FIXTURE.has(f));
 ok('② .gitignore 放行清单没有「放行了但没登记」的孤儿', extra.length === 0, extra.slice(0, 10));
 
