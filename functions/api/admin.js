@@ -701,6 +701,12 @@ async function handleAdmin(context, body, json) {
       prevFullUntil = Math.min(prevExpire, now + prevTierDays * 86400000);
     }
     const fullUntil = permanent ? 0 : (days > 7 ? (base + days * 86400000) : prevFullUntil);
+    /* 永久会员不可被有限期发放降级：保留原记录，只追加一条审计即可（面板会提示未变更）。 */
+    if (!permanent && cur && cur.expire >= VIP_PERMANENT_EXPIRE) {
+      await audit(kv, 'vip_grant_skipped', { acct: acct, days: days, permanent: false, reason: 'already_permanent' });
+      return json({ ok: true, acct: acct, permanent: true, expire: cur.expire, daysLeft: null,
+        msg: '该账号已是永久会员，本次有限期发放已跳过（未降档）' });
+    }
     const rec = {
       type: 'base',                                        // 单档会员（她拍板：免费版→基础会员，无复杂分级）
       expire: permanent ? VIP_PERMANENT_EXPIRE : base + days * 86400000,
@@ -779,9 +785,16 @@ async function handleAdmin(context, body, json) {
         tookMs: Date.now() - _tp, kvReads: _kvReads, limit: CLEAN_LIMIT });
     }
     if (!probes.length) return json({ ok: true, deleted: 0, keys: 0, remaining: 0, note: '没有判定为探针的账号' });
-    const batch = probes.slice(0, CLEAN_LIMIT);
-    const set = {};
-    batch.forEach(a => { set[a] = 1; });
+    let batch = probes.slice(0, CLEAN_LIMIT);
+    /* 最后一位 root 即使被误判成探针也不许删 role 键，否则可能永久锁死后台（ADMIN_KEY 未配置时）。
+       这里只跳过删除，不改动其他探针的清理。 */
+    const rootKeys = await listAll(kv, 'role:');
+    const rootAccts = [];
+    for (const k of rootKeys) {
+      try { if ((await kv.get(k)) === 'root') rootAccts.push(k.slice(5)); } catch (e) {}
+    }
+    batch = batch.filter(a => !(rootAccts.length <= 1 && rootAccts.indexOf(a) >= 0));
+    if (!batch.length) return json({ ok: true, deleted: 0, keys: 0, remaining: probes.length, note: '候选账号含最后一位系统管理员，已跳过清理' });
     let deleted = 0, keys = 0;
     let inviteKeys = [], feedbackKeys = [];
     try { inviteKeys = await listAll(kv, 'inv2e:'); } catch (e) {}
