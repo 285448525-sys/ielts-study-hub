@@ -20,7 +20,7 @@
   },
   "_notes": [
     "playwright-core 不随包下载浏览器二进制；探针复用系统 Edge/Chrome。",
-    "浏览器路径由 tests/_harness.cjs 自动探测，可用 PW_EXECUTABLE 覆盖。",
+    "浏览器路径由系统 Chrome 提供，可用 PW_EXECUTABLE 覆盖；_harness.cjs 已不存在，不再是入口。",
     "探针默认打本地（_with_server.cjs 注入 BASE），防止误打线上。"
   ]
 }
