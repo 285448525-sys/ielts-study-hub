@@ -21,7 +21,9 @@ function normalizeItem(it, fallbackVisitor) {
   const visitor = String(it.visitor || fallbackVisitor || '').slice(0, 80);
   const eidEvent = eid.split(':')[1];
   if (!EID_RE.test(eid) || eidEvent !== event || !visitor) return null;
-  return { event: event, eid: eid, visitor: visitor, day: eid.slice(0, 8) };
+  const day = eid.slice(0, 8);
+  if (day !== dayKey(new Date())) return null;   // 与批量分支同口径：不接受伪造/历史日键
+  return { event: event, eid: eid, visitor: visitor, day: day };
 }
 function dayKey(d){
   const p = n => String(n).padStart(2, '0');
@@ -69,7 +71,7 @@ export async function onRequest(context){
         const v = normalizeItem(it, fallbackVisitor);
         if (!v) { skipped++; continue; }
         /* ANA-02：批量只接受当天 UTC 日键（容差 0）。匿名构造的历史日键会为过去每天新建 KV 键，
-           放大写配额并污染看板；单条旧兼容路径不改。 */
+           放大写配额并污染看板；单条兼容路径也用同一把闸（normalizeItem 与显式校验）。 */
         if (v.day !== dayKey(new Date())) { skipped++; continue; }
         accepted++;
         let g = groups.get(v.day);
@@ -106,6 +108,7 @@ export async function onRequest(context){
     const eidEvent = eid.split(':')[1];
     if (!EID_RE.test(eid) || eidEvent !== event || !visitor) return json({ ok:false, error:'bad_params' }, 400);
     const day = eid.slice(0, 8);
+    if (day !== dayKey(new Date())) return json({ ok:false, error:'bad_day' }, 400);
     const key = 'funnel:' + day;
     const raw = await env.SYNC_KV.get(key);
     let stat = {};
