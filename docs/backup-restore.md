@@ -212,8 +212,9 @@ npx wrangler kv key put --namespace-id "$CLOUDFLARE_KV_NAMESPACE_ID" --remote \
 
 ### 3.6 恢复后校验
 
-1. `curl -sS 'https://yasihub.com/api/health?deep=1'`：应返回 `ok:true, kv:true, write:true`
-   （deep 自检会消耗 2 次写，验证一次即可，别放进高频探测）。
+1. `curl -sS 'https://yasihub.com/api/health'`：应返回 `ok:true, kv:true`
+   （只读探测，不消耗 KV 写配额）。生产环境**禁止**匿名 `?deep=1` 写自检：该路径会返回
+   403 `forbidden`，不是故障；仅非生产且配了 `HEALTH_KEY` 并带 `X-Health-Key` 时才允许。
 2. 后台/管理端抽查：账号数量、VIP 列表、订单计数与备份前一致。
 3. 抽 2 个测试账号登录并拉一次同步；确认 `sync:` 与 `meta:` 的 ts/hash 对得上。
 4. 恢复完成后才允许重新开放写入；告知客户端刷新/重新登录，避免本地旧缓存反向覆盖。
@@ -240,7 +241,7 @@ npx wrangler kv key put --namespace-id "$CLOUDFLARE_KV_NAMESPACE_ID" --remote \
 
 | 校验项 | 期望 | 实际 | 结论 |
 |---|---|---|---|
-| /api/health?deep=1 | ok/kv/write 均 true | | |
+| /api/health | ok、kv 均 true（只读，不带 deep） | | |
 | 账号总数 | 与快照前一致 | | |
 | VIP/订单抽查 | 值与快照一致 | | |
 | 测试账号登录 + 同步 | 成功 | | |
@@ -311,7 +312,7 @@ HEALTH_URL=https://yasihub.com/api/health node scripts/check-health.mjs --timeou
 - 健康：HTTP 2xx 且 JSON `ok === true`，stdout 一行，退出码 0。
 - 不健康（网络失败/超时/非 2xx/`ok !== true`）：stderr 打印原因，退出码 1，可直接触发报警。
 - 只输出 status/ok/kv/ts/url，不输出响应体、请求头、环境变量等敏感信息。
-- 建议探测频率 1–5 分钟，**不要带 `?deep=1`**（每次 deep 检查消耗 2 次 KV 写）。
+- 建议探测频率 1–5 分钟，**不要带 `?deep=1`**：生产环境一律 403，非生产每次 deep 还消耗 2 次 KV 写。
 - crontab 示例：
 
 ```cron
