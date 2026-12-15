@@ -210,19 +210,28 @@ async function handleRequest(context) {
     const ipRaw = String((request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || '')).split(',')[0].trim();
     const rateKeys = ['orderrate:' + acct + ':' + day, 'orderip:' + (ipRaw || 'unknown') + ':' + day];
     const limits = [12, 30];
+    /* 两段式：先读齐所有 used 并逐一比对上限，全部通过后再逐个写 used+1。
+       原单段实现把写放在检查循环里，rateKeys=[账号,IP] 时若 IP 超限先返回 429，
+       账号计数其实已被 +1 —— 被拒绝的请求仍会消耗账号日额度。 */
+    const rateUsed = [];
     for (let i = 0; i < rateKeys.length; i++) {
       let used = 0;
       try { used = parseInt((await kv.get(rateKeys[i])) || '0', 10) || 0; } catch (e) {}
       if (used >= limits[i]) {
         return json({ ok: false, error: 'too_many', msg: '今天下单太频繁了，先处理已有订单或明天再试' }, 429, request, env);
       }
+      rateUsed.push(used);
     }
-    try { await Promise.all(rateKeys.map(k => kv.put(k, '1', { expirationTtl: 172800 }))); }
-    catch (e) {
-      if (/limit/i.test(String(e && e.message))) {
-        return json({ ok: false, error: 'kv_busy', msg: '云端存储今日写入配额已用完，明早再试' }, 503, request, env);
+    for (let i = 0; i < rateKeys.length; i++) {
+      /* 必须写回 used + 1，不能写常量 '1'：原实现每天第一次写 1，
+         之后每次仍覆盖成 1，账号/IP 日限流永远不会累计生效。 */
+      try { await kv.put(rateKeys[i], String(rateUsed[i] + 1), { expirationTtl: 172800 }); }
+      catch (e) {
+        if (/limit/i.test(String(e && e.message))) {
+          return json({ ok: false, error: 'kv_busy', msg: '云端存储今日写入配额已用完，明早再试' }, 503, request, env);
+        }
+        /* 非配额异常：限流退化（不阻断下单），避免把用户正常支付挡在门外 */
       }
-      /* 非配额异常：限流退化（不阻断下单），避免把用户正常支付挡在门外 */
     }
     /* 前端若传了金额：只用于核对，绝不采用 */
     if (body.amount != null && Number(body.amount) !== plan.price) {
