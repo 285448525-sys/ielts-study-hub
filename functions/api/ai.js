@@ -78,6 +78,9 @@ function corsFor(env) {
 const DEFAULT_BASE = 'https://api.deepseek.com/v1';
 const DEFAULT_MODEL = 'deepseek-chat';
 const MAX_INPUT_CHARS = 60000;      // messages 序列化后的字符上限，防超大请求拖爆上游
+const MAX_BODY_BYTES = 600000;      // 解析 JSON 前的请求体体积闸：只挡明显超大包；精确上限交给下方字符闸。
+                                    // 不能卡在 180000（字符上限 3 倍）：中文每字 3 字节，60000 字正文≈180000 字节，
+                                    // 加 JSON 结构开销必然超 180000，会把合法满额请求在解析前误判 413。
 const UPSTREAM_TIMEOUT_MS = 55000;  // Pages Function 上限 60s（免费版 CPU/墙钟），留 5s 余量
 const DAY_MS = 86400000;
 const PERMANENT_VIP_EXPIRE = 9999999999999;
@@ -364,6 +367,12 @@ export async function onRequest(context) {
     return json({ ok: false, error: 'relay_not_configured', msg: '站内 AI 通道未配置（缺 AI_API_KEY）' }, 501, env);
   }
 
+  /* 先看声明长度：超大请求在 request.json() 解析前就拒绝，避免把内存/CPU 花在
+     必然会被 MAX_INPUT_CHARS 挡掉的请求体上。无 Content-Length 的分块请求仍由下方字符闸兜底。 */
+  const declaredBytes = parseInt(request.headers.get('content-length') || '0', 10) || 0;
+  if (declaredBytes > MAX_BODY_BYTES) {
+    return json({ ok: false, error: '请求体过大（上限 ' + MAX_BODY_BYTES + ' 字节）' }, 413, env);
+  }
   let body = null;
   try { body = await request.json(); } catch (e) { return json({ ok: false, error: '请求体不是合法 JSON' }, 400, env); }
 
