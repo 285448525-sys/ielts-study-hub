@@ -48,25 +48,49 @@ function __clearP2Timer(){
    原来全站共用一个 __SP_DRAFT_T，在 A 小题打完字后 700ms 内又去 B 小题打字，
    clearTimeout 会连带把 A 的待保存任务取消 → A 那一题白写（实测 q0 丢失）。 */
 var __SP_DRAFT_T = {};
+var __SP_DRAFT_PENDING = {};
+function spDraftCommit(id, qi, text){
+  try{
+    var s = (typeof DATA !== 'undefined' && DATA.speaking) ? DATA.speaking.find(function(x){ return x.id === id; }) : null;
+    if(!s) return;
+    s.answers = s.answers || {};
+    if(qi === 'p2'){
+      s.answers.p2 = s.answers.p2 || {};
+      s.answers.p2.text = text;
+      s.answers.p2.ts = Date.now();
+    } else {
+      s.answers[qi] = Object.assign({}, s.answers[qi] || {}, { text: text, ts: Date.now() });
+    }
+    s.updatedAt = Date.now();
+    if(typeof hubSave === 'function') hubSave();
+  }catch(_){}
+}
+function spDraftFlushKey(dkey){
+  if(!Object.prototype.hasOwnProperty.call(__SP_DRAFT_PENDING, dkey)) return;
+  var p = __SP_DRAFT_PENDING[dkey];
+  delete __SP_DRAFT_PENDING[dkey];
+  if(__SP_DRAFT_T[dkey]){ clearTimeout(__SP_DRAFT_T[dkey]); delete __SP_DRAFT_T[dkey]; }
+  spDraftCommit(p.id, p.qi, p.text);
+}
+/* 离开页面/切后台/软导航前把还在 700ms 防抖里的最后一段文字立刻落库。
+   否则用户打完最后一个词马上返回列表或关页，输入事件已触发、定时器被销毁 → 最后一段白写。 */
+function spDraftFlush(){
+  var keys = Object.keys(__SP_DRAFT_PENDING);
+  for(var i = 0; i < keys.length; i++) spDraftFlushKey(keys[i]);
+}
 function spDraftSave(id, qi, text){
   const __dkey = id + '|' + qi;
+  __SP_DRAFT_PENDING[__dkey] = { id:id, qi:qi, text:text };
   clearTimeout(__SP_DRAFT_T[__dkey]);
-  __SP_DRAFT_T[__dkey] = setTimeout(function(){
-    try{
-      var s = (typeof DATA !== 'undefined' && DATA.speaking) ? DATA.speaking.find(function(x){ return x.id === id; }) : null;
-      if(!s) return;
-      s.answers = s.answers || {};
-      if(qi === 'p2'){
-        s.answers.p2 = s.answers.p2 || {};
-        s.answers.p2.text = text;
-        s.answers.p2.ts = Date.now();
-      } else {
-        s.answers[qi] = Object.assign({}, s.answers[qi] || {}, { text: text, ts: Date.now() });
-      }
-      s.updatedAt = Date.now();
-      if(typeof hubSave === 'function') hubSave();
-    }catch(_){}
-  }, 700);
+  __SP_DRAFT_T[__dkey] = setTimeout(function(){ spDraftFlushKey(__dkey); }, 700);
+}
+if(typeof window !== 'undefined' && !window.__spFlushHook){
+  window.__spFlushHook = true;
+  window.addEventListener('pagehide', spDraftFlush);
+  window.addEventListener('beforeunload', spDraftFlush);
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState === 'hidden') spDraftFlush();
+  });
 }
 /* 离开页兜底：软导航只替换 main.innerHTML，挂在 body 上的全屏浮层不会跟着消失
    （句型拼接验证弹窗 z-index 999 / 模考退出确认 z-index 200），切页后会继续盖住整页让所有点击失效。
@@ -75,6 +99,7 @@ if(typeof window.hubClearOrphanPageTimers === 'function' && !window.__spHookLeav
   window.__spHookLeave = true;
   var __origClearOrphan = window.hubClearOrphanPageTimers;
   window.hubClearOrphanPageTimers = function(){
+    try{ spDraftFlush(); }catch(_){}
     try{ __origClearOrphan.apply(this, arguments); }catch(_){}
     try{
       var m = document.getElementById('sentReplayMask'); if(m && m.remove) m.remove();
