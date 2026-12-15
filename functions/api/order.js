@@ -378,6 +378,11 @@ async function handleAdmin(request, env, kv, body, gate) {
     const id = String(body.id || '');
     const lockKey = 'orderlock:' + id;
     let locked = false;
+    /* 账号级锁：grantPlan 的幂等只按「单个订单」判，同一账号的两张不同订单若被并发确认，
+       两者都判定「未发放过」→ 各自加天数后互相覆盖 vip，其中一单的天数凭空丢失。
+       这里用 orderlocka:<acct> 串行化同一账号的确认，锁 TTL 60s 自愈（KV 无原子 CAS，尽力而为）。 */
+    let acctLockKey = '';
+    let acctLocked = false;
     try {
       if (await kv.get(lockKey)) return json({ ok: false, error: 'busy', msg: '这一单正在处理，稍后刷新看结果' }, 409, request, env);
       await kv.put(lockKey, '1', { expirationTtl: 60 });
@@ -393,6 +398,13 @@ async function handleAdmin(request, env, kv, body, gate) {
       if (order.status === 'paid') {
         return json({ ok: true, order: publicOrder(order, true), msg: '这单已确认过，未重复加天数' }, 200, request, env);
       }
+      /* 账号级锁：拿不到就说明该账号另一单正在开会员，让用户稍后刷新（避免并发覆盖 lost update）。 */
+      acctLockKey = 'orderlocka:' + order.acct;
+      try {
+        if (await kv.get(acctLockKey)) return json({ ok: false, error: 'busy', msg: '该账号的订单正在处理，稍后刷新再看' }, 409, request, env);
+        await kv.put(acctLockKey, '1', { expirationTtl: 60 });
+        acctLocked = true;
+      } catch (e) { /* 锁写失败不挡路：下面仍靠 grantPlan 幂等 + status 兜底 */ }
       /* 深层幂等：order.id 作为幂等键传入，已发放过就只补订单字段，不重复加天数。
          KV 写失败（grantPlan 内部的 vip put / 下面的 saveOrder）直接向上抛，
          由全局兜底返回 503，绝不假装成功。 */
@@ -425,6 +437,7 @@ async function handleAdmin(request, env, kv, body, gate) {
       return json({ ok: true, order: publicOrder(order, true), grantedExpire: order.grantedExpire }, 200, request, env);
     } finally {
       if (locked) { try { await kv.delete(lockKey); } catch (e) {} }
+      if (acctLocked && acctLockKey) { try { await kv.delete(acctLockKey); } catch (e) {} }
     }
   }
 

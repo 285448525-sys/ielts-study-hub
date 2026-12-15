@@ -408,6 +408,19 @@ async function handleRequest(context) {
     const _p = n => String(n).padStart(2, '0');
     const _d = new Date();
     const day = _d.getUTCFullYear() + _p(_d.getUTCMonth() + 1) + _p(_d.getUTCDate());
+    /* IP 维度护栏：同一 IP 每天最多 20 次验证码「尝试」，按尝试计数（不是按发信成功计数）。
+       必须在写发送锁之前、且每次尝试都 +1：否则被 IP 挡回的请求仍会先白写一把 ec_lock（1 次 KV 写），
+       且失败请求不计 IP 额度——匿名者轮换不同邮箱约 500 次即可烧穿全站 1000 次/日写删配额。
+       读失败不挡路（降级为仅按邮箱限流）；写失败也不把已发出的信判成失败。 */
+    const ipRaw = String((request && (request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For'))) || '').split(',')[0].trim();
+    const ip = ipRaw || 'unknown';
+    const ecIpKey = 'ecip:' + ip + ':' + day;
+    let ecIpCnt = 0;
+    try { ecIpCnt = parseInt((await kv.get(ecIpKey)) || '0', 10) || 0; } catch (e) {}
+    if (ecIpCnt >= 20) {
+      return json({ ok: false, error: 'too_many', msg: '当前网络今天验证码请求太多了，换个网络或明天再试' }, 429);
+    }
+    try { await kv.put(ecIpKey, String(ecIpCnt + 1), { expirationTtl: 172800 }); } catch (e) {}
     /* KV-01：冷却 + 当日计数都从同一个 `ec:` JSON 读（原 ec_cd:/ec_d: 两个键退役，但仍兼容老值） */
     const ecKey = 'ec:' + email;
     const ecPrev = ecState(await kv.get(ecKey));
@@ -438,24 +451,7 @@ async function handleRequest(context) {
       }
       /* 其他异常：放弃这把锁（TTL 只有 5 秒，损失极小），不让用户卡在 500 */
     }
-    /* IP 维度护栏（10/22 只按邮箱限流的补强）：同一 IP 每天最多 20 封验证码，
-       挡住「换不同邮箱群发」把 Resend 额度和 KV 写配额一起烧穿。键按 UTC 日分片 + TTL 自愈；
-       读失败不挡路（只降为按邮箱限流），写失败也不把已发出的信判成失败。 */
-    const ipRaw = String((request && (request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For'))) || '').split(',')[0].trim();
-    const ip = ipRaw || 'unknown';
-    const ecIpKey = 'ecip:' + ip + ':' + day;
-    let ecIpCnt = 0;
-    try { ecIpCnt = parseInt((await kv.get(ecIpKey)) || '0', 10) || 0; } catch (e) {}
-    if (ecIpCnt >= 20) {
-      await clearLock();
-      return json({ ok: false, error: 'too_many', msg: '当前网络今天验证码请求太多了，换个网络或明天再试' }, 429);
-    }
-    /* 发信成功才把 IP 计数 +1（沿用「先发信成功再写计数」铁律）。 */
-    const bumpIpCount = async () => {
-      try {
-        await kv.put(ecIpKey, String(ecIpCnt + 1), { expirationTtl: 172800 });
-      } catch (e) {}
-    };
+    /* 旧的「IP 护栏放在发送锁之后、且只按发信成功计数」已上移到本分支开头（按尝试计数），此处不再重复。 */
     const code = secureSixDigitCode();
     /* 发信（Resend REST）。🔴 10/22 改顺序：**先发信、成功后才写 KV**（码/冷却/当日计数）。
        失败只删发送锁，用户可立刻重试；不再出现「没发出去却锁 60 秒」。
@@ -530,7 +526,6 @@ async function handleRequest(context) {
         n: dayCnt,                    // 当日已发封数
       }), { expirationTtl: ecTtl(nowMs) });
       try { if (await kv.get('ecfail:' + email)) await codeFailClear(kv, email); } catch (e) {}
-      await bumpIpCount();
       try { if (locked) await kv.delete(lockKey); } catch (e) {}
     } catch (e) {
       if (/limit/i.test(String(e && e.message))) {
