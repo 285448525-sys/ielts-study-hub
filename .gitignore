@@ -170,10 +170,14 @@ js/data.js.bak_*
 /tests/__*.js
 /tests/_audit_deep.cjs
 /tests/_selftest_occlusion.cjs
-/docs/
+/docs/*
+# 12-15 DATA-01：恢复文档只描述流程，不含密钥；_redirects 已阻断 /docs/* 外部访问。
+!/docs/backup-restore.md
 
 # 10/19 追加：维护脚本目录（站点运行不需要，10/19 已除名；防将来误 add）
-/scripts/
+# 12-15 DATA-01/OBS-01：备份与健康检查脚本需入库以便复现；_redirects 已阻断 /scripts/* 外部访问。
+!/scripts/backup-kv.mjs
+!/scripts/check-health.mjs
 
 # ========================================================================
 # DATA-01：KV 备份导出（含用户账号、密码哈希、同步数据、订单/VIP/邀请码）

@@ -28,10 +28,12 @@
 # 维护脚本目录（bump-assets.cjs 等本机工具，站点运行不需要）
 /scripts/*            /  302
 
-# 本机件目录（design/ plan/ outputs/ docs/ 已不在仓库，此处防将来误入库）
+# 本机件目录（design/ plan/ outputs/ 已不在仓库，此处防将来误入库）
 /design/*             /  302
 /plan/*               /  302
 /outputs/*            /  302
+# 12-15：备份/恢复脚本与文档已入库，但站点运行不需要；继续阻断外部访问
+/docs/*               /  302
 
 # 10-25 B-NEW-DARK3a：ui-mockup.html 两条封口规则已撤 —— 该草稿页
 #   10/19（96d1b5dc）就已移出版本库，本地草稿也在本批删掉，线上从来没有过这个文件
