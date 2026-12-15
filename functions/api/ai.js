@@ -532,12 +532,13 @@ export async function onRequest(context) {
 
   let baseUrl;
   try { baseUrl = new URL(base); } catch (e) { return json({ ok: false, error: 'bad_ai_base_url', msg: 'AI 上游地址配置无效' }, 500, env); }
-  const baseHost = baseUrl.hostname.toLowerCase();
+  const baseHost = baseUrl.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   const isLocalHost = baseHost === 'localhost' || baseHost === '127.0.0.1' || baseHost === '::1'
+    || baseHost === '0.0.0.0'
     || baseHost.endsWith('.localhost') || baseHost.endsWith('.local') || baseHost.endsWith('.internal');
   const isPrivateIp = /^(10|127)\./.test(baseHost) || /^192\.168\./.test(baseHost)
     || /^169\.254\./.test(baseHost) || /^172\.(1[6-9]|2\d|3[01])\./.test(baseHost)
-    || /^\[?(fc|fd|fe[89ab])/i.test(baseHost);
+    || /^(fc|fd|fe[89ab])/i.test(baseHost);
   if (baseUrl.protocol !== 'https:' || isLocalHost || isPrivateIp) {
     return json({ ok: false, error: 'bad_ai_base_url', msg: 'AI 上游地址必须是公网 https 地址' }, 500, env);
   }
