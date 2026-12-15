@@ -103,6 +103,7 @@
   var _searchQ = { 'pane-reading': '', 'pane-listening': '' };
   var EX = null;              // 当前做题会话
   var _timer = null;
+  var _visibleHookTimer = null;   // 只挂一次 visibilitychange，补后台节流丢掉的墙钟时间
   var _ftTimer = null;        // 顶栏计时小徽章刷新interval（10/13）
   /* EXAM-TIMER-CHOICE-1（10-31）：选择框选完 → 到 json 拉回来建 EX 之间有个异步间隔，
      这段窗口里把「本次进场的时长」先存这里，startUnitExam / 完整模考渲染时取走并清空。
@@ -5026,7 +5027,16 @@ window.__reportExamState = reportExamState;
     /* 不计时模式的 `sec` 语义是「已用秒的负值」——resumeExam() 传回 EX._leftSec 就天然接续，
        暂停一次不会把「已用」清零重算。startTimer(0) / startTimer(null) = 从 0 开始正计时。 */
     var left = noTimer ? 0 : Number(sec), used = noTimer ? Math.max(0, -Number(sec)) : 0, el = document.getElementById('exTimer');
+    /* 12-15：按墙钟折算而不是每次 tick 减 1 —— 浏览器切后台会节流 setInterval，
+       旧写法切回来一分钟能少掉好几分钟，模考到点强制交卷时机就不准。 */
+    var last = Date.now();
     function tick(){
+      var now = Date.now(), stepped = Math.max(0, Math.floor((now - last) / 1000));
+      last = now;
+      if(stepped > 0){
+        if(noTimer) used += stepped;
+        else if(left > 0) left = Math.max(0, left - stepped);
+      }
       var shown = noTimer ? used : left;
       if(el){
         el.textContent = noTimer ? examUsedLabel(used) : examTimerLabel(left);
@@ -5043,9 +5053,15 @@ window.__reportExamState = reportExamState;
         ft.classList.toggle('soon', !noTimer && left <= 600 && left > 300);
       }
       if(EX) EX._leftSec = noTimer ? -used : left;
-      if(noTimer){ used++; return; }
-      if(left <= 0){ stopTimer(); doSubmit(); return; }
-      left--;
+      if(!noTimer && left <= 0){ stopTimer(); doSubmit(); return; }
+    }
+    if(_visibleHookTimer == null){
+      _visibleHookTimer = 1;
+      document.addEventListener('visibilitychange', function(){
+        if(document.hidden || !_timer) return;
+        /* 切前台把「上次 tick 之后的时间」按墙钟补齐；计时器本身照跑（旧 interval 会在后台被节流）。 */
+        tick();
+      });
     }
     tick(); _timer = setInterval(tick, 1000);
   }

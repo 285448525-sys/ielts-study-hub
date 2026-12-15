@@ -1540,7 +1540,7 @@ details.more .body{padding:0 16px 8px}
         + '<td>' + costCell + '</td>'
         + '<td>' + vipCell + '</td>'
         /* 行内快捷开通：她 10/50 说「开通会员/发码」是常用操作，不该每次跳到下面那张大表单 */
-        + '<td style="white-space:nowrap"><button class="mini" data-vipquick="' + u.acct + '" type="button">开通</button></td>';
+        + '<td style="white-space:nowrap"><button class="mini" data-vipquick="' + esc(u.acct) + '" type="button">开通</button></td>';
       ub.appendChild(tr);
     });
 
