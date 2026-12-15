@@ -178,6 +178,26 @@ setTimeout(__rvRescue,2500);
 .set-btns .btn-sm{flex:1 1 96px;white-space:nowrap}
 .set-dgr{color:var(--danger-text)!important;background:var(--danger-soft)!important;border-color:transparent!important}
 
+/* ===== ACCT-01（12-15）：账号自助注销（危险操作区 + 二次确认弹层）=====
+   皮子沿用现有 .set-danger / .av-pop / .set-pop-backdrop / .set-reset-pop 组合，不新造组件。 */
+.set-danger-desc{margin:2px 0 6px;font-size:12.5px;line-height:1.7;color:var(--danger-text)}
+.set-danger-note{margin:2px 0 4px;font-size:12px;line-height:1.6;color:var(--muted)}
+.set-del-list{margin:0 0 12px;padding-left:18px;font-size:12.5px;line-height:1.75;color:var(--ink-2)}
+.set-del-list b{color:var(--danger-text)}
+.set-del-modes{display:flex;gap:6px;margin:0 0 10px;padding:3px;background:var(--n-100);border-radius:10px}
+.set-del-mode{flex:1;height:32px;border:0;border-radius:8px;background:transparent;color:var(--muted);
+  font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.set-del-mode.on{background:var(--surface);color:var(--danger-text);box-shadow:var(--shadow)}
+.set-del-input{height:38px;width:100%;border:1px solid var(--line);border-radius:10px;background:var(--surface);
+  color:var(--ink);padding:0 11px;font:inherit;font-size:13.5px;box-sizing:border-box}
+.set-del-input:focus{outline:2px solid var(--danger);outline-offset:1px}
+.set-del-code-row{display:flex;gap:8px}
+.set-del-code-row .set-del-input{flex:1;min-width:0}
+.set-del-code-row .btn{flex:none;white-space:nowrap}
+.set-del-err{min-height:18px;margin:8px 0 0;font-size:12px;line-height:1.6;color:var(--danger-text)}
+.set-del-email{font-weight:700;color:var(--danger-text)}
+.set-reset-pop-f .btn:disabled{background:var(--neutral);border-color:transparent;color:var(--muted);cursor:not-allowed}
+
 /* 账户横条：头像改可点按钮 + 引导块 */
 .acct-avatar{position:relative;border:0;padding:0;cursor:pointer;background:rgba(255,255,255,.12);
   width:52px;height:52px;border-radius:16px;flex:none;overflow:visible}
@@ -428,15 +448,15 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
 <script defer src="js/data.js?v=20261201a"></script>
   <script defer src="js/common.js?v=20261129b"></script>
   <script defer src="js/common-ai.js?v=20261129b"></script>
-  <script defer src="js/common-sync.js?v=20261129b"></script>
+  <script defer src="js/common-sync.js?v=20261215a"></script>
   <script defer src="js/common-merge.js?v=20261129b"></script>
-  <script defer src="js/common-cloud.js?v=20261129b"></script>
+  <script defer src="js/common-cloud.js?v=20261215a"></script>
   <script defer src="js/common-shell.js?v=20261129b"></script>
   <script defer src="js/common-pwa.js?v=20261129b"></script>
   <script defer src="js/feedback.js?v=20261111b"></script>
   <!-- 10/3 头像选择（DiceBear CC0 素材；必须在 data.js/common.js 之后 —— 它读 DATA.settings.avatar） -->
   <script defer src="js/av-picker.js?v=20261107d"></script>
-  <script src="js/settings.js?v=20261119a" defer></script>
+  <script src="js/settings.js?v=20261215a" defer></script>
 <style id="bootLoaderStyle">
 #bootLoader{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(1100px 560px at 100% -8%,rgba(58,154,147,.05),transparent 60%),var(--bg,#f6f9fb);opacity:1;pointer-events:auto;transition:opacity .18s ease}
 #bootLoader.hide{opacity:0;pointer-events:none}
@@ -705,6 +725,60 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
             <div class="set-row-c"><span id="setVerText" class="set-ro"></span></div>
           </div>
         </section>
+
+        <!-- ===== ACCT-01（12-15）：账号自助注销（危险操作区）=====
+             后端 functions/api/auth.js: delete_account（登录态 + 密码或 6 位邮箱验证码）。
+             🔴 入口只负责打开确认弹层；删除请求必须由用户在弹层里点「确认注销」才会发出。
+             未登录时按钮置灰（不是隐藏），让她知道「差一步登录」。 -->
+        <section class="card set-card set-danger rv" data-d="1" id="deleteAcctCard">
+          <h2>危险操作 · 注销账号</h2>
+          <p class="set-danger-desc">注销后，以下数据会被永久删除且无法恢复：</p>
+          <ul class="set-del-list">
+            <li><b>云端学习进度</b>：刷题记录、练习计时、备考计划、分数记录</li>
+            <li><b>学习资料</b>：单词本、错题本、语料、写作与口语记录</li>
+            <li><b>会员与订单</b>：会员权益记录；订单中的账号、支付备注等个人信息会被移除（金额与状态保留用于财务对账）</li>
+            <li><b>本机账号与登录状态</b>：注销成功后会退出登录并清除本机保存的账号令牌/账号信息；<b>本机学习记录不会被自动删除</b>，如需清空请自行清除本浏览器中本站的数据</li>
+          </ul>
+          <div class="set-row">
+            <div class="set-row-t"><b>注销我的账号</b></div>
+            <div class="set-row-c">
+              <button class="btn btn-sm set-dgr" id="deleteAcctBtn" type="button" disabled>注销账号</button>
+            </div>
+          </div>
+          <p class="set-danger-note" id="deleteAcctHint">登录后才能注销账号。</p>
+        </section>
+
+        <!-- ACCT-01 二次确认弹层：默认聚焦「取消」，输入密码或邮箱验证码前「确认注销」一直置灰 -->
+        <div class="set-pop-backdrop" id="deleteAcctBackdrop" hidden></div>
+        <div class="av-pop set-reset-pop" id="deleteAcctPop" role="dialog" aria-modal="true"
+             aria-labelledby="deleteAcctTitle" hidden>
+          <div class="av-pop-head">
+            <div>
+              <b id="deleteAcctTitle">确认注销账号？</b>
+              <span>账号 <b class="set-del-email" id="deleteAcctEmail">—</b> 将被永久删除，无法恢复。</span>
+            </div>
+          </div>
+          <div class="set-del-body">
+            <div class="set-del-modes" role="radiogroup" aria-label="二次验证方式">
+              <button type="button" class="set-del-mode on" role="radio" aria-checked="true" data-del-mode="password">用密码确认</button>
+              <button type="button" class="set-del-mode" role="radio" aria-checked="false" data-del-mode="code">用邮箱验证码</button>
+            </div>
+            <div data-del-pane="password">
+              <input class="set-del-input" id="deleteAcctPass" type="password" placeholder="输入当前登录密码" autocomplete="current-password" />
+            </div>
+            <div data-del-pane="code" hidden>
+              <div class="set-del-code-row">
+                <input class="set-del-input" id="deleteAcctCode" type="text" inputmode="numeric" maxlength="6" placeholder="6 位邮箱验证码" autocomplete="one-time-code" />
+                <button class="btn btn-sm" id="deleteAcctSendCode" type="button">获取验证码</button>
+              </div>
+            </div>
+            <p class="set-del-err" id="deleteAcctErr" role="alert"></p>
+          </div>
+          <div class="set-reset-pop-f">
+            <button type="button" class="btn btn-sm" id="deleteAcctCancel">取消</button>
+            <button type="button" class="btn btn-sm set-dgr" id="deleteAcctGo" disabled>确认注销</button>
+          </div>
+        </div>
       </section>
     </div>
   </div>

@@ -396,6 +396,8 @@ ready(() => {
   });
   // 检查同步状态 / 立即同步到云端 两按钮已删（她 10/1 晚拍板：自动同步足够，syncDiagnose 函数保留备用）
   renderAuthUI();
+  /* ACCT-01：绑定「注销账号」入口与二次确认弹层（元素级幂等，软导航重跑本文件不叠加） */
+  bindDeleteAccount();
 
   // 云端合并完成后回填表单：登录/其他设备同步后，让「目标分数/每日目标」等立即可见。
   // 若用户正在表单里输入（焦点在某设置输入框），则不覆盖，避免打断输入。
@@ -497,6 +499,244 @@ function renderAuthUI(){
      口径与上面 syncUserAcct 完全一致：有昵称显示昵称，否则退回账号，未登录显示「未登录」。 */
   const nt = $('#nameTxt');
   if(nt) nt.textContent = loggedIn ? ((DATA.settings.name || '').trim() || (DATA.settings.syncCode || '')) : '未登录';
+  /* ACCT-01：登录态变化时同步「注销账号」入口的可用状态 */
+  paintDeleteAcctEntry();
+}
+
+/* ═══ ACCT-01（12-15）· 账号自助注销 ═══
+   后端 functions/api/auth.js 的 delete_account：登录态 + 二次验证（当前密码或 6 位邮箱验证码）。
+   界面分两层：
+     · settings.html「危险操作 · 注销账号」卡（#deleteAcctCard）—— 说明会删哪些数据；
+     · 二次确认弹层（#deleteAcctPop）—— 必须先选「密码 / 邮箱验证码」并填写，确认键才可用。
+   🔴 绝不自动调用删除：只有用户主动点「确认注销」且验证字段合法时才 POST。
+   🔴 幂等标记打元素上（软导航会 window.eval 重跑本文件，换的是新节点；window 级标记会挡住重绑）。 */
+function acctDeleteLoggedIn(){
+  return !!(DATA && DATA.settings && DATA.settings.syncCode &&
+    typeof authToken === 'function' && authToken());
+}
+
+function paintDeleteAcctEntry(){
+  const btn = $('#deleteAcctBtn'), hint = $('#deleteAcctHint');
+  if(!btn) return;
+  const on = acctDeleteLoggedIn();
+  btn.disabled = !on;
+  btn.setAttribute('aria-disabled', on ? 'false' : 'true');
+  if(hint) hint.textContent = on
+    ? '注销前需要用密码或邮箱验证码确认；操作不可恢复。本机学习记录不会自动删除，如需清空请自行清除本站数据。'
+    : '登录后才能注销账号。';
+}
+
+function bindDeleteAccount(){
+  const trigger = $('#deleteAcctBtn');
+  const pop = $('#deleteAcctPop'), back = $('#deleteAcctBackdrop');
+  if(!trigger || !pop || !back) return;
+  paintDeleteAcctEntry();
+  if(trigger.__acctDelBound) return;
+  trigger.__acctDelBound = true;
+
+  const pass = $('#deleteAcctPass'), code = $('#deleteAcctCode');
+  const send = $('#deleteAcctSendCode'), go = $('#deleteAcctGo');
+  const cancel = $('#deleteAcctCancel'), err = $('#deleteAcctErr');
+  const emailEl = $('#deleteAcctEmail');
+  let mode = 'password';
+  let busy = false;
+  let cdTimer = null;
+  let cd = 0;
+
+  function setErr(t){ if(err) err.textContent = t || ''; }
+  function refreshGo(){
+    const v = mode === 'password'
+      ? (pass ? String(pass.value || '') : '')
+      : (code ? String(code.value || '').trim() : '');
+    const ok = mode === 'password' ? v.length > 0 : /^\d{6}$/.test(v);
+    if(go){
+      go.disabled = busy || !ok;
+      go.textContent = busy ? '正在注销…' : '确认注销';
+    }
+  }
+  function setMode(m){
+    mode = m === 'code' ? 'code' : 'password';
+    pop.querySelectorAll('[data-del-mode]').forEach(function(b){
+      const on = b.getAttribute('data-del-mode') === mode;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    pop.querySelectorAll('[data-del-pane]').forEach(function(p){
+      p.hidden = p.getAttribute('data-del-pane') !== mode;
+    });
+    setErr('');
+    refreshGo();
+    try{ (mode === 'password' ? pass : code).focus(); }catch(e){}
+  }
+  function open(){
+    paintDeleteAcctEntry();
+    if(!acctDeleteLoggedIn()){
+      try{ if(typeof toast === 'function') toast('请先登录后再注销账号'); }catch(e){}
+      return;
+    }
+    if(emailEl) emailEl.textContent = (DATA.settings && DATA.settings.syncCode) || '当前账号';
+    if(pass) pass.value = '';
+    if(code) code.value = '';
+    busy = false;
+    setMode('password');
+    refreshGo();
+    back.hidden = false;
+    pop.hidden = false;
+    /* 默认聚焦「取消」—— 误触 Enter 不会直接注销 */
+    try{ if(cancel && cancel.focus) cancel.focus(); }catch(e){}
+  }
+  function close(){
+    if(busy) return;
+    back.hidden = true;
+    pop.hidden = true;
+    setErr('');
+    if(cdTimer){ clearTimeout(cdTimer); cdTimer = null; cd = 0; }
+    if(send){ send.disabled = false; send.textContent = '获取验证码'; }
+  }
+  function tick(){
+    if(!send) return;
+    if(cd > 0){
+      send.disabled = true;
+      send.textContent = cd + ' 秒后重发';
+      cd--;
+      cdTimer = setTimeout(tick, 1000);
+    }else{
+      cdTimer = null;
+      send.disabled = false;
+      send.textContent = '获取验证码';
+    }
+  }
+  function sendCode(){
+    if(busy || !send || send.disabled) return;
+    const email = String((DATA.settings && DATA.settings.syncCode) || '').trim().toLowerCase();
+    if(!email){ setErr('当前账号缺少邮箱，请重新登录后再试'); return; }
+    send.disabled = true;
+    send.textContent = '发送中…';
+    setErr('');
+    authApiPost({ action: 'email_code', email: email }).then(function(){
+      setErr('验证码已发送，请到邮箱查收（10 分钟内有效）');
+      cd = 60;
+      tick();
+    }).catch(function(e){
+      setErr((e && e.message) || '验证码发送失败，请稍后再试');
+      send.disabled = false;
+      send.textContent = '获取验证码';
+    });
+  }
+  function finishDeleted(j){
+    /* 1) 先让本地登录态失效：任何云同步轮询/上传立即无 token 可用 */
+    try{ if(typeof setAuthToken === 'function') setAuthToken(''); }catch(e){}
+    try{ if(typeof vipFlagClear === 'function') vipFlagClear(); }catch(e){}
+    /* 2) 只清「账号标识 / 登录态」这类显示字段，**绝不强行清本机学习数据**。
+          后端已删云端；本机 sessions/words/scores 等是用户自己的记录，误删不可恢复。
+          如需连本机一起清空，由用户自行清除本浏览器中本站的数据（页面不再代替用户删除）。 */
+    try{
+      DATA.settings = DATA.settings || {};
+      DATA.settings.syncCode = '';
+      DATA.settings.autoSync = false;
+    }catch(e){}
+    /* 3) 落盘：只把账号字段写回，学习数据一条不少 */
+    try{ if(typeof hubSave === 'function') hubSave(); }catch(e){}
+    /* 4) 再删一次 token / 凭证镜像兜底（setAuthToken 缺失或 hubSave 抛错时也不留账号态） */
+    try{
+      if(typeof AUTH_TOKEN_KEY === 'string') localStorage.removeItem(AUTH_TOKEN_KEY);
+      else localStorage.removeItem('hub_auth_token');
+      if(typeof CREDS_KEY === 'string') localStorage.removeItem(CREDS_KEY);
+      else localStorage.removeItem('ielts_hub_credentials_v1');
+    }catch(e){}
+    try{ if(typeof renderAuthUI === 'function') renderAuthUI(); }catch(e){}
+    try{ if(typeof renderSyncState === 'function') renderSyncState(); }catch(e){}
+    try{
+      if(typeof toast === 'function'){
+        /* 后端成功 msg 会提示「本地数据也请一并清除」，但本页刻意保留本机学习记录 → 用自己的口径，避免自相矛盾 */
+        toast((j && Number(j.failed) > 0)
+          ? ((j && j.msg) || '账号已注销，但部分历史记录清理失败，可稍后重试')
+          : '账号已注销，已退出登录；本机学习记录仍保留');
+      }
+    }catch(e){}
+    setTimeout(function(){ location.replace('home.html'); }, 900);
+  }
+  function doDelete(){
+    if(busy) return;
+    /* 🔴 token 用 localStorage.hub_auth_token，按接口口径走 X-Session 头（不把 token 塞进 body）。
+       authApiPost 不带 X-Session，这里单独 POST；错误对象形态与 authApiPost 保持一致（message/code/status）。 */
+    const token = (function(){ try{ return localStorage.getItem('hub_auth_token') || ''; }catch(e){ return ''; } })();
+    const payload = { action: 'delete_account' };
+    if(mode === 'password'){
+      const p = pass ? String(pass.value || '') : '';
+      if(!p){ setErr('请输入当前登录密码'); refreshGo(); return; }
+      payload.password = p;
+    }else{
+      const c = code ? String(code.value || '').trim() : '';
+      if(!/^\d{6}$/.test(c)){ setErr('请输入 6 位邮箱验证码'); refreshGo(); return; }
+      payload.code = c;
+    }
+    busy = true;
+    refreshGo();
+    setErr('正在注销，请稍候…');
+    fetch('api/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Session': token },
+      body: JSON.stringify(payload)
+    }).then(function(res){
+      return res.json().catch(function(){ return null; }).then(function(j){
+        if(!res.ok || !j || !j.ok){
+          const e = new Error((j && j.msg) || ('注销失败（HTTP ' + res.status + '）'));
+          e.code = (j && j.error) || 'DELETE_FAIL';
+          e.status = res.status;
+          throw e;
+        }
+        return j;
+      });
+    }).then(function(j){
+      busy = false;
+      /* 成功：立刻收起弹层，再清本地账号态并回首页（不自动调用，本函数只由确认键触发） */
+      back.hidden = true;
+      pop.hidden = true;
+      finishDeleted(j);
+    }).catch(function(e){
+      busy = false;
+      if(e && e.code === 'unauthorized'){
+        setErr('登录已过期，请重新登录后再试');
+        try{ if(typeof setAuthToken === 'function') setAuthToken(''); }catch(_){}
+        try{ if(typeof renderAuthUI === 'function') renderAuthUI(); }catch(_){}
+        setTimeout(function(){ try{ close(); }catch(_){} }, 1200);
+      }else{
+        setErr(((e && e.message) || '注销失败，请稍后再试') +
+          (e && e.code ? '（' + e.code + '）' : ''));
+      }
+      refreshGo();
+    });
+  }
+
+  trigger.addEventListener('click', open);
+  if(cancel) cancel.addEventListener('click', close);
+  back.addEventListener('click', close);
+  if(go) go.addEventListener('click', doDelete);
+  if(send) send.addEventListener('click', sendCode);
+  pop.querySelectorAll('[data-del-mode]').forEach(function(b){
+    b.addEventListener('click', function(){ setMode(b.getAttribute('data-del-mode')); });
+  });
+  if(pass){
+    pass.addEventListener('input', refreshGo);
+    pass.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); doDelete(); } });
+  }
+  if(code){
+    code.addEventListener('input', refreshGo);
+    code.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); doDelete(); } });
+  }
+
+  /* Esc = 取消。全局只绑一次；具体关闭动作指向当前页面的 close（软导航重绑时更新）。 */
+  window.__acctDeleteClose = close;
+  if(!window.__acctDeleteEscBound){
+    window.__acctDeleteEscBound = true;
+    document.addEventListener('keydown', function(e){
+      if(e.key !== 'Escape') return;
+      const p = document.getElementById('deleteAcctPop');
+      if(!p || p.hidden) return;
+      if(typeof window.__acctDeleteClose === 'function') window.__acctDeleteClose();
+    });
+  }
 }
 
 function exportData(){

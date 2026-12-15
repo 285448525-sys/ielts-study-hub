@@ -33,12 +33,13 @@ setTimeout(__rvRescue,2500);
 <script defer src="js/data.js?v=20261201a"></script>
   <script defer src="js/common.js?v=20261129b"></script>
   <script defer src="js/common-ai.js?v=20261129b"></script>
-  <script defer src="js/common-sync.js?v=20261129b"></script>
+  <script defer src="js/common-sync.js?v=20261215a"></script>
 <script defer src="js/common-merge.js?v=20261129b"></script>
-  <script defer src="js/common-cloud.js?v=20261129b"></script>
+  <script defer src="js/common-cloud.js?v=20261215a"></script>
   <script defer src="js/common-shell.js?v=20261129b"></script>
   <script defer src="js/common-pwa.js?v=20261129b"></script>
   <script defer src="js/feedback.js?v=20261111b"></script>
+  <script defer src="js/analytics.js?v=20261215a"></script>
   <script src="js/pricing.js?v=20261116a" defer></script>
   <script src="js/vip.js?v=20261116a" defer></script>
 <style id="bootLoaderStyle">
@@ -117,7 +118,7 @@ setTimeout(__rvRescue,2500);
         </div>
         <div class="su-head-aside">
           <span class="su-tag"><i class="su-dot lime"></i>轻量 AI 不限用</span>
-          <a class="su-back" href="pay.html?plan=month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg><span>直接去开通</span></a>
+          <a class="su-back" href="pay.html?plan=month" onclick="try{if(window.__hubAnalytics)window.__hubAnalytics.track('pricing_view');}catch(e){}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg><span>直接去开通</span></a>
         </div>
       </div>
     </header>

@@ -5,7 +5,10 @@
   var SEEN_KEY = 'hub_funnel_seen_v1';
   var VISITOR_KEY = 'hub_funnel_visitor_v1';
   var LAST_KEY = 'hub_funnel_last_v1';
-  var ALLOW = { home_view:1, exam_start:1, exam_submit:1, register_success:1, day_return:1 };
+  var ALLOW = { home_view:1, exam_start:1, exam_submit:1, register_success:1, day_return:1,
+    pricing_view:1, pay_click:1, register_start:1, login_success:1 }; // ANA-01 漏斗事件
+  var QUEUE_MAX = 10, FLUSH_MS = 15000;   // KV-01：攒够 10 条或 15 秒批量上报（1 次写代替 N 次）
+  var queue = [], flushTimer = null;
 
   function storageGet(key){
     try{ return localStorage.getItem(key) || ''; }catch(e){ return ''; }
@@ -34,15 +37,22 @@
   function eventId(event, ts){
     return dayKey(ts) + ':' + event + ':' + visitorId();
   }
-  function send(payload){
+  function send(payloads){
     try{
-      var body = JSON.stringify(payload);
-      if (navigator.sendBeacon) {
+      var body = JSON.stringify({ events: payloads });
+      if (navigator.sendBeacon && payloads.length === 1) {
         navigator.sendBeacon('api/analytics', new Blob([body], { type: 'application/json' }));
         return;
       }
       fetch('api/analytics', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:body, keepalive:true }).catch(function(){});
     }catch(e){}
+  }
+  function flush(){
+    if(!queue.length) return;
+    var batch = queue;
+    queue = [];
+    if(flushTimer){ clearTimeout(flushTimer); flushTimer = null; }
+    send(batch);
   }
   function track(event){
     if (!ALLOW[event]) return false;
@@ -52,9 +62,13 @@
     if (seen[event] === id) return false;
     seen[event] = id;
     storageSet(SEEN_KEY, JSON.stringify(seen));
-    send({ event:event, visitor:visitorId(), eid:id, ts:ts });
+    queue.push({ event:event, visitor:visitorId(), eid:id, ts:ts });
+    if(queue.length >= QUEUE_MAX) flush();
+    else if(!flushTimer){ flushTimer = setTimeout(flush, FLUSH_MS); }
     return true;
   }
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', function(){ if(document.hidden) flush(); });
   function trackReturn(){
     var last = storageGet(LAST_KEY);
     var today = dayKey(Date.now());

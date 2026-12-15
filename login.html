@@ -152,7 +152,7 @@
 </div>
 <p class="foot-note">登录即表示数据将同步到你的账号云端；不登录也能离线使用，数据只存本机。</p>
 
-<script defer src="js/analytics.js?v=20261202a"></script>
+<script defer src="js/analytics.js?v=20261215a"></script>
 <script>
 (function(){
   var HUB_KEY = 'ielts_study_hub_v1', TOKEN_KEY = 'hub_auth_token';
@@ -247,7 +247,7 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     /* 10-23：timer 入口撤掉（她拍板删计时页），登录后回跳不再认它 */
     var ALLOW = { settings:'settings.html', plans:'plans.html', speaking:'speaking.html',
                   practice:'practice.html', writing:'writing.html', review:'review.html',
-                  corpus:'corpus.html', vip:'vip.html' };
+                  corpus:'corpus.html', vip:'vip.html', pay:'pay.html' };
     return ALLOW[f] || 'home.html';
   }
   window.nextAfterLogin = nextAfterLogin;   // 供验收探针读（生产无副作用）
@@ -307,7 +307,10 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     busy(ge, true, '请稍候');
     post({ action:'login', acct:email, password:pass }).then(function(r){
       busy(ge, false, '登 录');
-      if(r.j.ok && r.j.token){ enterStation(r.j.acct || email, r.j.token); return; }
+      if(r.j.ok && r.j.token){
+        if(window.__hubAnalytics) window.__hubAnalytics.track('login_success');
+        enterStation(r.j.acct || email, r.j.token); return;
+      }
       /* 没注册过的邮箱 → 明确引导去注册，而不是弹验证码框（注册流程已独立） */
       if(r.j.error === 'no_user'){
         note('noteEmail','这个邮箱还没注册，点下方「去注册」', true);
@@ -345,6 +348,7 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   if (rSend) rSend.addEventListener('click', function(){
     var email = ($('rEmail').value || '').trim().toLowerCase();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){ note('noteRegister','先填一个正确的邮箱', true); return; }
+    if(window.__hubAnalytics) window.__hubAnalytics.track('register_start');
     note('noteRegister','正在发送…', false);
     post({ action:'email_code', email:email }).then(function(r){
       if(r.j.ok){ note('noteRegister','验证码已发送，去邮箱看', false); regCd = 60; regTick(); }

@@ -434,21 +434,18 @@ function initCloudSync(){
   _syncBcPing();
   _syncElectLeader();
   setInterval(function(){ _syncBcPing(); _syncElectLeader(); }, 4000);
-  /* 10/6 14:10 她要求「电脑有任何改动，手机就立刻有反应」→ 轮询 12s 改自适应：
-       · 刚操作过（2 分钟内有改动）→ **3 秒**（她正在用手机的时段，延迟要贴近 0）
-       · 静止超过 2 分钟 → **20 秒**（省读额度；反正在看的页面才会通知她）
-       · 页面隐藏 → 不轮询（回前台时 visibilitychange 会立刻问一次 → **打开就是最新的**）
-     ⚠️ 读额度核对（每次 meta 探测 = 1 次 KV 读；免费版 10 万/天、Paid 33 万/天）：
-       平均约 15 秒/次 → 20 人 ≈ **11.4 万次/天** → Paid 占 35% 安全；免费版会略超，
-       所以她已决定内测就开 Paid（$5/月）。
+  /* 2026-12-15 KV-01：活跃 3s → 12s、静止 20s → 60s（外部套餐未核实，按 Free 余量设计）。
+     保留：页面隐藏不轮询、回前台 visibilitychange 立刻 force 一次、跨标签 uploaded 广播补充。 */
+  /* 读额度核对（每次 meta 探测 = 1 次 KV 读）：活跃 12s / 静止 60s，
+     单人全天在线约 1200~2400 读；20 人约 2.4~4.8 万/天，免费版 10 万/天也留有余量。
      ⚠️ 为什么不用「真推送」：成熟产品（Docs/Notion）用 WebSocket，那是服务器主动推；
-        **KV 没有发布订阅能力**，纯 KV 拿不到推送 → 业界在这个约束下就是「短轮询 + 304 影子键」，
+        KV 没有发布订阅能力，纯 KV 拿不到推送 → 业界在这个约束下就是「短轮询 + 304 影子键」，
         本站的 `meta:` 影子键就是 304 的等价物（未变时只读 200B，不下 1.7MB 全量）。 */
   setInterval(function(){
     if(document.hidden || !_isLeader) return;
     var idle = _lastChangeAt && (Date.now() - _lastChangeAt > 120000);
-    cloudPollOnce(idle ? { gap: 20000 } : { gap: 3000 });
-  }, 3000);
+    cloudPollOnce(idle ? { gap: 60000 } : { gap: 12000 });
+  }, 6000);
   document.addEventListener('visibilitychange', () => {
     if(document.hidden) return;
     _syncBcPing();

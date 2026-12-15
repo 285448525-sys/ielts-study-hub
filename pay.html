@@ -42,16 +42,17 @@
 <script defer src="js/data.js?v=20261201a"></script>
   <script defer src="js/common.js?v=20261129b"></script>
   <script defer src="js/common-ai.js?v=20261129b"></script>
-  <script defer src="js/common-sync.js?v=20261129b"></script>
+  <script defer src="js/common-sync.js?v=20261215a"></script>
   <script defer src="js/common-merge.js?v=20261129b"></script>
-  <script defer src="js/common-cloud.js?v=20261129b"></script>
+  <script defer src="js/common-cloud.js?v=20261215a"></script>
   <script defer src="js/common-shell.js?v=20261129b"></script>
   <script defer src="js/common-pwa.js?v=20261129b"></script>
   <!-- 🔴 P2-PAY-NEW：本页两处 data-wx-open（次按钮 + 页脚联系站长）依赖 P-1 弹卡委托，
        漏了 feedback.js → 点了不弹卡、而且**不报错**（静默失效）。 -->
   <script defer src="js/feedback.js?v=20261111b"></script>
+  <script defer src="js/analytics.js?v=20261215a"></script>
   <script src="js/pricing.js?v=20261116a" defer></script>
-  <script src="js/pay.js?v=20261119a" defer></script>
+  <script src="js/pay.js?v=20261215a" defer></script>
 <script>setTimeout(function(){var b=document.getElementById('bootLoader');if(b){b.classList.remove('show');b.classList.add('hide');}},4000);</script>
 <meta name="description" content="会员开通：档位确认、扫码转账与开通说明。" />
 <link rel="canonical" href="https://yasihub.com/pay" />
@@ -85,6 +86,69 @@
   .pay-cols{grid-template-columns:1fr;gap:14px}
   .pay-order,.pay-paysec{padding:18px 16px}
 }
+/* PAY-01 A 档：套餐选择 / 订单卡片 / 备注输入 / 我的订单。
+   颜色一律走 --su-* token，深浅两档自动跟随，不写死色值。 */
+/* hidden 属性必须压过 .pay-backs / .su-card 等作者 display（否则 [hidden] 会被盖掉） */
+#loginHint[hidden],#loggedNote[hidden],#orderBox[hidden],#noteRow[hidden],
+#cancelOrderBtn[hidden],#notYetBtn[hidden],#refreshOrderBtn[hidden],
+#createBtn[hidden],#doneBtn[hidden],#ordersCard[hidden],#payMsg[hidden]{display:none !important}
+/* 主按钮置灰：shell-unify 的 .su-pay .pay-primary 会压掉 pay.css 的 [disabled] 底色，这里补一条更具体的 */
+.su-pay .pay-primary[disabled]{background:var(--su-line-2);color:var(--su-muted);cursor:not-allowed;opacity:.75}
+.pay-planpick{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.pay-planpick button{
+  min-height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--su-line);
+  background:var(--su-card);color:var(--su-ink-2);font:inherit;font-size:12px;font-weight:650;cursor:pointer;
+}
+.pay-planpick button.on{border-color:var(--su-teal);background:var(--su-card-2);color:var(--su-teal);box-shadow:0 1px 0 rgba(0,0,0,.03)}
+.pay-planpick button:disabled{opacity:.5;cursor:not-allowed}
+/* 订单卡：订单号 / 应转金额 / 状态一律展示服务端返回值 */
+.pay-orderbox{border:1px solid var(--su-line);border-radius:10px;padding:12px 14px;background:var(--su-card-2)}
+.pay-obox-row{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--su-ink-2);margin-top:8px}
+.pay-obox-row:first-child{margin-top:0}
+.pay-obox-row b{color:var(--su-ink);font-weight:650;text-align:right;word-break:break-all}
+.pay-obox-row b.pay-num{font-variant-numeric:tabular-nums}
+.pay-obox-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.pay-obox-acts .pay-backs{min-height:36px}
+.pay-statepill{display:inline-flex;align-items:center;min-height:22px;padding:2px 8px;border-radius:6px;background:var(--su-card-2);color:var(--su-ink-2);font-size:11px;font-weight:700}
+.pay-statepill.st-pending{background:var(--su-card-2);color:var(--su-ink)}
+.pay-statepill.st-submitted{background:var(--su-warm-soft);color:var(--su-teal)}
+.pay-statepill.st-paid{background:var(--su-lime);color:#21310B}
+.pay-statepill.st-refunded{background:var(--su-card-2);color:var(--su-muted)}
+.pay-statepill.st-canceled{background:var(--su-card-2);color:var(--su-muted)}
+[data-theme="dark"] .pay-statepill.st-paid{color:#21310B}
+.pay-planhint{margin-top:10px;font-size:11px;line-height:1.6;color:var(--su-muted)}
+/* 付款备注输入 */
+.pay-noterow{margin-top:16px}
+.pay-noterow label{display:block;font-size:11px;font-weight:700;color:var(--su-ink-2);margin-bottom:6px}
+.pay-noterow input{
+  width:100%;min-height:44px;padding:0 12px;border:1px solid var(--su-line);border-radius:9px;
+  background:var(--su-card);color:var(--su-ink);font:inherit;font-size:13px;
+}
+.pay-noterow input:focus{outline:2px solid var(--su-teal);outline-offset:-1px;border-color:var(--su-teal)}
+.pay-notehelp{margin-top:6px;font-size:11px;line-height:1.6;color:var(--su-muted)}
+/* 页内消息（错误 / 成功提示） */
+.pay-msg{margin:0 0 14px;padding:10px 12px;border-radius:9px;font-size:12.5px;line-height:1.7;background:var(--su-card-2);color:var(--su-ink-2)}
+.pay-msg.bad{background:#fff0e0;color:#8a4b0a}
+.pay-msg.good{background:var(--su-warm-soft);color:var(--su-teal)}
+[data-theme="dark"] .pay-msg.bad{background:#3a2a1a;color:#ffd6a8}
+.pay-msg[hidden]{display:none}
+.pay-flowhint{margin:0 0 12px;font-size:11.5px;line-height:1.6;color:var(--su-muted)}
+/* 我的订单 */
+.pay-orders{margin-top:16px}
+.pay-orders-list{display:grid;gap:9px;margin-top:12px}
+.pay-orow{display:flex;align-items:center;gap:12px;padding:12px 13px;border:1px solid var(--su-line);border-radius:10px;background:var(--su-card)}
+.pay-orow-main{min-width:0;flex:1}
+.pay-orow-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:650;color:var(--su-ink)}
+.pay-orow-s{margin-top:4px;font-size:11px;line-height:1.6;color:var(--su-muted);word-break:break-all}
+.pay-orow-acts{display:flex;gap:8px;flex:none}
+.pay-orow-acts .pay-backs{min-height:34px;padding:0 11px;font-size:12px}
+.pay-oempty{padding:8px 0;font-size:12px;color:var(--su-muted)}
+/* 手机：订单行按钮换行右对齐，避免挤到价格 */
+@media(max-width:560px){
+  .pay-orow{flex-wrap:wrap}
+  .pay-orow-acts{width:100%;justify-content:flex-end}
+  .pay-orow-acts .pay-backs{flex:1;min-width:76px}
+}
 </style>
 <link rel="stylesheet" href="css/shell-unify.css?v=20261127a" />
 </head>
@@ -99,7 +163,7 @@
         <div>
           <div class="su-kicker">Membership · Payment</div>
           <h1>开通会员</h1>
-          <p>先确认档位，再扫码转账。会员跟着账号走，付款备注填你的注册邮箱，站长按实际到账手动开通。</p>
+          <p>先确认档位并生成订单，再扫码转账。会员跟着账号走，付款备注填你的注册邮箱，站长按实际到账手动确认开通，订单状态本页自动刷新。</p>
         </div>
         <div class="su-head-aside">
           <span class="su-tag"><i class="su-dot"></i>手动查账 · 当天开通</span>
@@ -115,18 +179,30 @@
           <div class="su-order-name" id="pName">30 天</div>
           <div class="su-order-price"><b id="pPrice">—</b><span id="pPlanUnit"></span></div>
           <div class="su-note" id="pPerDay">以会员页价格为准</div>
+          <div class="pay-planpick" id="planPick" role="group" aria-label="选择套餐"></div>
+          <p class="pay-planhint" id="planPickHint">点档位可切换；下单金额以服务端返回为准。</p>
+        </div>
+        <div class="pay-orderbox" id="orderBox" hidden>
+          <div class="pay-obox-row"><span>订单号</span><b id="orderId">—</b></div>
+          <div class="pay-obox-row"><span>应转金额</span><b class="pay-num" id="orderAmount">—</b></div>
+          <div class="pay-obox-row"><span>订单状态</span><b id="orderStatus">—</b></div>
+          <div class="pay-obox-acts">
+            <button class="pay-backs" type="button" id="cancelOrderBtn" hidden>取消这单</button>
+            <button class="pay-backs" type="button" id="refreshOrderBtn">刷新状态</button>
+          </div>
         </div>
         <div class="su-order-meta" id="planSummary">
           <div class="su-order-meta-row"><span>权益范围</span><b>轻量 AI 不限用</b></div>
           <div class="su-order-meta-row"><span>生效方式</span><b>站长查账后开通</b></div>
           <div class="su-order-meta-row"><span>账号绑定</span><b>跟账号走，多设备通用</b></div>
+          <div class="su-order-meta-row"><span>会员状态</span><b id="vipState">未登录</b></div>
         </div>
         <div>
           <div class="su-step" style="background:var(--su-card-2);border-color:var(--su-line-2)">
             <span class="n">i</span>
             <span class="tx"><b>付款备注填注册邮箱</b><span>不是金额备注，是转账留言栏。备注对了，站长当天就能对上号。</span></span>
           </div>
-          <p class="su-fine">「我已转账」只把本页切成已收到态，不会自动开通；会员页状态以实际到账为准。</p>
+          <p class="su-fine">「我已转账」会把订单提交给站长，不会自动开通；会员状态以站长确认到账为准。</p>
         </div>
       </section>
 
@@ -142,10 +218,12 @@
         </header>
         <div class="su-pay-body">
           <div class="pay-loginhint" id="loginHint" hidden>
-            <b>先登录再付款</b> <span>会员跟账号走，匿名订单站长对不上号。</span>
-            <div class="pay-lh-acts"><a class="pay-lh-btn" id="loginGo" href="login.html">去登录 / 注册</a></div>
+            <b>先登录再付款</b> <span>会员跟账号走，匿名订单站长对不上号。登录后回会员页再点一次「立即开通」，就能回到这里继续。</span>
+            <div class="pay-lh-acts"><a class="pay-lh-btn" id="loginGo" href="login.html?from=pay">去登录 / 注册</a></div>
           </div>
           <div class="pay-loggednote" id="loggedNote" hidden>付款备注填你的邮箱：<b id="userEmail">（读取中…）</b></div>
+          <p class="pay-msg" id="payMsg" role="status" aria-live="polite" hidden></p>
+          <p class="pay-flowhint">顺序：生成订单 → 按左栏金额转账 → 填备注 → 点「我已转账」。</p>
 
           <div class="su-pay-tabs" role="tablist" aria-label="选择支付方式">
             <button class="su-pay-tab on" type="button" data-pay-tab="wechat" role="tab" aria-selected="true">微信</button>
@@ -166,29 +244,47 @@
             <div class="su-pay-steps">
               <div class="su-step"><span class="n">1</span><span class="tx"><b>扫描左码</b><span>微信或支付宝均可，金额按左栏。</span></span></div>
               <div class="su-step"><span class="n">2</span><span class="tx"><b>备注注册邮箱</b><span>转账留言栏填邮箱，不是金额备注。</span></span></div>
-              <div class="su-step"><span class="n">3</span><span class="tx"><b>回来点我已转账</b><span>仅本地标记，站长查账后开通。</span></span></div>
+              <div class="su-step"><span class="n">3</span><span class="tx"><b>回来点我已转账</b><span>提交订单后，站长查账确认并开通。</span></span></div>
             </div>
           </div>
 
+          <div class="pay-noterow" id="noteRow" hidden>
+            <label for="payNote">付款备注（填转账时写的留言）</label>
+            <input id="payNote" type="text" maxlength="120" autocomplete="off" placeholder="例如 you@example.com" />
+            <div class="pay-notehelp">推荐填注册邮箱，方便站长按实际到账对上号；填完再点「我已转账」。</div>
+          </div>
+
           <div class="pay-acts" id="actsBlock">
-            <button class="pay-primary" type="button" id="doneBtn">我已转账</button>
+            <button class="pay-primary" type="button" id="createBtn">生成订单，去付款</button>
+            <button class="pay-primary" type="button" id="doneBtn" hidden>我已转账</button>
             <button class="pay-ghost" type="button" data-wx-open>遇到问题？加站长微信</button>
           </div>
 
           <div class="pay-received" id="receivedBlock">
             <div class="pay-tick"></div>
-            <h3>收到了，等我确认</h3>
-            <p>站长以实际到账为准开通，一般当天。<b>到账前会员页状态不变</b>（仍是免费版/到期会员）——这是预期行为，不是没生效。</p>
+            <h3 id="recvTitle">已提交，等站长确认</h3>
+            <p id="recvDesc">站长按实际到账确认后会自动开通，一般当天。本页会每隔一会儿自动刷新状态，也可以手动点左栏「刷新状态」。</p>
             <div class="pay-received-acts">
               <a class="su-back" href="vip.html" id="backToVip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg><span>返回会员页</span></a>
-              <button class="pay-backs" type="button" id="notYetBtn">还没转，继续留在这</button>
+              <button class="pay-backs" type="button" id="notYetBtn" hidden>取消这单</button>
             </div>
           </div>
 
-          <p class="pay-hint"><b>备注自己注册的邮箱</b>——转账时在金额下方的留言栏填你的邮箱（不是金额备注），我拿到就知道是哪笔，当天开通。</p>
+          <p class="pay-hint"><b>备注自己注册的邮箱</b>——转账时在金额下方的留言栏填你的邮箱（不是金额备注），我拿到就知道是哪笔，当天开通。订单号、金额和状态全部以服务端返回为准。</p>
         </div>
       </section>
     </div>
+
+    <section class="su-card pay-orders" id="ordersCard" hidden>
+      <div class="su-between">
+        <div>
+          <div class="su-label">My orders</div>
+          <h3 style="font-size:17px;margin-top:3px">我的订单</h3>
+        </div>
+        <button class="pay-backs" type="button" id="ordersRefreshBtn">刷新</button>
+      </div>
+      <div class="pay-orders-list" id="ordersList"></div>
+    </section>
 
     <section class="su-card pay-faq" style="margin-top:16px">
       <h3>常见问题</h3>

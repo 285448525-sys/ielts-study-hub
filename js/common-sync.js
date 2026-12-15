@@ -72,16 +72,17 @@ let _bootPublishTried = false;   // ⭐ 9/19 每次页面加载只做一次「�
 let _cloudBaseTs = 0;      // 最后一次「已验证」的云端 ts；0 = 还不知道（此时不锁，走老语义）
 let _lastPutAt = 0;        // 上次 PUT 成功时刻
 let _lastChangeAt = 0;     // 上次挂起变更的时刻（用于「静默一段时间后重置节流」）
-let _putGap = 6000;        // 当前两次 PUT 的最小间隔：安静时 6s，连续写盘时逐步放宽到 60s
-/* ⭐ 起步 6s、每次 ×1.6、上限 60s：6 → 9.6 → 15 → 25 → 39 → 60。
-   意思是「刚动第一下」基本秒到（≤10s），但如果是在连续做题/计时，一分钟内就自己退到几十秒一次，
-   8 小时连续学习约 150 次 PUT —— 比旧方案还省，且再也不会出现「写盘不停就永远不传」。 */
-/* ⚠️ 10/6 12:56 她决定「内测直接开 Workers Paid（$5/月 = KV 写 100 万/天）」，
-   并要求「电脑有任何改动，手机立刻有反应」→ **当初为省 KV 写配额而设的「逐步退让」现在纯亏体验**。
-   原值：PUT_GAP_MIN 6s / MAX 60s（连续写盘逐步退让，稳态 60s 一次 —— 这就是她体感的「越用越慢」）。
-   现值：固定 1.5s，不退让。写量核对：20 人 × 一天 100 次改动 × 30 天 = 6 万次/月，
-   **占 100 万额度的 6%** → 完全撑得住，不需要再为省配额牺牲速度。 */
-const PUT_GAP_MIN = 1500, PUT_GAP_MAX = 1500, PUT_IDLE_RESET = 45000;
+/* ⭐ 9/30 自适应节流 + 10/6 写量权衡：
+ * 2026-12-15 整改（KV-01）：Cloudflare 套餐是否 Paid **尚未核实**（清单明确列为外部待办），
+ * 原先「假定已开 Paid 就固定 1.5s」失去前提，且 1 次自动 PUT = 2 次 KV 写（sync + meta），
+ * 单活跃用户实测/推算 210~240 写/天。这里恢复「活跃窗口快、连续操作后退让」：
+ *   首次改动 6s 内到、连续做题 6→10→17→28→45s、静默 60s 后重置回 6s；
+ *   硬上限 20s 保证「最迟 20 秒一定上传」；手动「立即同步」与切后台 beacon 不受节流限制。
+ * 取值依据：目标单用户日写 50~80（≈ 25~40 次 PUT + 其他特征写入），
+ * 同时首传 ≤6s、最长 20s，近实时体感仍在。套餐确认余量充足后可整体调快常量。 */
+let _putGap = 6000;
+const PUT_GAP_MIN = 6000, PUT_GAP_MAX = 45000, PUT_GAP_STEP = 1.7;
+const PUT_IDLE_RESET = 60000;
 
 /* ⭐ 9/30 多标签页 leader 选举：同一台机器开着 3 个标签页时，只有 leader 做定时轮询。
  * 为什么需要：每个标签页各有自己的内存 DATA，各自拉各自合并，既浪费配额又互相制造冲突（409）。
@@ -362,20 +363,17 @@ async function syncApi(method, body, path){
  * 旧口径：debounce 60s + maxWait 3min。意思是连续写盘时最长要 3 分钟才落地，
  *        她体感就是「背完了另一台设备上看不到」。当时这么保守是担心 KV 写配额（1000/天）。
  *        实测她的写量只有几十次/天，配额根本碰不到 —— 真正稀缺的是「及时」，不是省钱。
- * 新口径（三层）：
- *   1) 合并窗口 2.5s：连着改几下算一次，避免一次点击发好几个 PUT。
- *   2) 最小上传间隔 _putGap：空闲后第一次改动 8s 内必达；同一次连续学习里逐步放宽到 60s。
- *      →  bursts 不炸配额（最密 8s 一次，理论上限约 450 次/小时，只在疯狂连点时出现），
- *         稳态退化为 60s 一次，8 小时连续学习 ≈ 30~60 次，配额压力小于旧方案的零散突发。
- *   3) 硬上限 90s：任何情况下有变更不会超过 90s 不上传。
- * 另外加宽到 macrotask 之外：首次改动后立刻排定时器，不等下一次写盘。
- */
+ * 2026-12-15 KV-01 新口径（三层，参数全部提到顶部常量）：
+ *   1) 合并窗口 1s：连着改几下算一次上传。
+ *   2) 最小上传间隔 _putGap：静默后首次改动 ≤6s 到云端；连续做题按 6→10→17→28→45s 退让。
+ *   3) 硬上限 20s：任何情况有变更不会超过 20 秒不上传。
+ * 手动「立即同步」（showToast=true）绕过节流；切后台/关页面 sendBeacon 兜底不在此路径。 */
 const CLOUD_DEBOUNCE = 1000;   // 10/6 2.5s → 1s：体感「立刻」，仍能压掉连续点击
-const CLOUD_MAX_WAIT = 6 * 1000;   // 10/6 90s → 6s：任何情况都不会「改了半小时才上去」
+const CLOUD_MAX_WAIT = 20 * 1000;   // KV-01：硬上限 6s → 20s（仍远优于旧版 90s）
 function scheduleCloudUpload(){
   if(!DATA.settings.autoSync || !DATA.settings.syncCode) return;
   const now = Date.now();
-  // 静默超过 45s 后重新开始改 → 节流档位重新从最快开始（ responsiveness 优先）
+  // 静默超过 60s 后重新开始改 → 节流档位重新从最快开始（responsiveness 优先）
   if(_lastChangeAt && now - _lastChangeAt > PUT_IDLE_RESET) _putGap = PUT_GAP_MIN;
   _lastChangeAt = now;
   if(!_pendingUpload){ _pendingUpload = true; _firstPendingAt = now; }
@@ -462,7 +460,9 @@ async function cloudUpload(showToast, force, opts){
     _lastUploadedHash = hashData();   // ⭐ 9/19：成功后重算基线——lastSyncTs 在上传成功瞬间自变化，沿用上传前快照 h 会让下次比对永远失配，hash 去重形同虚设
     _lastUploadedCloudHash = hashData(_payload);   // v7.1：自回声基线（云端存的就是这份，下次拉到相同哈希=自己传的，不再当「云端更新」合并）
     _lastPutAt = Date.now();
-    _putGap = PUT_GAP_MIN;   // 10/6：不再退让（已开 Paid，写量有余）；固定 1.5s
+    /* KV-01：连续写盘逐步退让 6→10→17→28→45s；手动立即同步（showToast=true）不受限。 */
+    if (showToast === true) _putGap = PUT_GAP_MIN;
+    else _putGap = Math.min(PUT_GAP_MAX, Math.max(PUT_GAP_MIN, _putGap * PUT_GAP_STEP));
     // PUT 成功即等于「云端此刻的内容已知」：下一次 PUT 可以直接当乐观锁基线，
     // 轮询也可以直接短路（省掉一次全量下载）
     if(body && body.ts) _cloudBaseTs = Number(body.ts) || _cloudBaseTs;
