@@ -191,9 +191,15 @@
      与服务端 functions/api/auth.js、sync.js 完全一致，改一处必须同步另两处。 */
 var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+  /* PAY-LOGIN-PLAN：先结算付款回跳档位（内存值），已登录早退与正常登录共用一份，
+     不再单靠 sessionStorage 兜底（隐私模式下 setItem 会静默失败 → plan 丢失回落到默认档）。 */
+  var payPlanAfterLogin = payPlanForLogin();
+
   /* 已登录（token + 本机账号）直接进站，不再看登录页 */
   try{
-    if(localStorage.getItem(TOKEN_KEY) && localStorage.getItem(HUB_KEY)) location.replace('home.html');
+    if(localStorage.getItem(TOKEN_KEY) && localStorage.getItem(HUB_KEY)){
+      location.replace(nextAfterLoginWithPlan());
+    }
   }catch(e){}
 
   var MODES = ['Login','Register'];   // 恢复码展示/找回密码两模式已随恢复码机制下线（她 10/1 拍板）
@@ -270,7 +276,6 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     try{ if(plan) sessionStorage.setItem('hub_pay_return_plan', plan); }catch(e){}
     return plan;
   }
-  var payPlanAfterLogin = payPlanForLogin();
   function nextAfterLoginWithPlan(){
     var dest = nextAfterLogin();
     if(dest !== 'pay.html') return dest;
@@ -339,12 +344,8 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
         if(window.__hubAnalytics) window.__hubAnalytics.track('login_success');
         enterStation(r.j.acct || email, r.j.token); return;
       }
-      /* 没注册过的邮箱 → 明确引导去注册，而不是弹验证码框（注册流程已独立） */
-      if(r.j.error === 'no_user'){
-        note('noteEmail','这个邮箱还没注册，点下方「去注册」', true);
-        return;
-      }
-      note('noteEmail', r.j.msg || '邮箱或密码不对', true);
+      /* 没注册过与密码错误统一由服务端返回 bad_credentials，前端不再暴露账号是否存在。 */
+      note('noteEmail', r.j.msg || '邮箱或密码不对，没注册的话点下方「去注册」', true);
     }).catch(function(){ busy(ge, false, '登 录'); note('noteEmail','网络异常，稍后再试', true); });
   });
 
