@@ -444,7 +444,8 @@ function saveSettings(){
     speaking: parseFloat($('#tSpeaking').value) || 0,
   });
   // syncCode（云端账号）只由登录流程写入，不再随「保存设置」表单乱写——密码体系下账号=登录态的一部分
-  _set('autoSync', true); // 默认开启自动同步，与考研站一致（绑定后由 syncLoginOrRegister 控制）
+  // 自动同步默认开启；退出登录/注销会关掉它，保存设置不得静默恢复（否则用户已登出仍反复提示同步）。
+  if(DATA.settings.autoSync == null) _set('autoSync', true);
   // 9/20 恢复：固定发音分 / 流利度分（0–9）由用户自填，空=不计入总分。字段一直在云同步列表里（换设备会带回）。
   // ⚠️ 三条铁律：① 输入框缺失时**绝不写 null**（会静默清掉已存值）；② 空串 → null（不填=不计入）；
   // ③ 0 是合法值必须落库（禁用 `parseFloat(x)||null`——会把 0 吞成没填）。

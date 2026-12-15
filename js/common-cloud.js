@@ -253,7 +253,7 @@ async function authLogout(){
     delete DATA.settings._fieldTs.syncCode;
     delete DATA.settings._fieldTs.relayToken;
   }
-  /* 角色只是服务端结论的展示缓存；退出后不清，换号登录会短暂沿用上一人的管理员入口。 */
+  /* 角色只是服务端结论的展示缓存；退出时一并删除，换号不会沿用上一人的管理员入口。 */
   try{ if(typeof ROLE_CACHE_KEY === 'string') localStorage.removeItem(ROLE_CACHE_KEY); }catch(e){}
   hubSave();   // 内部会 saveCredsMirror() 把清空后的凭证镜像写回
   renderSyncState();

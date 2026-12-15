@@ -226,7 +226,15 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   /* 登录成功 / 重置成功：写 token + 账号 → 进站。
      ⚠️ 本机已有学习数据时绝不覆盖 HUB_KEY：只补 token 和 syncCode（老设备从设置页或这里重登都安全）。 */
   function enterStation(acct, token){
-    try{ localStorage.setItem(TOKEN_KEY, token); }catch(e){}
+    /* 统一走 setAuthToken：它同时清掉会员解锁缓存，否则换号后可能短暂沿用旧账号 VIP 状态。
+       其 localStorage 写入失败时再兜底直写，保住老浏览器上的登录流程。 */
+    var _tokenWritten = false;
+    try{
+      if(typeof setAuthToken === 'function') setAuthToken(token);
+      else localStorage.setItem(TOKEN_KEY, token);
+      _tokenWritten = !!localStorage.getItem(TOKEN_KEY);
+    }catch(e){}
+    if(!_tokenWritten){ try{ localStorage.setItem(TOKEN_KEY, token); }catch(e){} }
     try{
       var raw = localStorage.getItem(HUB_KEY), obj = raw ? JSON.parse(raw) : null;
       if(obj && typeof obj === 'object' && !Array.isArray(obj)){
