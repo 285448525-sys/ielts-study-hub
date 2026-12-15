@@ -113,8 +113,11 @@ function payToken(){
 }
 function payIsLoggedIn(){ return !!payToken(); }
 
-/* 服务端订单是否还“未完成”（可提交/可取消/需轮询）。 */
+/* 服务端订单是否还“未完成”（可提交/可轮询）。 */
 function payIsActive(o){ return !!(o && (o.status === 'pending' || o.status === 'submitted')); }
+/* 用户只能取消还没提交付款信息的单。submitted 之后钱可能已转出，
+   必须由站长核账处理，前端不再给「取消」入口（服务端同样 409 拦截）。 */
+function payCanUserCancel(o){ return !!(o && o.status === 'pending'); }
 
 /* ---------- 接口封装 ---------- */
 function payApi(path, action, payload){
@@ -308,7 +311,7 @@ function payRenderOrder(){
       if(idEl) idEl.textContent = o.id || '—';
       if(amountEl) amountEl.textContent = (typeof o.amount === 'number') ? ('¥' + o.amount) : '¥—';
       if(statusEl) statusEl.innerHTML = payStatusHtml(o.status);
-      if(cancelBtn) cancelBtn.hidden = !payIsActive(o);
+      if(cancelBtn) cancelBtn.hidden = !payCanUserCancel(o);
     }
   }
   payRenderReceived(o);
@@ -348,9 +351,10 @@ function payRenderReceived(o){
     if(title) title.textContent = '已提交，等站长确认';
     if(desc){
       desc.textContent = '订单 ' + (o.id || '') + ' 已提交。站长按实际到账确认后会自动开通，一般当天。' +
+        '如果转错金额或需要取消，请直接联系站长，不要自行重复下单。' +
         '本页每 ' + Math.round(PAY_POLL_MS / 1000) + ' 秒刷新一次状态（切到后台会暂停）。';
     }
-    if(notYet){ notYet.hidden = false; notYet.textContent = '取消这单'; }
+    if(notYet) notYet.hidden = true;
   }
 }
 
@@ -374,7 +378,7 @@ function payRefreshActions(){
     doneBtn.disabled = !logged || payState.submitting || !(o && o.status === 'pending');
   }
   var cancelBtn = document.getElementById('cancelOrderBtn');
-  if(cancelBtn) cancelBtn.hidden = !active;
+  if(cancelBtn) cancelBtn.hidden = !payCanUserCancel(o);
   var refreshBtn = document.getElementById('refreshOrderBtn');
   if(refreshBtn) refreshBtn.hidden = !o;
 }
@@ -397,7 +401,6 @@ function payRenderOrders(){
   var html = '';
   for(var i = 0; i < orders.length && i < PAY_ORDERS_SHOW; i++){
     var o = orders[i] || {};
-    var active = payIsActive(o);
     html += '<div class="pay-orow">' +
       '<div class="pay-orow-main">' +
         '<div class="pay-orow-t">' + payEsc(o.planName || o.plan || '会员') + payStatusHtml(o.status) + '</div>' +
@@ -408,7 +411,7 @@ function payRenderOrders(){
       '</div>' +
       '<div class="pay-orow-acts">' +
         '<button class="pay-backs" type="button" data-oid="' + payEsc(o.id) + '" data-oact="view">查看</button>' +
-        (active ? '<button class="pay-backs" type="button" data-oid="' + payEsc(o.id) + '" data-oact="cancel">取消</button>' : '') +
+        (payCanUserCancel(o) ? '<button class="pay-backs" type="button" data-oid="' + payEsc(o.id) + '" data-oact="cancel">取消</button>' : '') +
       '</div>' +
     '</div>';
   }
@@ -661,11 +664,17 @@ function paySubmitOrder(){
 function payCancelOrder(id){
   var o = payState.order;
   if(id){
+    var hit = null;
     for(var i = 0; i < payState.orders.length; i++){
-      if(payState.orders[i] && payState.orders[i].id === id){ o = payState.orders[i]; break; }
+      if(payState.orders[i] && payState.orders[i].id === id){ hit = payState.orders[i]; break; }
     }
+    if(!hit){ payNotice('订单列表已更新，请刷新后再操作。', 'bad'); return; }
+    o = hit;
   }
-  if(!o || !payIsActive(o)) return;
+  if(!o || !payCanUserCancel(o)){
+    if(o && o.status === 'submitted') payNotice('已提交付款信息的订单不能自行取消，请联系站长处理。', 'bad');
+    return;
+  }
   if(typeof confirm === 'function' && !confirm('确定取消这单吗？如果已经转过账，请先联系站长，别让钱和订单对不上。')) return;
   payNotice('');
   payApi('/api/order', 'cancel', { id: o.id, reason: '用户在本页取消' }).then(function(res){
