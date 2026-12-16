@@ -44,7 +44,9 @@ var payState = window.__payState || (window.__payState = {
   creating: false,
   submitting: false,
   pollBusy: false,
-  pollTimer: null
+  pollTimer: null,
+  channel: 'wechat_native',  /* wechat_native（自动扫码）| manual（人工转账） */
+  codeUrl: ''                /* 当前订单的微信 Native code_url，只存在内存 */
 });
 /* 换号 / 退出 / 重新登录后 token 会变：旧账号的订单不能留在页面上。
    （同一设备换账号是最容易漏的隐私口子，这里统一在入口和 401 时清。） */
@@ -57,6 +59,8 @@ function payResetAccountState(){
   payState.vipLoaded = false;
   payState.vipError = false;
   payState.me = null;
+  payState.codeUrl = '';
+  payRenderNativeQr();
   payStopPoll();
 }
 
@@ -316,13 +320,39 @@ function payRenderOrder(){
   }
   payRenderReceived(o);
   payRenderNote(o);
+  payRenderNativeQr();
   payRefreshActions();
+}
+
+/* 微信 Native 二维码：只在本地由 code_url 生成 SVG，不把支付凭据发给第三方。 */
+function payRenderNativeQr(){
+  var el = document.getElementById('wxNativeQr');
+  if(!el) return;
+  var url = payState.codeUrl || '';
+  var o = payState.order;
+  if(!url || !o || o.payChannel !== 'wechat_native' || o.status !== 'pending'){
+    el.textContent = (!o || o.payChannel !== 'wechat_native') ? '选择「微信自动扫码」并生成订单后显示二维码'
+      : (o.status === 'paid' ? '支付成功，会员已开通' : '订单已结束，如需继续请重新下单');
+    return;
+  }
+  try{
+    if(typeof window.qrcode !== 'function') throw new Error('qr lib missing');
+    var qr = window.qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    el.innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+    var svg = el.querySelector('svg');
+    if(svg){ svg.setAttribute('role','img'); svg.setAttribute('aria-label','微信支付二维码'); }
+  }catch(e){
+    el.textContent = '二维码生成失败，请刷新页面重试';
+  }
 }
 
 function payRenderNote(o){
   var row = document.getElementById('noteRow');
   var inp = document.getElementById('payNote');
-  var show = !!(o && o.status === 'pending');
+  var show = !!(o && o.status === 'pending' &&
+    (o.payChannel || 'manual') !== 'wechat_native' && payState.channel === 'manual');
   if(row) row.hidden = !show;
   if(inp) inp.disabled = !show || payState.submitting;
   if(show) payFillEmail();
@@ -373,9 +403,11 @@ function payRefreshActions(){
     else createBtn.removeAttribute('title');
   }
   if(doneBtn){
-    doneBtn.hidden = !(o && o.status === 'pending');
+    var manualPending = !!(o && o.status === 'pending' &&
+      (o.payChannel || 'manual') !== 'wechat_native' && payState.channel === 'manual');
+    doneBtn.hidden = !manualPending;
     doneBtn.textContent = payState.submitting ? '正在提交…' : '我已转账';
-    doneBtn.disabled = !logged || payState.submitting || !(o && o.status === 'pending');
+    doneBtn.disabled = !logged || payState.submitting || !manualPending;
   }
   var cancelBtn = document.getElementById('cancelOrderBtn');
   if(cancelBtn) cancelBtn.hidden = !payCanUserCancel(o);
@@ -481,7 +513,10 @@ function payLoadOrders(quiet){
 
 function payApplyOrder(o, opts){
   if(!o || !o.id) return;
+  var sameOrder = payState.order && payState.order.id === o.id;
   payState.order = o;
+  if(typeof o.codeUrl === 'string') payState.codeUrl = o.codeUrl;
+  else if(!sameOrder) payState.codeUrl = '';
   if(o.plan) payState.plan = o.plan;
   payRenderSummary();
   payRenderPlanPick();
@@ -532,7 +567,12 @@ function payPollOnce(){
     if(res.ok && res.j && res.j.order){
       var was = o.status;
       var next = res.j.order;
+      var beforeCode = payState.codeUrl;
+      var expired = !!next.codeExpired;
       payApplyOrder(next);
+      if(expired && (beforeCode || (next && next.payChannel === 'wechat_native'))){
+        payNotice('二维码已失效，请重新选档位下单后再扫码。', 'bad');
+      }
       if(next.status === 'paid' && was !== 'paid'){
         payNotice('站长已确认到账，会员已开通。', 'good');
         payLoadOrders(true);
@@ -580,17 +620,26 @@ function payCreateOrder(){
   payRefreshActions();
   payNotice('');
   try{ if(window.__hubAnalytics) window.__hubAnalytics.track('pay_click'); }catch(e){}
-  var payload = { plan: key };
+  var payload = { plan: key, channel: payState.channel };
   /* amount 只用于服务端校验（防过期缓存页显示旧价），服务端不采用前端金额。 */
   var priceNum = Number(p.price);
   if(isFinite(priceNum) && priceNum > 0) payload.amount = priceNum;
   payApi('/api/order', 'create', payload).then(function(res){
     if(res.status === 401){ payHandle401(); return; }
     if(!res.ok || !res.j || !res.j.ok || !res.j.order){
+      if(res.j && res.j.error === 'pay_unconfigured'){
+        payNotice('自动收款通道暂未开通。请切到「人工转账」页签。', 'bad');
+        return;
+      }
       payNotice(payErrText(res), 'bad');
       return;
     }
-    payNotice('订单已生成。按左栏金额转账，回来点「我已转账」。', 'good');
+    payState.codeUrl = res.j.codeUrl || '';
+    if(payState.channel === 'wechat_native'){
+      payNotice(res.j.codeUrl ? '二维码已生成，用微信扫码付款；支付成功后本页自动开通。' : '订单已生成，请刷新页面重试。', 'good');
+    }else{
+      payNotice('订单已生成。按左栏金额转账，回来点「我已转账」。', 'good');
+    }
     paySetOrder(res.j.order, { scroll: true });
     payLoadOrders(true);
   }).then(function(){
@@ -786,8 +835,18 @@ function payBindActs(){
       if(act === 'cancel'){ payCancelOrder(id); return; }
       for(var i = 0; i < payState.orders.length; i++){
         if(payState.orders[i] && payState.orders[i].id === id){
-          paySetOrder(payState.orders[i], { scroll: true });
-          payNotice('');
+          var chosen = payState.orders[i];
+          /* 列表接口不含 code_url；重新拉一次详情，才能恢复历史 Native 订单的二维码。 */
+          if(chosen.payChannel === 'wechat_native' && chosen.status === 'pending'){
+            payApi('/api/order', 'get', { id: id }).then(function(res){
+              if(res && res.ok && res.j && res.j.ok && res.j.order) paySetOrder(res.j.order, { scroll: true });
+              else paySetOrder(chosen, { scroll: true });
+              payNotice('');
+            });
+          }else{
+            paySetOrder(chosen, { scroll: true });
+            payNotice('');
+          }
           break;
         }
       }
@@ -795,7 +854,7 @@ function payBindActs(){
   }
 }
 
-/* 支付方式切换：切两张真实收款码的显隐，同时作为 submit 的 payMethod。 */
+/* 支付方式切换：自动扫码 / 人工转账；同时切步骤说明与当前订单展示。 */
 function payBindQrTabs(){
   var tabs = document.querySelectorAll('[data-pay-tab]');
   var panels = document.querySelectorAll('[data-qr-panel]');
@@ -804,7 +863,8 @@ function payBindQrTabs(){
     if(tab.dataset.bound) return;
     tab.dataset.bound = '1';
     tab.addEventListener('click', function(){
-      var key = tab.getAttribute('data-pay-tab');
+      var key = tab.getAttribute('data-pay-tab') === 'manual' ? 'manual' : 'wechat_native';
+      payState.channel = key;
       tabs.forEach(function(t){
         var on = t === tab;
         t.classList.toggle('on', on);
@@ -813,6 +873,12 @@ function payBindQrTabs(){
       panels.forEach(function(p){
         p.classList.toggle('on', p.getAttribute('data-qr-panel') === key);
       });
+      var nativeSteps = document.getElementById('nativeSteps');
+      var manualSteps = document.getElementById('manualSteps');
+      if(nativeSteps) nativeSteps.hidden = key !== 'wechat_native';
+      if(manualSteps) manualSteps.hidden = key !== 'manual';
+      payRefreshActions();
+      payRenderNativeQr();
     });
   });
 }

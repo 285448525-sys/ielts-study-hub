@@ -52,7 +52,8 @@
   <script defer src="js/feedback.js?v=20261111b"></script>
   <script defer src="js/analytics.js?v=20261215a"></script>
   <script src="js/pricing.js?v=20261116a" defer></script>
-  <script src="js/pay.js?v=20261216a" defer></script>
+  <script src="js/qrcode.js?v=20261216a" defer></script>
+  <script src="js/pay.js?v=20261216c" defer></script>
 <script>setTimeout(function(){var b=document.getElementById('bootLoader');if(b){b.classList.remove('show');b.classList.add('hide');}},4000);</script>
 <meta name="description" content="会员开通：档位确认、扫码转账与开通说明。" />
 <link rel="canonical" href="https://yasihub.com/pay" />
@@ -74,6 +75,12 @@
 .pay-wrap .pay-qrrow{gap:14px;margin:6px 0 12px}
 .pay-wrap .pay-qr,.pay-wrap .pay-qr img{width:108px}
 .pay-wrap .pay-qr{height:108px}
+/* 微信自动扫码：二维码在本机生成，尺寸与收款码对齐；等待/失效文案在框内居中 */
+.pay-native-qr{display:flex;align-items:center;justify-content:center;width:196px;height:196px;background:#fff;color:var(--su-muted);font-size:12px;line-height:1.6;text-align:center;padding:10px}
+.pay-native-qr svg,.pay-native-qr img{display:block;width:196px;height:196px;background:#fff}
+.su-pay-qr-tabs-mini{display:flex;gap:10px;justify-content:center}
+.su-pay-qr-tabs-mini img{display:block;width:132px;height:132px;object-fit:contain;background:#fff}
+@media(max-width:720px){.pay-native-qr,.pay-native-qr svg,.pay-native-qr img{width:180px;height:180px}.su-pay-qr-tabs-mini img{width:120px;height:120px}}
 /* 未登录提示收成中性浅底，去登录按钮照留 */
 .pay-wrap .pay-loginhint{background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2);padding:10px 14px;border-radius:10px;font-size:12.5px;line-height:1.6;margin-bottom:12px}
 .pay-wrap .pay-loginhint b{color:var(--ink);margin-right:4px}
@@ -259,25 +266,33 @@
           </div>
           <div class="pay-loggednote" id="loggedNote" hidden>付款备注填你的邮箱：<b id="userEmail">（读取中…）</b></div>
           <p class="pay-msg" id="payMsg" role="status" aria-live="polite" hidden></p>
-          <p class="pay-flowhint">顺序：生成订单 → 按左栏金额转账 → 填备注 → 点「我已转账」。</p>
+          <p class="pay-flowhint" id="flowHint">顺序：选「微信自动扫码」生成订单 → 扫页面上的二维码 → 支付成功后自动开通；或选人工转账 → 点「我已转账」等站长确认。</p>
 
           <div class="su-pay-tabs" role="tablist" aria-label="选择支付方式">
-            <button class="su-pay-tab on" type="button" data-pay-tab="wechat" role="tab" aria-selected="true">微信</button>
-            <button class="su-pay-tab" type="button" data-pay-tab="alipay" role="tab" aria-selected="false">支付宝</button>
+            <button class="su-pay-tab on" type="button" data-pay-tab="wechat_native" role="tab" aria-selected="true">微信自动扫码</button>
+            <button class="su-pay-tab" type="button" data-pay-tab="manual" role="tab" aria-selected="false">人工转账</button>
           </div>
 
           <div class="su-pay-qr-wrap">
             <div class="su-pay-qr-panel">
-              <div data-qr-panel="wechat" class="on">
-                <div class="su-pay-qr-visual"><img src="img/pay/wechat-qr.jpg?v=20261026b" alt="微信收款码"></div>
-                <div class="su-qr-cap">微信扫码 · 真实收款码</div>
+              <div data-qr-panel="wechat_native" class="on">
+                <div class="su-pay-qr-visual"><div id="wxNativeQr" class="pay-native-qr" aria-label="微信支付二维码">生成订单后显示二维码</div></div>
+                <div class="su-qr-cap" id="wxNativeQrCap">微信自动扫码 · 支付成功自动开通</div>
               </div>
-              <div data-qr-panel="alipay">
-                <div class="su-pay-qr-visual"><img src="img/pay/alipay-qr.jpg?v=20261026b" alt="支付宝收款码"></div>
-                <div class="su-qr-cap">支付宝扫码 · 真实收款码</div>
+              <div data-qr-panel="manual">
+                <div class="su-pay-qr-tabs-mini" aria-label="人工转账收款码">
+                  <div><img src="img/pay/wechat-qr.jpg?v=20261026b" alt="微信人工转账收款码"></div>
+                  <div><img src="img/pay/alipay-qr.jpg?v=20261026b" alt="支付宝人工转账收款码"></div>
+                </div>
+                <div class="su-qr-cap">人工转账 · 微信 / 支付宝收款码</div>
               </div>
             </div>
-            <div class="su-pay-steps">
+            <div class="su-pay-steps" id="nativeSteps">
+              <div class="su-step"><span class="n">1</span><span class="tx"><b>选档位生成订单</b><span>金额由服务端确定，二维码在本地生成。</span></span></div>
+              <div class="su-step"><span class="n">2</span><span class="tx"><b>用微信扫码付款</b><span>付款成功后服务器自动确认，无须填写备注。</span></span></div>
+              <div class="su-step"><span class="n">3</span><span class="tx"><b>等候自动开通</b><span>本页自动刷新；二维码约 14 分钟后失效，请重新下单。</span></span></div>
+            </div>
+            <div class="su-pay-steps" id="manualSteps" hidden>
               <div class="su-step"><span class="n">1</span><span class="tx"><b>扫描左码</b><span>微信或支付宝均可，金额按左栏。</span></span></div>
               <div class="su-step"><span class="n">2</span><span class="tx"><b>备注注册邮箱</b><span>转账留言栏填邮箱，不是金额备注。</span></span></div>
               <div class="su-step"><span class="n">3</span><span class="tx"><b>回来点我已转账</b><span>提交订单后，站长查账确认并开通。</span></span></div>

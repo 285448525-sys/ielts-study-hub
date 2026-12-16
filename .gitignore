@@ -94,6 +94,7 @@ package-lock.json
 !/tests/_probe_wrtbar_1020.cjs
 !/tests/_probe_wrte2e_1027.cjs
 !/tests/_probe_wrttpl_1021.cjs
+!/tests/_probe_wechat_native_1216.cjs
 !/tests/_with_server.cjs
 # 白名单本身（TESTS-GITIGNORE-1 起与探针同进同出，干净 clone 即可跑回归）
 !/tests/_regress_1017.cjs

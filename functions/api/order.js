@@ -36,6 +36,7 @@ import { corsHeaders, preflight } from './_cors.js';
 import { checkAdmin } from './_admin.js';
 import { planOf, grantPlan, vipPublic } from './_vip.js';
 import { recordOrderEvent, readOrderEvents } from './_stats.js';
+import { signRequest, authHeader, randomNonce } from './_wechat.js';
 
 const ORDER_TTL = 400 * 86400;       // 订单留 400 天（对账够用，KV 不无限涨）
 const ORDERS_PER_USER = 30;          // 每人索引里保留最近 30 单
@@ -43,13 +44,16 @@ const ADMIN_LIST_LIMIT = 200;
 const BOUNDED_READ_BATCH = 6;        // KV 批量读并发上限（每批 Promise.all）
 const ADMIN_KEY_CAP = 4000;          // 管理列表拉键上限（保留原口径）
 const STATUSES = ['pending', 'submitted', 'paid', 'refunded', 'canceled'];
+export const TERMINAL_ORDER_STATUS = { refunded: true, canceled: true };
 /* dashboard 虽无 admin_ 前缀，也必须走管理员口：admin.html 的 orderApi('dashboard')
    发的是 {action:'dashboard'}，原来只按前缀分流会被误当普通用户 action → 400 bad_action，
    看板一直是坏的。这里用显式动作名单，不靠命名约定猜。 */
 const ADMIN_ACTIONS = ['dashboard'].concat(
   ['admin_list', 'admin_confirm', 'admin_refund', 'admin_cancel']);
 const DASH_KEY_CAP = 1000;           // 看板扫描上限：看板只看待处理量，有界且早停，不拉全表
-function json(obj, status, request, env) {
+const WECHAT_CODE_TTL = 14 * 60;     // Native 二维码短时有效（秒），到期前请重新生成订单
+const WECHAT_API_BASE = 'https://api.mch.weixin.qq.com';
+export function json(obj, status, request, env) {
   return new Response(JSON.stringify(obj), {
     status: status || 200,
     headers: Object.assign({
@@ -60,7 +64,6 @@ function json(obj, status, request, env) {
 }
 
 /* 终态：已退款/已取消的单不再计入待处理；状态变更也一律拒绝（见 confirm/cancel）。 */
-const TERMINAL_ORDER_STATUS = { refunded: true, canceled: true };
 
 function randId() {
   const b = new Uint8Array(4);
@@ -69,7 +72,7 @@ function randId() {
   return 'o' + Date.now().toString(36) + rnd.slice(0, 6);
 }
 
-async function audit(kv, act, detail) {
+export async function audit(kv, act, detail) {
   try {
     const b = new Uint8Array(4);
     crypto.getRandomValues(b);
@@ -84,6 +87,7 @@ function publicOrder(o, isAdmin) {
   const base = {
     id: o.id,
     plan: o.plan,
+    payChannel: o.payChannel || 'manual',
     planName: o.planName,
     days: o.days,
     amount: o.amount,
@@ -104,12 +108,12 @@ function publicOrder(o, isAdmin) {
   return base;
 }
 
-async function readOrder(kv, id) {
+export async function readOrder(kv, id) {
   if (!/^o[0-9a-z]{6,40}$/.test(String(id || ''))) return null;
   try { return JSON.parse((await kv.get('order:' + id)) || 'null'); } catch (e) { return null; }
 }
 
-async function saveOrder(kv, o) {
+export async function saveOrder(kv, o) {
   await kv.put('order:' + o.id, JSON.stringify(o), { expirationTtl: ORDER_TTL });
 }
 
@@ -256,6 +260,59 @@ async function handleRequest(context) {
     await indexOrder(kv, acct, order.id);
     await recordOrderEvent(kv, 'created', { plan: plan.id });
     await audit(kv, 'order_create', { id: order.id, acct: acct, plan: plan.id, amount: plan.price });
+
+    /* 微信 Native：建单后调微信下单拿 code_url。密钥只从 env 读，失败不放行无二维码订单。 */
+    if (body.channel === 'wechat_native') {
+      if (!env.WECHAT_APPID || !env.WECHAT_MCHID || !env.WECHAT_PRIVATE_KEY ||
+          !env.WECHAT_CERT_SERIAL_NO || !env.WECHAT_API_KEY_V3) {
+        return json({ ok: false, error: 'pay_unconfigured', msg: '自动收款通道暂未开通，请先使用人工转账方式' }, 503, request, env);
+      }
+      const urlPath = '/v3/pay/transactions/native';
+      const notifyUrl = String(env.WECHAT_PAY_NOTIFY_URL || 'https://yasihub.com/api/wechat/notify');
+      const wxBody = {
+        appid: env.WECHAT_APPID,
+        mchid: env.WECHAT_MCHID,
+        description: '雅思备考会员-' + plan.name,
+        out_trade_no: order.id,
+        notify_url: notifyUrl,
+        amount: { total: Math.round(Number(order.amount) * 100), currency: 'CNY' },
+      };
+      const bodyText = JSON.stringify(wxBody);
+      const timestamp = String(Math.floor(Date.now() / 1000));
+      const signed = await signRequest(env, 'POST', urlPath, bodyText, timestamp, randomNonce());
+      let wxRes, wxData;
+      try {
+        wxRes = await fetch(WECHAT_API_BASE + urlPath, {
+          method: 'POST',
+          headers: {
+            'Authorization': authHeader(env, env.WECHAT_CERT_SERIAL_NO, signed),
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'User-Agent': 'ielts-hub-wechatpay/1.0',
+          },
+          body: bodyText,
+        });
+        wxData = await wxRes.json();
+      } catch (e) {
+        wxRes = { ok: false, status: 0 };
+        wxData = {};
+      }
+      if (!wxRes.ok || !wxData || !wxData.code_url) {
+        /* 下单失败：作废本单（未支付、无二维码不能留在用户订单列表里占额度）。 */
+        order.status = 'canceled';
+        order.canceledAt = Date.now();
+        order.cancelReason = '支付通道暂不可用';
+        await saveOrder(kv, order);
+        return json({ ok: false, error: 'pay_unavailable', msg: '支付通道暂不可用，请刷新后使用人工转账' }, 503, request, env);
+      }
+      order.payChannel = 'wechat_native';
+      order.wxPrepayAt = Date.now();
+      order.wxCodeUrl = String(wxData.code_url);
+      await saveOrder(kv, order);
+      await kv.put('wxqr:' + order.id, order.wxCodeUrl, { expirationTtl: WECHAT_CODE_TTL });
+      return json({ ok: true, order: publicOrder(order, false),
+        codeUrl: order.wxCodeUrl, expiresIn: WECHAT_CODE_TTL }, 200, request, env);
+    }
     return json({ ok: true, order: publicOrder(order, false) }, 200, request, env);
   }
 
@@ -263,6 +320,9 @@ async function handleRequest(context) {
     const order = await readOrder(kv, body.id);
     if (!order) return json({ ok: false, error: 'not_found', msg: '订单不存在' }, 404, request, env);
     if (order.acct !== acct) return json({ ok: false, error: 'forbidden', msg: '这不是你的订单' }, 403, request, env);
+    if (order.payChannel === 'wechat_native' && order.status !== 'paid' && order.status !== 'refunded') {
+      return json({ ok: false, error: 'native_no_submit', msg: '扫码支付无需提交，支付成功后会自动开通' }, 409, request, env);
+    }
     if (order.status === 'paid' || order.status === 'refunded') {
       return json({ ok: true, order: publicOrder(order, false), msg: '这单已经处理过了' }, 200, request, env);
     }
@@ -297,7 +357,25 @@ async function handleRequest(context) {
     const order = await readOrder(kv, body.id);
     if (!order) return json({ ok: false, error: 'not_found', msg: '订单不存在' }, 404, request, env);
     if (order.acct !== acct) return json({ ok: false, error: 'forbidden', msg: '这不是你的订单' }, 403, request, env);
-    return json({ ok: true, order: publicOrder(order, false) }, 200, request, env);
+    const out = publicOrder(order, false);
+    if (order.payChannel === 'wechat_native' && order.status === 'pending') {
+      let codeUrl = '';
+      try { codeUrl = (await kv.get('wxqr:' + order.id)) || ''; } catch (e) {}
+      if (!codeUrl) {
+        /* 二维码 TTL 短于订单 TTL；过期后清掉内存串，免得仍显示扫不了的旧码。 */
+        order.status = 'canceled';
+        order.canceledAt = Date.now();
+        order.cancelReason = '微信二维码已过期';
+        await saveOrder(kv, order);
+        out.status = 'canceled';
+        out.codeUrl = '';
+        out.codeExpired = true;
+      } else {
+        out.codeUrl = codeUrl;
+        out.codeExpired = false;
+      }
+    }
+    return json({ ok: true, order: out }, 200, request, env);
   }
 
   if (action === 'cancel') {
@@ -311,6 +389,9 @@ async function handleRequest(context) {
        发现单已 canceled，无法 confirm 开会员，钱单两空。要取消请走站长确认流程。 */
     if (order.status === 'submitted') {
       return json({ ok: false, error: 'submitted', msg: '已提交付款信息的订单不能自行取消，请联系站长处理' }, 409, request, env);
+    }
+    if (order.payChannel === 'wechat_native' && order.status === 'pending') {
+      return json({ ok: false, error: 'native_no_cancel', msg: '扫码订单请等待支付或二维码过期后自动关闭；如需取消，请联系站长' }, 409, request, env);
     }
     order.status = 'canceled';
     order.canceledAt = Date.now();
