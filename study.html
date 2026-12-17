@@ -17,9 +17,11 @@
 <script>
 /* Group pages don't need question-bank cleanup logic (they don't read DATA.speaking); this placeholder keeps the structure consistent with other pages. */
 </script>
+<style>.hub-a11y-h1{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}</style>
 </head>
 <!-- data-hub-group: js/hubgroup.js uses it to decide which group to render (the sole source of truth for G) -->
 <body data-shell="top" data-hub-group="study" data-hub-desk-redirect="practice.html">
+<h1 class="hub-a11y-h1">学习</h1>
 <!-- 10-22 step 1: these three are **mobile intermediate directory pages** (the 4-cell mobile bottom bar points here); they serve no purpose on PC —
      at desktop widths, go straight to the real page to avoid "two taps to reach the destination" and "the directory page duplicating the navigation again". Mobile/narrow screens are left untouched. -->
 <script>/* Must run before the first-screen render (placed before all scripts); the criterion is width only, consistent with the bottom-bar injection rule (≤860 counts as mobile) */

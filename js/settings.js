@@ -369,9 +369,13 @@ ready(() => {
      once the HTML was deleted, line 76 immediately threw TypeError: Cannot read properties of null,
      and **all 27 subsequent $('#...') bindings stopped running** (save/prefill/font size/theme all broken).
      This isn't a theoretical risk — it's a repeat of the #resetBtn incident (recorded in the original settings.html comments).
-     ⇒ All four ids are gone, so binding them would be pointless → delete outright rather than add null checks.
-     ⚠️ Keep the three **function bodies** exportData / importData / resetData (below);
-        restoring later only requires adding the HTML back. */
+     ⇒ Their HTML is gone, so those raw bindings were deleted rather than left unsafe.
+     ⚠️ Keep the three **function bodies** exportData / importData / resetData (below). Only #exportBtn is restored,
+        and only with a null check, because $ = document.querySelector and a bare binding once broke every later binding. */
+
+  /* Read-only local JSON backup; it never writes or deletes cloud data. */
+  var exportBtn = $('#exportBtn');
+  if(exportBtn) exportBtn.addEventListener('click', exportData);
 
   /* 10/3 22:55: the login / password-change forms and buttons were deleted as a block (she approved: "when logged out, show 'not logged in' + one button
      guiding to a dedicated login page"). The authLogin / authRegister / authFinishRegister functions themselves are untouched in

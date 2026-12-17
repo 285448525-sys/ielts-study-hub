@@ -17,9 +17,11 @@
 <script>
 /* Group pages don't need the question-bank cleanup logic (they don't read DATA.speaking); placeholder here to keep the structure consistent with other pages. */
 </script>
+<style>.hub-a11y-h1{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}</style>
 </head>
 <!-- data-hub-group: js/hubgroup.js uses it to decide which group to render (the sole basis for G) -->
 <body data-shell="top" data-hub-group="me" data-hub-desk-redirect="settings.html">
+<h1 class="hub-a11y-h1">我的</h1>
 <!-- 10-22 step 1: these three are **intermediate directory pages for mobile** (the 4 items in the mobile bottom bar point here); they serve no purpose on PC ——
      at desktop widths users go straight to the real page, avoiding "two clicks to reach the destination" and "the directory page duplicating the nav again". Mobile/narrow screens stay untouched. -->
 <script>/* Must run before first-screen render (placed before all scripts); the criterion is width only, consistent with how the bottom bar is injected (≤860 counts as mobile) */

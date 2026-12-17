@@ -161,6 +161,18 @@
   var HUB_KEY = 'ielts_study_hub_v1', TOKEN_KEY = 'hub_auth_token';
   var $ = function(id){ return document.getElementById(id); };
 
+  /* ?from= is a page key, never a URL: map it to fixed in-site paths so a crafted value cannot redirect off-site. */
+  var RETURN_LABELS = { settings:'设置页', plans:'计划页', speaking:'口语页', practice:'单词页',
+                        writing:'写作页', review:'回顾页', corpus:'句子页', vip:'会员页', pay:'付款页',
+                        study:'学习页', teacher:'学生数据', admin:'站长面板' };
+  var RETURN_PAGES = { settings:'settings.html', plans:'plans.html', speaking:'speaking.html',
+                       practice:'practice.html', writing:'writing.html', review:'review.html',
+                       corpus:'corpus.html', vip:'vip.html', pay:'pay.html',
+                       teacher:'teacher.html', admin:'admin.html', study:'study.html' };
+  function safeReturnKey(k){
+    return k && Object.prototype.hasOwnProperty.call(RETURN_PAGES, k) ? k : '';
+  }
+
   /* 10/4 00:20: the top back key returns to the source page per ?from= (same whitelist as nextAfterLogin), and to the landing page when there is no parameter
      🔴 10-26 19:4x fix (she reported "back to product intro does nothing"): originally **it did nothing when there was no ?from=**,
         while the link's default href was "#" → clicking only jumped back to the top of the page = looked like nothing happened.
@@ -176,13 +188,12 @@
     try{ f = new URLSearchParams(location.search).get('from') || ''; }catch(_){}
     var plan = '';
     try{ plan = new URLSearchParams(location.search).get('plan') || ''; }catch(_){}
-    var extra = (f === 'pay' && plan) ? ('?plan=' + encodeURIComponent(plan)) : '';
-    /* Same whitelist as nextAfterLogin (plus pay): with ?from=<known page> go back to that page and the label follows; otherwise go to the product intro */
-    var BACK = { settings:'设置页', plans:'计划页', speaking:'口语页', practice:'单词页',
-                 writing:'写作页', review:'回顾页', corpus:'句子页', vip:'会员页', pay:'付款页' };
-    if(BACK[f]){
-      backTx.textContent = '返回' + BACK[f];
-      back.href = (f === 'settings' ? 'settings.html' : f + '.html') + extra;
+    var backKey = safeReturnKey(f);
+    var extra = (backKey === 'pay' && plan) ? ('?plan=' + encodeURIComponent(plan)) : '';
+    /* Same fixed whitelist as nextAfterLogin: a known ?from= returns to that page; anything else returns to the product intro. */
+    if(backKey){
+      backTx.textContent = '返回' + (RETURN_LABELS[backKey] || '上一页');
+      back.href = RETURN_PAGES[backKey] + extra;
     } else {
       backTx.textContent = '返回产品介绍';
       back.href = 'index.html';        /* Default target = landing page (product intro) */
@@ -264,12 +275,9 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   function nextAfterLogin(){
     var f = '';
     try{ f = new URLSearchParams(location.search).get('from') || ''; }catch(_){ f = ''; }
-    /* 10-23: the timer entry is removed (she approved deleting the timer page); post-login redirect no longer recognizes it */
-    var ALLOW = { settings:'settings.html', plans:'plans.html', speaking:'speaking.html',
-                  practice:'practice.html', writing:'writing.html', review:'review.html',
-                  corpus:'corpus.html', vip:'vip.html', pay:'pay.html',
-                  teacher:'teacher.html', admin:'admin.html', study:'study.html' };
-    return ALLOW[f] || 'home.html';
+    /* Only whitelisted in-site page keys are accepted; anything else falls back to home.html. */
+    var k = safeReturnKey(f);
+    return k ? RETURN_PAGES[k] : 'home.html';
   }
   /* PAY-LOGIN-PLAN: store the payment source's ?plan= in sessionStorage; carry it back verbatim via encodeURIComponent on redirect. */
   function payPlanForLogin(){
@@ -336,6 +344,7 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
      Registration goes through modeRegister (four fields: email/password/code/optional invite code). */
   var ge = $('goEmail');
   function doEmailLogin(){
+    if(ge && ge.disabled) return;   /* Enter must not submit twice while a login request is in flight */
     var email = ($('emEmail').value || '').trim().toLowerCase();
     var pass  = $('emPass').value || '';
     if(!ACCT_RE.test(email)){ note('noteEmail','先填一个正确的邮箱', true); return; }
@@ -421,7 +430,7 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   var gReg = $('goRegister');
   if (gReg) gReg.addEventListener('click', doRegister);
   /* Register section Enter key: Enter in the password/code/invite-code fields triggers registration */
-  ['rPass','rCode','rInvite'].forEach(function(id){
+  ['rEmail','rPass','rCode','rInvite'].forEach(function(id){
     var el = $(id);
     if(el) el.addEventListener('keydown', function(e){ if(e.key === 'Enter') doRegister(); });
   });

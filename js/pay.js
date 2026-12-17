@@ -278,7 +278,9 @@ function payRenderPlanPick(){
   box.innerHTML = html;
   if(hint){
     hint.textContent = active
-      ? '当前有一单未完成，先取消或等站长确认后，才能换档位下新单。'
+      ? ((payState.order && payState.order.payChannel === 'wechat_native')
+          ? '当前有一单未完成，请等扫码支付成功或二维码过期关闭后，再换档位下新单。'
+          : '当前有一单未完成，先取消或等站长确认后，才能换档位下新单。')
       : '点档位可切换；下单后的金额一律以服务端返回为准。';
   }
 }
@@ -372,7 +374,10 @@ function payRenderReceived(o){
   if(o.status === 'paid'){
     if(title) title.textContent = '已开通，会员生效中';
     if(desc){
-      desc.textContent = '站长已确认这笔转账。会员到期：' +
+      var paidLead = (o.payChannel === 'wechat_native')
+        ? '微信扫码支付成功，会员已自动开通。'
+        : '站长已确认到账，会员已开通。';
+      desc.textContent = paidLead + '会员到期：' +
         (o.grantedExpire ? payDate(o.grantedExpire).slice(0, 10) : '以会员页为准') +
         '。会员跟着账号走，换设备登录自动生效。';
     }
@@ -574,13 +579,13 @@ function payPollOnce(){
         payNotice('二维码已失效，请重新选档位下单后再扫码。', 'bad');
       }
       if(next.status === 'paid' && was !== 'paid'){
-        payNotice('站长已确认到账，会员已开通。', 'good');
+        payNotice(next.payChannel === 'wechat_native' ? '支付成功，会员已自动开通。' : '站长已确认到账，会员已开通。', 'good');
         payLoadOrders(true);
       }else if(next.status === 'refunded' && was !== 'refunded'){
         payNotice('这单已登记退款，详情可联系站长。', 'bad');
         payLoadOrders(true);
       }else if(next.status === 'canceled' && was !== 'canceled'){
-        payNotice('这单已被作废，如已转账请联系站长。', 'bad');
+        payNotice('这单已取消，如已付款请联系站长。', 'bad');
         payLoadOrders(true);
       }
     }else if(res.status === 404 || res.status === 403){
@@ -750,7 +755,7 @@ function payRefreshOrder(){
       var was = o.status;
       payApplyOrder(res.j.order);
       if(res.j.order.status === 'paid' && was !== 'paid'){
-        payNotice('站长已确认到账，会员已开通。', 'good');
+        payNotice(res.j.order.payChannel === 'wechat_native' ? '支付成功，会员已自动开通。' : '站长已确认到账，会员已开通。', 'good');
         payLoadOrders(true);
       }else{
         payNotice('订单状态已刷新。', 'good');
@@ -768,7 +773,9 @@ function payRefreshOrder(){
 
 function payChoosePlan(id){
   if(payIsActive(payState.order)){
-    payNotice('当前还有一单没完成，先取消或等站长确认后再换档位。', 'bad');
+    payNotice(payState.order.payChannel === 'wechat_native'
+      ? '当前还有一单没完成，请等扫码支付成功或二维码过期关闭后再换档位。'
+      : '当前还有一单没完成，先取消或等站长确认后再换档位。', 'bad');
     return;
   }
   if(!payPlanOf(id)) return;
