@@ -131,7 +131,7 @@
         tone: 'gray', icon: IC.lock,
         title: '先登录才能看这一页',
         desc: '这一页是给管理员（机构教师）看学生数据的，需要用自己的账号登录。',
-        acts: '<a class="tch-btn" href="login.html">去登录</a><a class="tch-btn ghost" href="home.html">回首页</a>'
+        acts: '<a class="tch-btn" href="login.html?from=teacher">去登录</a><a class="tch-btn ghost" href="home.html">回首页</a>'
       }));
     } else {
       paint(stateHtml({

@@ -877,6 +877,8 @@ function payBindQrTabs(){
       var manualSteps = document.getElementById('manualSteps');
       if(nativeSteps) nativeSteps.hidden = key !== 'wechat_native';
       if(manualSteps) manualSteps.hidden = key !== 'manual';
+      var eff = document.getElementById('pEffective');
+      if(eff) eff.textContent = (key === 'manual') ? '站长确认到账后开通' : '支付成功后自动开通';
       payRefreshActions();
       payRenderNativeQr();
     });

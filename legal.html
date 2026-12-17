@@ -14,6 +14,7 @@
 <script defer src="js/common-merge.js?v=20261215c"></script>
 <script defer src="js/common-cloud.js?v=20261215c"></script>
 <script defer src="js/common-shell.js?v=20261129b"></script>
+<script defer src="js/feedback.js?v=20261111b"></script>
 <script defer src="js/common-pwa.js?v=20261129b"></script>
 <style>
 /* 10/13 compliance page (first item of the Doubao rectification feedback): all styles are self-contained in the page, common.css untouched */
@@ -80,7 +81,7 @@
 
   <div class="legal-head">
     <h1>隐私政策与用户协议</h1>
-    <p class="lead">这一页把三件事说清楚：我们收集你的哪些信息、存多久、拿来做什么；你使用本站要遵守什么；AI 给你的内容有什么局限。最后更新：2026 年 12 月 15 日。</p>
+    <p class="lead">这一页把三件事说清楚：我们收集你的哪些信息、存多久、拿来做什么；你使用本站要遵守什么；AI 给你的内容有什么局限。最后更新：2026 年 12 月 17 日。</p>
   </div>
 
   <div class="legal-toc">
@@ -99,6 +100,7 @@
     <ul>
       <li><b>账号信息</b>：邮箱地址（用于注册、登录与找回）、密码。密码经过 PBKDF2 加盐哈希后存储，我们无法看到你的明文密码。邮箱仅用于账号本身，不会用于营销推送。</li>
       <li><b>学习数据</b>：单词与复习进度、口语练习记录、写作稿与批改进度、计时与学习时长、模考成绩、每日计划。</li>
+      <li><b>订单与支付信息</b>：开通会员时生成的订单号、档位、金额、状态与支付渠道；人工转账时你主动填写的付款备注（通常填注册邮箱）仅用于核对到账和订单，不保存支付卡号。</li>
       <li><b>备考设置</b>：考试日期、目标分数、每日学习时长、词库选择等偏好设置。</li>
       <li><b>你主动提交给 AI 的内容</b>：口语回答的文字、作文原文、让 AI 拆解的长难句等——这些内容会被发送给 AI 服务提供方以生成回复。</li>
     </ul>
@@ -110,13 +112,14 @@
     <ul>
       <li><b>本机存储</b>：学习数据首先保存在你自己设备的浏览器里（localStorage）。你不登录也能正常使用大部分功能。</li>
       <li><b>云端同步</b>：登录后，学习数据会通过 HTTPS 同步到 Cloudflare KV（我们的云服务商，数据中心位于境外），数据按账号隔离，仅用于你在多台设备间恢复进度。</li>
-      <li><b>云端可删除</b>：你可以在「设置 → 数据管理」中清除云端数据；清除后我们服务端不再保留你的学习数据副本。</li>
+      <li><b>云端可删除</b>：登录后在「设置 → 反馈关于」自助注销账号，服务端会按账号删除云端学习数据；注销不可恢复。仅想清除本机数据时，可在「练习 → 设置」中清空学习进度，或用浏览器清理本站数据。</li>
     </ul>
 
     <h3>3. 我们和哪些第三方打交道</h3>
     <ul>
       <li><b>Cloudflare</b>：托管本站网页与云同步数据（Pages + KV）。</li>
       <li><b>阿里云百炼</b>：AI 能力（口语陪练、写作批改、长难句拆解、诊断与排计划）由阿里云百炼平台上的大模型提供。你提交给 AI 的内容会发送给阿里云百炼，用于生成本次回复。</li>
+      <li><b>支付相关服务</b>：微信支付与支付宝仅在你选择对应方式时用于处理付款和到账结果；人工转账的收款码由站长提供，付款备注由你直接填写。本站不保存支付卡号。</li>
       <li><b>题目配图</b>：听力地图题等配图托管在 static.9fnnn.com，浏览器直接加载，不经过我们服务器。</li>
     </ul>
     <div class="warn">
@@ -126,7 +129,7 @@
     <h3>4. 数据保留多久</h3>
     <ul>
       <li>账号存在期间，我们持续保留你的账号信息与同步数据。</li>
-      <li>你主动删除账号或清除云端数据后，我们会在合理期限内从服务端删除，法律要求保留的除外。</li>
+      <li>你主动注销账号后，我们会在合理期限内从服务端删除云端学习数据，法律要求保留的除外；订单金额与状态可能为财务对账保留，账号与支付备注等个人信息会被移除。</li>
       <li>本机浏览器数据由你和你的浏览器控制，你清理浏览器数据即会删除。</li>
     </ul>
 
@@ -163,7 +166,7 @@
     </ul>
 
     <h3>5. 服务变更与中断</h3>
-    <p>本站为个人项目，可能因维护、升级或不可抗力而暂时中断。我们会尽量避免影响学习进度，但不保证服务永不中断。学习数据建议定期使用「设置 → 导出」备份。</p>
+    <p>本站为个人项目，可能因维护、升级或不可抗力而暂时中断。我们会尽量避免影响学习进度，但不保证服务永不中断。学习数据建议定期使用「练习 → 设置 → 导出」备份。</p>
 
     <h3>6. 付费与退款</h3>
     <ul>
@@ -190,9 +193,9 @@
   <section class="legal-sec" id="rights">
     <h2>四、你的权利</h2>
     <ul>
-      <li><b>查阅与导出</b>：你可以随时在「设置」中导出自己的全部学习数据。</li>
+      <li><b>查阅与导出</b>：你可以随时在「练习 → 设置 → 导出」下载自己的学习数据 JSON 备份。</li>
       <li><b>更正</b>：学习数据与设置均可自行修改。</li>
-      <li><b>删除</b>：你可以在「设置 → 数据管理」中清除本机数据与云端数据。</li>
+      <li><b>删除</b>：你可以在「练习 → 设置」清空本机学习进度，或登录后在「设置 → 反馈关于」注销账号清除云端数据。</li>
       <li><b>注销账号</b>：你可以在登录后的「设置」页面自助注销账号（需验证密码或邮箱验证码）。注销后我们会删除服务端相关数据与登录状态，且不可恢复；本机保存的数据请在注销后自行清理。</li>
     </ul>
   </section>
@@ -200,11 +203,12 @@
   <!-- ============ 5. Contact us ============ -->
   <section class="legal-sec" id="contact">
     <h2>五、联系我们</h2>
-    <p>如对本政策、你的数据或账号有任何疑问，请通过站内「许愿站」联系我们，通常当天回复。</p>
+    <p>如对本政策、你的数据或账号有任何疑问，请使用下面的「写反馈」按钮联系我们，通常当天回复。</p>
+    <p><button class="su-btn su-btn-lime" data-fb-open type="button">写反馈</button></p>
   </section>
 
   <div class="legal-foot">
-    <p>本页面内容更新于 2026 年 12 月 15 日，如有重大变更我们会修改本日期并在站内提示。</p>
+    <p>本页面内容更新于 2026 年 12 月 17 日，如有重大变更我们会修改本日期并在站内提示。</p>
     <!-- BACK-BTN-PAGES-1 (10-31): this footer "Back to product intro" button is wired to the unified .site-back base class per the spec
          (the spec's 14-location inventory explicitly says "legal notices → back to product intro", i.e. a normal back).
          "Start studying" is untouched: it is a forward entry, not a back action, and the spec says "don't mix it into normal back". -->

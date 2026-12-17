@@ -409,14 +409,16 @@ details.more .body{padding:0 16px 8px}
   .mx td.pn{font-size:12.5px}
 }
 </style>
+<style>.hub-a11y-h1{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}</style>
 </head>
 <body>
+<h1 class="hub-a11y-h1">站长管理</h1>
 
 <!-- Account gate -->
 <div id="gate" class="card">
   <h2>站长面板</h2>
   <p class="desc" id="gateDesc">正在验证站长账号…</p>
-  <a class="btn ghost hidden" id="gateLogin" href="login.html">去登录</a>
+  <a class="btn ghost hidden" id="gateLogin" href="login.html?from=admin">去登录</a>
   <div class="err" id="gateErr"></div>
   <details id="gateRecover">
     <summary>找回权限</summary>

@@ -36,8 +36,10 @@
 .p2-lead-b b{font-size:19px;font-weight:800;letter-spacing:-.01em;color:var(--ink)}
 .p2-lead-b span{font-size:12.5px;color:var(--muted);line-height:1.7}
 </style>
+<style>.hub-a11y-h1{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}</style>
 </head>
 <body>
+<h1 class="hub-a11y-h1">登录与注册</h1>
 <!-- 10/4 00:20: entered with ?from= (settings page's "go to login →"), so the back key returns to the source page rather than the landing page -->
 <div class="top"><a class="site-back" href="index.html" id="backLink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg><span class="site-back-txt">返回产品介绍</span></a></div>
 
@@ -265,7 +267,8 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     /* 10-23: the timer entry is removed (she approved deleting the timer page); post-login redirect no longer recognizes it */
     var ALLOW = { settings:'settings.html', plans:'plans.html', speaking:'speaking.html',
                   practice:'practice.html', writing:'writing.html', review:'review.html',
-                  corpus:'corpus.html', vip:'vip.html', pay:'pay.html' };
+                  corpus:'corpus.html', vip:'vip.html', pay:'pay.html',
+                  teacher:'teacher.html', admin:'admin.html', study:'study.html' };
     return ALLOW[f] || 'home.html';
   }
   /* PAY-LOGIN-PLAN: store the payment source's ?plan= in sessionStorage; carry it back verbatim via encodeURIComponent on redirect. */
@@ -332,7 +335,7 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
      "Log in" = email + password straight in (returning users), failure only shows a message, no automatic code sending.
      Registration goes through modeRegister (four fields: email/password/code/optional invite code). */
   var ge = $('goEmail');
-  if (ge) ge.addEventListener('click', function(){
+  function doEmailLogin(){
     var email = ($('emEmail').value || '').trim().toLowerCase();
     var pass  = $('emPass').value || '';
     if(!ACCT_RE.test(email)){ note('noteEmail','先填一个正确的邮箱', true); return; }
@@ -348,6 +351,13 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
       /* Never registered and wrong password both return bad_credentials from the server; the front end no longer exposes whether an account exists. */
       note('noteEmail', r.j.msg || '邮箱或密码不对，没注册的话点下方「去注册」', true);
     }).catch(function(){ busy(ge, false, '登 录'); note('noteEmail','网络异常，稍后再试', true); });
+  }
+  if (ge) ge.addEventListener('click', doEmailLogin);
+  ['emEmail', 'emPass'].forEach(function(id){
+    var el = $(id);
+    if(el) el.addEventListener('keydown', function(e){
+      if(e.key === 'Enter'){ e.preventDefault(); doEmailLogin(); }
+    });
   });
 
   /* Verification code modal: fill it in, click "Next" → invite code modal */

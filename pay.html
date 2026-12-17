@@ -5,9 +5,9 @@
 (function(){try{document.documentElement.className+=' js';}catch(e){}})();
 </script>
 <meta charset="UTF-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; base-uri 'none'" />
 <!-- frame-ancestors is only delivered via HTTP response headers (CF Pages root _headers): per the CSP spec, writing it in meta is ignored by browsers -->
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
@@ -170,10 +170,10 @@
         <div>
           <div class="su-kicker">Membership · Payment</div>
           <h1>开通会员</h1>
-          <p>先确认档位并生成订单，再扫码转账。会员跟着账号走，付款备注填你的注册邮箱，站长按实际到账手动确认开通，订单状态本页自动刷新。</p>
+          <p>先确认档位并生成订单：默认用微信自动扫码，支付成功后自动开通；如选人工转账，请按说明填写付款备注，站长确认到账后开通。订单状态本页自动刷新。</p>
         </div>
         <div class="su-head-aside">
-          <span class="su-tag"><i class="su-dot"></i>手动查账 · 当天开通</span>
+          <span class="su-tag"><i class="su-dot"></i>扫码自动开通 · 人工转账当天确认</span>
           <a class="su-back" href="vip.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg><span>返回会员页重选档位</span></a>
         </div>
       </div>
@@ -200,7 +200,7 @@
         </div>
         <div class="su-order-meta" id="planSummary">
           <div class="su-order-meta-row"><span>权益范围</span><b>轻量 AI 不限用</b></div>
-          <div class="su-order-meta-row"><span>生效方式</span><b>站长查账后开通</b></div>
+          <div class="su-order-meta-row"><span>生效方式</span><b id="pEffective">微信扫码自动开通；人工转账由站长确认</b></div>
           <div class="su-order-meta-row"><span>账号绑定</span><b>跟账号走，多设备通用</b></div>
           <div class="su-order-meta-row"><span>会员状态</span><b id="vipState">未登录</b></div>
         </div>
@@ -209,7 +209,7 @@
             <span class="n">i</span>
             <span class="tx"><b>付款备注填注册邮箱</b><span>不是金额备注，是转账留言栏。备注对了，站长当天就能对上号。</span></span>
           </div>
-          <p class="su-fine">「我已转账」会把订单提交给站长，不会自动开通；会员状态以站长确认到账为准。</p>
+          <p class="su-fine">人工转账时，「我已转账」会把订单提交给站长，不会自动开通；会员状态以站长确认到账为准。</p>
         </div>
       </section>
 

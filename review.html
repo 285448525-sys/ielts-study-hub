@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="light">
 <head>
-<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.deepseek.com; object-src 'none'; base-uri 'none'">
+<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.deepseek.com https://cloudflareinsights.com; object-src 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta http-equiv="Cache-Control" content="no-cache,no-store,must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <script>
 (function autoCleanOldBank(){try{var key='ielts_study_hub_v1',raw=localStorage.getItem(key);if(!raw)return;var parsed=JSON.parse(raw);if(!parsed||!Array.isArray(parsed.speaking))return;var dirtyIds=['sb_p2_travel','sb_p2_earlymorning'],before=parsed.speaking.length,kept=parsed.speaking.filter(function(s){return !(s&&dirtyIds.indexOf(s.id)>=0)});if(kept.length!==before){parsed.speaking=kept;localStorage.setItem(key,JSON.stringify(parsed))}}catch(e){}})();
@@ -422,6 +422,7 @@ summary .chev, details > summary svg, .chev, .tb-more-btn svg{
   .hub-main #rv2TrendCanvas > .rve--inline .rve-title, .hub-main #recAll > .rve--inline .rve-title{font-size:18px}
 }
 </style>
+<style>.hub-a11y-h1{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}</style>
 </head>
 <body data-shell="top">
 <div id="bootLoader" class="hub-loader show" aria-hidden="true"><div class="ui-loader" role="status" aria-label="Loading"><span class="ui-loader-dot"></span><span class="ui-loader-dot m2"></span><span class="ui-loader-dot m3"></span></div></div>
@@ -459,6 +460,7 @@ summary .chev, details > summary svg, .chev, .tb-more-btn svg{
         data-rv2-add button). In that case this button would float over the empty overview card, so CSS uses
         `.rv2-head:has(+ .rv2-summary > .rv2-empty)` to hide it in the empty state; the button inside the empty card handles the action. -->
     <div class="rva-mobile-tabs" id="rvMobileTabs" role="tablist" aria-label="回顾页面"></div>
+<h1 class="hub-a11y-h1">学习回顾</h1>
 
     <section class="rva-page" data-rv-pane="home">
       <section class="rva-panel rva-empty-panel" id="rvaHomeEmpty" hidden>

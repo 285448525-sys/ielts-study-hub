@@ -12,7 +12,7 @@
      MDN: media-src governs <audio>/<video>/<track> and falls back to default-src when absent; the rule is consistent across sources:
      any newly added third-party media/image domain must be added explicitly to media-src / img-src rather than loosening default-src).
      Only this one domain is allowed, no wildcards; the domain is used only for img/media and does not execute scripts, so the risk surface is minimal. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://static.9fnnn.com; media-src 'self' https://static.9fnnn.com; font-src 'self' data:; connect-src 'self' https://api.deepseek.com; object-src 'none'; base-uri 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://static.9fnnn.com; media-src 'self' https://static.9fnnn.com; font-src 'self' data:; connect-src 'self' https://api.deepseek.com https://cloudflareinsights.com; object-src 'none'; base-uri 'none'" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
@@ -3034,8 +3034,10 @@ html[data-theme="dark"] .hub-main #bankRoot .partbar .pill-tab.active{background
 }
 </style>
 <link rel="stylesheet" href="css/exam-shell.css?v=20261127a" />
+<style>.hub-a11y-h1{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}</style>
 </head>
 <body data-shell="top">
+<h1 class="hub-a11y-h1">真题库</h1>
 <div id="bootLoader" class="hub-loader show" aria-hidden="true"><div class="ui-loader" role="status" aria-label="Loading"><span class="ui-loader-dot"></span><span class="ui-loader-dot m2"></span><span class="ui-loader-dot m3"></span><span class="ui-loader-shadow"></span><span class="ui-loader-shadow m2"></span><span class="ui-loader-shadow m3"></span></div></div>
 <nav class="top-nav" id="mainNav"><div class="top-nav-inner"></div></nav>
 
