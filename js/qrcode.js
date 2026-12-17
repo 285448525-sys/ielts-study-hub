@@ -2286,12 +2286,6 @@ var qrcode = function() {
 
 }();
 
-(function (factory) {
-  if (typeof define === 'function' && define.amd) {
-      define([], factory);
-  } else if (typeof exports === 'object') {
-      module.exports = factory();
-  }
 // qrcode-generator 1.4.4（MIT，Kazuhiko Arase）— 复制到本站静态目录，离线生成支付二维码用。
 // 原库在浏览器 script 标签下是顶层 var qrcode；此处补挂 window，供严格模式下的 pay.js 读取。
 if (typeof window !== 'undefined' && typeof qrcode === 'function') window.qrcode = qrcode;
