@@ -2527,7 +2527,7 @@ main.container:has(> .hub-shell){
 #examRoot.ct-yellow .ex-noans-x{color:#ffd400}
 
 /* ===== 10/18 Top-bar toolbar: Full Screen / Hide Timer (aligned with the real computer-based test and IELTS Mocks top bar Full Screen / Hide) =====
-   ⚠️ Must be placed immediately before the last </style> closing tag in this file — rules written later in the same file override earlier ones (bitten twice on 10/15).
+   ⚠️ Must be placed immediately before the last style closing tag in this file — rules written later in the same file override earlier ones (bitten twice on 10/15).
    🔴 10/18 bloodbath (hit firsthand in this batch): this comment was initially typed into a **real style closing tag** (the kind with angle brackets),
      and the HTML parser **does not look at CSS comments** — on encountering it, it closes the style element on the spot —
      so all CSS after it (precisely these dozens of rules below) fell out of the stylesheet and silently stopped working, with no error at all.
