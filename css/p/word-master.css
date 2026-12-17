@@ -152,7 +152,9 @@
   .wb-mobile-tabs{display:flex;gap:7px;margin:0 0 12px;padding:8px;border:1px solid #e0e8e4;border-radius:14px;background:#fff}
   .hub-main>.wb-mobile-tabs{margin:0 12px 12px}
   #bankView .wb-mobile-tabs{margin-bottom:12px}
-  .wb-mobile-tabs>button{flex:1;min-height:44px;border:0;border-radius:9px;background:#fff;color:#67746f;font:inherit;font-size:12px}
+  .wb-mobile-tabs>button{flex:1;min-width:0;min-height:44px;border:0;border-radius:9px;background:#fff;color:#67746f;font:inherit;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wb-mobile-tabs>button svg{display:block;width:18px;height:18px;margin:0 auto}
+  .wb-mobile-tabs>button span{display:block;text-align:center}
   .wb-mobile-tabs>button.on{background:#edf7f4;color:#267c73;font-weight:750}
   .wb-mobile-tabs>.wb-mobile-set{flex:0 0 44px;width:44px;border:1px solid #e0e8e4;border-radius:50%}.wb-mobile-set svg{width:18px;height:18px}
   #studyView:not(.wd-exam) #preStart{display:flex;flex-direction:column;height:auto;gap:12px}
