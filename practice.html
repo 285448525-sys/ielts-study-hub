@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.deepseek.com; object-src 'none'; base-uri 'none'" />
-<!-- frame-ancestors 只由 HTTP 响应头下发（CF Pages 根目录 _headers）：按 CSP 规范它写在 meta 里会被浏览器忽略，本页 meta CSP 不再包含该指令 -->
+<!-- frame-ancestors is only delivered via HTTP response headers (CF Pages root _headers): per the CSP spec it is ignored when written in meta, so this page's meta CSP no longer includes that directive -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
@@ -16,24 +16,24 @@
     if(!raw) return;
     var parsed = JSON.parse(raw);
     if(!parsed || !Array.isArray(parsed.speaking)) return;
-    // ⚠️ 只精准清理已知旧脏框架题（特定 id），且只删这几条、绝不清空整个 HUB_KEY——
-    // 旧逻辑用 "early morning" 子串误杀正常雅思话题，会连带把手机号/API Key/发音分/全部学习数据一起抹掉。
-    // ⚠️ sb_p1_home 已于 9/19 移出剔除名单：它现在是官方题库 v10 的合法 P1 题
-    // （Home/accommodation，9 小问）。继续剔除会导致每次刷新永久丢 1 题（83→82）。
+    // ⚠️ Only precisely clean up known old dirty framework questions (specific ids), and delete only those few entries — never wipe the entire HUB_KEY —
+    // The old logic used the "early morning" substring and wrongly killed normal IELTS topics, which also wiped the phone number / API Key / pronunciation scores / all study data along with it.
+    // ⚠️ sb_p1_home was removed from the exclusion list on 9/19: it is now a legitimate P1 question in official question bank v10
+    // (Home/accommodation, 9 sub-questions). Keeping it excluded would permanently lose 1 question on every refresh (83→82).
     var dirtyIds = ['sb_p2_travel','sb_p2_earlymorning'];
     var before = parsed.speaking.length;
     var kept = parsed.speaking.filter(function(s){ return !(s && dirtyIds.indexOf(s.id) >= 0); });
     if(kept.length !== before){
       parsed.speaking = kept;
-      localStorage.setItem(key, JSON.stringify(parsed)); // 仅覆盖，保留账号/Key/分数/学习数据
+      localStorage.setItem(key, JSON.stringify(parsed)); // Overwrite only; keep account / Key / scores / study data
     }
   }catch(e){}
 })();
 </script>
 <title>单词 · 雅思备考 Hub</title>
-<link rel="preload" as="script" href="js/practice.js?v=20261214a" /> <!-- W1-PRELOAD-1 (168KB)：与下方 defer 同串防双下载 -->
-<link rel="preload" as="script" href="js/words.js?v=20261201a" /> <!-- W1-PRELOAD-1 (90KB)：与下方 defer 同串防双下载 -->
-<link rel="preload" as="script" href="js/common-shell.js?v=20261129b" /> <!-- W1-PRELOAD-1 (113KB)：与下方 defer 同串防双下载 -->
+<link rel="preload" as="script" href="js/practice.js?v=20261214a" /> <!-- W1-PRELOAD-1 (168KB): same URL string as the defer below to prevent double download -->
+<link rel="preload" as="script" href="js/words.js?v=20261201a" /> <!-- W1-PRELOAD-1 (90KB): same URL string as the defer below to prevent double download -->
+<link rel="preload" as="script" href="js/common-shell.js?v=20261129b" /> <!-- W1-PRELOAD-1 (113KB): same URL string as the defer below to prevent double download -->
 <link rel="stylesheet" href="css/common.min.css?v=20261215c" />
 <link rel="stylesheet" href="css/p/practice.css?v=20261206a" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7" />
@@ -55,26 +55,26 @@
   <script defer src="js/common-shell.js?v=20261129b"></script>
   <script defer src="js/common-pwa.js?v=20261129b"></script>
   <script defer src="js/feedback.js?v=20261111b"></script>
-  <!-- design/78 双词库适配层：必须在 dhp_policy.js / practice.js / words.js 之前（defer 按文档序执行） -->
+  <!-- design/78 dual wordbank adapter layer: must come before dhp_policy.js / practice.js / words.js (defer executes in document order) -->
   <script defer src="js/wordbank.js?v=20261126c"></script>
-  <!-- design/77 DHP+SSP-MMC 策略表：必须在 practice.js 之前（defer 按文档序执行，表未加载时 practice.js 有回退兜底） -->
+  <!-- design/77 DHP+SSP-MMC policy table: must come before practice.js (defer executes in document order; practice.js has a fallback when the table isn't loaded) -->
   <script defer src="js/dhp_policy.js?v=20260921a"></script>
   <script src="js/practice.js?v=20261214a" defer></script>
   <script src="js/words.js?v=20261201a" defer></script>
   <script src="js/wd-dict.js?v=20261117e" defer></script>
 <style>
 /* ============================================================
-   10/3 A 版「今日复习卡 + 学习状态分组」（她选的 A 版）
-   参考：墨墨「当日记忆曲线，红色段=优先复习」·扇贝「每日任务量+复习比例」
-   —— 全部色值走站内 token，禁硬编码
-   —— 数据全部来自现有字段（wordIntervalDesc / errTotal / level / wbTodayWrongEns），零新增存储
+   10/3 A version "Today's review card + study-status grouping" (the A version she chose)
+   References: MoMo "daily memory curve, red segment = priority review" · Shanbay "daily task volume + review ratio"
+   —— all color values use site-wide tokens; hard-coding forbidden
+   —— all data comes from existing fields (wordIntervalDesc / errTotal / level / wbTodayWrongEns), zero new storage
    ============================================================ */
 
-/* ---------- 今日复习卡 ---------- */
-/* 10-23 修深色：--primary-700 在深色主题下被提亮成 #7ccac2 → 渐变左端几乎变成浅薄荷绿，
-   压在上面的白字对比只剩约 2:1，卡顶部糊成一片。
-   深色下改用 800→900（两档深色主题块没有重定义，继承浅色深值，是真正的深绿底 + 白字，
-   与深色版 .hero 的写法一致）。浅色主题完全不变。 */
+/* ---------- Today's review card ---------- */
+/* 10-23 dark-mode fix: --primary-700 gets brightened to #7ccac2 under the dark theme → the left end of the gradient turns almost light mint green,
+   and the white text on top has only about 2:1 contrast, making the top of the card a smear.
+   In dark mode switch to 800→900 (the two dark theme blocks don't redefine them, so they inherit the light theme's dark values — a truly dark green background + white text,
+   consistent with how the dark .hero is written). Light theme completely unchanged. */
 .wb-today{background:linear-gradient(135deg,var(--primary-700),var(--primary-900));border-radius:var(--radius);
   padding:15px 17px;margin:0 0 12px;box-shadow:0 4px 16px rgba(44,120,115,.26);color:#fff}
 html[data-theme="dark"] .wb-today{background:linear-gradient(135deg,var(--primary-800),var(--primary-900))}
@@ -88,9 +88,9 @@ html[data-theme="dark"] .wb-today{background:linear-gradient(135deg,var(--primar
 .wb-today-go{flex:none;height:38px;padding:0 20px;border:none;border-radius:999px;background:#fff;
   color:var(--primary-800);font-family:inherit;font-size:13.5px;font-weight:700;cursor:pointer;white-space:nowrap}
 .wb-today-go:hover{background:var(--primary-50)}
-/* 10-23 T-018 她：「好几个绿色的框不好看」→ 四块各自染底 → 一条分隔线分四栏。
-   依据 design\_mock-背词页统计条-2026-10-23.html「方案 A」。
-   为什么采 A 不采 B：B 把「答错待巩固」压成右侧小行，而那是她每天最该看的数（决定要不要重刷）。 */
+/* 10-23 T-018 she said: "several green boxes look bad" → four blocks each with their own tinted background → one divider line splitting four columns.
+   Based on design\_mock-word-study-stats-bar-2026-10-23.html "Plan A".
+   Why A and not B: B squeezes "wrong answers to reinforce" into a small line on the right, but that's the number she most needs to see every day (it decides whether to re-drill). */
 .wb-today-grid{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid rgba(255,255,255,.14);padding-top:14px;gap:0}
 .wb-tcell{position:relative;padding:0 16px;background:none;border-radius:0}
 .wb-tcell:first-child{padding-left:0}
@@ -102,10 +102,10 @@ html[data-theme="dark"] .wb-today{background:linear-gradient(135deg,var(--primar
 .wb-tdot-plain{background:rgba(255,255,255,.7)}
 .wb-tcell span{display:inline;font-size:11.5px;font-weight:600;color:rgba(255,255,255,.68);letter-spacing:.01em}
 .wb-tcell b{display:block;margin-top:4px;font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums;color:#fff}
-/* 计数为 0 时压暗，一眼看出「今天还没开始」 */
+/* Dim when the count is 0 — at a glance you can tell "today hasn't started yet" */
 .wb-tcell b.is-zero{opacity:.55}
 @media (max-width:560px){
-  /* 2×2 时竖线要跟着重排，否则第三条会顶到第二行开头 */
+  /* In 2×2 the vertical dividers must reflow with it, otherwise the third one runs into the start of the second row */
   .wb-today-grid{grid-template-columns:repeat(2,1fr);row-gap:14px}
   .wb-tcell{padding:0 12px}
   .wb-tcell:nth-child(odd){padding-left:0;border-left:0}
@@ -114,7 +114,7 @@ html[data-theme="dark"] .wb-today{background:linear-gradient(135deg,var(--primar
   .wb-today-go{width:100%;height:44px}
 }
 
-/* ---------- 掌握进度（放大版：从5px 条 + 12px 小字 → 11px 条 + 图例 + 百分比） ---------- */
+/* ---------- Mastery progress (enlarged: from a 5px bar + 12px small text → an 11px bar + legend + percentage) ---------- */
 .wl-stats.amp{display:block}
 .wl-stats.amp .wl-stats-bar{height:11px;border-radius:6px;display:flex}
 .wl-stats.amp .wl-stats-seg{height:100%}
@@ -129,7 +129,7 @@ html[data-theme="dark"] .wb-today{background:linear-gradient(135deg,var(--primar
 .wb-ml b{color:var(--ink);font-weight:700}
 .wb-ml .pct{color:var(--muted);font-size:11.5px}
 
-/* ---------- AI 导入折叠条（从常驻 132px 卡 → 44px 条） ---------- */
+/* ---------- AI import collapsible bar (from a permanent 132px card → a 44px bar) ---------- */
 .wl-imp-card{padding:0;overflow:hidden}
 .wl-imp-bar{display:flex;align-items:center;gap:9px;width:100%;padding:10px 14px;
   background:transparent;border:0;cursor:pointer;font-family:inherit;text-align:left}
@@ -143,7 +143,7 @@ html[data-theme="dark"] .wb-today{background:linear-gradient(135deg,var(--primar
 .wl-imp-card.open .wl-imp-caret{transform:rotate(90deg)}
 .wl-imp-body{padding:0 14px 12px}
 
-/* ---------- 学习状态分组（今日要复习 / 答错过 / 学习中 / 已掌握 / 词组） ---------- */
+/* ---------- Study-status grouping (to review today / answered wrong / learning / mastered / phrases) ---------- */
 .wb-groups{margin:0 0 8px}
 .wb-grp{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
   box-shadow:var(--shadow);margin:0 0 10px;overflow:hidden}
@@ -161,7 +161,7 @@ html[data-theme="dark"] .wb-today{background:linear-gradient(135deg,var(--primar
 .wb-grp-body{padding:0}
 .wb-grp-empty{padding:12px 15px;font-size:12.5px;color:var(--muted)}
 
-/* 词条横向布局：勾选 + 单词（定宽）+ 释义（占满）+ 标签组 + 删除 */
+/* Word entry horizontal layout: checkbox + word (fixed width) + definitions (fill) + tag group + delete */
 .wl-list{list-style:none;margin:0;padding:0}
 .wl-item.row{display:flex;align-items:center;gap:11px;padding:9px 15px;border-bottom:1px solid var(--n-50);
   transition:background .15s}
@@ -184,16 +184,16 @@ html[data-theme="dark"] .wb-today{background:linear-gradient(135deg,var(--primar
 .wb-grp-toggle-all:hover{color:var(--primary-900);text-decoration:underline}
 @media (max-width:560px){
   .wb-grp-desc{display:none}
-  /* 🔴 10/6 02:20 移动端词条改**两行**：第一行 = 勾选 + 英文 + 词性/中文 + 删除；第二行 = 状态标签。
-     旧版五个元素硬挤一行：.wl-tags 是 flex:none（线上实测 182px：「今天 · 半衰期 1 天」+「错 2」+「Lv 0」），
-     把 flex:1 的 .wl-senses 挤成 **0px** → 中文释义一个字都看不见（她原话：等级和已过期把中文字全盖掉了）。
-     优先级必须是「英文 + 词性 + 中文」> 状态标签，所以让标签整组下沉一行；释义改允许换行（最多 2 行）。 */
+  /* 🔴 10/6 02:20 mobile word entries become **two lines**: line 1 = checkbox + English + part of speech/Chinese + delete; line 2 = status tags.
+     The old version squeezed five elements into one line: .wl-tags is flex:none (measured at 182px live: "Today · half-life 1 day" + "Wrong 2" + "Lv 0"),
+     squeezing the flex:1 .wl-senses down to **0px** → not a single character of the Chinese definition was visible (her words: the level and expired tags covered all the Chinese text).
+     Priority must be "English + part of speech + Chinese" > status tags, so the whole tag group drops to a second line; definitions are allowed to wrap (2 lines max). */
   .wl-item.row{flex-wrap:wrap;align-items:flex-start;row-gap:5px;padding:10px 15px}
   .wl-item.row .wl-check{flex:none;margin-top:3px}
-  /* ⚠️ 必须连 width 一起覆盖：css/common.css:922 的 .wl-word 有 `width:22%`，
-     22% × 306px 行宽 = 67px —— 只改 flex 不改 width，词照样被砍成「internat…」。
-     （实测踩过：词宽 67px / 需要 136px，而 flex 已是 0 0 auto 且不缩。）
-     宽度优先级：英文完整 > 中文可读（中文给死 min-width:64px 的下限，不会再被挤没）。 */
+  /* ⚠️ Must override width as well: .wl-word in css/common.css:922 has `width:22%`;
+     22% × 306px row width = 67px — change flex but not width and the word still gets cut off as "internat…".
+     (Hit this in testing: word width 67px / needs 136px, while flex is already 0 0 auto and doesn't shrink.)
+     Width priority: complete English > readable Chinese (Chinese gets a hard min-width:64px floor so it can never be squeezed away again). */
   .wl-item.row .wl-word{flex:0 0 auto;width:auto;min-width:0;max-width:55%;font-size:14.5px}
   .wl-item.row .wl-senses{flex:1 1 64px;min-width:64px;white-space:normal;overflow:hidden;
     display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-height:1.4;font-size:12.5px}
@@ -201,10 +201,10 @@ html[data-theme="dark"] .wb-today{background:linear-gradient(135deg,var(--primar
   .wl-item.row .wl-tags{order:9;flex:1 1 100%;margin-left:29px;flex-wrap:wrap;row-gap:4px}
 }
 
-/* ---------- 10/4 改版：词库卡头部改上下堆叠 ----------
-   她 12:57 反馈：「复习计划」「AI 补全」文字被竖排挤成两列。
-   根因 = 头部是左右两栏横排，左侧统计把右侧按钮挤到极窄，中文可逐字断行。
-   改法 = 窄屏改为上下：标题与统计在上、按钮整行铺满在下（不靠补丁硬撑宽度）。 */
+/* ---------- 10/4 redesign: wordbank card header changed to vertical stacking ----------
+   She gave feedback at 12:57: the text "Review plan" / "AI completion" was squeezed into two vertical columns.
+   Root cause = the header was a two-column horizontal layout; the stats on the left squeezed the buttons on the right extremely narrow, so Chinese could break line by character.
+   Fix = on narrow screens switch to stacked: title and stats on top, buttons full-width on the next line (no patch-based width forcing). */
 .wl-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
 .wl-head-main{flex:1 1 auto;min-width:0}
 .wl-head-btns{display:flex;gap:8px;flex:none;align-items:center}
@@ -213,19 +213,19 @@ html[data-theme="dark"] .wb-today{background:linear-gradient(135deg,var(--primar
   .wl-head{flex-direction:column;align-items:stretch;gap:14px}
   .wl-head-btns{width:100%}
   .wl-head-btns .btn{flex:1 1 0;min-width:0;white-space:nowrap;justify-content:center}
-  /* 更透气：导入条只留一句短话（格式说明展开后仍可见），图例与进度条拉开 */
+  /* More breathing room: the import bar keeps only one short sentence (format help still visible when expanded), legend and progress bar spread apart */
   .wl-imp-more{display:none}
   .wl-imp-bar{padding:12px 14px}
   .wb-mlegend{gap:12px 16px}
   .wl-stats.amp .wl-stats-bar{height:12px}
 }
 
-/* 10-22 第 4 批换顶栏：全屏沉浸背单词（body.word-fullscreen）原本就藏掉整条导航与页头，
-   顶栏壳要跟着收掉；否则 44px 顶栏压在背词区上方，body 的 44px 让位还白留一条空带 */
+/* 10-22 batch 4 top-bar swap: full-screen immersive word study (body.word-fullscreen) already hid the entire nav and page header,
+   so the top-bar shell must collapse too; otherwise the 44px top bar sits above the word-study area and body's 44px offset leaves an empty band */
 body.word-fullscreen[data-shell="top"]{padding-top:0 !important}
 body.word-fullscreen .hub-topbar{display:none !important}
-/* WORD-2（10-26）：全屏态常驻「退出沉浸」条 —— 顶栏藏掉之后唯一可读的出口。
-   不靠 body 类显隐（JS 用 hidden 属性控），这样软导航重跑/状态错乱时也不会两个都藏或都露。 */
+/* WORD-2 (10-26): in full-screen mode a persistent "exit immersion" bar — the only readable exit once the top bar is hidden.
+   Not controlled via body class (JS uses the hidden attribute), so if soft navigation re-runs or state gets confused, it never hides both or shows both. */
 .wd-fs-exit{display:flex;justify-content:flex-end;margin:0 0 8px}
 .wd-fs-exit-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;
   border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink-2);
@@ -233,40 +233,40 @@ body.word-fullscreen .hub-topbar{display:none !important}
 .wd-fs-exit-btn:hover{border-color:var(--primary);color:var(--primary-700)}
 .wd-fs-exit-btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--primary-soft)}
 
-/* ===== 10-23 2-1d 批 B 补：单词页也撤药丸 tab（桌面 ≥861）。手机 ≤860 保留（顶栏隐藏时的唯一入口）。
-   分栏改由顶栏「单词」二级菜单接管（js/common.js 的 TB_SUB.practice）。不删 DOM。 ===== */
+/* ===== 10-23 2-1d batch B supplement: the word page also drops the pill tabs (desktop ≥861). Mobile ≤860 keeps them (the only entry when the top bar is hidden).
+   Column switching is taken over by the top bar's "Words" second-level menu (TB_SUB.practice in js/common.js). DOM not deleted. ===== */
 @media (min-width:861px){ .word-tabs{display:none} }
 
 /* ═══════════════════════════════════════════════════════════════════
-   WD-PAGE-REDESIGN-3（10-28 她点名三点，逐条落地）
-   她原话：「题干还有单词太靠下了，单词上面空那么多干嘛」/「词库的也是，就是收成一个
-   你自己设计一个书本的图案」/「那个选择模式点了一下应该是下拉下来几个…而不是点了一下
-  直接横排一排弹出去了，太丑了」
-   🔴 只动本页视觉与这三个控件，判题/SRS/切书逻辑一行不改。
+   WD-PAGE-REDESIGN-3 (10-28, she named three points; implemented one by one)
+   Her words: "The question stem and the word are too low; why leave so much empty space above the word" / "Same for the wordbank — just collapse it into
+   a book icon you design yourself" / "That mode selector, when you tap it, it should drop down a few options… not just
+   pop out in a horizontal row, it's too ugly"
+   🔴 Only this page's visuals and these three controls are touched; question judging / SRS / book switching logic untouched.
    ═══════════════════════════════════════════════════════════════════ */
 
-/* ── ① 题干块上移收紧 ──
-   病根：`#practiceBody.practice-body-fit:has(.opts-grid)` 给了 `justify-content:center`（行 1196），
-   卡片又撑着整屏高 → 题干+单词整块在剩余空间里**垂直居中**，上方就空出一大片。
-   她要看的是「贴着工具行往下走」，不是浮在中间。
-   改法：普通态（非全屏）把纵排改成 flex-start + 顶部只留很小的起步间距；
-   下方选项之后仍由 flex 自然铺满，不产生新的空白。全屏沉浸态****保持原样****（那里原本就
-   是 flex-start 贴顶，且她这次报的是普通态截图）。
-   ⚠️ 用 :not 排除全屏，绝不动全屏那套已定稿的垂直分布。 */
+/* ── ① Question stem block moved up and tightened ──
+   Root cause: `#practiceBody.practice-body-fit:has(.opts-grid)` sets `justify-content:center` (line 1196),
+   and the card fills the whole screen height → the stem + word block is **vertically centered** in the remaining space, leaving a huge gap above.
+   What she wants to see is "flowing down right below the tool row", not floating in the middle.
+   Fix: in normal mode (not full-screen), change the column to flex-start + leave only a small starting gap at the top;
+   after the options below, flex still fills naturally, producing no new blank space. Full-screen immersive mode ****stays as is**** (there it was already
+   flex-start pinned to the top, and what she reported this time was a normal-mode screenshot).
+   ⚠️ Use :not to exclude full-screen; never touch the finalized vertical distribution of full-screen. */
 body:not(.word-fullscreen) #practiceBody.practice-body-fit:has(.opts-grid){
   justify-content:flex-start;
   padding-top:2px;
   padding-bottom:6px;
 }
-/* 题干区与上面工具行的间距：原来 word-area 自带 padding 2/4/8 + 卡片 gap 6，
-   合计近 20px；她嫌「太靠下」→ 只压「上方那一截」，下方（题干↔选项）保持不动。 */
+/* Spacing between the stem area and the tool row above: word-area used to bring padding 2/4/8 + card gap 6,
+   nearly 20px total; she found it "too low" → only the "upper stretch" is tightened; the part below (stem ↔ options) stays untouched. */
 body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
   padding-top:0;
   margin-top:0;
 }
-/* 单词盒自身 48px 恒定不变（换词不跳动是既有硬口径），只收它上面的空隙。 */
+/* The word box itself stays a constant 48px (no jumping when the word changes is an existing hard rule); only the gap above it is tightened. */
 
-/* ── ② 词书切换器：长条 → 书本图标小钮（36×36，与设置/全屏同排同高）── */
+/* ── ② Wordbook switcher: long bar → small book-icon button (36×36, same row and height as settings/fullscreen)── */
 .ws-book-btn{
   width:36px;height:36px;padding:0;
   display:inline-flex;align-items:center;justify-content:center;
@@ -277,20 +277,20 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
 }
 .ws-book-btn:hover{border-color:var(--ws-p);color:var(--ws-p)}
 .ws-book-btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--primary-soft)}
-/* 长条钮的旧类在别处已无引用，此页仍挂着 .ws-book-switcher 的规则一并失效即可；
-   下面这条是兜底：万一 DOM 里还留着旧长条节点，也别再撑宽。 */
+/* The old long-bar class is no longer referenced anywhere else; the .ws-book-switcher rules still attached here can simply go dead too;
+   the rule below is a safety net: if any old long-bar node remains in the DOM, it must not stretch wide again. */
 .ws-book-pop-wrap .ws-book-switcher{display:none}
-/* 弹层头部（当前词书名 + 词数·今日进度）——原来显示在长条钮上 */
+/* Popover header (current wordbook name + word count · today's progress) — used to be shown on the long bar button */
 .ws-bp-cur{padding:8px 10px 10px;border-bottom:1px solid var(--ws-line);margin-bottom:4px}
 .ws-bp-cur-n{display:block;font-size:13.5px;font-weight:750;color:var(--ws-title);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ws-bp-cur-d{display:block;font-size:11.5px;color:var(--ws-muted);margin-top:2px}
 
-/* ── ③ 模式改标准向下下拉 ──
-   病根：弹出的 #wdModePopList 只有一个**从未定义过**的类名 .wd-mode-pop，
-   没有任何定位/布局规则 → 三个按钮按文档流横着排、还把工具行撑宽（她说的「横排一排弹出去」）。
-   改法：这里把 .wd-mode-pop / .wd-mode-opt 的样式补齐（竖排、向下、单独浮层）；
-   JS 建节点与移除逻辑一个字不改，仍按这两个类名走。
-   ⚠️ .wd-modes 必须是定位锚（position:relative），弹层才能贴着它下沿展开。 */
+/* ── ③ Mode changed to a standard drop-down ──
+   Root cause: the popped-up #wdModePopList only had a class name .wd-mode-pop that was **never defined anywhere**,
+   with no positioning/layout rules → the three buttons laid out horizontally in document flow and stretched the tool row wide (her "popping out in a horizontal row").
+   Fix: fill in the styles for .wd-mode-pop / .wd-mode-opt here (vertical, downward, standalone floating layer);
+   JS node creation and removal logic unchanged, still keyed on these two class names.
+   ⚠️ .wd-modes must be the positioning anchor (position:relative) so the popover can expand right below its bottom edge. */
 .wd-modes{position:relative}
 #practiceArea .wd-modes{display:flex;align-items:center}
 #practiceArea .wd-modes #wdModeBtn{
@@ -318,7 +318,7 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
 .wd-mode-opt:hover{background:var(--n-100);color:var(--ink)}
 .wd-mode-opt.on{background:var(--primary-soft);color:var(--primary-700)}
 .wd-mode-opt.on::after{content:'✓';float:right;margin-left:8px;color:var(--primary-700)}
-/* 手机窄屏：弹层不能被工具行挤出去 —— 右对齐钉在本钮下沿，最小宽度收窄 */
+/* Narrow mobile screens: the popover must not be pushed out by the tool row — right-aligned and pinned to the bottom edge of this button, minimum width narrowed */
 @media (max-width:700px){
   .wd-mode-pop{min-width:118px;right:0}
   .wd-mode-opt{padding:9px 10px;font-size:13px}
@@ -326,8 +326,8 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
 }
 
 /* ============================================================
-   WORDBOOK-TABS-1（11-07 任务1）· 单词页左栏 5 tab + 右侧多视图
-   #hubSubs 在单词页是空的（共用脚本 practice 分支 subs:[]），收起避免多一段空白。
+   WORDBOOK-TABS-1 (11-07 task 1) · word page left column 5 tabs + multi-view on the right
+   #hubSubs is empty on the word page (shared script's practice branch has subs:[]); collapse it to avoid an extra blank block.
    ============================================================ */
 .wb-mobile-tabs{display:none}
 @media (max-width:860px){
@@ -340,8 +340,8 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
   .wb-mobile-tabs button.on{background:var(--primary,#5cb3ab);border-color:var(--primary,#5cb3ab);color:#fff;font-weight:650}
 }
 .wb-pane{padding:0;max-width:none}
-/* 侧栏今日任务：与写作/口语/机经共用一套 hub-td 结构。
-   字符串样式放在本页内并用 #hubTd 提权，避免依赖别处仍在改的共享壳。 */
+/* Sidebar today's tasks: shares the same hub-td structure as Writing / Speaking / Prediction.
+   The string styles live on this page and boost specificity with #hubTd, avoiding dependence on the shared shell that is still being changed elsewhere. */
 #hubTd{margin:12px 18px 0;padding:11px 12px 9px;border:1px solid var(--line,#e6e9ea);
   border-radius:12px;background:var(--surface-2,#fafbfc);flex:none}
 #hubTd .hub-td-head{display:flex;align-items:center;justify-content:space-between;gap:8px;
@@ -373,7 +373,7 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
 #hubTd .hub-td-more:hover{color:var(--primary,#3a9a93)}
 #hubTd .hub-td-more svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;
   stroke-linecap:round;stroke-linejoin:round}
-/* 错词页页头：与下方卡片同一条左基线，不再孤零零贴在容器右缘 */
+/* Wrong-words page header: shares the same left baseline as the cards below, no longer stuck alone against the container's right edge */
 .wb-wrong-head{display:flex;align-items:center;justify-content:space-between;gap:12px;
   margin:0 0 14px;padding:0 2px}
 .wb-wrong-heading{display:flex;align-items:baseline;gap:8px;min-width:0}
@@ -399,7 +399,7 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
 .wb-setrow{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 2px;border-bottom:1px solid var(--line,#eef2f3);font-size:13.5px;color:var(--ink,#1f2328)}
 .wb-setrow b{margin-left:auto;font-weight:650;color:var(--primary-700,#2f7d76)}
 
-/* WORDBOOK-TABS-1 任务5 · 设置页（真配置 pcSave；teal / 44px 触控） */
+/* WORDBOOK-TABS-1 task 5 · Settings page (real config via pcSave; teal / 44px touch) */
 .wbs-set{padding-bottom:18px}
 .wb-mode{cursor:pointer}
 .wb-mode.off{opacity:.5;cursor:default}
@@ -421,7 +421,7 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
   .wb-setselect{max-width:100%;width:100%}
 }
 
-/* WORDBOOK-UX-1（11-10 样子稿 1:1）：设置页新控件 + 背词页自评三档/撤销/音标 */
+/* WORDBOOK-UX-1 (11-10 mock 1:1): new controls on the settings page + three-level self-rating / undo / IPA on the word-study page */
 .pill-new{font-size:10px;font-weight:700;color:#2f7d76;background:#e8f3f1;border-radius:20px;padding:2px 7px;margin-left:5px;vertical-align:1px}
 .wb-ratio{display:inline-flex;background:var(--surface-2,#eef2f3);border-radius:10px;padding:3px;gap:2px;flex:0 0 auto}
 .wb-ratio button{border:0;background:transparent;border-radius:8px;padding:7px 12px;font-size:12.5px;color:var(--muted,#71767e);cursor:pointer}
@@ -430,7 +430,7 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
 .wb-linkbtn{margin-left:8px;border:0;background:transparent;color:var(--primary-700,#2f7d76);font:inherit;font-size:12.5px;cursor:pointer;padding:4px}
 .wb-linkbtn:hover{text-decoration:underline}
 
-/* WORD-SET-PAGE-1（11-18 她点头稿）：侧栏第五格「设置」独立页，四组卡片沿用现有控件类。 */
+/* WORD-SET-PAGE-1 (11-18 mock she approved): the fifth sidebar slot "Settings" gets its own page; the four card groups reuse existing control classes. */
 .wb-settings-page{max-width:900px}
 .wb-settings-group{border:1px solid var(--line,#e6e9ea);border-radius:14px;background:var(--surface,#fff);margin:12px 0;overflow:hidden}
 .wb-settings-group h3{display:flex;align-items:baseline;gap:10px;margin:0;padding:14px 18px 8px;font-size:14px;font-weight:700;color:var(--ink,#1f2328)}
@@ -446,9 +446,9 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
   .wb-settings-group h3,.wb-settings-group .wb-setrow{margin-left:12px;margin-right:12px}
 }
 .wb-bookhint{font-size:12px;color:var(--muted,#71767e);padding:6px 2px 2px;line-height:1.6}
-/* 背词卡：音标开关只隐音标文本（喇叭留在 .pw-ipa 内） */
+/* Word-study card: the IPA toggle only hides the IPA text (the speaker icon stays inside .pw-ipa) */
 #practiceBody.wb-hide-ipa .pw-ipa-tx{display:none}
-/* 自评三档：隐藏「不知道」，选项区改单列，翻卡与三档按钮 */
+/* Three-level self-rating: hide "Don't know", options area becomes a single column, flip card and the three rating buttons */
 #practiceBody.self-mode .abtn-unknown{display:none}
 #practiceBody.self-mode .opts-grid{grid-template-columns:1fr}
 .wb-self-reveal{grid-column:1/-1;min-height:52px;border:1px solid var(--line,#e6e9ea);border-radius:12px;background:var(--surface,#fff);color:var(--ink,#1f2328);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
@@ -466,7 +466,7 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
 .abtn-undo[hidden]{display:none}
 @media (max-width:600px){ .wb-self-grades{grid-template-columns:1fr} }
 
-/* WORDBOOK-TABS-1 任务4 · 词书页（真数据列表 + 复用站内子态；teal / 44px 触控） */
+/* WORDBOOK-TABS-1 task 4 · Wordbook page (real data list + reuses in-site sub-states; teal / 44px touch) */
 .wb-btags{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto;flex:0 0 auto}
 .wb-bpill{font-size:11.5px;font-weight:600;color:var(--primary-700,#2f7d76);background:var(--primary-50,#e8f3f1);border-radius:20px;padding:3px 10px;white-space:nowrap}
 .wb-bpill.on{background:var(--primary,#5cb3ab);color:#fff}
@@ -482,7 +482,7 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
   .wb-bopen{order:4}
 }
 
-/* WORDBOOK-TABS-1 任务3 · 统计页（真数据图表；teal / 无 emoji / 无多余标注） */
+/* WORDBOOK-TABS-1 task 3 · Stats page (real-data charts; teal / no emoji / no extra annotations) */
 .wbs-panel{margin-top:16px;border:1px solid var(--line,#e6e9ea);border-radius:14px;background:var(--surface,#fff);padding:16px 18px}
 .wbs-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13.5px;color:var(--ink,#1f2328);margin-bottom:14px}
 .wbs-head b{font-weight:700}
@@ -510,7 +510,7 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
   .wbs-prow .nm{flex-basis:52%}
 }
 
-/* WORDBOOK-TABS-1 任务2 · 错词本真列表（沿用设计稿 v-head + chips + 行；teal / 44px 触控） */
+/* WORDBOOK-TABS-1 task 2 · Wrong-words real list (follows the design mock's v-head + chips + rows; teal / 44px touch) */
 .wb-whead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
 .wb-whead h2{margin:0;font-size:20px;font-weight:750;color:var(--ink,#1f2328)}
 .wb-whead .hint{font-size:12.5px;color:var(--muted,#9aa1a8)}
@@ -538,23 +538,23 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
   .wb-mini-search input{width:100%}
 }
 
-/* ═══ WORDBOOK-POLISH-1（11-08）· 单词页 4 个功能 tab 往已点头设计稿
-   WORDBOOK-TABS-1 精致化。跟回顾页 v821 同一套做法：只重皮，
-   不动任何 DOM/ID/数据/事件（js/wb-tabs.js 的 renderXxx 输出结构一字不改，
-   仅给 renderSet 的 4 张模式卡补 svg 图标；数字口径全不变）。
-   设计稿：panel 阴影 / 26px 数卡 / 深色选中 chip / 统一面板行列表 /
-   图标模式卡 / 按钮 primary 阴影。首页书架 #vMall 是 11-06 定版、一行不动。 ═══ */
+/* ═══ WORDBOOK-POLISH-1 (11-08) · polish the word page's 4 feature tabs toward the approved design mock
+   based on WORDBOOK-TABS-1. Same approach as review page v821: skin only,
+   no DOM/ID/data/event changes (renderXxx output structure in js/wb-tabs.js unchanged,
+   only adding svg icons to renderSet's 4 mode cards; all number definitions unchanged).
+   Design mock: panel shadow / 26px stat cards / dark selected chip / unified panel row lists /
+   icon mode cards / primary button shadow. Home bookshelf #vMall is the 11-06 final version — not a line touched. ═══ */
 .wb-pane{
   --wp-radius:14px;
   --wp-shadow:0 1px 2px rgba(24,40,48,.04), 0 6px 18px -12px rgba(24,40,48,.18);
   --wp-line2:var(--line-2,#eef1f2);
 }
-/* 页头：设计稿 .v-head（20px/800 + hint + right） */
+/* Header: design mock .v-head (20px/800 + hint + right) */
 .wb-pane .wb-whead,
 .wb-pane .wb-pane-head{ margin:2px 0 16px; }
 .wb-pane .wb-whead h2,
 .wb-pane .wb-pane-head h2{ font-size:20px; font-weight:800; letter-spacing:-.02em; }
-/* 按钮：设计稿 .btn（11px 圆角 / 700 / primary 带 teal 阴影） */
+/* Buttons: design mock .btn (11px radius / 700 / primary with teal shadow) */
 .wb-pane .wb-btn,
 .wb-pane .wb-bopen{ border-radius:11px; font-weight:700; }
 .wb-pane .wb-btn.primary{
@@ -567,14 +567,14 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
   border:1px dashed #cddedb; border-radius:14px; min-height:56px;
   background:var(--primary-50,#e8f3f1); color:var(--primary-700,#2f7d76); font-weight:700;
 }
-/* chips：深色选中（设计稿 .chip.on = ink 底白字），保留 44px 触控 */
+/* chips: dark selected (design mock .chip.on = white text on ink background), keep 44px touch */
 .wb-pane .wb-chip{ font-size:12.5px; font-weight:600; }
 .wb-pane .wb-chip.on{
   background:var(--ink,#1f2328); border-color:var(--ink,#1f2328);
   color:#fff; font-weight:700;
 }
 .wb-pane .wb-mini-search{ border-radius:11px; }
-/* 数卡：设计稿 .stat（26px/800 + 阴影 + 14px 圆角） */
+/* Stat cards: design mock .stat (26px/800 + shadow + 14px radius) */
 .wb-pane .wb-stat-cards{ gap:12px; }
 .wb-pane .wb-stat{
   border-radius:var(--wp-radius); padding:16px 18px;
@@ -583,9 +583,9 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
 .wb-pane .wb-stat-l{ font-size:11.5px; font-weight:600; }
 .wb-pane .wb-stat-v{ font-size:26px; font-weight:800; letter-spacing:-.03em; }
 .wb-pane .wb-stat-v em{ font-size:12px; font-weight:600; }
-/* 通用面板：设计稿 .panel（14px 圆角 + 阴影） */
+/* Generic panel: design mock .panel (14px radius + shadow) */
 .wb-pane .wbs-panel{ border-radius:var(--wp-radius); box-shadow:var(--wp-shadow); margin-top:14px; }
-/* 错词本 / 词书：收成一块 panel + 分隔线行（设计稿 .panel > .row） */
+/* Wrong-words / wordbooks: collapsed into one panel + divider rows (design mock .panel > .row) */
 .wb-pane #wbWrongList,
 .wb-pane #wbBookList{
   border:1px solid var(--line,#e6e9ea); border-radius:var(--wp-radius);
@@ -606,12 +606,12 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
 .wb-pane .wb-bnm{ font-weight:700; }
 .wb-pane .wb-icobtn{ border:0; background:transparent; }
 .wb-pane .wb-icobtn:hover{ background:var(--primary-50,#e8f3f1); }
-/* 空态：虚线卡 */
+/* Empty state: dashed card */
 .wb-pane .wb-empty{
   border:1px dashed var(--line,#e6e9ea); border-radius:var(--wp-radius);
   background:var(--surface,#fff); padding:44px 18px;
 }
-/* 模式卡：设计稿 .mode（图标在上 + 高一点 + teal 浅底选中） */
+/* Mode cards: design mock .mode (icon on top + a bit taller + teal-tint selected state) */
 .wb-pane .wb-modes{ gap:10px; }
 .wb-pane .wb-mode{
   min-height:104px; border-radius:12px; padding:14px; gap:3px;
@@ -627,12 +627,12 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
   width:20px; height:20px; color:var(--primary-700,#2f7d76); margin-bottom:9px;
 }
 .wb-pane .wb-mode.off .wb-mode-ic{ color:var(--muted,#9aa1a8); }
-/* 设置行 / 词书 pill */
+/* Settings rows / wordbook pill */
 .wb-pane .wb-setrow{ gap:14px; padding:14px 18px; min-height:64px; }
 .wb-pane .wb-bpill.on{ background:var(--primary,#5cb3ab); color:#fff; }
 .wb-pane .wb-bpill.off{ color:var(--muted,#9aa1a8); background:var(--surface-2,#fafcfc); }
 .wb-pane .wb-wtag{ border-radius:999px; }
-/* 手机档 */
+/* Mobile tier */
 @media (max-width:860px){
   .wb-pane .wb-wrow,
   .wb-pane .wb-brow{ padding:12px 14px; }
@@ -646,11 +646,11 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
 #bootLoader .ui-loader{margin-bottom:8px}
 @media (prefers-reduced-motion: reduce){#bootLoader .ui-loader-dot,#bootLoader .ui-loader-shadow{animation:none}#bootLoader .ui-loader-dot{top:20px;height:20px;border-radius:50%;transform:none}#bootLoader .ui-loader-shadow{opacity:.5;transform:scaleX(1)}}
 
-/* ═══ EMP-1（10-26）· 空态系统（稿 = design/_样子稿-全站空态系统-2026-10-26.html）═══
-   现状病根：空态只有一行灰字或一排 "--" —— 视觉上像「页面炸了/值没读出来」，而不是「正常还没有数据」，
-   且没有下一步指引，人卡住。成熟做法（Linear / Vercel / Supabase 同构）= 图标 + 标题 + 一句指引 + 主按钮。
-   🔴 只在本页作用域；不写进 common.css（那是共享层）。
-   🔴 只用站点既有 token（--primary / --primary-soft / --line / --ink / --muted / --surface），深色自动跟随。 */
+/* ═══ EMP-1 (10-26) · empty-state system (mock = design/_sample-mock-site-wide-empty-state-system-2026-10-26.html)═══
+   Current problem: empty states were just one gray line or a row of "--" — visually it looked like "the page crashed / values failed to load" rather than "normally no data yet",
+   and there was no next-step guidance, so people got stuck. The mature pattern (Linear / Vercel / Supabase alike) = icon + title + one line of guidance + primary button.
+   🔴 Scoped to this page only; not written into common.css (that's the shared layer).
+   🔴 Only existing site tokens (--primary / --primary-soft / --line / --ink / --muted / --surface); dark mode follows automatically. */
 .empty-state{padding:48px 24px;text-align:center;background:var(--surface);
   border:1px dashed var(--line);border-radius:14px}
 .empty-state .es-ico{width:56px;height:56px;border-radius:50%;margin:0 auto 14px;
@@ -668,7 +668,7 @@ html[data-theme="dark"] .empty-state .es-actions .btn-primary{color:#123f3a}
   color:var(--ink);font-weight:600;font-size:13.5px;padding:9px 18px;border-radius:10px;cursor:pointer;
   min-height:40px;line-height:1;font-family:inherit;transition:border-color .15s,color .15s}
 .empty-state .es-actions .btn-ghost:hover{border-color:var(--primary);color:var(--primary-text)}
-/* 统计卡里的空占位：替掉 "--"（"--" 像值没读出来，"—" 像本来就没有） */
+/* Empty placeholder inside stat cards: replaces "--" ("--" looks like the value failed to load, "—" looks like there was never any) */
 .stat-empty{font-size:22px;font-weight:700;color:var(--muted);opacity:.5;letter-spacing:-.02em;
   font-variant-numeric:tabular-nums}
 @media (max-width:560px){ .empty-state{padding:32px 18px} }
@@ -683,7 +683,7 @@ html[data-theme="dark"] .empty-state .es-actions .btn-primary{color:#123f3a}
 <meta name="twitter:card" content="summary" />
 
 <style id="wbRedesignCss">
-/* 单词模块重设计落地：学习 / 词书 / 错词 / 统计 / 设置 */
+/* Word module redesign implementation: study / wordbooks / wrong words / stats / settings */
 body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   background:var(--bg,#f5f8f7);
 }
@@ -799,7 +799,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
 .wb-nav-grp{font-size:11px;font-weight:800;letter-spacing:.14em;color:#9aa3a8;padding:14px 12px 6px}
 .wb-nav-grp:first-child{padding-top:4px}
 .wb-mobile-tabs{position:static}
-/* 5 个新面板共用：整页铺满，不留顶部大标题 */
+/* Shared by the 5 new panels: fill the whole page, no big title at the top */
 .wb-pane.wb-wrong-pane,.wb-pane.wv-data,.wb-pane.wv-books,.wb-pane[data-wb-pane="set"]{display:flex;flex-direction:column;gap:16px;min-height:100%;padding:0}
 .wb-pane[hidden]{display:none!important}
 @media(max-width:900px){
@@ -821,7 +821,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   .wv-new-study .wn-grid{min-height:0}
   .wn-bars{height:100px;min-height:100px}
 }
-/* 老样式表把 .wd-today-card 钉成 4 行网格；新版 hero 要彻底脱钩，否则多出 210px 空行。 */
+/* The old stylesheet pinned .wd-today-card to a 4-row grid; the new hero must fully decouple, otherwise it adds 210px of empty rows. */
 #studyView:not(.wd-exam) .wv-new-study .wn-hero{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto;grid-auto-rows:auto;padding:24px 26px}
 @media(max-width:900px){#studyView:not(.wd-exam) .wv-new-study .wn-hero{grid-template-columns:1fr;text-align:center;gap:15px;padding:20px}}
 </style>
@@ -849,22 +849,22 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   <div class="wb-mobile-tabs" id="wbMobileTabs" aria-label="单词模块导航"></div>
   <div id="studyView" class="study-view-fit wd-page">
     <!-- ════════════════════════════════════════════════════════════════
-         W-WORD-1（10-25）第 1 批 · 背词态新头部（1:1 照 design/_W-word-study_结构原文）
+         W-WORD-1 (10-25) batch 1 · new word-study header (1:1 from design/_W-word-study_structure-source)
          ════════════════════════════════════════════════════════════════
-         🔴 口径（她 10-25 15:5x）：待学习只认每日上限；无各书进度墙、无「已学 %」、
-            无覆盖率、不跟别家对比。
-         🔴 原有答题区 #practiceArea / #practiceBody / 判题 / SRS 一行未动，
-            只在外面加「开始前 / 开始后」两层壳。 -->
+         🔴 Rules (she, 10-25 15:5x): the to-study count is governed solely by the daily limit; no per-book progress wall, no "learned %",
+            no coverage rate, no comparison with other products.
+         🔴 The existing answer area #practiceArea / #practiceBody / question judging / SRS untouched;
+            only two shells, "before start / after start", are added outside. -->
     <div id="preStart">
       <div class="wd-cur-row" hidden>
         <div><div class="wd-nm" id="wdCurName">我的词库</div><div class="wd-meta" id="wdCurMeta">—</div></div>
-        <!-- WORD-3B（10-26，施工书 §2.4）：旧的「换词书 ›」小字链已移除 ——
-             它的作用是「回商城点卡切书」（五步），现由答题态头部的「词书名即切换器」取代（一步）。
-             原来的点击逻辑（switchWordTab('bank') + 回商城）不再保留。 -->
+        <!-- WORD-3B (10-26, build spec §2.4): the old "Switch wordbook ›" small text link is removed —
+             its job was "go back to the mall, click a card, switch book" (five steps); now replaced by the "wordbook name is the switcher" in the answer-state header (one step).
+             The old click logic (switchWordTab('bank') + back to mall) is no longer kept. -->
       </div>
-      <!-- EMP-1（10-26）：**没选过词书 / 词库空**时显示这张空态卡（稿子场景 2），
-           替掉原来「一排 0 + 灰色不可点按钮」。由 syncToday() 按词数 0 切显隐。
-           文案与按钮：主按钮去词库商城（#wdEmptyGo），次动作不设 —— 商城是唯一选书入口。 -->
+      <!-- EMP-1 (10-26): shows this empty-state card when **no wordbook has ever been chosen / the wordbank is empty** (mock scenario 2),
+           replacing the old "row of 0 + gray non-clickable button". syncToday() toggles visibility based on word count 0.
+           Copy and buttons: primary button goes to the wordbank mall (#wdEmptyGo); no secondary action — the mall is the only place to pick a book. -->
       <div class="empty-state" id="wdEmptyState" hidden>
         <div class="es-ico" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:26px;height:26px"><path d="M4 19.5V5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v14"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H19"/><path d="M8 7h7M8 11h5"/></svg>
@@ -916,33 +916,33 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     </div>
 
     <div id="exArea">
-      <!-- 🔴 WD-PAGE-REDESIGN-1（10-28，她口述第⑦⑧条）：
-           「左上角也要有它这个就是上一个单词的」+「右上角呢，就是一些什么设置键啊，可以切换模式啊，
-            然后可以切换词数啊等等，就是这些功能全都放在右上角。然后左上角可以写我们这个网页的链接」
-           → 原来这行「当前 我的词库 · 今天要复习 + 模式：看词选义」拆掉，内容并进下面 #practiceArea 的头部：
-             左上 = 回站链接 + 上一个单词回看；右上 = 模式/设置/全屏。
-             ⚠️ #wdExBook 与 #wdModeBtn 两个 id 必须继续存在 —— setTxt('wdExBook', …) 与
-                点击委托（t.closest('#wdModeBtn')）都按 id 找，删了模式弹层会静默失效。 -->
+      <!-- 🔴 WD-PAGE-REDESIGN-1 (10-28, her dictated items ⑦⑧):
+           "The top-left should also have this thing, the previous word" + "The top-right, some settings buttons, switch mode,
+            switch word count, etc. — all these functions go in the top-right. And the top-left can show a link to our webpage"
+           → the old row "Current My wordbank · To review today + Mode: see word pick meaning" is dismantled; its content merges into the #practiceArea header below:
+             top-left = back-to-site link + previous-word review; top-right = mode/settings/fullscreen.
+             ⚠️ Both #wdExBook and #wdModeBtn ids must continue to exist — setTxt('wdExBook', …) and
+                the click delegation (t.closest('#wdModeBtn')) both look up by id; delete them and the mode popover silently stops working. -->
       <span class="wd-exbook-src" id="wdExBook" hidden>我的词库</span>
     </div>
 
     <section class="card practice-card practice-card-fit" id="practiceArea">
-      <!-- WORD-2（10-26）：全屏沉浸态**唯一明确可读的出口**。
-           病根：body.word-fullscreen 把顶栏与页内 tab 全藏了，只剩 #fullscreenBtn 一枚**无文字图标**
-           （还要靠 title 才知道是「退出全屏」），手机触控没有 Esc —— 她就被关在里面了
-           （原话「不让我跳转其他页面」）。成熟站（不背单词 / Quizlet）学习态顶部常驻「换词书 / 退出」，
-           没有谁把退出做成只有键盘键。
-           做法：这枚条只在全屏态出现（CSS 控），Esc 行为原样保留；点它 = setWordFullscreen(false)。
-           🔴 它必须在 #practiceArea 内、不依赖顶栏，否则又会跟着一起被藏。 -->
+      <!-- WORD-2 (10-26): the **only clearly readable exit** in full-screen immersive mode.
+           Root cause: body.word-fullscreen hides the top bar and in-page tabs entirely, leaving only #fullscreenBtn, a **text-less icon**
+           (you had to rely on title to know it meant "exit full screen"), and mobile touch has no Esc — so she was trapped inside
+           (her words: "won't let me navigate to other pages"). Mature sites (Bu bei danci / Quizlet) keep "switch wordbook / exit" always visible at the top of study mode;
+           nobody makes exit a keyboard-only key.
+           Approach: this bar appears only in full-screen mode (CSS-controlled); Esc behavior kept as is; clicking it = setWordFullscreen(false).
+           🔴 It must be inside #practiceArea and not depend on the top bar, otherwise it gets hidden along with it again. -->
       <div class="wd-fs-exit" id="wdFsExit" hidden>
         <button class="wd-fs-exit-btn" id="wdFsExitBtn" type="button" title="退出沉浸背词（Esc）">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
           <span>退出沉浸</span>
         </button>
       </div>
-      <!-- 10-24 RV-1：P-3 v2 的顶部状态带已撤（她 01:1x「回退到原来的样子」）——
-           外科式摘除，不是整笔 revert（同提交的 1-1 搜索卡与登录引导条必须留着）。
-           判题与 SRS 一行未动，本页只撤视觉：状态带 / 右侧底细侧栏 / A-D 键位方块。 -->
+      <!-- 10-24 RV-1: P-3 v2's top status strip has been removed (she said at 01:1x "revert to the original look") —
+           surgical removal, not a whole-commit revert (the 1-1 search card and login prompt bar from the same commit must stay).
+           Question judging and SRS untouched; this page only removes visuals: status strip / right-side details sidebar / A-D key block. -->
       <div class="word-stats" id="wordStats" hidden>
         <span class="streak-chip" id="streakChip" hidden>
           <svg class="streak-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c0 4-3 5-3 9a3 3 0 0 0 6 0c0-1-.5-2-1-2.5 2 0 3 1.5 3 3.5a6 6 0 0 1-12 0c0-4 4-6 7-10z"/></svg>
@@ -952,30 +952,30 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
         <span class="stat-progress" id="statProgress">0/0</span>
         <span class="stat-eta" id="statEta" hidden></span>
       </div>
-      <!-- 10-24 RV-1：撤掉 P-3 v2 加的 style="display:none" 覆盖，恢复由 JS 的 hidden 属性控制显隐。
-           ⚠️ DOM 与 progBarFill 这个 id 必须留着 —— updateProgBar() 还在写它。 -->
+      <!-- 10-24 RV-1: removed the style="display:none" override added by P-3 v2, restoring visibility control via JS's hidden attribute.
+           ⚠️ The DOM and the progBarFill id must stay — updateProgBar() still writes to it. -->
       <div class="prog-bar-wrap" id="progBarWrap" role="progressbar" aria-label="今日背词进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
         <div class="prog-bar-track"><div class="prog-bar-fill" id="progBarFill" style="width:0%"></div></div>
       </div>
-      <!-- ═══ WORD-3B（10-26 · 稿=C 出、她已点头 · 1:1 还原）═══
-           把答题态头部换成稿子的「词书名即切换器」形态：
-             左 = 可点的词书名切换器（点了弹词书列表）· 中 = 今日已学进度 · 右 = 设置/全屏两枚工具
-           🔴 只换头部这一行，答题卡本体（#practiceBody 与判题/SRS 链）一行未动。
-           🔴 旧的「换词书 ›」小字链（#wdSwapBook，在 #preStart 里）已按施工书 §2.4 移除。
-           🔴 数据只用现成读接口：wbActive()/wbSetActive(id)/obBankReady(id)/wbLoaded(id)；
-              七本书的文案与词数口径复用商城那套（WM_BOOKS + wmCount/wmChapters），不造第二份。
-           结构/样式来源：design/_ws-word-switcher_结构原文.html + _ws-word-switcher_精确样式.css
-           验收基线 _ws-word-switcher_验收基线.json（28 元素） -->
+      <!-- ═══ WORD-3B (10-26 · mock produced by C, approved by her · 1:1 restoration)═══
+           Replace the answer-state header with the mock's "wordbook name is the switcher" form:
+             left = clickable wordbook-name switcher (click pops the wordbook list) · middle = today's learned progress · right = settings/fullscreen tools
+           🔴 Only this header row changes; the answer card itself (#practiceBody and the judging/SRS chain) untouched.
+           🔴 The old "Switch wordbook ›" small text link (#wdSwapBook, inside #preStart) was removed per build spec §2.4.
+           🔴 Data only through existing read interfaces: wbActive()/wbSetActive(id)/obBankReady(id)/wbLoaded(id);
+              the copy and word-count rules for the seven books reuse the mall set (WM_BOOKS + wmCount/wmChapters); no second copy is created.
+           Structure/style source: design/_ws-word-switcher_structure-source.html + _ws-word-switcher_precise-styles.css
+           Acceptance baseline _ws-word-switcher_acceptance-baseline.json (28 elements) -->
       <div class="ws-word-header ws-page" id="wdWordHeader" data-wordtools="1">
-        <!-- 🔴 这一行**必须继续挂 wordToolsRow 那个 id**：js/practice.js 的 ensureMasteredBtn()
-             往里塞「已掌握」按钮、另一处会把它的 hidden 置 false —— 删了 id 判题链会静默半死。
-             外观按终稿 design/ssr-practice-final-2026-10-28.html 重做成「左上回看上一词 + 右上工具组」。
-           🔴 WD-PAGE-REDESIGN-1（10-28）改动说明：
-              · 左：回站链接（她第⑧条「左上角可以写我们这个网页的链接」）+ 上一个单词回看（第⑦条）。
-                回看数据由 js/practice.js 的 syncPrevWord() 写 #lastEn / #lastCn，点它展开旧词卡。
-              · 中：词书名切换器（原功能，id 全不动）+ 今日进度数字。
-              · 右：模式（#wdModeBtn，原 id 原事件）、设置齿轮（#cfgGear）、全屏（#fullscreenBtn）。
-              · 她第⑨条「快捷键这几个字不用写上」——本来就没有键位提示，保持不写。 -->
+        <!-- 🔴 This row **must keep the wordToolsRow id**: ensureMasteredBtn() in js/practice.js
+             inserts the "Mastered" button into it, and another place sets its hidden to false — delete the id and the question-judging chain silently half-breaks.
+             Appearance rebuilt per final mock design/ssr-practice-final-2026-10-28.html as "top-left previous-word review + top-right tool group".
+           🔴 WD-PAGE-REDESIGN-1 (10-28) change notes:
+              · Left: back-to-site link (her item ⑧ "the top-left can show a link to our webpage") + previous-word review (item ⑦).
+                Review data is written to #lastEn / #lastCn by syncPrevWord() in js/practice.js; clicking expands the old word card.
+              · Middle: wordbook-name switcher (original feature, all ids untouched) + today's progress number.
+              · Right: mode (#wdModeBtn, original id and event), settings gear (#cfgGear), fullscreen (#fullscreenBtn).
+              · Her item ⑨ "don't write those shortcut-key words" — there were never key hints; keep not writing them. -->
         <div class="ws-wh-left" id="wordToolsRow">
           <a class="ws-wh-home" href="./index.html" title="回雅思备考站首页">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 17-5-5 5-5"/><path d="M5 12h14"/></svg>
@@ -987,31 +987,31 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
             <small id="lastCn"></small>
           </button>
         </div>
-        <!-- 🔴 WD-PAGE-REDESIGN-1（10-28）：终稿头部只有「回看 / 站名 / 词书切换器 / 工具」，
-             没有「今日已学 N / M」这行字 —— 那个数字就是页底那条进度条本身，不重复写。
-             节点保留（hidden），因为 syncFoot() 仍在写 wsDoneN/wsCapN，删 id 会静默失败。 -->
+        <!-- 🔴 WD-PAGE-REDESIGN-1 (10-28): the final mock's header only has "review / site name / wordbook switcher / tools";
+             there is no "today learned N / M" line — that number is the progress bar at the bottom of the page itself, not repeated here.
+             Nodes kept (hidden), because syncFoot() still writes wsDoneN/wsCapN; deleting the ids would silently fail. -->
         <div class="ws-wh-progress" hidden>今日已学 <b id="wsDoneN">0</b> / <b id="wsCapN">0</b></div>
         <div class="ws-wh-tools">
           <div class="ws-book-pop-wrap">
-            <!-- 🔴 WD-PAGE-REDESIGN-3（10-28 她点名）：词书切换器从「200~360px 的长条」
-                 收成一个**书本图标小钮**（36×36，与设置/全屏同尺寸同一行），点了才弹出词书列表选。
-                 她原话：「词库的也是，就是收成一个你自己设计一个书本的图案或者怎么样，
-                 然后点了之后可以跳转词库的页面。或者是等，你弄一个小框，然后那个小框可以选择你的词书。
-                 你就不要这么长的一块。」
-                 → 这里取第二种（小钮 + 弹小框选词书）：跳词库页会打断背词，选书是原地换书。
+            <!-- 🔴 WD-PAGE-REDESIGN-3 (10-28, she named this): the wordbook switcher goes from "a 200~360px long bar"
+                 down to a **small book-icon button** (36×36, same size and same row as settings/fullscreen); click it to pop up the wordbook list.
+                 Her words: "Same for the wordbank — just collapse it into a book icon you design yourself or whatever,
+                 then when clicked it can jump to the wordbank page. Or, you know, make a small box, and in that small box you can choose your wordbook.
+                 Don't make it such a long block."
+                 → Option two is taken here (small button + small popover to pick a wordbook): jumping to the wordbank page would interrupt study; picking a book is an in-place switch.
                  ⚠️ #bsSwitcher / #bsName / #bsMeta / #bsPop / #bsCurList / #bsOtherList / #bsAddMore
-                    七个 id 全部原样保留 —— practice.html 的切书逻辑与点击委托全按 id 找，
-                    删任何一个都会静默失效。名字与词数不再写在钮上，改由 #bsPop 里显示；
-                    #bsName/#bsMeta 仍被 syncBookName() 写值，只是 CSS 把它们视觉隐藏（不删节点）。 -->
+                    all seven ids kept as is — book-switching logic and click delegation in practice.html all look up by id;
+                    deleting any one silently breaks it. Name and word count are no longer written on the button; shown inside #bsPop instead;
+                    #bsName/#bsMeta are still written by syncBookName(), just visually hidden by CSS (nodes not deleted). -->
             <button class="ws-book-btn" id="bsSwitcher" type="button" role="button" aria-haspopup="listbox" aria-expanded="false" title="切换词书">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.5V4.5"/><path d="M8 7h8M8 11h6"/></svg>
             </button>
             <span class="ws-bs-hidden" hidden><span class="ws-bs-name" id="bsName">我的词库</span><span class="ws-bs-meta" id="bsMeta">—</span></span>
             <div class="ws-book-pop" id="bsPop" role="listbox" hidden>
-              <!-- 弹层顶部把「当前用哪本 + 多少词 · 今日进度」写出来 —— paintSwitcher() 一直
-                   在写 #bsName / #bsMeta，原来显示在长条钮上；钮收成图标后，这两处改在这里显字，
-                   DOM 原节点不搬（搬了 paintSwitcher 的取法要跟着改，风险没必要），用 CSS 让
-                   上面那份隐藏、这份可见。 -->
+              <!-- The popover top now spells out "which book is current + how many words · today's progress" — paintSwitcher() has always
+                   been writing #bsName / #bsMeta, which used to display on the long bar button; after the button shrank to an icon, these two now show text here,
+                   without moving the original DOM nodes (moving them would require changing how paintSwitcher reads them — unnecessary risk); CSS hides
+                   the copy above and shows this one. -->
               <div class="ws-bp-cur" id="bsPopCurHead">
                 <span class="ws-bp-cur-n" id="bsPopCurName">我的词库</span>
                 <span class="ws-bp-cur-d" id="bsPopCurMeta">—</span>
@@ -1022,15 +1022,15 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
               <div class="ws-bp-add" role="button" id="bsAddMore">＋ 添加更多词书</div>
             </div>
           </div>
-          <!-- 🔴 WD-PAGE-REDESIGN-3（10-28 她点名）：模式从「点一下横排弹一排」改成**标准向下下拉**。
-               她原话：「那个选择模式，那个选择模式点了一下应该是就是下拉下来几个，可供你选择，
-               然后你点一下就会切换的这种，而不是点了一下直接横排一排弹出去了，太丑了。」
-               ⚠️ 根因就是这里：旧弹层 #wdModePopList 只用了一个 common.css/practice.css 里
-                  **从未定义过**的类名 .wd-mode-pop，没有任何定位规则 → 三个按钮按默认文档流
-                  横着排、还把工具行撑开。
-               现在三条路一起收口：① 本行给 .wd-modes 加 position:relative 当定位锚；
-               ② 弹层样式补进页面专属样式（下方 <style> 块），position:absolute 向下展开、竖排一项一行；
-               ③ 现有 JS（openModePop 建节点 / closeModePop 移除）一行不改，只认类名。 -->
+          <!-- 🔴 WD-PAGE-REDESIGN-3 (10-28, she named this): mode changes from "one tap pops a horizontal row" to a **standard drop-down**.
+               Her words: "That mode selector, when you tap it, it should drop down a few options for you to choose,
+               and then you tap one and it switches — not tap once and a horizontal row pops out, that's too ugly."
+               ⚠️ The root cause is right here: the old popover #wdModePopList only used a class name .wd-mode-pop that was
+                  **never defined** in common.css/practice.css, with no positioning rules → the three buttons laid out horizontally in default document flow
+                  and stretched the tool row open.
+               Now all three paths are closed at once: ① this row gives .wd-modes position:relative as the positioning anchor;
+               ② popover styles are added to the page-specific styles (the <style> block below), position:absolute expanding downward, one item per row vertically;
+               ③ existing JS (openModePop creates nodes / closeModePop removes them) unchanged, keyed only on class names. -->
           <div class="wd-modes" id="wdModePop"><button class="wd-cur" id="wdModeBtn" type="button" aria-haspopup="listbox" aria-expanded="false">模式：<b id="wdModeTxt">看词选义</b> ▾</button></div>
           <button class="ws-tool-btn" id="cfgGear" type="button" title="练习设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg></button>
           <button class="ws-tool-btn ws-full" id="fullscreenBtn" type="button" title="全屏沉浸式背单词"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></button>
@@ -1051,21 +1051,21 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   </div>
 
   <div id="bankView" hidden>
-    <!-- W-WORD-1：页面内不再有 tab 条（她 17:1x 通过的设计稿）。手机没有顶栏二级，         所以词库态顶部放一个「回学习」返回键；桌面 ≥861 隐藏，入口仍走顶栏「单词 → 学习」。 -->
-    <!-- BACK-BTN-PAGES-1（10-31）：接线统一基类 .site-back。只换外观：id / 点击委托 / 桌面隐藏规则
-             （css/p/practice.css:469 的 #wdBackStudy{display:none} + ≤860px 才 inline-flex）全部原样。 -->
+    <!-- W-WORD-1: no more tab bar inside the page (the design mock she approved at 17:1x). Mobile has no top-bar second level,         so the wordbank state gets a "Back to study" back button at the top; hidden on desktop ≥861, where the entry is still top bar "Words → Study". -->
+    <!-- BACK-BTN-PAGES-1 (10-31): wiring unified on base class .site-back. Appearance only: id / click delegation / desktop hide rule
+             (css/p/practice.css:469's #wdBackStudy{display:none} + inline-flex only at ≤860px) all as is. -->
     <button class="site-back wd-back-m" id="wdBackStudy" type="button" data-wb-tab="study" hidden><span class="site-back-txt">回到今天要背的</span></button>
-    <!-- ═══ W-WORD-2（10-26）· 词库商城态 ═══
-         1:1 还原 design/单词功能重设计-2026-10-25.html 的 #v-mall：
-         结构原文 design/_W-word-mall_结构原文.html · 精确样式 _W-word-mall_精确样式.css
-         验收基线 _W-word-mall_验收基线.json（24 元素）。
-         🔴 根类用 .wm-page（导出件的 token 块挂在它上面），不再套稿子的 .wm-pane
-            （.wm-pane{display:none} 是稿子三态切换用的，本站三态由 switchWordTab 管 hidden）。
-         🔴 商城只是「选书的橱窗」：点卡片 = 切当前词书 + 进下面 #wmLegacy 看这本的词。
-            词书详情态（施工书 §四）是第 3 批 W-WORD-3，本批不做。 -->
-    <!-- WORDBOOK-TABS-1（11-07 任务1）· 手机横向 tab 条（≤860 共用壳收左栏时接住 5 个入口） -->
-    <!-- 4 个功能视图：与 #vMall 并列，全部 hidden 起步，由 js/wb-tabs.js 的 show() 切 hidden。
-         任务1 只给骨架 + 只读真值 + 诚实空态；交互与联动见任务 2~5 逐页补。 -->
+    <!-- ═══ W-WORD-2 (10-26) · wordbank mall state ═══
+         1:1 restoration of #v-mall from design/word-feature-redesign-2026-10-25.html:
+         structure source design/_W-word-mall_structure-source.html · precise styles _W-word-mall_precise-styles.css
+         acceptance baseline _W-word-mall_acceptance-baseline.json (24 elements).
+         🔴 Root class is .wm-page (the exported file's token block hangs off it); no longer wrap the mock's .wm-pane
+            (.wm-pane{display:none} is for the mock's three-state switching; on this site the three states are managed by switchWordTab via hidden).
+         🔴 The mall is just a "shop window for picking books": click a card = switch current wordbook + enter #wmLegacy below to see that book's words.
+            The wordbook detail state (build spec §4) is batch 3, W-WORD-3; not in this batch. -->
+    <!-- WORDBOOK-TABS-1 (11-07 task 1) · mobile horizontal tab bar (catches the 5 entries when the shared shell at ≤860 collapses the left column) -->
+    <!-- 4 feature views: siblings of #vMall, all start hidden, toggled by show() in js/wb-tabs.js.
+         Task 1 provides only the skeleton + read-only real values + honest empty states; interactions and wiring come page by page in tasks 2~5. -->
     <section class="wb-pane wb-wrong-pane" data-wb-pane="wrong" hidden>
       <div class="wn-mini" id="wbWrongStats">
         <div><b id="wbWrongTotal">0</b><span>错词总数</span></div>
@@ -1142,7 +1142,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
 
     <div class="wm-page" id="vMall">
       <div class="wm-shell">
-        <!-- 内侧栏：其余按钮功能按她话「以后一个一个加」，本轮只做首页 -->
+        <!-- Inner sidebar: the remaining button functions will be "added one by one later" per her words; this round only does the home page -->
         <aside class="wm-side">
           <div class="wm-side-t">学习中心</div>
           <button type="button" class="wm-side-i wm-on" data-side="home">首页</button>
@@ -1152,7 +1152,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
           <div class="wm-side-foot">词库是工具，不是任务。每本背到会用的程度就够。</div>
         </aside>
 
-        <!-- 中间：我的书架 -->
+        <!-- Middle: my bookshelf -->
         <div class="wm-main">
           <div class="wm-topbar">
             <div class="wm-head">
@@ -1183,7 +1183,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
           <div class="wm-deals" id="wmDeals"></div>
         </div>
 
-        <!-- 右侧：今天 -->
+        <!-- Right: today -->
         <aside class="wm-right">
           <div class="wm-week" id="wmWeek"></div>
           <div class="wm-right-card">
@@ -1197,7 +1197,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
         </aside>
       </div>
 
-      <!-- 编辑书架：逐本挑哪几本放首页，关掉的不丢 -->
+      <!-- Edit bookshelf: pick which books appear on the home page, one by one; ones turned off are not lost -->
       <div class="wm-drawer" id="wmDrawer" hidden>
         <div class="wm-drawer-mask" data-wmclose="1"></div>
         <div class="wm-drawer-panel">
@@ -1212,41 +1212,41 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
         </div>
       </div>
     </div>
-    <!-- ═══ W-WORD-3（10-26）· 词书详情态（#vBook）═══
-         施工书 §四：三件套只导出了空壳（design/_W-word-book_结构原文.html 只有
-         .wb2-back + .wb2-card 两个元素），内容由 JS 生成 → 按施工书 §四的结构与文案表搭。
-         章节列表是主角；顶部折叠钩子只讲「这些词从哪来」，不写覆盖率、不跟别家对比。
-         🔴 七本词书的钩子标题/副钩/「是什么」正文/痛点三条/两个 FAQ 全部照抄施工书 §4.1~§4.3，
-            一个字都不许改写（那是她看过并点头的文案）。
-         🔴 根类 .wb2-page（导出件 token 块挂在它上面）；不套稿子的 .wb2-pane
-            （.wb2-pane{display:none} 是稿子三态切换用的，本站三态由 switchWordTab 管 hidden）。 -->
+    <!-- ═══ W-WORD-3 (10-26) · wordbook detail state (#vBook)═══
+         Build spec §4: the three-piece export only produced an empty shell (design/_W-word-book_structure-original.html has just
+         two elements, .wb2-back + .wb2-card); content is generated by JS → built per build spec §4's structure and copy table.
+         The chapter list is the star; the top collapsible hook only explains "where these words come from" — no coverage rate, no comparison with others.
+         🔴 The hook title / sub-hook / "what is it" body / three pain points / two FAQs for all seven wordbooks are copied verbatim from build spec §4.1~§4.3;
+            not a single character may be rewritten (that's the copy she reviewed and approved).
+         🔴 Root class .wb2-page (the exported file's token block hangs off it); do not wrap the mock's .wb2-pane
+            (.wb2-pane{display:none} is for the mock's three-state switching; on this site the three states are managed by switchWordTab via hidden). -->
     <div class="wb2-page" id="vBook" hidden>
-      <!-- BACK-BTN-PAGES-1（10-31）：接线 .site-back，id 与点击逻辑不变（js/practice.js 委托 #wb2BackMall）。 -->
+      <!-- BACK-BTN-PAGES-1 (10-31): wired to .site-back; id and click logic unchanged (js/practice.js delegates #wb2BackMall). -->
       <button class="site-back" id="wb2BackMall" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg><span class="site-back-txt">返回词库商城</span></button>
       <div class="wb2-card" id="bkCard"></div>
     </div>
 
-    <!-- ═══ W-WORD-2：旧词库内容整块收进 #wmLegacy ═══
-         商城是新的默认视图；下面这些 id（#wbDecks / #wordList / #searchWord / #bankTitle /
-         #bankImportCard …）js/words.js 全在用，**一个都不能删** —— 整块包起来默认 hidden，
-         点商城卡片（或「＋ 导入我的词书」）才展开。第 3 批把它换成真正的词书详情态。 -->
+    <!-- ═══ W-WORD-2: old wordbank content moved wholesale into #wmLegacy ═══
+         The mall is the new default view; the ids below (#wbDecks / #wordList / #searchWord / #bankTitle /
+         #bankImportCard …) are all used by js/words.js — **not one may be deleted** — the whole block is wrapped and hidden by default,
+         expanding only when a mall card (or "+ Import my wordbook") is clicked. Batch 3 replaces it with the real wordbook detail state. -->
     <div id="wmLegacy" hidden>
-      <!-- BACK-BTN-PAGES-1（10-31）：同上，接线 .site-back，id / 委托不变。 -->
+      <!-- BACK-BTN-PAGES-1 (10-31): same as above, wired to .site-back, id / delegation unchanged. -->
       <button class="site-back" id="wmBackMall" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg><span class="site-back-txt">返回词库商城</span></button>
-    <!-- design/78：词库切换分段条（我的词库 / 学术阅读 AWL），wbRenderSwitchers 渲染。
-         10-23 4-3：词书网格（#wbDeckGrid）取代了它的展示职责 —— 这个容器与 id 保留不动
-         （js/wordbank.js 的 wbSetActive 内部会调 wbRenderSwitchers 往这里写），只是不再显示。 -->
+    <!-- design/78: wordbank switch segmented bar (My wordbank / Academic Reading AWL), rendered by wbRenderSwitchers.
+         10-23 4-3: the wordbook grid (#wbDeckGrid) took over its display duty — this container and id are kept untouched
+         (wbSetActive in js/wordbank.js internally calls wbRenderSwitchers to write here), just no longer shown. -->
     <div id="wbSwitcher" hidden></div>
-    <!-- 10/3 A 版「今日复习卡」：借鉴墨墨「当日记忆曲线，优先复习哪一段」+ 扇贝「每日任务量」。
-         **数据全部来自现有字段**（wordIntervalDesc 的 next/overdue + errTotal + level + wbTodayWrongEns），
-         **零新增存储**。官方词包（只读、无学习进度）不渲染这张卡。 -->
+    <!-- 10/3 A version "Today's review card": borrowed from MoMo's "daily memory curve, which segment to review first" + Shanbay's "daily task volume".
+         **All data comes from existing fields** (wordIntervalDesc's next/overdue + errTotal + level + wbTodayWrongEns),
+         **zero new storage**. Official word packs (read-only, no study progress) do not render this card. -->
     <section class="wb-today" id="wbTodayCard" hidden>
       <div class="wb-today-top">
         <span class="wb-today-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.8v3.4M16 2.8v3.4"/></svg></span>
         <span class="wb-today-tx">
           <b id="wbTodayTitle">今天要复习 0 个词</b>
-          <!-- 10-23 4-2：默认空着（「正在算」只在真算的时候由 scripts 写进来），
-               避免没有词库时这张卡一闪而过「正在算…」这种假加载。 -->
+          <!-- 10-23 4-2: leave empty by default ("calculating" is written in by scripts only when calculation is actually running),
+               to avoid this card flashing "calculating…" as fake loading when there is no word bank. -->
           <span id="wbTodaySub"></span>
         </span>
         <button class="wb-today-go" id="wbTodayGo" type="button">开始复习</button>
@@ -1259,12 +1259,12 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
       </div>
     </section>
 
-    <!-- ===== 10-23 4-3 词书库（版一：词书卡片网格）=====
-         🔴 WORD-4（10-26）**已下线**：它和商城的点卡是两套语义（旧网格点卡 = 切书开练，
-         商城点卡 = 先看后设），并存会让人迷。现在选书统一走商城（#vMall）+ 答题态头部的
-         词书名切换器（WORD-3B）。
-         ⚠️ **DOM 节点与 id 一个都没删**（wbDeckGrid / wbLibTitle / wbLibSub / wbDecks）——
-         js/words.js 的 wbRenderDeckGrid 仍在往里写，删了会抛错。这里只加 hidden，纯视觉下线。 -->
+    <!-- ===== 10-23 4-3 Wordbook library (v1: wordbook card grid) =====
+         🔴 WORD-4 (10-26) **retired**: it has different semantics from the mall cards (old grid card = switch book and start practicing,
+         mall card = view first, then set); keeping both is confusing. Book selection now goes uniformly through the mall (#vMall) plus the
+         wordbook name switcher in the answering-state header (WORD-3B).
+         ⚠️ **Not a single DOM node or id was deleted** (wbDeckGrid / wbLibTitle / wbLibSub / wbDecks) —
+         js/words.js's wbRenderDeckGrid still writes into them; deleting them would throw. Only hidden is added here; purely visual retirement. -->
     <section class="wb-lib" id="wbDeckGrid" hidden>
       <div class="wb-lib-head">
         <b id="wbLibTitle">我的词书</b>
@@ -1273,8 +1273,8 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
       <div class="wb-decks" id="wbDecks"></div>
     </section>
 
-    <!-- 10/3 A 版：AI 导入从常驻 132px 卡收成 44px 折叠条（偶尔用的功能不该占首屏 C 位）。
-         **所有 id 一律保留**（dropZone/smartInput/smartImport/importHint），导入逻辑零改动。 -->
+    <!-- 10/3 version A: AI import collapsed from a persistent 132px card into a 44px foldable bar (an occasionally used feature shouldn't take the prime spot above the fold).
+         **All ids are kept** (dropZone/smartInput/smartImport/importHint), import logic unchanged. -->
     <section class="card wl-imp-card" id="bankImportCard">
       <button type="button" class="wl-imp-bar" id="wlImpBar" aria-expanded="false" aria-controls="wlImpBody">
         <span class="wl-imp-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
@@ -1286,17 +1286,17 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
           <textarea id="smartInput" class="wl-import-hint" placeholder="粘贴内容或拖入文件… 支持单词/列表/整段英文/.txt .md .csv .xlsx"></textarea>
           <button class="btn btn-primary" id="smartImport">AI 导入</button>
         </div>
-        <!-- 🔴 10/20 深夜（她拍板）：这里原本有「AI 补全」按钮，已删除。
-             她的原话：「我其实想把 AI 补全这个按钮去掉，你还给我又加一个按钮，我希望这个功能导入的时候就是完全体」。
-             ⇒ 词库整理（重复词合并 / 释义清洗 / 词组词性归一）全部改为**进页面自动静默跑一遍**
-             （见 js/words.js 的 autoTidyWords），不再提供任何手动按钮；导入走 AI 两阶段，落库即完全体。 -->
+        <!-- 🔴 Late night 10/20 (she approved): there was an "AI completion" button here; it has been removed.
+             Her words: "I actually want the AI completion button gone; you added another button for me, but I want this feature to be complete when importing".
+             ⇒ Wordbank tidying (duplicate word merging / definition cleaning / phrase part-of-speech normalization) is now all changed to **run silently once automatically on page entry**
+             (see autoTidyWords in js/words.js), with no manual button offered; import uses two-stage AI and is complete as soon as it lands in storage. -->
         <p class="muted" id="importHint" style="margin:8px 0 0"></p>
       </div>
     </section>
 
     <section class="card">
-      <!-- 10-23 4-4 进书视图：面包屑「词书库 › 书名」，点「词书库」回上面的卡片网格。
-           原来这是个整页列表，现在它是「某一本书的里面」，所以必须先告诉人自己在哪、怎么退出去。 -->
+      <!-- 10-23 4-4 Book-entry view: breadcrumb "Wordbook library › Book name"; clicking "Wordbook library" returns to the card grid above.
+           It used to be a full-page list; now it is "inside a certain book", so users must first be told where they are and how to exit. -->
       <nav class="wb-crumb" id="wbCrumb" aria-label="位置">
         <button type="button" class="wb-crumb-a" id="wbCrumbBack">词书库</button>
         <span class="wb-crumb-sep" aria-hidden="true">›</span>
@@ -1306,25 +1306,25 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
         <div class="wl-head-main">
           <h2 style="margin:0" id="bankTitle">我的词库</h2>
           <p class="muted" style="font-size:12.5px;margin:2px 0 0">共 <span id="wordCount">0</span> 个单词</p>
-          <!-- design/78：官方词库副标题（meta.desc，一行小字，title 收 meta.source） -->
+          <!-- design/78: official wordbank subtitle (meta.desc, one line of small text; title holds meta.source) -->
           <p class="muted" id="bankSub" hidden style="font-size:12px;margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(560px,60vw)"></p>
           <div class="wl-stats" id="bankStats"></div>
         </div>
         <div class="wl-head-btns" id="bankCustomBtns">
           <button class="btn btn-sm" id="bankPlanBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;vertical-align:-2px;margin-right:5px" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.8v3.4M16 2.8v3.4"/></svg>复习计划</button>
-          <!-- 🔴 10/20 深夜：原「AI 补全」按钮已按她要求删除（理由见上方 #bankImportCard 注释）。
-               补全能力没有丢——它下沉进了「导入时自动执行」和「进页面自动整理」两条自动路径。 -->
+          <!-- 🔴 Late night 10/20: the original "AI completion" button was removed as she requested (reason in the #bankImportCard comment above).
+               The completion capability is not lost — it moved down into two automatic paths: "run on import" and "auto-tidy on page entry". -->
         </div>
-        <!-- design/78：官方词库视图按钮组（custom 视图隐藏） -->
+        <!-- design/78: official wordbank view button group (hidden in custom view) -->
         <div class="wl-head-btns" id="bankOfficialBtns" hidden>
           <button class="btn btn-sm btn-primary" id="officialStartBtn">开始学习</button>
           <button class="btn btn-sm" id="officialResetBtn">重置进度</button>
         </div>
       </div>
       <div class="plan-panel" id="planPanel" hidden></div>
-      <!-- S-2c（10-24）：原来是一个裸 input（.wl-search）—— 没图标、没容器，跟站里其他搜索框不是一个物种。
-           现在接入 S-1 统一类 .ui-field-search（36px / 圆角 10 / surface-2 / 放大镜 16px / 清空 ✕ 有值才出现）。
-           id 与 placeholder 原样保留，words.js 的 input 监听与过滤零改动。 -->
+      <!-- S-2c (10-24): this used to be a bare input (.wl-search) — no icon, no container, a different species from the other search boxes on the site.
+           It is now hooked into the S-1 shared class .ui-field-search (36px / 10px radius / surface-2 / 16px magnifier / clear ✕ appears only when there is a value).
+           id and placeholder are kept as-is; words.js's input listener and filtering are unchanged. -->
       <div class="wl-search-wrap">
         <label class="ui-field-search" for="searchWord">
           <svg class="ui-field-search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -1332,9 +1332,9 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
           <button type="button" class="ui-field-clear" hidden aria-label="清空搜索">✕</button>
         </label>
       </div>
-      <!-- 10-23 4-4：原来这里是「类型 / 错误」两个大分类按钮，点开再展小分类（两层）。
-           现在压成一行状态胶囊，点哪个筛哪批。原来那套（#wordCats / #catPanel-* / #filterType / #filterErr）
-           **一个 id 都没删，只是不再显示** —— words.js 里仍会往它们写值，全站导入/批量操作也照旧。 -->
+      <!-- 10-23 4-4: this used to be two big category buttons, "type / error", opening subcategories (two levels).
+           It is now compressed into a single row of status pills; click one to filter that batch. The old set (#wordCats / #catPanel-* / #filterType / #filterErr)
+           has **not had a single id deleted, it is just no longer displayed** — words.js still writes values into them, and site-wide import/batch operations work as before. -->
       <div class="wb-chips" id="wbStatusChips"></div>
       <div class="wl-cats-row" id="wordCats" hidden>
         <button class="wl-cat-btn" data-cat="type" type="button">类型<svg class="wl-cat-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -1350,7 +1350,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
       <div class="wl-cat-panel" id="catPanel-err" hidden>
         <div class="wl-filter-chips" id="filterErr"></div>
       </div>
-      <!-- 勾选词后的批量操作条（勾选 >0 时出现） -->
+      <!-- Batch action bar after selecting words (appears when >0 words are selected) -->
       <div class="wl-action-bar" id="bankActionBar" hidden>
         <span class="wl-action-hint">已选 <b id="bankCheckedN">0</b> 个词</span>
         <button class="btn btn-primary btn-sm" id="bankPracticeBtn">开始选词义练习</button>
@@ -1361,7 +1361,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   </div>
     </div><!-- /#wmLegacy -->
 
-  <!-- 设置弹窗（右上角齿轮触发） -->
+  <!-- Settings dialog (triggered by the gear icon at top right) -->
   <div id="cfgModal" class="cfg-modal-overlay" hidden>
     <div class="cfg-modal">
       <div class="cfg-modal-head">
@@ -1369,7 +1369,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
         <button id="cfgClose" class="cfg-modal-close" title="关闭">&times;</button>
       </div>
       <div class="cfg-modal-body">
-        <!-- 分组渲染见 js/practice.js renderCfgModal() -->
+        <!-- Group rendering see js/practice.js renderCfgModal() -->
       </div>
     </div>
   </div>
@@ -1407,29 +1407,29 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
 
 <script>
 /* ════════════════════════════════════════════════════════════════════
-   W-WORD-1（10-25）第 1 批：背词态接线（页面层，只做壳与展示）
+   W-WORD-1 (10-25) batch 1: word-study state wiring (page layer, shell and display only)
    ════════════════════════════════════════════════════════════════════
-   设计稿 design/单词功能重设计-2026-10-25.html（她 17:1x「单词那版通过了」）。
-   1:1 结构来源 design/_W-word-study_结构原文.html，样式来源 _W-word-study_精确样式.css。
+   Design draft design/word-feature-redesign-2026-10-25.html (she said "the word version passed" at 17:1x).
+   Structure sourced 1:1 from design/_W-word-study_structure-original.html, styles from _W-word-study_exact-styles.css.
 
-   🔴 这里只做三件事，判题 / SRS / 每日上限口径一行不动：
-      ① 开始前（#preStart）与答题态（#exArea + #practiceArea + #wdFoot）互斥显隐
-      ② 今日卡三个数接本页现成接口（pc() / practicedCount() / wbTodayWrongEns()）
-      ③ 模式胶囊的记忆与切换（听写只做占位提示，未实现）
-   🔴 数字口径（她 10-25 15:5x）：大数字 = 每日学习上限；不显示各书进度、不显示「已学 %」、
-      不显示覆盖率、不跟别家词书对比。
-   🔴 不用 wordPlan()（它在 js/index.js，本页不加载）；软导航会重跑本脚本 → window 一次性守卫。
-   ⚠️ 遗留（已在收工回报写明）：设计稿底部「跳过，不再出现」要写 SRS 等级才算「不再出现」，
-      属于判题域，本批只做「本轮跳过」（与既有 skipBad 同一条路径），不碰等级。 */
+   🔴 Only three things are done here; grading / SRS / daily-cap rules are untouched:
+       ① pre-start (#preStart) and answering state (#exArea + #practiceArea + #wdFoot) are mutually exclusive in visibility
+       ② the three numbers on today's card use this page's existing interfaces (pc() / practicedCount() / wbTodayWrongEns())
+       ③ mode pill memory and switching (dictation is only a placeholder hint, not implemented)
+   🔴 Number definitions (she, 10-25 15:5x): the big number = daily study cap; do not show per-book progress, do not show "studied %",
+       do not show coverage, do not compare with other wordbooks.
+   🔴 Do not use wordPlan() (it is in js/index.js, which this page doesn't load); soft navigation re-runs this script → one-time window guard.
+   ⚠️ Leftover (recorded in the wrap-up report): the design draft's "skip, don't show again" needs an SRS level written before it counts as "don't show again";
+      that belongs to the grading domain; this batch only does "skip this round" (same path as the existing skipBad), without touching levels. */
 (function(){
-  /* 软导航用 window.eval 逐文件重跑本脚本 → 守卫只挡「重复绑定」，
-     状态恢复每次都要做，否则换页回来会停在错的那一态。
-     🔴 WORD-1（10-26）修复「软导航进单词页 = 商城空白 / 点卡零反应」：
-        软导航换掉整个 <main>，重跑到这里时旧写法**直接 return**，但新 <main> 里的 DOM 是**全新的**
-        （#wmDeals 空、#vMall 回初始态）→ DOM 相关的初始化必须重跑。按两类分开处理：
-          · 挂 document / window 上的：bindOnce / wmBind 的点击委托 / wrapProg —— 天然幂等，不重跑
-          · 依赖 DOM 的：wmShowMall / wmRender（+ restore 里的 syncToday）—— 每次重跑都做
-        判题 / SRS / 每日上限口径一行不动。 */
+  /* Soft navigation re-runs this script file by file with window.eval → the guard only blocks "duplicate binding",
+     state restoration must run every time, otherwise you return from another page stuck in the wrong state.
+     🔴 WORD-1 (10-26) fix for "entering the word page via soft navigation = blank mall / cards do nothing":
+        soft navigation replaces the whole <main>; when execution reaches here the old code **returned immediately**, but the DOM in the new <main> is **brand new**
+        (#wmDeals empty, #vMall back to its initial state) → DOM-dependent initialization must re-run. Handle the two categories separately:
+          · Attached to document / window: bindOnce / wmBind's click delegation / wrapProg — inherently idempotent, do not re-run
+          · DOM-dependent: wmShowMall / wmRender (plus syncToday in restore) — do on every re-run
+        Grading / SRS / daily-cap rules are untouched. */
   if (window.__wwordB1) {
     try { if (window.__wwordB1Restore) window.__wwordB1Restore(); } catch(e){}
     try { if (window.__wwordB1Boot) window.__wwordB1Boot(); } catch(e){}
@@ -1437,21 +1437,21 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   }
   window.__wwordB1 = true;
 
-  /* WD-DICT-TYPE-1（11-01）：删混合，三模式。听写=打字型（js/wd-dict.js）。 */
+  /* WD-DICT-TYPE-1 (11-01): remove mixed, three modes. Dictation = typing type (js/wd-dict.js). */
   var MODE_TXT = { visual: '看词选义', audio: '听音选义', dictation: '听写模式', self: '自评三档' };
   var $ = function(id){ return document.getElementById(id); };
   var setTxt = function(id, v){ var e = $(id); if (e) e.textContent = String(v); };
 
-  /* ── ① 两态显隐 ── */
-  /* 显隐靠 #studyView 的 wd-exam class（CSS 声明式），不写内联 display ——
-     这样 practice.js 自己的 hidden/display 读写不会和本层打架。 */
+  /* ── ① Two-state visibility ── */
+  /* Visibility relies on the wd-exam class of #studyView (declarative CSS), no inline display —
+     that way practice.js's own hidden/display reads and writes won't clash with this layer. */
   window.__wdSetView = function(name){
     var host = document.getElementById('studyView');
     if (host) host.classList.toggle('wd-exam', name === 'exam');
     if (name !== 'exam') { try { syncToday(); } catch(e){} }
   };
 
-  /* ── ② 今日卡三个数 ── */
+  /* ── ② The three numbers on today's card ── */
   function metaText(){
     try{
       var words = (typeof DATA !== 'undefined' && Array.isArray(DATA.words)) ? DATA.words : [];
@@ -1502,9 +1502,9 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
 
   function syncToday(){
     var cap = capOf(), done = doneOf();
-    /* EMP-1（10-26）：**没选过词书 / 词库空**时不再显示一排 0 与灰按钮，换成空态卡（稿子场景 2）。
-       判据：当前词书的词数为 0（custom 看 DATA.words，官方包看 wmCount）。
-       🔴 只切显隐、不动任何计数口径；有词时一切照旧。 */
+    /* EMP-1 (10-26): when **no wordbook has been selected / the wordbank is empty**, no longer show a row of zeros and grey buttons; show the empty-state card instead (draft scenario 2).
+       Condition: the current wordbook has 0 words (custom uses DATA.words, official packs use wmCount).
+       🔴 Only switch visibility, don't touch any counting rules; when words exist, everything stays as before. */
     try{
       var wordsN = 0;
       var curId2 = (typeof wbActive === 'function') ? wbActive() : 'custom';
@@ -1515,11 +1515,11 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
         if (wordsN === 0){ empty.hidden = false; card.hidden = true; }
         else { empty.hidden = true; card.hidden = false; }
       }
-      /* 兼容旧逻辑：它会按 .wd-today-card 切 hidden；新 hero 用同一张卡，这里保证口径一致。 */
+      /* Compatible with legacy logic: it toggles hidden based on .wd-today-card; the new hero uses the same card, so this keeps definitions consistent. */
       var hero = document.querySelector('#preStart .wn-hero');
       if(hero) hero.hidden = (wordsN === 0);
     }catch(e){}
-    /* 上限 0 = 不限 → 大数字退回「到期口径」，与首页 wordPlan 同一条规则 */
+    /* Cap 0 = unlimited → the big number falls back to the "due" definition, same rule as wordPlan on the home page */
     var goal = cap > 0 ? cap : dueOf();
     var left = Math.max(0, goal - done), pct = goal > 0 ? Math.min(100, Math.round(done / goal * 100)) : 0;
     setTxt('wdCurName', bookLabel());
@@ -1548,7 +1548,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     syncFoot();
   }
 
-  /* ── 答态底部一行（进度 / 今日上限还剩）── */
+  /* ── Bottom line of the answering state (progress / daily cap remaining) ── */
   function syncFoot(){
     var now = 0, all = 0;
     try{
@@ -1560,14 +1560,14 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     if (bar) bar.style.width = (all > 0 ? Math.round(now / all * 100) : 0) + '%';
     var cap = capOf(), done = doneOf();
     setTxt('wdQLeft', cap > 0 ? Math.max(0, cap - done) : '不限');
-    /* 🔴 WD-PAGE-REDESIGN-1（10-28）：右上角「今日已学 N / M」两个数字与这里同源 ——
-       原来 #wsDoneN / #wsCapN 从没被任何 JS 写过（一直是 0 / 0），现在接上真实值。 */
+    /* 🔴 WD-PAGE-REDESIGN-1 (10-28): the two "studied today N / M" numbers at top right come from the same source as here —
+       originally #wsDoneN / #wsCapN were never written by any JS (always 0 / 0); real values are now wired in. */
     setTxt('wsDoneN', done);
     setTxt('wsCapN', cap > 0 ? cap : '不限');
   }
 
-  /* 左上「回看上一个单词」（她口述第⑦条）：pq._prevEn 由 practice.js 每出一题记录，
-     这里只负责把它显示到头部并把「上一个」按钮显出来；点了展开旧词卡。 */
+  /* Top-left "review the previous word" (her item ⑦): pq._prevEn is recorded by practice.js for every question,
+     here we only display it in the header and show the "previous" button; clicking expands the old word card. */
   function syncPrevWord(){
     var btn = $('wsPrevBtn'), en = $('lastEn'), cn = $('lastCn');
     if (!btn) return;
@@ -1582,8 +1582,8 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   }
   window.syncPrevWord = syncPrevWord;
 
-  /* 点「上一个」= 把这张卡摊开，再点回当前词。用一份独立覆盖层而非替换 #practiceBody，
-     这样判题、计时、队列一律不受影响（她只要求「能看上一个词背的是什么」）。 */
+  /* Clicking "previous" = spread this card open, then click again to return to the current word. Use a separate overlay rather than replacing #practiceBody,
+     so grading, timing, and the queue are all unaffected (she only asked to "be able to see what the previous word was"). */
   function showPrevWordCard(){
     var lastEn = '';
     try { if (typeof pq !== 'undefined' && pq && pq._prevEn) lastEn = String(pq._prevEn).trim(); } catch(e){}
@@ -1613,7 +1613,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   }
   function ipa_escape(s){ return eg_escape(s); }
 
-  /* 进度更新跟着现有 updateProgBar 走（不新增轮询，软导航重跑也不会叠加） */
+  /* Progress updates follow the existing updateProgBar (no new polling, and soft-navigation re-runs won't stack it up) */
   function wrapProg(){
     if (window.__wdProgWrapped) return;
     if (typeof window.updateProgBar !== 'function') return;
@@ -1627,25 +1627,25 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     window.__wdProgWrapped = true;
   }
 
-  /* ── ③ 模式胶囊：点开三选一 ── */
+  /* ── ③ Mode pill: click to choose one of three ── */
   function syncModeTxt(){
     var m = 'visual';
     try{ m = (typeof pc === 'function' ? pc() : {}).questionMode || 'visual'; }catch(e){}
-    /* 11-20 智能模式：当前词库是 smart 时，模式胶囊显示「智能模式」而非全局题型 */
+    /* 11-20 smart mode: when the current wordbank is smart, the mode pill shows "smart mode" instead of the global question type */
     try{ if (typeof wbActive === 'function' && wbActive() === 'smart'){ setTxt('wdModeTxt', '智能模式'); return; } }catch(e){}
     setTxt('wdModeTxt', MODE_TXT[m] || MODE_TXT.visual);
   }
-  /* WORDBOOK-UX-1：把「刷新头部模式胶囊」开成全局口子，给设置页切模式时同步调用。
-     两套 DOM（头部胶囊 / 设置页模式卡）各刷各的，不能指望对方顺带更新。 */
+  /* WORDBOOK-UX-1: open "refresh header mode pill" as a global entry point, called synchronously when the settings page switches modes.
+     Two DOM sets (header pill / settings page mode cards) each refresh themselves; you cannot count on the other to update too. */
   window.__wdSyncMode = syncModeTxt;
 
-  /* 🔴 WD-DICT-TYPE-2（11-02 A1 实测）：原来这里是 `closeModePop(){ 删节点 }` +
-     openModePop 里 `document.addEventListener('click', closeModePop, {once:true})`。
-     真 bug：切完模式后那枚 once 监听还在（选项按钮走了 stopPropagation，事件没冒到 document，
-     监听没被消耗），于是**下一次点开模式菜单，新弹层刚建出来就被这枚旧监听立刻关掉** ——
-     表现就是「切过一次模式以后，再点模式钮没反应，怎么点都弹不出来」。
-     修法：把监听句柄存起来，关闭时连同监听一起摘掉；并且打开时先清一遍再挂新的。
-     挂监听也不再靠 once 自己消费，改成显式判定：点在自己弹层里/点在触发钮上都不关。 */
+  /* 🔴 WD-DICT-TYPE-2 (11-02 A1 field test): this used to be `closeModePop(){ delete node }` plus
+     `document.addEventListener('click', closeModePop, {once:true})` inside openModePop.
+     Real bug: after switching modes that once listener was still there (the option button called stopPropagation, the event didn't bubble to document,
+     so the listener wasn't consumed), so **the next time the mode menu was opened, the new popup was immediately closed by that old listener** —
+     symptom: "after switching mode once, clicking the mode button does nothing, it won't pop up no matter how many times you click".
+     Fix: store the listener handle and remove the listener together with closing; also clear before attaching a new one when opening.
+     Listening no longer relies on once consuming itself; it is now explicit: clicks inside our own popup / on the trigger button do not close. */
   var _modePopDocH = null;
   function closeModePop(){
     var p = $('wdModePopList'); if (p) p.remove();
@@ -1654,14 +1654,14 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
 
   function openModePop(){
     var host = $('wdModePop');
-    closeModePop();                                 // 先把上一轮的节点与监听清干净
+    closeModePop();                                 // First clean up the previous round's nodes and listeners
     if (!host) return;
     var cur = 'visual';
     try{ cur = (typeof pc === 'function' ? pc() : {}).questionMode || 'visual'; }catch(e){}
     var box = document.createElement('div');
     box.id = 'wdModePopList';
     box.className = 'wd-mode-pop';
-    /* WD-DICT-TYPE-1（11-01）：三选一（混合已删，她口令）。 */
+    /* WD-DICT-TYPE-1 (11-01): one of three (mixed deleted, by her instruction). */
     [['visual','看词选义'],['audio','听音选义'],['dictation','听写模式'],['self','自评三档']].forEach(function(it){
       var b = document.createElement('button');
       b.type = 'button';
@@ -1672,13 +1672,13 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
         closeModePop();
         try{ if (typeof pcSave === 'function') pcSave({ questionMode: it[0] }); }catch(e){}
         syncModeTxt();
-        /* 切完立刻按新模式重出当前题（不然改了设置还得等下一题才生效，像没生效） */
+        /* Immediately re-issue the current question in the new mode after switching (otherwise changing a setting wouldn't take effect until the next question, looking like nothing happened) */
         try{ if (typeof nextQuestion === 'function') nextQuestion(); }catch(e){}
       };
       box.appendChild(b);
     });
     host.appendChild(box);
-    /* 点空白处关闭。排除触发钮本身（这个 click 事件还在冒泡途中，新挂的监听会被同一事件命中）。 */
+    /* Clicking blank space closes. Exclude the trigger button itself (that click event is still bubbling, and the newly attached listener would be hit by the same event). */
     _modePopDocH = function(ev){
       var t = ev.target;
       if (t && t.closest && (t.closest('#wdModePopList') || t.closest('#wdModeBtn'))) return;
@@ -1687,7 +1687,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     document.addEventListener('click', _modePopDocH);
   }
 
-  /* ── 入口绑定（幂等）── */
+  /* ── Entry bindings (idempotent) ── */
   function bindOnce(){
     if (window.__wwordB1Bound) return;
     window.__wwordB1Bound = true;
@@ -1706,7 +1706,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
         window.__wdSetView('exam');
         return;
       }
-      /* EMP-1（10-26）：空态卡「去词库商城」→ 切到词库态（默认落商城） */
+      /* EMP-1 (10-26): empty-state card "Go to wordbook mall" → switch to the wordbank state (lands in the mall by default) */
       if (t.closest('#wdEmptyGo')){
         ev.preventDefault();
         try{ if (typeof switchWordTab === 'function') switchWordTab('bank'); }catch(e){}
@@ -1714,24 +1714,24 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
         wmRender();
         return;
       }
-      /* WORD-3B（10-26）：原「换词书 ›」小字链（#wdSwapBook）已移除，它的点击逻辑
-         （切到词库态 + 回商城）按施工书 §2.4「不保留」一并删除 ——
-         切书现在由答题态头部的「词书名即切换器」（#bsSwitcher）一步完成。 */
-      /* WD-PAGE-REDESIGN-1（10-28，她口述第⑦条）：左上「上一个单词」→ 摊开旧词卡 */
+      /* WORD-3B (10-26): the original "swap wordbook ›" small text link (#wdSwapBook) has been removed; its click behavior
+         (switch to wordbank state + return to mall) was deleted along with it per the construction doc §2.4 "do not keep" —
+         switching books is now done in one step by the "wordbook name is the switcher" (#bsSwitcher) in the answering-state header. */
+      /* WD-PAGE-REDESIGN-1 (10-28, her item ⑦): top-left "previous word" → expand the old word card */
       if (t.closest('#wsPrevBtn')){
         ev.preventDefault();
         showPrevWordCard();
         return;
       }
       if (t.closest('#wdModeBtn')){ ev.preventDefault(); openModePop(); return; }
-      /* 手机端词库态「回到今天要背的」——桌面这个按钮 CSS 隐藏，走顶栏二级 */
+      /* Mobile wordbank state "back to today's words" — on desktop this button is CSS-hidden; use the top-bar secondary level */
       if (t.closest('#wdBackStudy')){
         ev.preventDefault();
         try{ if (typeof switchWordTab === 'function') switchWordTab('study'); }catch(e){}
         try{ if (typeof hubResetPageScroll === 'function') hubResetPageScroll(); }catch(e){}
         return;
       }
-      /* 跳过，不再出现 —— 本批只做「本轮跳过」，不改等级、不动 SRS（见文件头遗留说明） */
+      /* Skip, don't show again — this batch only does "skip this round", doesn't change levels, doesn't touch SRS (see leftover note in the file header) */
       if (t.closest('#wdSkipBtn')){
         ev.preventDefault();
         try{
@@ -1746,20 +1746,20 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   }
 
   /* ══════════════════════════════════════════════════════════════
-     W-WORD-3（10-26）第 3 批：词书详情态（#vBook）
+     W-WORD-3 (10-26) batch 3: wordbook detail state (#vBook)
      ══════════════════════════════════════════════════════════════
-     施工书 §四：三件套只导出了空壳，内容 JS 生成 → 按 §四 的结构与文案表搭。
+     Construction doc §4: the trio only exported empty shells, content is generated by JS → build per the structure and copy table in §4.
 
-     🔴 文案铁律：七本词书的钩子标题 / 副钩 / 「这本词书是什么」正文 / 痛点三条 /
-        两个 FAQ，全部**逐字照抄**施工书 §4.1~§4.3（那是她看过并点头的文案），一个字不改。
-     🔴 不写覆盖率、不跟别家词书对比、不写「已学 %」（她 10-25 明确骂过）。
-     🔴 章节列表是主角：官方词书走 meta.chapters（idx/name/count），AWL 走 sl 分 10 组，
-        我的词库走真的状态计数（今天要复习 / 答错过的词 / 学习中 / 已掌握）—— 不写稿子里的假数字。
-     🔴 章级筛选（点某章只练这章）本批不做：施工书 §4.4 明写「只做切词书 + 全部词开始」，
-        点章节卡 = 切到这本 + 进背词态开练（回报里已写明）。
+     🔴 Copy iron rule: the hook titles / sub-hooks / "what this wordbook is" body / three pain points /
+        two FAQs of the seven wordbooks are all **copied verbatim** from construction doc §4.1–§4.3 (that's the copy she reviewed and approved), not one character changed.
+     🔴 Don't write coverage, don't compare with other wordbooks, don't write "studied %" (she explicitly complained about this on 10-25).
+     🔴 The chapter list is the main character: official wordbooks use meta.chapters (idx/name/count), AWL uses sl split into 10 groups,
+        my wordbank uses real status counts (due today / words answered wrong / learning / mastered) — don't write the fake numbers from the draft.
+     🔴 Chapter-level filtering (click a chapter to practice only it) is not in this batch: construction doc §4.4 explicitly says "only do switching wordbook + start with all words";
+        clicking a chapter card = switch to that book + enter the word-study state and start (noted in the report).
   */
 
-  /* ── 七本词书的文案库（施工书 §4.1 钩子 / §4.2 是什么 / §4.3 痛点+FAQ，逐字照抄）── */
+  /* ── Copy library for the seven wordbooks (construction doc §4.1 hook / §4.2 what it is / §4.3 pain points + FAQ, copied verbatim) ── */
   var WB2_SRC = {
     rdtext: {
       hook: '这些词，全部从 280 篇真题阅读的原文里一条条挑出来',
@@ -1819,10 +1819,10 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     }
   };
 
-  /* ── 章节数据：官方走 meta.chapters，AWL 走 sl 分组，我的词库走真状态计数 ── */
+  /* ── Chapter data: official uses meta.chapters, AWL uses sl groups, my wordbank uses real status counts ── */
   function wb2Chapters(id){
     if (id === 'custom'){
-      /* 🔴 不写稿子里的假数字（19/23/1204/929）—— 用 wbStatusCounts 的真实口径 */
+      /* 🔴 Don't write the fake numbers from the draft (19/23/1204/929) — use the real definitions from wbStatusCounts */
       var ws = [];
       try{ ws = (typeof DATA !== 'undefined' && Array.isArray(DATA.words)) ? DATA.words : []; }catch(e){}
       var c = { due: 0, err: 0, mastered: 0 };
@@ -1840,7 +1840,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     if (m && Array.isArray(m.chapters) && m.chapters.length){
       return m.chapters.map(function(c){ return { name: c.name, count: c.count }; });
     }
-    /* AWL（以及任何没有 chapters 的包）：按 sl 分 10 组，组名「第 N 组」 */
+    /* AWL (and any pack without chapters): split into 10 groups by sl, group name "Group N" */
     var rec = null;
     try{ rec = (window.__OB && window.__OB.banks) ? window.__OB.banks[id] : null; }catch(e){}
     var ws2 = (rec && rec.words) ? rec.words : [];
@@ -1855,7 +1855,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     return wb2Chapters(id).reduce(function(n, c){ return n + (c.count || 0); }, 0);
   }
 
-  /* ── 渲染详情 ── */
+  /* ── Render detail ── */
   function wb2Render(id){
     var card = $('bkCard');
     if (!card) return;
@@ -1913,7 +1913,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
       '<div class="wb2-chap-top"><span class="wb2-chap-t">按在真题里出现的次数从高到低排 · 共 <b>' + wmFmt(total) + '</b> 词</span></div>' +
       '<div class="wb2-chaps">' + (chapHtml || '<p class="wb2-chap-empty">这本词书还没有章节数据。</p>') + '</div>';
 
-    /* 折叠钩子：默认收起（施工书 §四：默认收起） */
+    /* Collapsible hook: collapsed by default (construction doc §4: collapsed by default) */
     var hb = $('wb2HookBtn');
     if (hb) hb.addEventListener('click', function(){
       var hk = $('wb2Hook');
@@ -1924,7 +1924,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
       if (go) go.textContent = open ? '收起' : '展开看看';
     });
 
-    /* 设为当前词书 */
+    /* Set as current wordbook */
     var sc = $('wb2SetCur');
     if (sc) sc.addEventListener('click', function(){
       try{ if (typeof wbSetActive === 'function') wbSetActive(id); }catch(e){}
@@ -1933,7 +1933,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
       wmRender();
     });
 
-    /* 开始学这本 / 点章节卡：切词书 + 进背词态开练 */
+    /* Study this book / click chapter card: switch wordbook + enter word-study state and start */
     card.addEventListener('click', function(ev){
       var t = ev.target;
       if (!t || !t.closest) return;
@@ -1946,7 +1946,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
       if (id !== cur2){
         try{ if (typeof wbSetActive === 'function') wbSetActive(id); }catch(e){}
       }
-      /* 官方词包异步：等 ready 再进背词态，不然进去是一片空 */
+      /* Official word packs load async: wait for ready before entering study state, otherwise it's all empty */
       var needFetch = (id !== 'custom') && !(typeof wbLoaded === 'function' && wbLoaded(id));
       var goStudy = function(){
         try{ if (typeof switchWordTab === 'function') switchWordTab('study'); }catch(e){}
@@ -1967,9 +1967,9 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     if (book) book.hidden = false;
     wb2Render(id);
     try{ if (typeof hubResetPageScroll === 'function') hubResetPageScroll(); }catch(e){}
-    /* 🔴 官方词包是异步 fetch 的：第一次进详情时 json 还没到 →
-       wmMeta() 拿不到 meta.total/chapters，会显示成「—」和 0 章。
-       必须等 obBankReady 再**重渲一次**（js/words.js 切书那段是同款处理）。 */
+    /* 🔴 Official word packs are fetched async: the first time you enter detail, json hasn't arrived →
+       wmMeta() can't get meta.total/chapters, so it shows "—" and 0 chapters.
+       Must wait for obBankReady and then **re-render once** (js/words.js's book-switching section does the same). */
     var needFetch = (id !== 'custom') && !(typeof wbLoaded === 'function' && wbLoaded(id));
     if (needFetch && typeof obBankReady === 'function'){
       Promise.resolve(obBankReady(id)).then(function(){
@@ -1980,22 +1980,22 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   window.__wb2ShowBook = wb2ShowBook;
 
   /* ══════════════════════════════════════════════════════════════
-     W-WORD-2（10-26）第 2 批：词库商城态（#vMall）
+     W-WORD-2 (10-26) batch 2: wordbook mall state (#vMall)
      ══════════════════════════════════════════════════════════════
-     只做三件事：① 七张书卡按设计稿渲染 ② 筛选/搜索前端过滤 ③ 点卡切词书 + 进旧词库看这本
+     Only three things: ① render seven book cards per the design draft ② filter/search front-end filtering ③ click card to switch wordbook + go to old wordbank to view that book
 
-     🔴 铁律（她 10-25 15:5x 骂过一次）：卡片上**不出现**已学百分比、覆盖率、效率比、
-        跟别家对比、各书进度墙、待复习数。只有：词数 / 章数 / 方向 / 来源。
-     🔴 不动 js/wordbank.js 的数据层，只用它的读接口：
-        wbActive() 当前词书 · wbBankMeta(id) 元信息 · obBankReady(id) 异步加载
-        OB 注册表里的 total 兜底词数（json 没加载时也有数，不会显示 0）。
-     🔴 词数口径：优先 meta.total（json 已加载）→ 否则注册表 ent.total（永不为空）。
-        章数：meta.chapters.length；AWL 没有 chapters → 按 groups 文案里的「10 组」写死 10。
+     🔴 Iron rule (she complained once at 10-25 15:5x): cards **must not show** studied percentage, coverage, efficiency ratio,
+        comparison with others, per-book progress wall, or due count. Only: word count / chapter count / direction / source.
+     🔴 Don't touch js/wordbank.js's data layer, only use its read interfaces:
+        wbActive() current wordbook · wbBankMeta(id) metadata · obBankReady(id) async loading
+        total fallback word count in the OB registry (a number is shown even when json hasn't loaded, never 0).
+     🔴 Word count definition: prefer meta.total (json loaded) → otherwise registry ent.total (never empty).
+        Chapter count: meta.chapters.length; AWL has no chapters → hardcode 10 per the "10 groups" wording in groups copy.
   */
 
-  /* 七本书的静态档案：只有 json 没加载时才靠它兜底；json 到了以 json 为准。
-     方向映射按施工书 §三：rdtext/qstem/awl → 阅读；lstext/lstans/phr → 听力。
-     （写作 / 口语这两颗筛选按钮目前没有任何书命中 —— 设计稿有，先留着，将来加书就直接生效） */
+  /* Static profiles of the seven books: only used as fallback when json hasn't loaded; once json arrives, json wins.
+     Direction mapping per construction doc §3: rdtext/qstem/awl → reading; lstext/lstans/phr → listening.
+     (The writing / speaking filter buttons currently match no books — they are in the design draft, keep them; adding books later will make them work immediately) */
   var WM_BOOKS = [
     { id: 'custom',  nm: '我的词库',         dir: 'mine',  own: 'mine',     mt: '我导入',                 ic: 'book',   src: '自己导入' },
     { id: 'rdtext',  nm: '阅读原文高频词',   dir: 'reading',    own: 'official', mt: '280 篇阅读正文统计',   ic: 'book',   src: '真题来源' },
@@ -2007,8 +2007,8 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     { id: 'smart',   nm: '智能模式',           dir: 'smart',      own: 'official', mt: '阅读/听力/答案自动调配', ic: 'audio',  src: '三本合并' }
   ];
   var WM_DIR_TXT = { listening: '听力', reading: '阅读', writing: '写作', speaking: '口语', mine: '我的', smart: '智能' };
-  /* WORD-3B：答题态头部的「词书名即切换器」要用同一份词书档案（不造第二份）。
-     本文件是 IIFE，WM_BOOKS 不外露 → 显式挂到 window 给 HEAD 里那段脚本读。 */
+  /* WORD-3B: the "wordbook name is the switcher" in the answering-state header needs the same book profiles (don't create a second copy).
+     This file is an IIFE, WM_BOOKS is not exposed → explicitly hang it on window for the script in HEAD to read. */
   window.__WM_BOOKS = WM_BOOKS;
   try{ window.wmCount = wmCount; window.wmChapters = wmChapters; }catch(e){}
 
@@ -2016,9 +2016,9 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   var wmOwn = null;
   var wmKw  = '';
 
-  /* ── WORDBOOK-HOME-1（11-06）· 我的书架：自己挑哪几本放首页 ──
-     TODO: [待确认] pinned 书 id 列表目前只存本机（localStorage: wm_pinned_books_v1），
-           是否要跟云同步、字段名要不要并入 DATA，等她定。默认 6 本（lstans 收起）。 */
+  /* ── WORDBOOK-HOME-1 (11-06) · my bookshelf: choose which books appear on the home page ──
+     TODO: [to be confirmed] the pinned book id list is currently stored only locally (localStorage: wm_pinned_books_v1),
+           whether to sync with the cloud and whether field names should fold into DATA await her decision. Default 6 books (lstans collapsed). */
   var WM_PIN_KEY = 'wm_pinned_books_v1';
   var WM_PIN_DEFAULT = ['custom','rdtext','qstem','lstext','phr','awl'];
   function wmPinned(){
@@ -2043,7 +2043,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     return null;
   }
 
-  /* 词数：meta.total → 注册表 ent.total → DATA.words.length（custom） */
+  /* Word count: meta.total → registry ent.total → DATA.words.length (custom) */
   function wmCount(b){
     if (b.id === 'custom'){
       try{ return ((typeof DATA !== 'undefined' && Array.isArray(DATA.words)) ? DATA.words.length : 0); }catch(e){ return 0; }
@@ -2057,10 +2057,10 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     return 0;
   }
 
-  /* 章/组数：meta.chapters.length → AWL 特例 10 组 → 0（不显示） */
+  /* Chapter/group count: meta.chapters.length → AWL special case 10 groups → 0 (not displayed) */
   function wmChapters(b){
     if (b.id === 'custom'){
-      /* 我的词库显示「分组数」：按 words.js metaText 同口径（group/cat/unit/chapter） */
+      /* My wordbank shows "group count": same definition as words.js metaText (group/cat/unit/chapter) */
       var gs = {};
       try{
         var ws = (typeof DATA !== 'undefined' && Array.isArray(DATA.words)) ? DATA.words : [];
@@ -2070,7 +2070,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     }
     var m = wmMeta(b.id);
     if (m && Array.isArray(m.chapters) && m.chapters.length) return m.chapters.length;
-    if (b.id === 'awl') return 10;   /* AWL：sublist 1–10，json 没有 chapters 字段 */
+    if (b.id === 'awl') return 10;   /* AWL: sublist 1–10, json has no chapters field */
     return 0;
   }
 
@@ -2096,7 +2096,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     });
   }
 
-  /* 卡片：结构与 design/_W-word-mall_结构原文.html 逐元素对应（类名一个不改） */
+  /* Cards: structure corresponds element by element to design/_W-word-mall_structure-original.html (not one class name changed) */
   function wmCardHtml(b){
     var cur = false;
     try{ cur = (typeof wbActive === 'function') ? (wbActive() === b.id) : (b.id === 'custom'); }catch(e){ cur = (b.id === 'custom'); }
@@ -2122,17 +2122,17 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   }
 
   function wmMatch(b){
-    /* 首页只出现「钉在书架」上的书；关掉的书在抽屉里随时勾回 */
+    /* Only books "pinned to the bookshelf" appear on the home page; unpinned books can be rechecked in the drawer at any time */
     if (!wmIsPinned(b.id)) return false;
     if (wmOwn && b.own !== wmOwn) return false;
     if (wmDir !== 'all'){
-      /* 「我的」这颗是 own 维度的，不在方向里；方向筛选对 custom 一律不命中 */
+      /* "Mine" belongs to the own dimension, not to direction; direction filter never matches custom */
       if (b.id === 'custom') return false;
       if (b.dir !== wmDir) return false;
     }
     if (wmKw){
-      /* 可搜：书名 + meta + 来源 + 方向（「听力」要能搜到三本听力书，
-         但 phr 的书名/meta 里没有「听力」二字 → 方向标签必须进检索串）+ 词数 */
+      /* Searchable: book name + meta + source + direction ("listening" must find the three listening books,
+         but phr's book name/meta don't contain the word "listening" → the direction label must be included in the search string) + word count */
       var dirTxt = (b.id === 'custom') ? '我的' : (WM_DIR_TXT[b.dir] || '');
       var hay = (b.nm + ' ' + b.mt + ' ' + b.src + ' ' + dirTxt + ' ' + wmFmt(wmCount(b)) + ' ' + String(wmCount(b))).toLowerCase();
       if (hay.indexOf(wmKw) < 0) return false;
@@ -2147,13 +2147,13 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     box.innerHTML = hit.map(wmCardHtml).join('') +
       '<button type="button" class="wm-deal-add" id="wmDealAdd">＋ 导入我的词书</button>';
     if (!hit.length){
-      /* 零命中不能是一片空白（会让人以为坏了） */
+      /* Zero hits must not be a blank page (people would think it's broken) */
       box.innerHTML = '<p class="wm-none">没有匹配的词书。换个方向或清掉搜索词看看。</p>' + box.innerHTML;
     }
     wmSyncChrome();
   }
 
-  /* 书架头计数 / 今日条 / 右侧今日面板 / 日历：全部走现成读接口，零造数据 */
+  /* Bookshelf header count / today bar / right-side today panel / calendar: all use existing read interfaces, no fabricated data */
   function wmSyncChrome(){
     var pinned = wmPinned(), due = dueOf();
     setTxt('wmCount', pinned.length + ' 本显示在首页');
@@ -2203,10 +2203,10 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   function wmDrawerClose(){
     var d = $('wmDrawer'); if(d) d.hidden = true;
   }
-  /* 背词态补一个「回书架」入口（动态插入，不碰 #preStart 原有结构） */
+  /* Add a "back to bookshelf" entry in the word-study state (inserted dynamically, don't touch #preStart's original structure) */
   function wmEnsureShelfBack(){
-    /* 🔴 11-06：挂到 #studyView 本身而不是 #preStart —— 进答题态后 #preStart 会被
-       CSS 整块隐藏，回书架按钮会跟着消失。相对定位钉在右上角，开始前/答题态都在。 */
+    /* 🔴 11-06: attach to #studyView itself rather than #preStart — in answering state #preStart gets
+       hidden entirely by CSS, and the back-to-bookshelf button would disappear with it. Positioned relative at top right, present before start and in answering state. */
     var host = $('studyView');
     if(!host || $('wdGoShelf')) return;
     var b = document.createElement('button');
@@ -2216,14 +2216,14 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     host.appendChild(b);
   }
 
-  /* 切书 → 进旧词库内容（第 3 批换成真正的词书详情态） */
+  /* Switch book → go to old wordbank content (batch 3 replaced with the real wordbook detail state) */
   function wmOpenBook(id){
-    /* W-WORD-3：商城点卡 → **只进词书详情，不切当前词书**。
-       🔴 为什么不再顺手 wbSetActive：施工书 §四 的详情里有「设为当前词书」这个按钮 ——
-          点卡就切的话，进详情时它恒为「已是当前词书」禁用态，那个按钮等于不存在。
-          施工书 §三的原话是「看中哪本 → 点进去看它是怎么来的、有哪些章节 → 点『设为当前词书』就切过去」，
-          顺序就是「先看后设」。切词书改由详情页的按钮 / 开始学这本 / 章节卡触发。
-       这里只做一件事：进详情，并把这本的异步词包先备好（否则详情里的词数/章数会空一拍）。 */
+    /* W-WORD-3: clicking a card in the mall → **enter wordbook detail only, don't switch the current wordbook**.
+       🔴 Why not also call wbSetActive: the construction doc §4 detail has a "set as current wordbook" button —
+          if clicking the card switched immediately, entering detail would always show it disabled as "already current", making that button meaningless.
+          Construction doc §3 says "see a book you like → click in to see how it came and what chapters it has → click 'set as current wordbook' to switch",
+          the order is "view first, then set". Switching books is now triggered by the detail button / study this book / chapter card.
+       This only does one thing: enter detail and preload that book's async word pack (otherwise word/chapter counts in detail would be blank for a beat). */
     var needPre = (id !== 'custom') && !(typeof wbLoaded === 'function' && wbLoaded(id));
     if (needPre && typeof obBankReady === 'function'){ Promise.resolve(obBankReady(id)).catch(function(){}); }
     wb2ShowBook(id);
@@ -2231,7 +2231,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     try{ cur = (typeof wbActive === 'function') ? wbActive() : 'custom'; }catch(e){}
     if (false){
       try{ if (typeof wbSetActive === 'function') wbSetActive(id); }catch(e){}
-      /* 官方词包是异步 fetch 的：切过去时词还没到，等它 ready 再渲（js/words.js 同款处理） */
+      /* Official word packs are fetched async: words may not have arrived when you switch, wait for ready then render (same handling as js/words.js) */
       var needFetch = (id !== 'custom') && !(typeof wbLoaded === 'function' && wbLoaded(id));
       if (needFetch && typeof obBankReady === 'function'){
         Promise.resolve(obBankReady(id)).then(function(){
@@ -2241,7 +2241,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
       }
     }
     try{ if (typeof renderWords === 'function') renderWords(); }catch(e){}
-    /* 详情态里也会读 wbActive() 决定「已是当前词书」，这里同步刷一次商城角标 */
+    /* The detail state also reads wbActive() to decide "already current wordbook"; refresh the mall badge once here too */
     wmRender();
   }
 
@@ -2266,7 +2266,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
       var t = ev.target;
       if (!t || !t.closest) return;
 
-      /* WORDBOOK-HOME-1：编辑书架 / 抽屉 / 开始学习 / 侧栏（先不做功能，留位） */
+      /* WORDBOOK-HOME-1: edit bookshelf / drawer / start studying / sidebar (no functionality yet, placeholder only) */
       if (t.closest('#wmEditShelf')){ ev.preventDefault(); wmDrawerOpen(); return; }
       if (t.closest('#wmDrawerClose') || t.closest('#wmDrawerDone') || t.closest('[data-wmclose]')){ ev.preventDefault(); wmDrawerClose(); return; }
       if (t.closest('#wmStartBtn')){
@@ -2276,7 +2276,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
         setTimeout(function(){ var sb = $('wdStartBtn'); if(sb) sb.click(); }, 60);
         return;
       }
-      /* 侧栏其余按钮按她话「以后一个一个加」，本轮只高亮不切页 */
+      /* Remaining sidebar buttons are added "one by one later" per her words; this round only highlights, doesn't switch pages */
       var si = t.closest('.wm-side-i');
       if (si){
         ev.preventDefault();
@@ -2284,7 +2284,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
         return;
       }
 
-      /* 筛选：方向 */
+      /* Filter: direction */
       var d = t.closest('#wmDirRow .wm-f');
       if (d){
         ev.preventDefault();
@@ -2293,7 +2293,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
         wmRender();
         return;
       }
-      /* 筛选：官方 / 我的（再点一次取消） */
+      /* Filter: official / mine (click again to cancel) */
       var o = t.closest('#wmOwnRow .wm-f');
       if (o){
         ev.preventDefault();
@@ -2303,16 +2303,16 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
         wmRender();
         return;
       }
-      /* ＋ 导入我的词书 → 展开导入折叠条。
-         🔴 WORD-4（10-26）：原来这里调 wmShowLegacy() 把整个旧容器（含旧书网格）翻出来，
-            而旧网格已下线 → 现在只**切到旧容器的壳**（导入卡住里面）并把导入卡展开，
-            旧书网格自己有 hidden、不会露出来。导入逻辑（id/取值）一行没动。 */
+      /* + Import my wordbook → expand the import foldable bar.
+         🔴 WORD-4 (10-26): this used to call wmShowLegacy() to reveal the whole old container (including the old book grid),
+            but the old grid is retired → now only **switch to the old container's shell** (the import card lives inside) and expand the import card;
+            the old book grid has its own hidden and won't show. Import logic (ids/values) untouched. */
       if (t.closest('#wmDealAdd')){
         ev.preventDefault();
         var impBody = $('wlImpBody'), impBar = $('wlImpBar'), impCard = $('bankImportCard');
         if (impBody && impBar && impCard){
           wmShowLegacy();
-          var grid = $('wbDeckGrid'); if (grid) grid.hidden = true;   /* 旧网格下线后每次展开都确保它是收着的 */
+          var grid = $('wbDeckGrid'); if (grid) grid.hidden = true;   /* After retiring the old grid, ensure every expansion keeps it collapsed */
           impBody.hidden = false;
           impCard.classList.add('open');
           impBar.setAttribute('aria-expanded', 'true');
@@ -2321,21 +2321,21 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
         }
         return;
       }
-      /* 点书卡 → 进词书详情（W-WORD-3） */
+      /* Click a book card → enter wordbook detail (W-WORD-3) */
       var card = t.closest('.wm-deal');
       if (card && card.getAttribute('data-k')){
         ev.preventDefault();
         wmOpenBook(card.getAttribute('data-k'));
         return;
       }
-      /* 详情态「‹ 词库商城」回商城 */
+      /* "‹ Wordbook mall" in detail state → back to mall */
       if (t.closest('#wb2BackMall')){
         ev.preventDefault();
         wmShowMall();
         wmRender();
         return;
       }
-      /* 从旧词库回商城 */
+      /* Back to mall from the old wordbank */
       if (t.closest('#wmBackMall')){
         ev.preventDefault();
         wmShowMall();
@@ -2344,16 +2344,16 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
       }
     });
 
-    /* WORD-1：搜索框改 document 委托 —— 软导航换 <main> 后 #wmSearch 是新元素，
-       按元素绑的老监听跟着旧节点一起消失（重跑又被 __wmBound 挡住）→ 搜索框变成死的。
-       document 上的委托天然幂等（__wmBound 只挡重复绑定），换多少轮 DOM 都还在。 */
+    /* WORD-1: search box changed to document delegation — after soft navigation swaps <main>, #wmSearch is a new element,
+        the old element-bound listener disappears with the old node (and re-run is blocked by __wmBound) → the search box goes dead.
+        Delegation on document is inherently idempotent (__wmBound only blocks duplicate binding) and survives any number of DOM swaps. */
     document.addEventListener('input', function(ev){
       var t = ev.target;
       if (!t || t.id !== 'wmSearch') return;
       wmKw = String(t.value || '').trim().toLowerCase();
       wmRender();
     });
-    /* 抽屉逐本开关：用 change 而不是 click，避免点 label 文字时转发两次 */
+    /* Per-book toggle in the drawer: use change rather than click, to avoid forwarding twice when clicking label text */
     document.addEventListener('change', function(ev){
       var dr = ev.target;
       if(!dr || !dr.matches || !dr.matches('#wmDrList input[data-pin]')) return;
@@ -2361,7 +2361,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
       var pin = wmPinned(), at = pin.indexOf(id);
       if(dr.checked && at < 0) pin.push(id);
       if(!dr.checked && at >= 0) pin.splice(at, 1);
-      /* 按 WM_BOOKS 原序存，抽屉不因勾选顺序乱跳 */
+      /* Store in WM_BOOKS's original order so the drawer doesn't jump around based on check order */
       pin = WM_BOOKS.map(function(b){ return b.id; }).filter(function(x){ return pin.indexOf(x) >= 0; });
       wmSetPinned(pin);
       wmDrawerRender();
@@ -2372,19 +2372,19 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   window.__wmShowMall = wmShowMall;
   window.__wmRender   = wmRender;
 
-  /* ═══ WD-PAGE-REDESIGN-1（10-28）· 真题原句只读映射 ═══
-     她口述第①条要「顶部真题原句」。数据本来就在词库 json（rdtext/lstext/lstans/phr 四本
-     每词都有 eg 字段 = 原文原句），但 js/wordbank.js 的 obBankReady() 建词表时只搬
-     en/cn/pos/ipa/sl，没搬 eg；那个文件是共用层（practice.html + home.html），不归本窗口改。
-     这里在页面层自建一份 en → eg 映射：按当前词库 id 懒拉同一个 json、只留 en/eg 两列，
-     缓存 per-bank，切词库自动换。
-     🔴 只读、不写回词表、不动判题与 SRS；拿不到就是空串（不造数据）。 */
+  /* ═══ WD-PAGE-REDESIGN-1 (10-28) · read-only mapping of real-test original sentences ═══
+     Her item ① asked for "original sentences from real tests at the top". The data is already in wordbank json
+     (the four books rdtext/lstext/lstans/phr have an eg field per word = original sentence), but obBankReady() in js/wordbank.js only copies
+     en/cn/pos/ipa/sl when building the word list, not eg; that file is a shared layer (practice.html + home.html), not owned by this window.
+     So we build an en → eg mapping in the page layer: lazily fetch the same json by current wordbank id, keep only the en/eg columns,
+     cache per-bank, switching wordbanks changes it automatically.
+     🔴 Read-only: don't write back into the word list, don't touch grading or SRS; if unavailable, use an empty string (no fabricated data). */
   var _egCache = {};     // { bankId: { en_lower: eg } }
   var _egPending = {};   // { bankId: Promise }
   function wdEgLoad(bankId){
-    /* WORDBOOK-AUDIT-1：任何「拿不到例句表」的返回都必须给 _egCache[bankId] 留一个空表，
-       否则 wdGetExample 的 !map 恒真 → .then(refreshExampleFor) → 又调 wdGetExample 无限递归。
-       custom / 官方没登记 / fetch 失败三条路径一并兜住（正常成功加载仍写完整 map 覆盖）。 */
+    /* WORDBOOK-AUDIT-1: every "can't get the example table" return must leave an empty table in _egCache[bankId],
+       otherwise wdGetExample's !map is always true → .then(refreshExampleFor) → calls wdGetExample again, infinite recursion.
+       Cover all three paths: custom / official not registered / fetch failure (normal successful load still writes the full map to overwrite). */
     if (!bankId || bankId === 'custom'){ _egCache.custom = _egCache.custom || {}; return Promise.resolve(_egCache.custom); }
     if (_egCache[bankId]) return Promise.resolve(_egCache[bankId]);
     if (_egPending[bankId]) return _egPending[bankId];
@@ -2408,32 +2408,32 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
       .catch(function(){ _egPending[bankId] = null; _egCache[bankId] = _egCache[bankId] || {}; return _egCache[bankId]; });
     return _egPending[bankId];
   }
-  /* practice.js 的 renderQuestion 调它取例句；同步返回当前缓存里的值，未就绪时返回空
-     并触发一次加载 → 下一题就有（当前题不闪）。 */
+  /* practice.js's renderQuestion calls it to get the example; synchronously returns the value from the current cache, returns empty
+     and triggers one load when not ready → available by the next question (current question doesn't flicker). */
   window.wdGetExample = function(w){
     if (!w || !w.en) return '';
     var bankId = (typeof wbActive === 'function') ? wbActive() : 'custom';
     var key = String(w.en).trim().toLowerCase();
-    /* 11-20 智能模式：smart 是虚拟库（无 json），例句按词的 _smartHome 路由到 home 库的 eg 缓存 */
+    /* 11-20 smart mode: smart is a virtual bank (no json), examples route to the home bank's eg cache via each word's _smartHome */
     if (bankId === 'smart' && w._smartHome) bankId = w._smartHome;
     var map = _egCache[bankId];
-    /* 11-07 WORDBOOK-AUDIT-1：custom 词库本就没有例句表（wdEgLoad('custom') 直接
-       Promise.resolve(null)，永不写 _egCache.custom），旧码这里每次 !map 都 .then(refreshExampleFor)，
-       refreshExampleFor 又调 wdGetExample → 无限微任务递归把主线程占死、零报错。表现：custom 词库
-       下「正常背词」与「错词本·重练这些词」一点就整页卡死（B2 挂账的词库死循环，11-05 已用
-       _probe_wb_fix_1105.cjs 验过候选修法但一直没落盘）。custom 直接给空表短路，官方库照旧懒拉。 */
+    /* 11-07 WORDBOOK-AUDIT-1: the custom wordbank simply has no example table (wdEgLoad('custom') directly
+       Promise.resolve(null), never writes _egCache.custom); old code did .then(refreshExampleFor) on every !map here,
+       and refreshExampleFor called wdGetExample → infinite microtask recursion tying up the main thread, zero errors. Symptom: in the custom wordbank,
+       "normal study" and "wrong-word book · practice these words again" froze the whole page on click (the wordbank infinite loop on the B2 backlog; 11-05 verified a candidate fix with
+       _probe_wb_fix_1105.cjs but it was never committed). Custom short-circuits to an empty table; official banks still lazy-load as before. */
     if (!map){
       if (bankId === 'custom'){ _egCache.custom = {}; return ''; }
       wdEgLoad(bankId).then(function(){ try{ refreshExampleFor(w); }catch(e){} }); return '';
     }
     return map[key] || '';
   };
-  /* 例句异步到位后，若当前还在同一词上、且例句位置是空的，补进去（不重渲染整题） */
+  /* After the async example arrives, if still on the same word and the example slot is empty, fill it in (don't re-render the whole question) */
   function refreshExampleFor(w){
     try{
       var here = (typeof pq !== 'undefined' && pq && pq.answer) ? pq.answer.en : null;
       if (!here || !w || String(here).trim().toLowerCase() !== String(w.en).trim().toLowerCase()) return;
-      if (document.getElementById('wdExample')) return;   // 已经有了，不重复插
+      if (document.getElementById('wdExample')) return;   // Already present, don't insert twice
       var eg = window.wdGetExample(w);
       if (!eg) return;
       var host = document.querySelector('#practiceBody .practice-word-area');
@@ -2447,21 +2447,21 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   }
   window.__wdRefreshExample = refreshExampleFor;
 
-  /* 词库切换 / 开始练习时把例句表拉起来（失败静默，不影响背词） */
+  /* Warm up the example table when switching wordbanks / starting practice (failure stays silent, doesn't affect studying) */
   document.addEventListener('wb:switched', function(){ try{ wdEgLoad(typeof wbActive === 'function' ? wbActive() : 'custom'); }catch(e){} });
-  /* WORD-1：把「依赖 DOM 的初始化」收成一个口子 —— 首跑与软导航重跑都走它，
-     避免两处各写一份又走岔（这次的事故就是「首跑做了、重跑没做」）。 */
+  /* WORD-1: collect "DOM-dependent initialization" into one entry point — both first run and soft-navigation re-runs go through it,
+     to avoid two copies drifting apart (this incident was exactly "first run did it, re-run didn't"). */
   window.__wwordB1Boot = function(){
     try{ wmShowMall(); }catch(e){}
     try{ wmEnsureShelfBack(); }catch(e){}
     try{ wmRender(); }catch(e){}
   };
-  /* 数据是异步到的 → 就绪后刷一次；合并后刷一次 */
+  /* Data arrives async → refresh once when ready; refresh once after merge */
   function boot(){
     bindOnce();
     wrapProg();
     wmBind();
-    if (window.__wwordB1Boot) window.__wwordB1Boot();   /* WORD-1：与软导航重跑同一个口子 */
+    if (window.__wwordB1Boot) window.__wwordB1Boot();   /* WORD-1: same entry point as the soft-navigation re-run */
     var tries = 0;
     (function wait(){
       var ok = false;
@@ -2477,30 +2477,30 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   document.addEventListener('hub:data-merged', function(){ try{ syncToday(); }catch(e){} });
   document.addEventListener('wb:switched', function(){ try{ syncToday(); }catch(e){} try{ wmRender(); }catch(e2){} try{ var bk = $('vBook'); if (bk && !bk.hidden && window.__wb2Cur) wb2Render(window.__wb2Cur); }catch(e3){} });
   window.__wdRefreshToday = syncToday;
-  /* ── ④ 谁该进答题态 ──
-     落地态 = #preStart（今日卡 + 开始按钮），这是设计稿给的第一屏。
-     判据用「用户意图窗口」而不是套某个函数：
-       · 点「开始今天的练习」→ 直接切
-       · 站内别的入口（词库「开始复习 / 开始选词义练习」、首页带 autostart 跳转、
-         换词书、重练错词…）最终都会把选项渲染进 #practiceBody —— 只要那一下**跟着一次真实点击**
-         在 5 秒内，就判为用户主动开始，切答题态。
-     ⚠️ 页面初次加载时 practice.js 的 ready() 自己就会渲染一次选项，那时没有任何点击，
-        所以不会被误判成「用户开始」，落地态不被顶掉。
-     ⚠️ 刷新回来若今天这轮已经答过题（wbSession().passed 非空）→ 直接落在答题态。 */
-  /* 判定「用户主动开始背词」：点击发生在练习区 / 词库的开始类入口，且不是「回学习」或导航。
-     为什么不用 MutationObserver 看 #practiceBody：页面初次加载 ready() 就已经把选项渲染进去了，
-     之后点「开始复习」并不改那块 DOM → 观察器等不到第二次变化（实测踩过）。 */
+  /* ── ④ Who should enter the answering state ──
+     Landing state = #preStart (today's card + start button), which is the first screen from the design draft.
+     The criterion uses a "user intent window" rather than hooking some function:
+       · click "start today's practice" → switch directly
+       · other entries in the site (wordbank "start review / start meaning practice", home page jump with autostart,
+         switching wordbooks, re-practicing wrong words…) all eventually render options into #practiceBody — if that happens **right after a real click**
+         within 5 seconds, treat it as the user actively starting and switch to the answering state.
+     ⚠️ On initial page load practice.js's ready() renders options on its own, with no click at that point,
+        so it isn't mistaken for "the user started" and the landing state isn't overridden.
+     ⚠️ After a refresh, if this round already has answers today (wbSession().passed non-empty) → land directly in the answering state. */
+  /* Determine "the user actively started studying": the click happens in the practice area or a wordbank start-type entry, and isn't "back to study" or navigation.
+     Why not use a MutationObserver on #practiceBody: on initial load ready() already rendered the options,
+     then clicking "start review" doesn't change that DOM → the observer never sees a second change (hit in field testing). */
   function clickMeansStart(t){
     if (!t || !t.closest) return false;
-    if (t.closest('#wdBackStudy')) return false;      // 手机：从词库回学习，就是要看今日卡
-    if (t.closest('#wdGoShelf')) return false;        // 背词态「‹ 回书架」：切回书架，不算开始背词
-    if (t.closest('#vMall')) return false;            // 书架页里的一切点击都不算开始背词
-    if (t.closest('.top-nav')) return false;           // 顶栏导航（含「单词 → 学习」二级）
-    if (t.closest('#hubDock')) return false;           // 手机底栏
+    if (t.closest('#wdBackStudy')) return false;      // Mobile: returning from wordbank to study means showing today's card
+    if (t.closest('#wdGoShelf')) return false;        // Word-study state's "‹ back to bookshelf": switching back to bookshelf doesn't count as starting study
+    if (t.closest('#vMall')) return false;            // Any click within the bookshelf page doesn't count as starting study
+    if (t.closest('.top-nav')) return false;           // Top-bar navigation (including the "words → study" secondary level)
+    if (t.closest('#hubDock')) return false;           // Mobile bottom bar
     if (t.closest('#wbNav') || t.closest('#wbMobileTabs')) return false;
-    /* WORD-3B：原 #wdSwapBook 已移除 → 换成新的词书切换器（点它只是切书，不算「开始背词」） */
+    /* WORD-3B: the original #wdSwapBook has been removed → replaced by the new wordbook switcher (clicking it only switches books, doesn't count as "starting study") */
     if (t.closest('#bsSwitcher') || t.closest('#bsPop')) return false;
-    if (t.closest('#cfgModal')) return false;          // 设置弹窗
+    if (t.closest('#cfgModal')) return false;          // Settings dialog
     if (t.closest('#wbWordDialog')) return false;
     return true;
   }
@@ -2546,29 +2546,29 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
       window.__wdSetView(exam ? 'exam' : 'start');
       syncToday();
     }catch(e){}
-    /* WORD-3B：软导航重跑时也要把切换器名字/面板恢复对（DOM 是全新的，状态不会自己回来） */
+    /* WORD-3B: on soft-navigation re-runs, also restore the switcher's name/panel correctly (DOM is brand new, state won't come back by itself) */
     try{ if (window.__bsBoot) window.__bsBoot(); }catch(e){}
   };
 })();
 
 /* ══════════════════════════════════════════════════════════════════════
-   WORD-3B（10-26）· 背词态头部「词书名即切换器」
+   WORD-3B (10-26) · "wordbook name is the switcher" in the word-study header
    ──────────────────────────────────────────────────────────────────────
-   稿 = design/_样子稿-单词页背词态切换器-2026-10-26.html（C 出、她已点头，1:1 还原）
-   🔴 只做「显示 + 切书」两件事：判题 / SRS / 队列 / 每日上限口径一律没碰。
-   🔴 数据全部走现成读接口，不造第二份：
-        wbActive() 当前书 · wbSetActive(id) 切书 · obBankReady(id) 等官方词包异步到
-        WM_BOOKS（商城的七本档案）+ wmCount/wmChapters（同一份词数口径）
-   🔴 幂等标记打**元素上**，不用 window 级（WORD-1 刚踩过：软导航换 <main> 后元素是新的、
-      window 标记是旧的 → 直接早退，面板永远打不开）。
+   Draft = design/_mockup-word-page-word-study-state-switcher-2026-10-26.html (produced by C, approved by her, restored 1:1)
+   🔴 Only two things: "display + switch book"; grading / SRS / queue / daily-cap rules are untouched.
+   🔴 All data goes through existing read interfaces, no second copy:
+        wbActive() current book · wbSetActive(id) switch book · obBankReady(id) wait for official pack async
+        WM_BOOKS (the mall's seven profiles) + wmCount/wmChapters (same word-count definition)
+   🔴 Idempotence marker goes **on the element**, not at window level (WORD-1 just hit this: after soft navigation swaps <main>, the element is new but
+      the window marker is old → early return, the panel can never open).
    ══════════════════════════════════════════════════════════════════════ */
 (function(){
   var $ = function(id){ return document.getElementById(id); };
-  /* 官方包的短图标（与商城卡片同一套口径：取书名首字） */
+  /* Short icon for official packs (same rule as mall cards: take the first character of the book name) */
   function icoOf(name){ return String(name || '词').trim().charAt(0) || '词'; }
 
-  /* 七本档案：用商城的 WM_BOOKS（同一份数据，经 window.__WM_BOOKS 暴露；
-     字段是 id / nm，不是 k / name —— 两边不统一过一次就会一本都列不出来） */
+  /* Seven profiles: use the mall's WM_BOOKS (same data, exposed via window.__WM_BOOKS;
+     fields are id / nm, not k / name — if the two sides aren't unified even once, not a single book will be listed) */
   function books(){
     try{
       var wb = window.__WM_BOOKS;
@@ -2588,9 +2588,9 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     }catch(e){}
     return 0;
   }
-  /* 「今日已学 / 上限」：与答题态底部 #wdQAll/#wdQLeft 同源，用现成的字段，不新算 */
+  /* "Studied today / cap": same source as #wdQAll/#wdQLeft at the bottom of the answering state; use existing fields, don't recalculate */
   function todayNumbers(){
-    /* 直接复用今日卡的同一份口径，不再从已删掉的「今日上限」节点抠数字。 */
+    /* Directly reuse the same definition as today's card; no more digging numbers out of the deleted "daily cap" node. */
     try{ return { done: doneOf(), cap: capOf() }; }catch(e){ return { done: 0, cap: 0 }; }
   }
 
@@ -2604,7 +2604,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     var mt = countOf(b) + ' 词' + (n.cap ? (' · 今日 ' + n.done + '/' + n.cap) : '');
     nameEl.textContent = nm;
     metaEl.textContent = mt;
-    /* WD-PAGE-REDESIGN-3：词书名/词数从长条钮移到弹层头部，这里同步副本 */
+    /* WD-PAGE-REDESIGN-3: wordbook name/word count moved from the long button to the popup header, keep a copy in sync here */
     var pn = $('bsPopCurName'), pm = $('bsPopCurMeta');
     if (pn) pn.textContent = nm;
     if (pm) pm.textContent = mt;
@@ -2644,7 +2644,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   }
   function togglePop(){ if (isOpen()) closePop(); else openPop(); }
 
-  /* 切书：官方词包没 loaded 先等它到再刷（与商城 wmOpenBook 同款异步一拍处理） */
+  /* Switch book: if the official pack hasn't loaded, wait for it then refresh (same async-one-beat handling as the mall's wmOpenBook) */
   function switchTo(id){
     if (!id) return;
     closePop();
@@ -2654,11 +2654,11 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     var needFetch = (id !== 'custom') && !(typeof wbLoaded === 'function' && wbLoaded(id));
     function after(){
       paintSwitcher();
-      try{ if (typeof autoStartSeeWord === 'function') autoStartSeeWord(); }catch(e){}   /* 队列按新书重开 */
+      try{ if (typeof autoStartSeeWord === 'function') autoStartSeeWord(); }catch(e){}   /* Restart the queue with the new book */
       try{ if (typeof renderWords === 'function') renderWords(); }catch(e){}
     }
     if (needFetch && typeof obBankReady === 'function'){
-      /* 异步期间给个轻提示，避免「点了没反应」 */
+      /* Give a light hint during the async wait, to avoid "clicked but nothing happened" */
       var meta = $('bsMeta'); if (meta) meta.textContent = '加载中…';
       Promise.resolve(obBankReady(id)).then(after).catch(after);
     } else {
@@ -2666,7 +2666,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
     }
   }
 
-  /* 绑定（幂等标记打元素上） */
+  /* Binding (idempotence marker on the element) */
   function bind(){
     var sw = $('bsSwitcher'), pop = $('bsPop');
     if (!sw || !pop) return;
@@ -2678,7 +2678,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
       if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); togglePop(); }
       else if (ev.key === 'Escape') { closePop(); }
     });
-    /* 面板内点书 / 添加更多 */
+    /* Click a book in the panel / add more */
     pop.addEventListener('click', function(ev){
       ev.stopPropagation();
       var it = ev.target.closest ? ev.target.closest('.ws-bp-item') : null;
@@ -2689,7 +2689,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
         return;
       }
     });
-    /* 点外面 / Esc 关 */
+    /* Click outside / Esc to close */
     document.addEventListener('click', function(ev){
       if (!isOpen()) return;
       if (ev.target.closest && ev.target.closest('.ws-book-pop-wrap')) return;
@@ -2703,13 +2703,13 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   window.__bsBoot = function(){
     try{ bind(); paintSwitcher(); closePop(); }catch(e){}
   };
-  /* 数据/词包变化时刷新名字与面板 */
+  /* Refresh name and panel when data/word pack changes */
   document.addEventListener('wb:switched', function(){ try{ paintSwitcher(); }catch(e){} });
   document.addEventListener('hub:data-merged', function(){ try{ paintSwitcher(); }catch(e){} });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.__bsBoot);
   else window.__bsBoot();
-  /* DATA 是 defer 加载的：稍后再刷一次（首帧那会儿 DATA 可能还没就绪） */
+  /* DATA is loaded with defer: refresh once more later (DATA may not be ready on the first frame) */
   setTimeout(function(){ try{ paintSwitcher(); }catch(e){} }, 600);
   setTimeout(function(){ try{ paintSwitcher(); }catch(e){} }, 1800);
 })();

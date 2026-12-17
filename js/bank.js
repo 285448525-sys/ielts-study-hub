@@ -1,30 +1,30 @@
 /* ==========================================================================
-   模考页（bank.html）· 第 1 期：阅读做题 + 自动判分
+   Mock exam page (bank.html) · Phase 1: reading questions + automatic grading
    --------------------------------------------------------------------------
-   结构：大 tab「模考」→ 四小 tab（阅读/听力/写作/口语）。本文件负责：
-     · 小 tab 切换
-     · 阅读篇目列表（读 bank/manifest.json）
-     · 做题页：左文章 / 右题目 → 交卷 → 本地判分 → 逐题解析
-   数据：bank/<channel>/<id>.json（题面）+ bank/answers/<id>.json（答案）
-   判分在浏览器端（离线可用）。
+   Structure: big tab "Mock Exam" → four small tabs (Reading/Listening/Writing/Speaking). This file handles:
+     · small tab switching
+     · reading passage list (reads bank/manifest.json)
+     · question page: article on the left / questions on the right → submit → local grading → per-question explanation
+   Data: bank/<channel>/<id>.json (questions) + bank/answers/<id>.json (answers)
+   Grading happens in the browser (works offline).
 
-   ⚠️ 软导航契约（10/6 铁律）：
-     ① 交互逻辑写在本文件，不写内联 <script>；② 功能容器必须在 <main> 内；
-     ③ 事件用委托绑在 document 上；④ 本文件会被重复 eval → 渲染入口必须幂等。
+   ⚠️ Soft navigation contract (10/6 iron rule):
+     ① interaction logic lives in this file, no inline <script>; ② functional containers must be inside <main>;
+     ③ events are delegated on document; ④ this file is re-evaluated repeatedly → render entry points must be idempotent.
    ========================================================================== */
 (function(){
   'use strict';
 
   var MANIFEST = 'bank/manifest.json';
 
-  /* ===== 小工具 ===== */
+  /* ===== Small utilities ===== */
   function esc(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
       return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
     });
   }
   function plain(s){ return String(s == null ? '' : s).replace(/<[^>]*>/g, ''); }
-  /* 富文本净化：丢脚本/样式/外链/事件属性，保留结构与内联样式 */
+  /* Rich text sanitization: drop scripts/styles/external links/event attributes, keep structure and inline styles */
   function clean(html){
     var s = String(html || '');
     s = s.replace(/<script[\s\S]*?<\/script>/gi, '');
@@ -35,34 +35,34 @@
     s = s.replace(/javascript:/gi, '');
     return s;
   }
-  /* contentHtml 常常是整份 HTML 文档 → 只取 body */
+  /* contentHtml is often a whole HTML document → take only the body */
   function bodyOf(html){
     var s = String(html || '');
     var m = s.match(/<body[^>]*>([\s\S]*)<\/body>/i);
     return m ? m[1] : s;
   }
-  /* 判分归一：小写 / 去首尾空白 / 合并空格 / 去尾标点
-     ⚠️ 这个 norm **只管展示口径与「已经是同一个串」的判断**，不放松任何东西。
-        真正判等用的是下面的 normKey —— 两者分开，免得放松口径渗到展示里去。 */
+  /* Answer normalization: lowercase / trim / collapse whitespace / strip trailing punctuation
+     ⚠️ This norm **only governs display and the judgment of "already the same string"**, it relaxes nothing.
+         The real equality check uses normKey below — the two are kept separate so a relaxed rule cannot leak into display. */
   function norm(s){
     return String(s == null ? '' : s).toLowerCase().trim()
       .replace(/\s+/g, ' ').replace(/[.,;:!?]+$/, '');
   }
-  /* ═══ GRADE-RELAX-6（11-02 领头牛放行「判分放宽⑥」）═══
-     在 norm 之上再吃掉三类「同一个意思的不同写法」，只用于判等，不用于展示：
-       ① 连字符：open-mindedness = open mindedness = openmindedness
-       ② 撇号：sun's = suns（手机键盘常打不出弯撇号，直撇/无撇都得算对）
-       ③ 日期时间多写法：November 1st = 1 November = 1st Nov = 1/11（英式 日/月）；
+  /* ═══ GRADE-RELAX-6 (11-02, approved by the lead as "grading relaxation ⑥")═══
+     On top of norm, absorb three more kinds of "different spellings of the same meaning", for equality checks only, not for display:
+       ① hyphens: open-mindedness = open mindedness = openmindedness
+       ② apostrophes: sun's = suns (mobile keyboards often cannot produce a curly apostrophe; straight/no apostrophe must also count correct)
+       ③ multiple date/time spellings: November 1st = 1 November = 1st Nov = 1/11 (British day/month);
           10.15 = 10:15 = 10.15 pm
-     🔴 安全边界（实测，不是估的）：627 份答案 7169 条全过一遍，
-        去掉这三种差异后把两个**不同**答案合并成同一个键的组数 = 0 组，不会把错判成对。
-     🔴 只碰判等，不碰 d.ok / d.right / d.user / EX.marks 任何字段结构。
-     🔴 日期只认英式「日在前」（1/11 = 11 月 1 日）；IELTS 是英式考试，
-        不额外猜美式「月在前」，猜两种会把 1/11 同时算成 11 月 1 日和 1 月 11 日。
-     🔴 只有一侧带月份名、另一侧是纯数字时才做日期互认；两侧都是纯数字就按原样比。
-        这样 33 题缺键那摊、多选字母 A-G、纯数字答案全都不受影响。 */
+     🔴 Safety boundary (measured, not estimated): all 7,169 answers across 627 answer sets were run through;
+        after removing these three kinds of differences, the number of groups where two **different** answers merged into the same key = 0, so a wrong answer will not be marked right.
+     🔴 Only touches equality checks, not any field structure in d.ok / d.right / d.user / EX.marks.
+     🔴 Dates only accept British "day first" (1/11 = 1 November); IELTS is a British exam,
+        no extra guessing of American "month first", since guessing both would count 1/11 as both 1 November and 11 January.
+     🔴 Date inter-recognition only happens when one side has a month name and the other is purely numeric; if both sides are purely numeric, compare as-is.
+        This leaves the 33-question missing-key set, multi-select letters A-G, and purely numeric answers unaffected. */
   var _MON = { jan:1, feb:2, mar:3, apr:4, may:5, jun:6, jul:7, aug:8, sep:9, oct:10, nov:11, dec:12 };
-  /* 日期/时间 → 规范键；不认识的返回 null */
+  /* Date/time → canonical key; return null if unrecognized */
   function _dateKey(t){
     var m;
     /* 1 November / 1st November / 1st of November */
@@ -71,7 +71,7 @@
     /* November 1st / Nov 1 */
     m = t.match(/^([a-z]{3,})\s+(\d{1,2})(?:st|nd|rd|th)?$/);
     if(m && _MON[m[1].slice(0,3)]) return 'D' + (+m[2]) + '-' + _MON[m[1].slice(0,3)];
-    /* 1/11 · 01/11 （英式 日/月） */
+    /* 1/11 · 01/11 (British day/month) */
     m = t.match(/^(\d{1,2})[\/](\d{1,2})$/);
     if(m){ var a = +m[1], b = +m[2]; if(a >= 1 && a <= 31 && b >= 1 && b <= 12) return 'D' + a + '-' + b; }
     /* 10.15 / 10:15 / 10.15 pm / 4.30pm */
@@ -82,8 +82,8 @@
   function normKey(s){
     var t = norm(s); if(!t) return '';
     var dk = _dateKey(t); if(dk) return dk;
-    return t.replace(/[\u2018\u2019\u02bc'`]/g, '')   /* 撇号全形态（直撇/弯撇/修饰符） */
-            .replace(/[-\u2013\u2014]/g, '')          /* 连字符/短破折/长破折 */
+    return t.replace(/[\u2018\u2019\u02bc'`]/g, '')   /* All apostrophe forms (straight / curly / modifier) */
+            .replace(/[-\u2013\u2014]/g, '')          /* Hyphen / en dash / em dash */
             .replace(/\s+/g, '');
   }
   function eqAns(user, right, alts){
@@ -97,23 +97,23 @@
     return false;
   }
 
-  /* ===== 状态 ===== */
+  /* ===== State ===== */
   var _manifest = null, _loading = false;
-  /* M-2：两个 pane 各记一份搜索词（切走再切回来，输入框内容与过滤结果都还在） */
+  /* M-2: each pane keeps its own search term (switch away and back, both input content and filtered results remain) */
   var _searchQ = { 'pane-reading': '', 'pane-listening': '' };
-  var EX = null;              // 当前做题会话
+  var EX = null;              // Current question session
   var _timer = null;
-  var _visibleHookTimer = null;   // 只挂一次 visibilitychange，补后台节流丢掉的墙钟时间
-  var _currentTick = null;        // 当前这场考试用的 tick（startTimer 重建后由它接管）
-  var _ftTimer = null;        // 顶栏计时小徽章刷新interval（10/13）
-  /* EXAM-TIMER-CHOICE-1（10-31）：选择框选完 → 到 json 拉回来建 EX 之间有个异步间隔，
-     这段窗口里把「本次进场的时长」先存这里，startUnitExam / 完整模考渲染时取走并清空。
-     0 = 用户选了不计时；正数 = 分钟数。取完即置 null，绝不跨场残留。 */
+  var _visibleHookTimer = null;   // Attach visibilitychange only once, to make up for wall-clock time lost to background throttling
+  var _currentTick = null;        // The tick used by the current exam (takes over after startTimer is rebuilt)
+  var _ftTimer = null;        // Refresh interval for the top-bar timer badge (10/13)
+  /* EXAM-TIMER-CHOICE-1 (10-31): there is an async gap between finishing the selector and fetching the json to build EX,
+     during which the "duration for this entry" is stored here; startUnitExam / full mock rendering takes it and clears it.
+     0 = user chose no timer; positive number = minutes. Set to null as soon as taken, never leaks across sessions. */
   var _pendingTimerMin = null;
-  /* 10/12 23:2x 她「组卷改纯随机，不用提前写好题目在那」：原 _fullSet/_listenFullSet
-     「渲染入口卡时组一次并缓存」的两变量已删 —— 现在点 Start 的那一刻才随机抽篇（见 openFullTest）。 */
+  /* 10/12 23:2x she said "make paper assembly purely random, no need to pre-write the questions there": the old _fullSet/_listenFullSet
+     two variables that "assembled once and cached at the render entry" were removed — now passages are drawn randomly only at the moment Start is clicked (see openFullTest). */
 
-  /* ===== 列表 ===== */
+  /* ===== List ===== */
   function unitsOf(channel){
     var out = [], a = (_manifest && _manifest.albums) || [];
     for(var i = 0; i < a.length; i++){
@@ -135,10 +135,10 @@
     return (root && root.getAttribute('data-mock-part')) || 'Part 1';
   }
 
-  /* 列表页相对时间（中文短式，与列表页现有「未做 / 13 题」同一语言）。
-     ⚠️ 别复用 speaking.js/corpus.js 那两份中文 relTime：一个是「今天/昨天/N 天前」口径、
-     一个是「N 小时前/N 天前」口径，都不带分钟，且它们挂在各自页面作用域里拿不到。
-     本函数只服务题库列表，口径：刚刚 / N 分钟前 / N 小时前 / N 天前 / 超 30 天给 M/D。 */
+  /* Relative time on the list page (short Chinese style, same language as the existing "未做 / 13 题" ("untouched / 13 questions") there).
+     ⚠️ Do not reuse the two Chinese relTime functions in speaking.js/corpus.js: one uses the "today / yesterday / N days ago" convention,
+     the other "N hours ago / N days ago", neither has minutes, and both live in their own page scopes and are unreachable here.
+     This function serves only the question bank list, with the convention: just now / N minutes ago / N hours ago / N days ago / beyond 30 days show M/D. */
   function relTime(ts){
     var d = Date.now() - Number(ts || 0);
     if(!(d >= 0)) return '';
@@ -153,7 +153,7 @@
     return (dt.getMonth() + 1) + '/' + dt.getDate();
   }
 
-  /* 篇目列表的标记（阅读 / 听力共用同一套 .bank-items 结构，只是挂在不同容器上） */
+  /* Markers for the passage list (reading / listening share the same .bank-items structure, just attached to different containers) */
   function listHtml(units, channel){
     var h = '<ul class="bank-items">';
     for(var k = 0; k < units.length; k++){
@@ -162,23 +162,23 @@
         var rec = localStorage.getItem('hub_bank_last_' + u.id);
         if(rec){
           var r = JSON.parse(rec); st = 'ok'; oc = r.correct + '/' + r.total;
-          /* 10/17 #9 层次 1：列表页留痕 —— 做过的一行带一句相对时间，
-             否则只有「8/13」三个字符，看不出是刚才做的还是上个月做的。
-             BANK-DONE-ROW-1（11-01 她给截图提）：做过区不再画进度条 ——
-             对几题在状态位里写「8/13」已经说清了，条是重复表达，还占一行高度。 */
+          /* 10/17 #9 level 1: leave a trace on the list page — a done row carries a relative time,
+             otherwise there are only the three characters "8/13" and you cannot tell whether it was done just now or last month.
+             BANK-DONE-ROW-1 (11-01, she pointed it out with a screenshot): the done section no longer draws a progress bar —
+             writing "8/13" in the status slot already says it clearly; the bar is redundant and costs a row of height. */
           if(r.ts) when = relTime(r.ts);
         }
       }catch(e){}
       (u.types || []).forEach(function(t, i){ chips += '<span class="bi-ch ' + chipCls(t, i) + '">' + esc(t) + '</span>'; });
-      /* CATALOG-META-1（11-17）：目录行把 Part 与题量带回来。
-         上一版为了清爽把整个状态列藏了，结果「全部」里既看不出这篇属于哪个 Part，
-         也看不出多少题、做没做过；这里只在行尾补一行最小元信息，不动行高。 */
+      /* CATALOG-META-1 (11-17): catalog rows bring back Part and question count.
+         The previous version hid the whole status column for cleanliness, so in "全部" ("All") you could neither tell which Part a passage belonged to,
+         nor how many questions it had or whether it was done; here we add a minimal line of meta info at the row end, without changing the row height. */
       var metaBits = [];
       if(u.partNum) metaBits.push(u.partNum);
       if(u.qCount) metaBits.push(u.qCount + ' 题');
       var qn = metaBits.length ? '<span class="bk2-qn">' + esc(metaBits.join(' · ')) + '</span>' : '';
-      /* BANK-DONE-ROW-1 笔 2：做过 = 有本地成绩记录 → 点它先弹「看上次结果 / 再做一次」，
-         不直接进做题页。标记挂在行上，由事件委托读，不另存状态。 */
+      /* BANK-DONE-ROW-1 note 2: done = has a local score record → clicking it first shows "view last result / do it again",
+         it does not go straight to the question page. The marker is attached to the row, read by event delegation, no extra state stored. */
       h += '<li class="bank-item" data-unit="' + esc(u.id) + '" data-ch="' + esc(channel) + '"'
         +    (st ? ' data-done="1"' : '') + '>'
         +    '<span class="bi-no">' + (k + 1) + '</span>'
@@ -196,14 +196,14 @@
     return h + '</ul>';
   }
 
-  /* 🔴 10/11 体检发现的真 bug：manifest（目录）还没下载完时，切 tab 会走到这里，
-     此时 units 是空的 → 渲染成「这一部分暂时没有篇目。」+「共 0 篇」。
-     那是**错误的陈述**（明明有 68 篇阅读 / 347 篇听力），用户第一眼会以为站是空的/坏了。
-     成熟做法：**加载中就明确说「加载中」，绝不用空态文案顶替**（空态只用于「确实没有」）。
-     修法 = 数据未到时统一走 .bank-loading，等 boot() 拿到 manifest 后 paintTab 会重画。 */
-  /* ===== B-1a 加载四态：骨架 → 内容 / 错误+重试 / 取消 / 空 =====
-     方案 §3.2（她拍板选版一骨架屏；四态文案全中文，复用 .btn 族）
-     ⚠️ 本段纯新增，第 2 步先不接线 —— 接线在第 3-5 小步，每步一验。 */
+  /* 🔴 A real bug found in the 10/11 health check: switching tabs before the manifest (catalog) has finished downloading lands here,
+     when units is empty → rendered as "这一部分暂时没有篇目。" ("this section has no passages for now") + "共 0 篇" ("0 passages in total").
+     That is a **false statement** (there are clearly 68 reading / 347 listening passages), and the user's first impression is that the site is empty/broken.
+     Mature practice: **say explicitly "loading" while loading, never substitute empty-state copy** (empty state is only for "truly none").
+     Fix = when data has not arrived, uniformly go through .bank-loading; once boot() gets the manifest, paintTab will redraw. */
+  /* ===== B-1a four loading states: skeleton → content / error+retry / cancel / empty =====
+     Plan §3.2 (she approved option 1, the skeleton screen; all four-state copy in Chinese, reusing the .btn family)
+     ⚠️ This section is purely additive; step 2 does not wire it up yet — wiring happens in small steps 3-5, verified at each step. */
   var BK_OBJ = { reading:'阅读题库', listening:'听力题库', writing:'写作题', speaking:'口语题' };
   function bkStateBox(kind, title, sub, actText){
     return '<div class="bk-state" data-bk-state="' + kind + '">'
@@ -212,12 +212,12 @@
       + (actText ? '<button type="button" class="btn btn-ghost btn-sm bk-st-act" data-bk-act="' + kind + '">' + actText + '</button>' : '')
       + '</div>';
   }
-  /* MOCK-LOADING-PAGE-1（10-31）：进考场那一刻的载入页。
-     依据 design/MOCK-LOADING-PAGE-1-加载试卷页样子稿-2026-10-31.html（她「还行」= 接受）。
-     🔴 钩子不变：仍是 .bk-state + data-bk-state="loading" + [data-bk-act=loading]，
-        所以 fetchWithStates 里「取消按钮重新绑事件」「失败态重试」两条链路一行都不用动。
-     🔴 不再画那 6 行列表骨架：那是**目录列表**的形态，进考场时在一张全屏白底上孤零零六根灰条
-        正是她说的「不好看」。这里换成试卷图标 + 旋转进度环 + 标题 + 不定量进度条。 */
+  /* MOCK-LOADING-PAGE-1 (10-31): the loading page at the moment of entering the exam.
+     Based on design/MOCK-LOADING-PAGE-1-加载试卷页样子稿-2026-10-31.html ("loading exam-paper page mockup") (her "还行" ("okay") = accepted).
+     🔴 Hooks unchanged: still .bk-state + data-bk-state="loading" + [data-bk-act=loading],
+        so the two chains in fetchWithStates ("rebind cancel button" and "retry in failure state") need no changes at all.
+     🔴 No longer draws those 6 skeleton list rows: that is the shape of a **catalog list**, and six lone gray bars on a full-screen white background
+        were exactly what she called "不好看" ("not good-looking"). Replaced with an exam-paper icon + spinning progress ring + title + indeterminate progress bar. */
   function bkLoadPage(title, sub, actText){
     return '<div class="bk-state bk-loadpage" data-bk-state="loading" role="status" aria-live="polite">'
       + '<div class="bk-lp-hero" aria-hidden="true">'
@@ -240,16 +240,16 @@
     }
     return h + '</div>';
   }
-  /* 🔴 11-02 BK-LOAD-CANCEL-1（她报「开一篇阅读加载几分钟不出，界面出不去进不来」）：
-     实测根因有两条，缺的正是那个能让人出去的出口 ——
-       ① 进考场的四条路径全传了 noCancel:true → 载入页上**根本没有取消按钮**；
-       ② 全文件没有任何 fetch 超时，网络一卡 fetch 就一直挂着，载入页永久停在那里。
-     修法：进场路径也给「取消加载」，并给 opts.onCancel 让上层退回题库列表；
-           再加一个 25 秒超时兜底，超时转失败态（带「重试」），不再无限转圈。
-     无答案篇/弱网都不受影响：只影响「卡住」这一种情况。 */
+  /* 🔴 11-02 BK-LOAD-CANCEL-1 (she reported: "opening a reading passage takes minutes to load, and you can't get out of the screen"):
+     two real root causes found by measurement, and what was missing was precisely an exit —
+       ① all four paths into the exam passed noCancel:true → the loading page **had no cancel button at all**;
+       ② there was no fetch timeout anywhere in the file, so on a network stall fetch hung indefinitely and the loading page stayed forever.
+     Fix: give the exam-entry paths a "cancel loading" too, and pass opts.onCancel so the upper layer returns to the question bank list;
+          also add a 25-second timeout fallback that switches to the failure state (with "retry") instead of spinning forever.
+     Answerless passages / weak networks are unaffected: only the "stuck" case is affected. */
   var BK_FETCH_TIMEOUT = 25000;
 
-  /* 进场载入被取消 / 超时 → 退回题库列表（列表本来就还在 DOM 里，不用重拉 manifest） */
+  /* Exam-entry loading cancelled / timed out → return to the question bank list (the list is still in the DOM, no need to re-fetch manifest) */
   function bkExitLoading(){
     var host = document.getElementById('examRoot');
     if(host){ host.hidden = true; host.innerHTML = ''; }
@@ -258,13 +258,13 @@
   }
 
   /* fetchWithStates(container, objName, url, renderFn, opts)
-     opts.noCancel  = true 时不显示「取消」
-     opts.onCancel  = 点取消时交给上层处理（进场路径传 bkExitLoading 退回列表）
-     opts.timeout   = 单次请求超时毫秒（默认 BK_FETCH_TIMEOUT = 25s） */
+     opts.noCancel  = true hides "cancel"
+     opts.onCancel  = passed to the upper layer when cancel is clicked (exam-entry paths pass bkExitLoading to return to the list)
+     opts.timeout   = per-request timeout in milliseconds (default BK_FETCH_TIMEOUT = 25s) */
   function fetchWithStates(container, objName, url, renderFn, opts){
     if(!container) return;
     opts = opts || {};
-    if(container._bkAbort) { try{ container._bkAbort.abort(); }catch(e){} }   // 连续切换只保留最后一次
+    if(container._bkAbort) { try{ container._bkAbort.abort(); }catch(e){} }   // Rapid successive switches keep only the last one
     var hasAC = (typeof AbortController === 'function');
     var ac = hasAC ? new AbortController() : null;
     container._bkAbort = ac;
@@ -286,8 +286,8 @@
     }
     var fo = { cache: 'no-cache' };
     if(ac) fo.signal = ac.signal;
-    /* 超时兜底：到点主动 abort 并打标，catch 里据此转失败态（否则 AbortError 会被当成用户取消静默吞掉）。
-       opts.noTimeout = true 的调用（只读复盘）不设超时。 */
+    /* Timeout fallback: actively abort when time is up and set a flag, so catch switches to the failure state (otherwise AbortError is silently swallowed as a user cancellation).
+       Calls with opts.noTimeout = true (read-only review) set no timeout. */
     var _to = opts.noTimeout ? null : setTimeout(function(){
       if(!ac) return;
       ac._timedOut = true;
@@ -298,7 +298,7 @@
       return r.json();
     }).then(function(data){
       clearTimeout(_to);
-      if(ac && container._bkAbort !== ac) return;              // 已被更新的请求取代
+      if(ac && container._bkAbort !== ac) return;              // Superseded by a newer request
       if(!data || (Array.isArray(data.tests) && !data.tests.length)){
         container.innerHTML = bkStateBox('empty', '这一部分暂时没有篇目。', '', '');
         return;
@@ -307,7 +307,7 @@
     }).catch(function(e){
       clearTimeout(_to);
       var aborted = !!(e && e.name === 'AbortError');
-      if(aborted && !(ac && ac._timedOut)) return;             // 用户点的取消：按钮那边已接管（或已退回列表）
+      if(aborted && !(ac && ac._timedOut)) return;             // User-clicked cancel: the button has already taken over (or already returned to the list)
       if(window.console && console.error) console.error('[bank] 加载失败：', url, e);
       container.innerHTML = bkStateBox('error', objName + '没加载出来',
         aborted ? '网络卡住了，点了重试再来一次' : '可能是网络问题，重试一下', '重试');
@@ -316,21 +316,21 @@
     });
   }
 
-  /* B-1a 补（她 10-23 10:1x「阅读/听力 tab 的目录列表也要骨架屏，不用问我」）：
-     目录加载态从「目录加载中…」一行字升级为骨架屏 + 中文标题 + 取消。
-     objName 按 tab 给（复用 BK_OBJ），meta 那行同步说清在载什么。 */
+  /* B-1a follow-up (she 10-23 10:1x: "the catalog lists on the Reading/Listening tabs need skeleton screens too, don't ask me"):
+     catalog loading state upgraded from the single line "目录加载中…" ("catalog loading…") to a skeleton screen + Chinese title + cancel.
+     objName is provided per tab (reusing BK_OBJ), and the meta line says what is being loaded. */
   function paintLoading(host, meta){
     var obj = (typeof BK_OBJ !== 'undefined' && BK_OBJ[dirChannel()]) || '题库';
     if(host){
       host.innerHTML = bkSkeleton(6) + bkStateBox('loading', '正在载入' + obj + '…', '大文件第一次加载要几秒', '取消');
-      /* ⚠️ 每次重画都要**重新绑一次取消** —— 切换 tab 会走到这里，innerHTML 一换，
-         上一个按钮的监听器就没了（B-1a 补：不重绑的话 tab 切一次「取消」就点不动）。 */
+      /* ⚠️ Every redraw must **rebind cancel** — switching tabs reaches here and the innerHTML replacement destroys
+         the previous button's listener (B-1a follow-up: without rebinding, "cancel" stops working after one tab switch). */
       var c = host.querySelector('[data-bk-act=loading]');
       if(c) c.addEventListener('click', function(){ dirCancelLoading(); });
     }
     if(meta) meta.textContent = '正在载入' + obj + '…';
   }
-  /* 目录加载的「取消」：中断 manifest 请求 → 两个列表一起进已取消态 */
+  /* "Cancel" for catalog loading: abort the manifest request → both lists go to the cancelled state together */
   function dirCancelLoading(){
     if(typeof _bootAC !== 'undefined' && _bootAC){ try{ _bootAC.abort(); }catch(e){} }
     if(typeof _loading !== 'undefined') _loading = false;
@@ -342,13 +342,13 @@
       if(a) a.addEventListener('click', function(){ boot(); });
     });
   }
-  /* 当前 tab 对应的内容类型（目录骨架的文案与取消都要按它变） */
+  /* Content type for the current tab (both the catalog skeleton copy and cancel must vary with it) */
   function dirChannel(){
     var root = document.getElementById('bankRoot');
     var t = root ? (root.getAttribute('data-mock-tab') || 'reading') : 'reading';
     return t === 'listening' ? 'listening' : (t === 'writing' ? 'writing' : (t === 'speaking' ? 'speaking' : 'reading'));
   }
-  /* 目录四态的统一出口：给两个列表同时写同一种态（boot 只跑一次，两个 pane 都可能被看到） */
+  /* Unified exit for the catalog's four states: write the same state to both lists at once (boot runs only once, both panes may be viewed) */
   function paintBothLists(kind, title, sub, actText){
     ['bankList', 'listenList'].forEach(function(id){
       var h = document.getElementById(id);
@@ -362,16 +362,16 @@
     var meta = document.getElementById('partMeta');
     if(!_manifest){ paintLoading(host, meta); return; }
     part = part || currentPart();
-    /* BANK-V2：目录页新增「全部」。只影响列表筛选，不碰判分与作答。 */
+    /* BANK-V2: adds "全部" ("All") to the catalog page. Only affects list filtering, does not touch grading or answers. */
     var units = unitsOf(channel);
     if(part !== 'all') units = units.filter(function(u){ return (u.partNum || 'Part 1') === part; });
-    /* M-2：搜索过滤（无搜索词时原样返回，零影响） */
+    /* M-2: search filter (returns as-is with no search term, zero impact) */
     units = filterUnits(units);
     if(meta){
       var perQ = units.length ? (units[0].qCount || 0) : 0;
       meta.textContent = part + ' · 共 ' + units.length + ' 篇' + (perQ ? (' · 每篇 ' + perQ + ' 题') : '');
     }
-    /* M-1：阅读的 Part 分栏也加篇数计数（原来只有听力有）。只填 .pt-n 文本，不重建 DOM。 */
+    /* M-1: add passage counts to the Reading Part columns too (previously only Listening had them). Only fills .pt-n text, does not rebuild DOM. */
     var ptHost = document.getElementById('partTabs');
     if(ptHost && _manifest){
       var allR = unitsOf('reading');
@@ -384,74 +384,74 @@
       });
     }
     if(!units.length){ host.innerHTML = '<div class="bank-empty"><p>这一部分暂时没有篇目。</p></div>'; return; }
-    /* M-2（10-24）：改成「没做过 / 做过」两组 + 每组首屏 20 条 + 展开更多。
-       ⚠️ 单条 DOM 仍是本文件的 listHtml() —— js/bank-groups.js 只负责分组与分页，
-          它把 listHtml 当参数收下再用，所以 .bank-item 的结构零改动。 */
+    /* M-2 (10-24): changed to two groups "not done / done" + first 20 per group + load more.
+       ⚠️ Individual DOM rows are still this file's listHtml() — js/bank-groups.js only handles grouping and pagination,
+          it receives listHtml as a parameter and uses it, so the .bank-item structure is unchanged. */
     host.innerHTML = (window.BankGroups && window.BankGroups.html)
       ? window.BankGroups.html('bankList', units, channel, listHtml)
       : listHtml(units, channel);
     renderFullEntry();
   }
 
-  /* ===== 听力列表（10/11 第 9 项）=====
-     与阅读同一套 .bank-items，但挂 #listenPartTabs / #listenList（独立 id，互不覆盖）。
-     故意**不预筛地图题**：manifest 把 map 记成「匹配」，列表层认不出来；
-     而配图已在数据里补回（tests/_patch_bank_assets_1011.cjs），直接正常出题即可。 */
+  /* ===== Listening list (10/11 item 9)=====
+     Same .bank-items as reading, but attached to #listenPartTabs / #listenList (independent ids, no overwrite).
+     Deliberately **does not pre-filter map questions**: manifest records map as "matching", which the list layer cannot recognize;
+     and the images have already been restored in the data (tests/_patch_bank_assets_1011.cjs), so questions can simply be served normally. */
   function currentListenPart(){
     var el = document.querySelector('#listenPartTabs .pill-tab.active');
     return (el && el.getAttribute('data-lpart')) || 'Part 1';
   }
   function renderListenParts(){
     var host = document.getElementById('listenPartTabs'); if(!host) return;
-    /* 数据没到就别动它（保持 HTML 里静态的 Part 1–4），否则徽标会显示成 0 */
+    /* Do not touch it until data arrives (keep the static Part 1–4 in the HTML), otherwise the badges will show 0 */
     if(!_manifest) return;
     var all = unitsOf('listening');
     host.querySelectorAll('.pill-tab').forEach(function(b){
       var p = b.getAttribute('data-lpart');
       var n = (p === 'all') ? all.length : all.filter(function(u){ return (u.partNum || 'Part 1') === p; }).length;
-      /* M-1：只填 .pt-n 里的数字，不再整块重写 innerHTML（否则会抹掉 HTML 里静态的
-         Part 标签结构；而且这里改的是文本，不需要重建 DOM）。 */
+      /* M-1: only fill the number inside .pt-n, no longer rewrite the whole innerHTML (otherwise it would wipe the static
+         Part label structure in the HTML; and this changes text only, no DOM rebuild needed). */
       var badge = b.querySelector('.pt-n');
       if(badge) badge.textContent = n;
       else b.innerHTML = esc(p) + ' <span class="pt-n">' + n + '</span>';
     });
   }
 
-  /* ===== M-1（10-24）：科目 tab 的篇数计数 =====
-     她截图嫌药丸 tab 丑 → 改成「文字 + 篇数 + 上划线」。计数在这里填：
-       · 阅读 / 听力：manifest 的 albums 数（unitsOf）
-       · 写作：WRITING_PROMPTS 的 big + small 两数组长度
-       · 口语：SPEAKING_TOPICS / 口语题库长度（按页面上实际数据源，取不到就留空）
-     ⚠️ 只在数据真的到位后填 —— 没到就留空（空 span 不占视觉），别显示 0
-         （10/11 体检教训：错误的「共 0 篇」比不显示更糟）。 */
+  /* ===== M-1 (10-24): counts on the subject tabs =====
+     She sent a screenshot saying the pill tabs were ugly → changed to "text + count + top underline". Counts are filled in here:
+       · Reading / Listening: number of albums in the manifest (unitsOf)
+       · Writing: lengths of the big + small arrays in WRITING_PROMPTS
+       · Speaking: SPEAKING_TOPICS / length of the speaking bank (use the actual data source on the page, leave empty if unavailable)
+     ⚠️ Only fill once the data has really arrived — otherwise leave empty (an empty span takes no visual space), do not show 0
+         (lesson from the 10/11 check: a wrong "共 0 篇" ("0 passages in total") is worse than showing nothing). */
   function renderMockTabCounts(){
     var wrap = document.getElementById('mockTabs'); if(!wrap) return;
     function set(k, n){
       var el = wrap.querySelector('.mt-n[data-mtn="' + k + '"]');
       if(el) el.textContent = (n > 0) ? String(n) : '';
     }
-    /* 阅读 / 听力：manifest 到位才算 */
+    /* Reading / Listening: count only once the manifest is in place */
     if(_manifest){
       set('reading', unitsOf('reading').length);
       set('listening', unitsOf('listening').length);
     }
-    /* 写作：WRITING_PROMPTS 到位才算（写作 pane 的脚本是按需加载的） */
+    /* Writing: count only once WRITING_PROMPTS is in place (the writing pane's script is loaded on demand) */
     if(window.WRITING_PROMPTS && (window.WRITING_PROMPTS.big || window.WRITING_PROMPTS.small)){
       var big = window.WRITING_PROMPTS.big || [];
       var small = window.WRITING_PROMPTS.small || [];
       set('writing', big.length + small.length);
     }
-    /* 口语：题库在 DATA.speaking 里（口径与 speaking.js:322 的 populate 一致：
-       排除 framework 与 sp_p1_/sp_p2_ 自动生成的题）。 */
+    /* Speaking: the question bank is in DATA.speaking (same convention as populate at speaking.js:322:
+       exclude framework and auto-generated sp_p1_/sp_p2_ questions). */
     var sp = (typeof DATA !== 'undefined' && Array.isArray(DATA.speaking)) ? DATA.speaking : [];
     var spReal = sp.filter(function(s){ return s && !s.framework && !/^sp_p[12]_\d+$/.test(s.id || ''); });
     set('speaking', spReal.length);
   }
-  /* ===== M-2（10-24）：搜索过滤（分组版）=====
-     ⚠️ 不复用站内 initListSearch()：那个只做 `display:none` 显隐，和分组/分页会打架
-        （隐藏了 .bank-item，但组头计数不变，「展开更多」还会把隐藏的加回来）。
-     这里由自己过滤：**重新走一遍 renderList()**，让分组、计数、分页全部按新口径重画。
-     🔴 只在当前激活的 pane 上生效（阅读 / 听力各一个输入框，互不干扰）。 */
+  /* ===== M-2 (10-24): search filter (grouped version)=====
+     ⚠️ Do not reuse the site's initListSearch(): that only does `display:none` show/hide and clashes with grouping/pagination
+        (it hides .bank-item but the group header counts do not change, and "load more" adds the hidden ones back).
+     Here we filter ourselves: **run renderList() again from scratch** so grouping, counts, and pagination are all redrawn by the new rules.
+     🔴 Only applies to the currently active pane (Reading / Listening each have their own input box, they do not interfere). */
   function searchBankList(){
     var act = document.querySelector('.mock-pane:not([hidden])');
     if(!act) return;
@@ -462,7 +462,7 @@
     } else if(act.id === 'pane-listening'){
       var i2 = document.getElementById('listenSearch');
       q = i2 ? (i2.value || '').trim().toLowerCase() : '';
-    } else return;                                   /* 写作 / 口语 pane 不归本函数管 */
+    } else return;                                   /* The Writing / Speaking panes are not managed by this function */
     _searchQ[act.id] = q;
     if(act.id === 'pane-reading') renderList('reading');
     else renderListenList(currentListenPart());
@@ -477,9 +477,9 @@
     });
   }
 
-  /* ===== M-2：搜索框绑定 + 清空按钮 =====
-     🔴 绑前先摘（软导航会重跑本文件，不摘就叠加监听器）。
-     🔴 清空按钮是 S-1 统一类的一部分（.ui-field-clear），这里只管它的显隐与点击。 */
+  /* ===== M-2: search box binding + clear button =====
+     🔴 Unbind before binding (soft navigation re-runs this file; without unbinding, listeners stack).
+     🔴 The clear button is part of the S-1 unified class (.ui-field-clear); here we only handle its visibility and clicks. */
   function bindBankSearch(){
     ['bankSearch', 'listenSearch'].forEach(function(id){
       var inp = document.getElementById(id);
@@ -505,31 +505,31 @@
   function renderListenList(part){
     var host = document.getElementById('listenList'); if(!host) return;
     var meta = document.getElementById('listenMeta');
-    /* 同上：加载中说加载中。⚠️ 原先这里是清空（把 HTML 里静态的「目录加载中…」也抹掉了 → 一片空白） */
+    /* Same as above: say loading while loading. ⚠️ Previously this simply cleared (which also wiped the static "目录加载中…" ("catalog loading…") in the HTML → a blank area) */
     if(!_manifest){ paintLoading(host, meta); return; }
     part = part || currentListenPart();
     var units = unitsOf('listening');
     if(part !== 'all') units = units.filter(function(u){ return (u.partNum || 'Part 1') === part; });
-    /* M-2：搜索过滤（与阅读侧同一条路径） */
+    /* M-2: search filter (same path as the Reading side) */
     units = filterUnits(units);
     if(meta){
       var perQ = units.length ? (units[0].qCount || 0) : 0;
       meta.textContent = part + ' · 共 ' + units.length + ' 篇' + (perQ ? (' · 每篇 ' + perQ + ' 题') : '');
     }
     if(!units.length){ host.innerHTML = '<div class="bank-empty"><p>这一部分暂时没有篇目。</p></div>'; return; }
-    /* M-2：与阅读侧同一套分组 + 分页（bank-groups.js） */
+    /* M-2: same grouping + pagination as the Reading side (bank-groups.js) */
     host.innerHTML = (window.BankGroups && window.BankGroups.html)
       ? window.BankGroups.html('listenList', units, 'listening', listHtml)
       : listHtml(units, 'listening');
     renderListenFullEntry();
   }
 
-  /* ===== 完整模考卡「上次成绩」（10/18 · P0-2）=====
-     竞品观察：雅思哥列表页每套卷直接给「已完成」状态，IELTS Mocks 的成绩页给上次总分——
-     共同点是**进列表第一眼就知道自己做到哪了**。本站此前整张卡只有 Start，看不出做没做过。
-     数据源 = DATA.mockRecords 里 src:'bank' + granularity:'whole' 的最近一条
-     （交卷时已落库，10/17 #9 落的；unshift 入队 → [0] 即最新）。
-     ⚠️ 不写假数字：没有记录就只给一句灰字；未判分的场次本来就不落库（10/17 B 口径），不会漏进来。 */
+  /* ===== Last score on the full mock exam card (10/18 · P0-2)=====
+     Competitor observation: the IELTS Bro list page gives every paper a "completed" status, and the IELTS Mocks score page shows the last band score —
+     the common point is that **at first glance on the list you know how far you have got**. Previously our whole card only had Start, with no indication of whether it had been done.
+     Data source = the most recent entry in DATA.mockRecords with src:'bank' + granularity:'whole'
+     (already stored on submission, added on 10/17 #9; unshift into the queue → [0] is the newest).
+     ⚠️ No fake numbers: if there is no record, just show a line of gray text; ungraded sessions never get stored in the first place (10/17 B convention), so they cannot leak in. */
   function relDay(ds){
     if(!ds) return '';
     var d = new Date(ds + 'T00:00:00');
@@ -567,11 +567,11 @@
       + '<span>' + esc(relDay(rec.date)) + '</span>';
   }
 
-  /* ===== 列表页「完整模考」入口卡（纯随机组卷，她 10/12 23:2x「不用提前写好题目在那」）=====
-     口径：卡上**不再预组卷、不列具体篇目**；点 Start 的那一刻才从 Part 1/2/3 各随机抽 1 篇
-     （openFullTest 内做，每次都不一样；退出回列表再进 = 再抽，与真机考「每套卷子都不同」体验一致）。
-     题数口径可写死 40：库里阅读 Part 1/2 每篇恒 13 题、Part 3 恒 14 题 → 任意组合恒 40（10/12 全库实测）。
-     composeFullTest 本体保持不变，只是调用时机从「渲染时」挪到「点 Start 时」。 */
+  /* ===== List page "Full Mock Test" entry card (purely random test assembly; approved by her at 10/12 23:2x: "no need to pre-write the questions there")=====
+     Policy: the card **no longer pre-assembles a test or lists specific passages**; only at the moment Start is clicked do we randomly pick 1 passage each from Part 1/2/3
+     (done inside openFullTest, different every time; exit back to the list and re-enter = pick again, matching the real exam experience where "every test paper is different").
+     The question count can be hard-coded to 40: in the library, reading Part 1/2 always have 13 questions each and Part 3 always has 14 → any combination is always 40 (verified across the whole library on 10/12).
+     composeFullTest itself is unchanged; only the call timing moved from "at render time" to "when Start is clicked". */
   function composeFullTest(){
     var all = unitsOf('reading'), picked = [];
     ['Part 1', 'Part 2', 'Part 3'].forEach(function(part){
@@ -581,16 +581,16 @@
     });
     return picked.indexOf(null) > -1 ? null : picked;
   }
-  /* EXAM-E2P（10-26）：无 UI 的验证入口。
-     openFullTest / picksFromIds 都在本 IIFE 内，探针与 E-2 的「重做」按钮都够不着 ——
-     暴露两个只读入口（不渲染、不绑事件、不改变任何默认行为）：
-       window.__hubOpenFullTestFromIds(ids)  → 按 id 还原并开考；还原失败返回 false（调用方降级）
-       window.__hubPicksFromIds(channel, ids) → 纯查询，给探针用
-     ⚠️ 必须等 manifest 到了才有篇目；没到就返回 false/null，不抛错。 */
+  /* EXAM-E2P (10-26): verification entry point with no UI.
+     openFullTest / picksFromIds are both inside this IIFE, out of reach of probes and E-2's "Redo" button —
+     expose two read-only entry points (no rendering, no event binding, no change to any default behavior):
+       window.__hubOpenFullTestFromIds(ids)  → restore by id and start the test; return false on restore failure (caller degrades)
+       window.__hubPicksFromIds(channel, ids) → pure query, for probes
+     ⚠️ Passages are only available once the manifest arrives; if it hasn't, return false/null without throwing. */
   window.__hubOpenFullTestFromIds = function(ids){
     try{
-      /* 传 null/空 = 明确要「随机开一场」（E-2 老记录降级就是这条路）。
-         传了 ids 才去还原；还原失败返回 false，让调用方自己决定怎么提示。 */
+      /* Passing null/empty = explicitly requesting "start a random session" (this is the path E-2 old-record degradation takes).
+         Only restore when ids are passed; return false on restore failure and let the caller decide how to notify. */
       if(!ids || !ids.length){ openFullTest(); return true; }
       var picks = picksFromIds('reading', ids);
       if(!picks) return false;
@@ -602,19 +602,19 @@
     try{ var p = picksFromIds(channel || 'reading', ids); return p ? p.map(function(u){ return u.id; }) : null; }
     catch(e){ return null; }
   };
-  /* 10/17 性能批 · 改为「静态卡 + 切状态」而不是 innerHTML 注入。
-     why：原先 manifest 到达后才插入这张 242px 高的卡，把下面 .partbar/#bankList 顶下去，
-     手机 Slow4G 实测 CLS 0.238（单次偏移占全部 99%，且发生在遮罩收起之后，用户看得见）。
-     现在卡的结构写在 bank.html 里（首帧即有高度），这里只负责：
-       ① 数据没到 → 保持 disabled（防止点 Start 什么都不发生）
-       ② 数据就绪 → 去掉 disabled
-       ③ 数据不足（某个 Part 没有篇目）→ 整块移除（此时移除发生在遮罩期/很早期，且是必须的行为） */
+  /* 10/17 performance batch · switched to "static card + state toggling" instead of innerHTML injection.
+     why: previously this 242px-tall card was inserted only after the manifest arrived, pushing .partbar/#bankList down,
+     with a measured CLS of 0.238 on mobile Slow4G (a single shift accounting for 99% of the total, and it happened after the overlay was dismissed, so users could see it).
+     Now the card's structure lives in bank.html (height present from the first frame); this code only handles:
+       ① data not yet arrived → keep disabled (to prevent clicks on Start from doing nothing)
+       ② data ready → remove disabled
+       ③ insufficient data (some Part has no passages) → remove the whole block (at this point removal happens during the overlay window/very early, and is required behavior) */
   function renderFullEntry(){
     var host = document.getElementById('fullEntry'); if(!host) return;
-    paintFullLast('reading');   /* 10/18：上次成绩不依赖目录，先画（目录没到也能看） */
+    paintFullLast('reading');   /* 10/18: the last score doesn't depend on the catalog; render it first (viewable even before the catalog arrives) */
     var btn = host.querySelector('[data-fullstart]');
     if(!_manifest){ if(btn) btn.disabled = true; return; }
-    /* 数据可用性检查：三个 Part 各至少 1 篇才出卡（Start 时 composeFullTest 还有兜底） */
+    /* Data availability check: show the card only when each of the three Parts has at least 1 passage (composeFullTest still has a fallback at Start time) */
     var all = unitsOf('reading');
     var ok = ['Part 1', 'Part 2', 'Part 3'].every(function(p){
       return all.some(function(u){ return (u.partNum || 'Part 1') === p; });
@@ -623,10 +623,10 @@
     if(btn) btn.disabled = false;
   }
 
-  /* ===== 听力「完整模考」入口卡（10/12 第 10 项；同日晚改纯随机口径）=====
-     与阅读同一套 .full-card（四科入口同构）。卡上不预组卷、不列篇目；点 Start 才从 Part 1–4
-     各随机抽 1 篇（她 10/11「随机组卷：退出回列表重新抽」+ 10/12「不用提前写好题目在那」）。
-     题数可写死 40：库里听力每篇恒 10 题 → 4 篇恒 40（10/12 全库实测）。 */
+  /* ===== Listening "Full Mock Test" entry card (10/12 item 10; policy changed to pure random on the evening of the same day)=====
+     Same .full-card as reading (all four sections' entries are structurally identical). No pre-assembly or passage list on the card; Start randomly picks 1 passage each from Part 1–4
+     (approved by her on 10/11: "random assembly: exit back to the list and re-pick" + 10/12: "no need to pre-write the questions there").
+     The question count can be hard-coded to 40: in the library, each listening passage always has 10 questions → 4 passages always 40 (verified across the whole library on 10/12). */
   function composeFullListenTest(){
     var all = unitsOf('listening'), picked = [];
     ['Part 1', 'Part 2', 'Part 3', 'Part 4'].forEach(function(part){
@@ -638,22 +638,22 @@
   }
   function renderListenFullEntry(){
     var host = document.getElementById('listenFullEntry'); if(!host) return;
-    paintFullLast('listening');   /* 10/18：同上，先画上次成绩 */
+    paintFullLast('listening');   /* 10/18: same as above, render the last score first */
     var btn = host.querySelector('[data-lfullstart]');
     if(!_manifest){ if(btn) btn.disabled = true; return; }
     var all = unitsOf('listening');
     var ok = ['Part 1', 'Part 2', 'Part 3', 'Part 4'].every(function(p){
       return all.some(function(u){ return (u.partNum || 'Part 1') === p; });
     });
-    /* 同阅读侧：结构静态写在 bank.html（首帧即有高度），这里只切 disabled / 移除。
-       听力 pane 首屏是 hidden 的（默认阅读 tab），所以它本来不会在首屏造成跳动；
-       但若用户首访就落在听力 tab，同一套「空 div → 晚注入」会让 .partbar 与
-       #listenList 被顶下去。两边保持同构，避免以后再踩一次。 */
+    /* Same as the reading side: structure statically written in bank.html (height present from the first frame); this code only toggles disabled / removes.
+       The listening pane is hidden on the first screen (reading tab is the default), so it wouldn't cause a jump on the first screen anyway;
+       but if a user's first visit lands on the listening tab, the same "empty div → late injection" pattern would push .partbar and
+       #listenList down. Keep both sides structurally identical to avoid stepping on this again. */
     if(!ok){ host.innerHTML = ''; return; }
     if(btn) btn.disabled = false;
   }
 
-  /* ===== 小 tab ===== */
+  /* ===== Small tabs ===== */
   function showTab(tab){
     var root = document.getElementById('bankRoot'); if(!root) return;
     root.setAttribute('data-mock-tab', tab);
@@ -663,26 +663,26 @@
     for(var j = 0; j < btns.length; j++) btns[j].classList.toggle('active', btns[j].getAttribute('data-mtab') === tab);
   }
 
-  /* 切到某个一级 tab 后要重画的东西（阅读列表一直是渲染着的；听力按需渲染） */
+  /* Things to redraw after switching to a top-level tab (the reading list is always rendered; listening is rendered on demand) */
   function paintTab(tab){
     showTab(tab);
     renderList('reading');
     if(tab === 'listening'){ renderListenParts(); renderListenList(); }
-    renderMockTabCounts();          /* M-1：每次切栏都刷一次计数（切到写作/口语时数据可能刚到） */
+    renderMockTabCounts();          /* M-1: refresh the count on every tab switch (data may have just arrived when switching to writing/speaking) */
   }
 
-  /* ===== 10/17 性能批（第二批 · 传输层）：写作 pane 的两个脚本按需加载 =====
-     依据 = tests/_probe_ablate_1017.cjs 线上实测：单独拦掉 writing_prompts.js / writing.js，
-     首屏照常渲染、零报错 → 不在首屏关键路径上。但它们合计约 75KB（压缩体），
-     会和 common.css / common.js 抢同一条带宽（手机慢网 ~50KB/s ≈ 1.5 秒），
-     所以从 bank.html 的 defer 队列里摘出来（数据在 #pane-writing 的 data-late-src 上）。
-     ⚠️ 顺序契约不变：writing_prompts.js 必须先于 writing.js（后者用前者的题库数据）。
-     ⚠️ 放在 <main> 内的属性上（而不是 <body> 末尾的 script 标签）是有意的：
-       软导航只换 <main>，写在末尾的配置在软导航进来时就丢了。 */
+  /* ===== 10/17 performance batch (second batch · transport layer): load the writing pane's two scripts on demand =====
+     Basis = live measurements from tests/_probe_ablate_1017.cjs: blocking writing_prompts.js / writing.js individually,
+     the first screen still rendered normally with zero errors → they're not on the first-screen critical path. But together they're about 75KB (compressed),
+     competing for the same bandwidth as common.css / common.js (slow mobile network ~50KB/s ≈ 1.5 seconds),
+     so they were removed from the defer queue in bank.html (data lives on #pane-writing's data-late-src).
+     ⚠️ The ordering contract is unchanged: writing_prompts.js must come before writing.js (the latter uses the former's question-bank data).
+     ⚠️ Putting this on an attribute inside <main> (rather than a script tag at the end of <body>) is intentional:
+       soft navigation only swaps <main>, so config written at the end is lost when a soft navigation comes in. */
   var _wrtLate = null;
-  /* 10/17 首屏减重第二步：写作模板与起步语料已搬出 js/data.js（见 js/factory-writing.js），
-     写作壳渲染强依赖它们 —— 先确保出厂内容就位，再上这两个脚本。
-     出厂内容加载失败也放行（页面降级为空列表），下次切回来 / 预热仍可重试。 */
+  /* 10/17 second step in slimming down the first screen: writing templates and starter corpus have been moved out of js/data.js (see js/factory-writing.js),
+     and rendering the writing shell depends heavily on them — make sure the factory content is in place before loading those two scripts.
+     If factory content fails to load, let it through anyway (page degrades to an empty list); retrying on the next switch back / prewarm is still possible. */
   function loadWritingScripts(){
     if(typeof HUB_FACTORY !== 'undefined' && typeof HUB_FACTORY.ensureWriting === 'function'){
       return HUB_FACTORY.ensureWriting().then(function(){ return _wrtLoadOnce(); });
@@ -690,11 +690,11 @@
     return _wrtLoadOnce();
   }
   function _wrtLoadOnce(){
-    /* ⚠️ 10/17 回归修复：软导航会重新 eval 本文件，模块级 _wrtLate 归零 —— 若只看它，软导航绕回
-       题库后再点「写作」（或预热再跑一次）会把 writing.js **再 append 一次**，而 writing.js 顶层有
-       `const ANCHOR_TABLE_EN`，重复执行会抛 "Identifier 'ANCHOR_TABLE_EN' has already been declared"
-       （实测：_probe_spkmock_1011 的 S6b 抓到，软导航往返 bank↔speaking 后报错）。
-       所以：① 先看 writing.js 的产物在不在；② promise 缓存同时挂 window，跨 eval 复用同一份加载过程。 */
+    /* ⚠️ 10/17 regression fix: soft navigation re-evals this file, resetting module-level _wrtLate to zero — if we only looked at it, soft-navigating back to
+       the question bank and then clicking "Writing" (or running prewarm again) would **append writing.js one more time**, and writing.js has a top-level
+       `const ANCHOR_TABLE_EN`, so re-execution throws "Identifier 'ANCHOR_TABLE_EN' has already been declared"
+       (verified: caught by S6b of _probe_spkmock_1011, error appeared after soft-navigating back and forth between bank↔speaking).
+       So: ① first check whether writing.js's output is already present; ② also hang the promise cache on window so repeated evals reuse the same loading process. */
     if(typeof window.renderExamList === 'function') return Promise.resolve();
     if(window.__wrtLateP) return window.__wrtLateP;
     var host = document.getElementById('pane-writing');
@@ -704,7 +704,7 @@
       return chain.then(function(){
         return new Promise(function(res, rej){
           var s = document.createElement('script');
-          s.setAttribute('data-late', '1');   /* 标记：运行时按需追加 */
+          s.setAttribute('data-late', '1');   /* Marker: appended on demand at runtime */
           s.src = u;
           s.onload = res;
           s.onerror = function(){ rej(new Error('load failed ' + u)); };
@@ -712,15 +712,15 @@
         });
       });
     }, Promise.resolve()).catch(function(e){
-      _wrtLate = null;                                  // 失败不缓存，下次切回来还能重试
+      _wrtLate = null;                                  // Don't cache failures; retry on the next switch back
       window.__wrtLateP = null;
       if(window.console && console.error) console.error('[bank] 写作脚本加载失败：', e);
     });
     window.__wrtLateP = _wrtLate;
     return _wrtLate;
   }
-  /* 首屏画完之后空闲预热一次：用户真去点「写作」时通常已经就位；
-     放在 load 之后是为了绝不和首屏的 CSS / 三个核心脚本抢带宽（慢网下 load≈8s）。 */
+  /* Prewarm once during idle after the first screen is painted: by the time the user actually clicks "Writing" it's usually ready;
+     scheduling it after load ensures it never competes for bandwidth with the first-screen CSS / three core scripts (on slow networks load≈8s). */
   (function wrtPrewarm(){
     var go = function(){
       var idle = window.requestIdleCallback || function(f){ setTimeout(f, 1200); };
@@ -730,28 +730,28 @@
     else window.addEventListener('load', go, { once: true });
   })();
 
-  /* ===== 载入 manifest =====
-     B-1a 补（她 10-23 10:1x）：目录走四态 —— 骨架 → 内容 / 失败+重试 / 取消 / 空。
-     ⚠️ manifest 是**一份数据喂两个 pane**（阅读/听力），所以不能用通用 fetchWithStates
-        （它只认一个容器）→ 这里保留自己的 fetch，但四个态的渲染统一走 bkSkeleton /
-        bkStateBox / paintBothLists，样式与正文那三路完全一致。 */
-  var _bootAC = null;                                  // 目录加载的 AbortController（取消用）
+  /* ===== Load manifest =====
+     B-1a addition (approved by her at 10-23 10:1x): the catalog uses four states — skeleton → content / failure+retry / canceled / empty.
+     ⚠️ manifest is **one data source feeding two panes** (reading/listening), so the generic fetchWithStates can't be used
+        (it only recognizes one container) → keep our own fetch here, but render all four states uniformly through bkSkeleton /
+        bkStateBox / paintBothLists, with styling exactly matching the other three pathways for the main content. */
+  var _bootAC = null;                                  // AbortController for catalog loading (used for cancellation)
   function boot(skipSkeleton){
     var root = document.getElementById('bankRoot');
-    if(!root) return;                                  // 不在本页
-    bindBankSearch();                                  /* M-2：搜索框（幂等，重跑不叠加） */
+    if(!root) return;                                  // Not on this page
+    bindBankSearch();                                  /* M-2: search box (idempotent, re-running doesn't stack duplicates) */
     if(_manifest){ paintTab(root.getAttribute('data-mock-tab') || 'reading'); return; }
     if(_loading) return;
     _loading = true;
     var obj = (typeof BK_OBJ !== 'undefined' && BK_OBJ[dirChannel()]) || '题库';
-    /* ① 骨架态：两个列表都先出骨架（哪个 pane 被看到都不会是空白/一行英文） */
+    /* ① Skeleton state: render skeletons for both lists first (whichever pane is visible won't be blank / a single line of English) */
     if(!skipSkeleton){
-      /* 两个 pane 各写各的物体名（隐藏着的那个也要写对 —— tab 切过去前它一直挂着） */
+      /* Each pane writes its own object name (the hidden one must also be correct — it stays mounted until the tab is switched to) */
       [['bankList', '阅读题库'], ['listenList', '听力题库']].forEach(function(pair){
         var h = document.getElementById(pair[0]);
         if(h) h.innerHTML = bkSkeleton(6) + bkStateBox('loading', '正在载入' + pair[1] + '…', '大文件第一次加载要几秒', '取消');
       });
-      /* 取消：走统一出口（中断 manifest 请求 → 已取消态 + 重新加载） */
+      /* Cancel: go through the shared exit (abort the manifest request → canceled state + reload) */
       ['bankList', 'listenList'].forEach(function(id){
         var h = document.getElementById(id);
         if(!h) return;
@@ -772,10 +772,10 @@
       })
       .catch(function(err){
         _loading = false;
-        if(err && err.name === 'AbortError') return;     // 取消是自己的事，不当失败报
+        if(err && err.name === 'AbortError') return;     // Cancellation is its own thing; don't report it as a failure
         if(window.console && console.error) console.error('[bank] manifest 加载失败：', err);
-        /* 🔴 10/11 顺带修：失败提示原先只写 #bankList，听力 tab 会一直停在「目录加载中…」
-           B-1a：升级为四态的错误态（中文 + 重试按钮），两个列表都写。 */
+        /* 🔴 10/11 incidental fix: the failure message originally only wrote to #bankList, so the listening tab would stay stuck on "Loading catalog…"
+           B-1a: upgraded to the four-state error state (Chinese text + retry button), writing to both lists. */
         paintBothLists('error', '目录没加载出来', '可能是网络问题，重试一下', '重试');
         ['bankList', 'listenList'].forEach(function(id){
           var h = document.getElementById(id);
@@ -783,8 +783,8 @@
           var b = h.querySelector('[data-bk-act=error]');
           if(b) b.addEventListener('click', function(){ boot(); });
         });
-        /* 10/17 性能批：入口卡已改为静态写在 HTML 里，目录失败时它不该再挂在那儿
-           （按钮虽 disabled 点不动，但「完整阅读模考」配一条失败提示会让人以为能用）。 */
+        /* 10/17 performance batch: the entry card is now statically written in HTML, so it shouldn't remain mounted when the catalog fails
+           (the button is disabled and unclickable, but a "Full Reading Mock Test" card alongside a failure message makes people think it's usable). */
         ['fullEntry', 'listenFullEntry'].forEach(function(id){
           var h = document.getElementById(id);
           if(h) h.innerHTML = '';
@@ -792,19 +792,19 @@
       });
   }
 
-  /* ===== 做题页 ===== */
-  /* 每组题上面那行英文指令
-     听力与阅读**同口径：源数据自带 group.description（平台官方指令原文，与答案键同源）优先直接用** ——
-     比我们拼的准。拼接口径降级为兜底（description 为空时才用；实测阅读 779 组 / 听力 748 组全部自带）。
-     ⚠️ 11-03 教训（她真机截图）：这一行曾按题型写死（填空一律「ONE WORD…」），与自带要求为
-     「NO MORE THAN TWO WORDS」的答案键矛盾 → 她照题干写一个词被判错。指令必须来自题目本身。 */
+  /* ===== Question page ===== */
+  /* The line of English instructions above each question group
+     Listening and reading **use the same policy: prefer the source data's own group.description (the platform's official instruction text, from the same source as the answer key) and use it directly** —
+     it's more accurate than anything we assemble. The assembled version is demoted to a fallback (used only when description is empty; verified: reading 779 groups / listening 748 groups all have it).
+     ⚠️ 11-03 lesson (from her real-device screenshot): this line was once hard-coded by question type (gap-fill always "ONE WORD…"), contradicting answer keys whose own requirement was
+     "NO MORE THAN TWO WORDS" → she wrote one word as instructed and was marked wrong. Instructions must come from the question itself. */
   function instrFor(g, channel){
     var listen = (channel === 'listening');
-    /* 11-03 她真机截图（原话「系统的答案不是两个词的吗？但是题干要求是一个词的」）：阅读这边一直走
-       下面的拼接口径，把每组都写死成「ONE WORD AND/OR A NUMBER / ONE WORD ONLY」—— 而题目自带的
-       description（与答案键同源、唯一权威）写的是「NO MORE THAN TWO WORDS」，于是题干与标准答案
-       自相矛盾、她按题干写的单字答案被判错。现在阅读与听力同口径：**自带指令优先，拼接口径只兜底**
-       （实测阅读 779 组全部自带 description，兜底分支基本不会走到）。 */
+    /* 11-03 real-device screenshot from her (her words: "Isn't the system's answer two words? But the question asks for one word"): reading had always used
+       the assembly approach below, hard-coding every group to "ONE WORD AND/OR A NUMBER / ONE WORD ONLY" — while the question's own
+       description (same source as the answer key, the sole authority) said "NO MORE THAN TWO WORDS", so the prompt and the official answer
+       contradicted each other and her single-word answer, written as instructed, was marked wrong. Now reading and listening share the same policy: **built-in instructions take priority, assembled text is fallback only**
+       (verified: all 779 reading groups have their own description, so the fallback branch is essentially never reached). */
     var d = clean(String(g.description || '')).trim();
     if(d) return d;
     var qs = g.questions || [], opts = ((qs[0] && qs[0].options) || []);
@@ -837,14 +837,14 @@
     return 'Choose the correct letter, <b>A</b>, <b>B</b>, <b>C</b> or <b>D</b>.';
   }
 
-  /* ===== 10/18 P1-2 考前操作指南（一次性 · 可跳过）=====
-     竞品口径：雅思哥每科配一段 2 分钟「怎么操作」视频。我们不做视频（贵且没必要），
-     用一张静态卡替代：4 条图标 + 一句话，只讲「点了会怎样」。
-     出现时机 = **点进模考之后、答题页渲染之前** —— 倒计时还没开始，不会白扣她时间。
-     按科目各记一次（阅读 / 听力分开；写作与口语不走这条入口）。
-     ⚠️ 语言：这张卡挂在列表页 body 上、不在考场内，所以用中文。
-        （「考试页零中文」管的是答题界面本身；这里若写英文，普通考生反而看不懂。）
-     ⚠️ 她讨厌冗余浮层 → 只 4 条、一辈子只出现一次、一个按钮，右上 ✕ 与 Esc 都等于看过。 */
+  /* ===== 10/18 P1-2 pre-exam operation guide (one-time · skippable)=====
+     Competitor practice: IELTS Bro provides a 2-minute "how to operate" video for each section. We don't make videos (expensive and unnecessary);
+     instead a static card: 4 icon + one-line items, explaining only "what happens when you click".
+     Timing of appearance = **after entering the mock test, before the question page renders** — the countdown hasn't started, so it doesn't cost her time.
+     Tracked once per section (reading / listening separately; writing and speaking don't use this entry).
+     ⚠️ Language: this card hangs on the list page's body, not inside the exam, so use Chinese.
+        ("zero Chinese on the exam page" applies to the answering interface itself; if this were in English, ordinary test-takers wouldn't understand it.)
+     ⚠️ She dislikes redundant overlays → only 4 items, shown once in a lifetime, one button, and both the top-right ✕ and Esc count as seen. */
   var GUIDE_KEY = 'hub_exam_guide_v2_';
   function guidePassed(ch){
     try{
@@ -861,9 +861,9 @@
       + '<button type="button" class="exg-x" data-exgclose aria-label="Close">\u2715</button>'
       + '<h4>开始前 30 秒：这 4 个地方点一下就够</h4>'
       + '<div class="exg-g">'
-      /* 图标直接复用顶栏那两个 SVG —— 卡上长什么样，考场上就长什么样。
-         10/20 她 ②：眼睛标（隐藏计时）删了 → 卡上这一项换成「音量 / 倍速」，
-         因为音频条里现在多了倍速 select，考前顺手告诉她更省事。 */
+      /* The icons directly reuse the two SVGs from the top bar — what it looks like on the card is what it looks like in the exam.
+         10/20, her item ②: the eye icon (hide timer) was removed → replace that item on the card with "Volume / Playback speed",
+         because the audio bar now has a speed select, and mentioning it before the exam saves her the trouble. */
       +   '<div class="exg-i"><span class="exg-ic">' + ICO_FULL + '</span><b>全屏</b>'
       +     '<span>右上角第一个图标。点了地址栏会藏起来，卷面更大。</span></div>'
       +   '<div class="exg-i"><span class="exg-ic exg-rate">1.0×</span><b>倍速 / 音量</b>'
@@ -894,58 +894,58 @@
       var t = ev.target;
       if(t === wrap || (t.closest && t.closest('[data-exgclose]'))){ ev.preventDefault(); done(); }
     });
-    /* 🔴 卡片挂在 body 上（不在 <main> 里），而站内跳转是「只换 <main> 内容」的软导航 ——
-       不盯着的话，用户点侧栏去别的页面时这张卡会**留在屏幕上挡住全站**（10/18 mock-immerse
-       残留就是同一类事故）。所以观察 <main>：题库容器 #bankRoot 一旦不在文档里，直接收卡、
-       且**不触发 cb**（人已经不在题库页了，不该再跳进考场）。 */
+    /* 🔴 The card hangs on body (not inside <main>), and in-site navigation is soft navigation that "only swaps <main> content" —
+       if we don't watch it, when the user clicks the sidebar to go elsewhere the card will **stay on screen covering the whole site** (the 10/18 mock-immerse
+       leftover was the same kind of incident). So watch <main>: as soon as the question-bank container #bankRoot is no longer in the document, dismiss the card,
+       and **do not trigger cb** (the user is no longer on the question-bank page, so they shouldn't be taken into the exam). */
     var mainEl = document.querySelector('main');
     if(mainEl && typeof MutationObserver !== 'undefined'){
       mo = new MutationObserver(function(){
         if(document.getElementById('bankRoot')) return;
-        fired = true;                 /* 标记为已完成，避免任何后续回调 */
+        fired = true;                 /* Mark as completed to avoid any subsequent callbacks */
         teardown();
       });
       mo.observe(mainEl, { childList: true });
     }
   }
-  /* 入口闸：没看过就先给卡，看完（或关掉）才真的进考场 */
+  /* Entry gate: if not yet seen, show the card first; only after viewing (or closing) it do we actually enter the exam */
   function examGuideGate(ch, next){
     if(guidePassed(ch)){ next(); return; }
     showExamGuide(ch, function(){ markGuidePassed(ch); next(); });
   }
 
-  /* ===== EXAM-TIMER-CHOICE-1（10-31）=====
-     她 11-01 0:0x 最终口径：「听力模考可以计时，练习不计时」。
-       · 阅读单篇 → 弹选择框（默认 20 分钟，可调）
-       · 阅读完整 / 听力完整 → 弹选择框（60 / 30 分钟，可调）
-       · 听力单篇 → 不弹、不计时（维持 10/20 口径）
-     时序固定：考前指南闸 → 计时选择框 → 真正进考场。指南卡是一次性的，选择框每次都问，
-     两个框绝不会同时挂在屏幕上。
-     🔴 选择结果只活在这一场（EX._timerMin / EX._noTimer），不进 localStorage 当状态用；
-        localStorage 只记「上次选的分钟数」当默认选中值，下次照样弹框。 */
+  /* ===== EXAM-TIMER-CHOICE-1 (10-31)=====
+     Her final policy at 11-01 0:0x: "listening mock tests can be timed, practice is not timed".
+       · Single reading passage → show choice dialog (default 20 minutes, adjustable)
+       · Full reading / full listening → show choice dialog (60 / 30 minutes, adjustable)
+       · Single listening passage → no dialog, no timer (keeping the 10/20 policy)
+     Fixed order: pre-exam guide gate → timer choice dialog → actually enter the exam. The guide card is one-time, the dialog asks every time,
+     and the two never appear on screen at the same time.
+     🔴 The choice only lives for this session (EX._timerMin / EX._noTimer); it is not stored in localStorage as state;
+        localStorage only records "the minutes last chosen" as the default selection, and the dialog still appears next time. */
   function timerChoiceGate(scene, opts, next){
-    if(!window.ExamTimerChoice){ next(null); return; }   /* 脚本没加载成功就退化成不计时，不挡路 */
+    if(!window.ExamTimerChoice){ next(null); return; }   /* If the script fails to load, degrade to no timer rather than blocking the way */
     window.ExamTimerChoice.show(scene, opts, function(min){
-      /* EXAM-TIMER-POP-FIX-1：✕/Esc = 放弃这篇 → 退回题库列表，不开卷、不计时 */
+      /* EXAM-TIMER-POP-FIX-1: ✕/Esc = abandon this passage → return to the question-bank list, no test paper opened, no timer */
       if(min === 'exit'){ bkExitLoading(); return; }
       next(min);
     });
   }
 
-  /* ===== BANK-DONE-ROW-1 笔 2：做过的篇目 → 先弹「看上次结果 / 再做一次」=====
-     她 11-01 16:1x 给截图（爱听写）提的第三条：做过的篇目点击不直接进做题页，
-     改成弹两个按钮 —— 查看上次结果（看全篇错题页）/ 再做一次（进做题）。
-     按钮样式照她截图：主按钮实心（再做一次）、次按钮白描边（查看上次结果）。
+  /* ===== BANK-DONE-ROW-1 note 2: passages already done → first show "See last result / Do it again"=====
+     The third point she raised with a screenshot at 11-01 16:1x (she loves dictation): clicking a completed passage no longer goes straight to the question page;
+     instead show two buttons — View last result (see the full wrong-answer page) / Do it again (enter the questions).
+     Button styling follows her screenshot: primary button solid (Do it again), secondary button white outline (View last result).
 
-     🔴 数据从哪来（实测核过，不新增任何存储）：
-        交卷时 doSubmit 已把逐题明细落进 DATA.mockRecords[].detail（qn/user/right/ok/t 五个标量），
-        那份数据本身就在云同步白名单里。所以「查看上次结果」不用另存一份，
-        直接按 unitId 找最近一条 src:'bank' + granularity:'part' 的记录即可。
-        列表行上那句「8/13」读的是 hub_bank_last_<id>，两者是同一次交卷写的，不会互相打架。
+     🔴 Where the data comes from (verified by testing, no new storage added):
+        On submission, doSubmit already writes per-question details into DATA.mockRecords[].detail (five scalars: qn/user/right/ok/t),
+        and that data is itself on the cloud-sync whitelist. So "View last result" needs no extra copy;
+        just find the most recent record by unitId with src:'bank' + granularity:'part'.
+        The "8/13" on the list row reads hub_bank_last_<id>; both are written by the same submission, so they won't conflict.
 
-     🔴 只读 = 真的只读：复盘视图复用做题页的壳（renderExam → EX），但不绑任何输入、
-        不写草稿、不计时、不落库。退出走 exitExam 同一路径，回到列表。
-        这样「看错题」看到的是和刚交卷时一模一样的界面，不另造一套「历史详情页」。 */
+     🔴 Read-only really means read-only: the review view reuses the question page shell (renderExam → EX) but binds no inputs,
+        writes no drafts, runs no timer, and stores nothing. Exiting follows the same path as exitExam, back to the list.
+        This way "see wrong answers" shows exactly the same interface as right after submission, without building a separate "history detail page". */
   function findLastRec(unitId, channel){
     try{
       if(typeof DATA === 'undefined' || !Array.isArray(DATA.mockRecords)) return null;
@@ -956,7 +956,7 @@
         if(!r || r.src !== 'bank') continue;
         if(r.type !== ch) continue;
         if(r.granularity !== 'part' || r.unitId !== unitId) continue;
-        hit = r; break;                        /* unshift 入队 → 第一条就是最近一次 */
+        hit = r; break;                        /* unshift into the queue → the first entry is the most recent session */
       }
       return hit;
     }catch(e){ return null; }
@@ -975,7 +975,7 @@
     var lsRaw = null;
     try{ lsRaw = localStorage.getItem('hub_bank_last_' + unitId); }catch(e){}
     var ls = null; try{ ls = lsRaw ? JSON.parse(lsRaw) : null; }catch(e){}
-    /* 两处记录同一次交卷写，正常情况下一致；万一只有一处（历史遗留），有哪个用哪个。 */
+    /* Both records are written by the same submission and normally agree; if only one exists (legacy data), use whichever is present. */
     var ok = rec && rec.parts && rec.parts.length ? (Number(rec.parts[0].correct) || 0) : (ls ? Number(ls.correct) || 0 : 0);
     var tot = rec && rec.parts && rec.parts.length ? (Number(rec.parts[0].total) || 0) : (ls ? Number(ls.total) || 0 : 0);
     var ts = (rec && rec.updatedAt) || (rec && rec.ts) || (ls && ls.ts) || 0;
@@ -985,7 +985,7 @@
     var ov = document.createElement('div');
     ov.className = 'ex-modal bk-donepick';
     ov.id = 'bkDonePick';
-    /* 按钮点击时从这里回读，不靠闭包（探针也能直接看这两个属性） */
+    /* Read back from here on button click, not from a closure (probes can inspect these two properties directly too) */
     ov.setAttribute('data-unit', String(unitId));
     ov.setAttribute('data-ch', channel === 'listening' ? 'listening' : 'reading');
     ov.innerHTML = '<div class="ex-modal-c" role="dialog" aria-modal="true" aria-label="这次做过了">'
@@ -1006,8 +1006,8 @@
       + '<button type="button" class="bdp-x" data-bdp="close" aria-label="关闭">×</button>'
       + '</div>';
     host.appendChild(ov);
-    /* 点遮罩关闭（点卡片本身不关）。Esc 关闭走文件下方 __BANK_DELEGATE 里那条常驻委托
-       （BANK-ESC-DELEGATE-1：不再每次开弹层都挂一个新的 keydown）。 */
+    /* Click the overlay to close (clicking the card itself doesn't). Esc closing goes through the permanent delegation in __BANK_DELEGATE at the bottom of this file
+       (BANK-ESC-DELEGATE-1: no longer attaching a new keydown every time a dialog opens). */
     ov.addEventListener('click', function(e){ if(e.target === ov) closeDonePick(); });
   }
   function closeDonePick(){
@@ -1016,22 +1016,22 @@
 
   function openExam(unitId, channel){
     if(!guidePassed(channel)){ examGuideGate(channel, function(){ openExam(unitId, channel); }); return; }
-    /* 听力单篇不弹框、不计时（她 10/20 定，11-01 口径「练习不计时」再次确认） */
+    /* Single listening passage: no dialog, no timer (decided by her on 10/20, reaffirmed by the 11-01 policy "practice is not timed") */
     if(channel === 'listening'){ openExamNow(unitId, channel, null); return; }
     timerChoiceGate('read_part', null, function(min){ openExamNow(unitId, channel, min); });
   }
 
   function openExamNow(unitId, channel, timerMin){
-    /* 🔴 timerMin 必须在这里落到 EX 之外的地方：startUnitExam 是异步（等 json 拉回来）才建 EX，
-       所以先存一个「本次进场待生效的时长」，由 startUnitExam 取走（取完即清，不跨场残留）。 */
+    /* 🔴 timerMin must be stored somewhere outside EX here: startUnitExam creates EX only asynchronously (after waiting for the json),
+       so first save a "duration pending for this entry", to be picked up by startUnitExam (cleared once taken, no leakage across sessions). */
     _pendingTimerMin = (timerMin > 0) ? Math.round(timerMin) : 0;
     var root = document.getElementById('bankRoot');
     if(root) root.style.display = 'none';
     var host = document.getElementById('examRoot');
     if(host){
       host.hidden = false;
-      /* B-1a：正文也走四态。11-02 BK-LOAD-CANCEL-1：进场不再 noCancel ——
-         她报过「加载几分钟不出、界面出不去进不来」，取消就退回题库列表（onCancel）。 */
+      /* B-1a: the main content also uses four states. 11-02 BK-LOAD-CANCEL-1: entry no longer uses noCancel —
+         she reported "it wouldn't load for minutes and the UI wouldn't let you leave or enter", so cancel now returns to the question-bank list (onCancel). */
       fetchWithStates(host, 'Test ' + String(unitId).replace(/^.*\//, ''), 'bank/' + channel + '/' + unitId + '.json', function(box, unit){
         startUnitExam(unit, unitId, channel);
       }, { onCancel: bkExitLoading, lpTitle: '正在载入试卷',
@@ -1039,8 +1039,8 @@
     }
   }
 
-  /* B-1a：openExam 拆出「拿到 unit 之后」的原有逻辑（原样搬进来，一行没改）。
-     answers 文件仍在里面并行拉 —— 它失败不影响题目可用（10/17 B 口径不变）。 */
+  /* B-1a: openExam is split so that the original logic "after getting the unit" is moved here (moved verbatim, not a single line changed).
+     The answers file is still fetched in parallel inside — its failure doesn't affect question availability (10/17 policy B unchanged). */
   function startUnitExam(unit, unitId, channel){
     try{ if(window.__hubAnalytics) window.__hubAnalytics.track('exam_start'); }catch(e){}
     var root = document.getElementById('bankRoot');
@@ -1049,29 +1049,29 @@
 
       Promise.all([Promise.resolve(unit), p2]).then(function(res){
       var ansFile = res[1] || {};
-      annotateGroups(unit, ansFile.answers || {});   /* 10/16：组级答案标注（共享组判分/限数用） */
+      annotateGroups(unit, ansFile.answers || {});   /* 10/16: group-level answer annotation (used for shared-group grading / question-count limits) */
       var _hasAns = !!(ansFile.answers && Object.keys(ansFile.answers).length);
       EX = {
         unit: unit, channel: channel,
         answers: ansFile.answers || {}, alts: ansFile.alts || {},
-        /* 10/17 B：答案文件缺失/解析失败 → 本篇不判分（不产假成绩、不写记录）。
-           交卷后照常练习（题目/高亮/笔记全可用），只是没有对错与总分。 */
+        /* 10/17 B: answers file missing / parse failure → don't grade this passage (no fake scores, no records written).
+           After submission, practice continues as usual (questions / highlights / notes all work), just without right-wrong marks and a total score. */
         scored: _hasAns,
         user: {}, submitted: false, groups: [], total: 0, correct: 0,
-        /* 听力专用：开始一律练习模式 + 音频未播过；倍速复位 */
+        /* Listening only: always start in practice mode + audio not yet played; reset playback speed */
         listenMode: 'practice', audioStarted: false
       };
       _rateIx = 0; _audioBound = null; _audioRate = RATE_DEFAULT;
-      /* EXAM-TIMER-CHOICE-1：取走本次进场所选的时长（取完即清，不跨场残留）。
-         null = 没走选择框（听力单篇）→ 沿用原「阅读单篇 60 分钟」旧行为；
-         0 = 用户选了不计时；正数 = 分钟。 */
+      /* EXAM-TIMER-CHOICE-1: pick up the duration chosen for this entry (cleared once taken, no leakage across sessions).
+         null = no choice dialog shown (single listening passage) → keep the old "single reading passage 60 minutes" behavior;
+         0 = user chose no timer; positive number = minutes. */
       EX._timerMin = (_pendingTimerMin == null) ? null : _pendingTimerMin;
       _pendingTimerMin = null;
-      /* 3-4：换篇/重进考场要清掉上一篇的句子条缓存，否则新篇会先闪一下旧篇的句子 */
+      /* 3-4: when switching passages / re-entering the exam, clear the previous passage's sentence-strip cache, otherwise the new passage will briefly flash the old passage's sentences */
       _stLines = null; _stBound = null;
       try{ EX.user = JSON.parse(localStorage.getItem('hub_bank_draft_' + unitId) || '{}') || {}; }catch(e){ EX.user = {}; }
       renderExam();
-      bankStartTimer();                               /* C-3：进考试即开专注计时（幂等，不会双开） */
+      bankStartTimer();                               /* C-3: start focus timing upon entering the exam (idempotent, no double start) */
     }).catch(function(err){
       if(window.console && console.error) console.error('[bank] 题目加载失败：', err);
       var h = document.getElementById('examRoot');
@@ -1081,18 +1081,18 @@
     });
   }
 
-  /* ===== BANK-DONE-ROW-1 笔 2：「查看上次结果」=======
-     只读复盘：把上次的记录还原成一套 EX（submitted + result + user），复用现有渲染链，
-     于是看到的就是「刚交卷那一刻」的同一套界面 —— 逐题对错、结论条、答题卡红绿、
-     正确答案 vs 你的答案，一个不少。不答题、不写草稿、不计时、不落库。
+  /* ===== BANK-DONE-ROW-1 note 2: "View last result"=======
+     Read-only review: restore the previous record into an EX (submitted + result + user), reusing the existing render chain,
+     so what you see is the same interface as "the moment right after submission" — per-question right/wrong, conclusion bars, red/green answer sheet,
+     correct answer vs your answer, nothing missing. No answering, no drafts, no timer, no storage writes.
 
-     🔴 为什么不另写一个「历史详情页」：那等于把复盘渲染逻辑复制一份，
-        两边迟早长歪（现有复盘已经踩过「map 组交卷后没有逐题结论条」那种坑）。
-        复用 EX 就只有一个真相源。 */
+     🔴 Why not write a separate "history detail page": that would duplicate the review rendering logic,
+        and the two copies would eventually drift apart (the existing review already hit the "map groups have no per-question conclusion bar after submission" pitfall).
+        Reusing EX gives a single source of truth. */
   function openLastResult(unitId, channel){
     var rec = findLastRec(unitId, channel);
     if(!rec || !Array.isArray(rec.detail) || !rec.detail.length){
-      /* 没明细就如实说，不画假红绿 */
+      /* If there are no details, say so honestly; don't draw fake red/green marks */
       var host0 = document.body;
       var ov = document.createElement('div');
       ov.className = 'ex-modal';
@@ -1107,7 +1107,7 @@
       host0.appendChild(ov);
       return;
     }
-    _pendingTimerMin = 0;                            /* 只读：不选时长、不起表 */
+    _pendingTimerMin = 0;                            /* Read-only: no duration selection, no timer start */
     var root = document.getElementById('bankRoot');
     if(root) root.style.display = 'none';
     var host = document.getElementById('examRoot');
@@ -1127,10 +1127,10 @@
                         right: d.right == null ? '' : String(d.right), ok: !!d.ok, t: d.t || '' });
         });
         var total = 0, right = 0;
-        detail.forEach(function(d){ /* 口径同 score()：只统计有答案键的题 */
+        detail.forEach(function(d){ /* Same policy as score(): count only questions that have an answer key */
           if(d.right != null && String(d.right).length){ total++; if(d.ok) right++; }
         });
-        /* parts[0].total 是交卷时真正的分母（含无答案题也照原样）—— 有就用它，别自己重算歪了 */
+        /* parts[0].total is the real denominator at submission time (including answerless questions, as-is) — use it when present; don't recompute and skew it */
         if(rec.parts && rec.parts.length && rec.parts[0].total != null) total = Number(rec.parts[0].total) || total;
         if(rec.parts && rec.parts.length && rec.parts[0].correct != null) right = Number(rec.parts[0].correct) || 0;
 
@@ -1140,7 +1140,7 @@
           scored: !!(ansFile.answers && Object.keys(ansFile.answers).length),
           user: user, submitted: true, groups: [], total: 0, correct: 0,
           listenMode: 'practice', audioStarted: false,
-          readonly: true,                              /* ← 只读标记：不起表、不挂徽章 */
+          readonly: true,                              /* ← Read-only marker: no timer, no badge attached */
           _usedSec: Number(rec.usedSec) || 0,
           result: { right: right, total: total, detail: detail }
         };
@@ -1149,9 +1149,9 @@
         EX._timerMin = 0; _pendingTimerMin = null;
         _stLines = null; _stBound = null;
         renderExam();
-        /* renderExam 里 EX.submitted 的先手只覆盖了听力分支（showScript/decoratePassage），
-           阅读要在这里补：逐题结论条 + 顶栏复盘工具，与刚交卷时一致（EXAM-SCORE-COMPACT-1：
-           回看 = 交卷同一套视图，含 Answers/Highlights 开关 + 对错小字；只读徽章照旧）。 */
+        /* The EX.submitted head start in renderExam only covered the listening branch (showScript/decoratePassage),
+           so reading needs to be filled in here: per-question conclusion bars + top-bar review tools, consistent with right after submission (EXAM-SCORE-COMPACT-1:
+           review = the same view as submission, including Answers/Highlights toggles + small right/wrong text; read-only badge unchanged). */
         if(channel !== 'listening'){
           if(EX.result){ decoratePassage(1); mountReviewTools(EX.result); }
           addReadonlyBadge(rec);
@@ -1166,21 +1166,21 @@
           + '<p><button class="btn-ghost" type="button" data-exit>返回</button></p></div>';
         if(root) root.style.display = '';
       });
-    /* 只读复盘：11-02 同改给取消（退回列表），但**不加超时兜底** ——
-       复盘是只读，慢一点不算错，超时反而会把她想看的结果掐掉。 */
+    /* Read-only review: also changed on 11-02 to support cancel (return to list), but **no timeout fallback added** —
+       review is read-only, being a bit slow isn't an error, and a timeout would actually cut off the result she wants to see. */
     }, { onCancel: bkExitLoading, noTimeout: true, lpTitle: '正在载入上次结果', lpSub: '只读复盘 · 不重新计时' });
   }
-  /* SESS-ROW-REVIEW-1（11-18 她报）：机经「记录」页的会话行，点进去要直接进「上次提交的画面」，
-     而不是展开逐题下拉。这里把只读复盘入口暴露给 bank-records.js 的会话行委托调用。
-     ⚠️ 只读复盘：不答题、不起表、不写记录，与「查看上次结果」同一入口。 */
+  /* SESS-ROW-REVIEW-1 (reported by her on 11-18): clicking a session row on the past-paper bank's "Records" page should go straight to "the last submitted screen",
+     rather than expanding a per-question dropdown. Here we expose the read-only review entry for the session-row delegation in bank-records.js to call.
+     ⚠️ Read-only review: no answering, no timer, no record writes — the same entry as "View last result". */
   window.__hubOpenLastResult = openLastResult;
 
-  /* RV-BOTTOM-23（11-02 她催的底部布局笔·条①）：底部「上次的结果·只读·用时」信息条
-     （rv-ro-badge）整条退役 —— 她原话「最下面那个显示时间的栏怎么还不删掉」。
-     顶栏已有对错小字（ex-score-mini），信息不丢；函数保留空壳 + 调用点保留，
-     只读标记改由题号行上方无样式小字承担？——不造新东西，直接什么都不挂（按字面执行）。 */
+  /* RV-BOTTOM-23 (11-02, her urgent bottom-layout note · item ①): the bottom "Last result · Read-only · Time used" info strip
+     (rv-ro-badge) is fully retired — in her words, "why hasn't that time bar at the very bottom been deleted yet".
+     The top bar already has small right/wrong text (ex-score-mini), so no information is lost; keep the function as an empty shell + keep the call site,
+     should the read-only marker be carried by unstyled small text above the question-number row? — don't create anything new; attach nothing at all (follow the instruction literally). */
   function addReadonlyBadge(rec){
-    /* RV-BOTTOM-23：整条退役，不再渲染（含「用时」）。参数 rec 保留签名兼容。 */
+    /* RV-BOTTOM-23: fully retired, no longer rendered (including "Time used"). Parameter rec is kept for signature compatibility. */
     var root = document.getElementById('examRoot');
     if(!root) return;
     var old = root.querySelector('.rv-ro-badge'); if(old) old.remove();
@@ -1191,7 +1191,7 @@
     (g.questions || []).forEach(function(q){ if(q.qNumber != null) ns.push(Number(q.qNumber)); });
     return ns.filter(function(n){ return !isNaN(n); }).sort(function(a, b){ return a - b; });
   }
-  /* 判断题：选项是 TRUE/FALSE/NOT GIVEN 或 YES/NO/NOT GIVEN → 三个内联方块 */
+  /* True/False questions: options are TRUE/FALSE/NOT GIVEN or YES/NO/NOT GIVEN → three inline boxes */
   var TF_SET = ['TRUE', 'FALSE', 'NOT GIVEN', 'YES', 'NO'];
   function isTFGroup(g){
     if(g.type === 'matching' || g.type === 'multiple-choice') return false;
@@ -1201,16 +1201,16 @@
       return TF_SET.indexOf(String(o.optionContent || '').trim().toUpperCase()) > -1;
     });
   }
-  /* numOf：把「篇内题号」映射成「卷面题号」。单篇练习 = 原样；完整模考 = 1–40 连续编号。 */
+  /* numOf: map "within-passage question numbers" to "paper question numbers". Single-passage practice = unchanged; full mock test = continuous numbering 1–40. */
   function idNum(){ return function(n){ return n; }; }
 
-  /* 🔴 BANK-MAP-OPT-1（10-27）：组内选项回退。
-     病根：听力 map 组是「一份字母池 A–J，全组共用」（真机考同形），但题库里这份池子
-     **只错落在组内前几题的 q.options 上**（实地统计：listening 37 个 map 组，组级 options 全空 37/37，
-     而组内至少有一题带池子的 37/37）→ 原来按「每题自己的 options」渲染，
-     没带池子的那几题就成了只有题干、没有任何可点控件的空行（她考到就答不了，判分还恒算错）。
-     修法：本题没 options 时，在**同一组**里找第一份非空选项池借过来（与 :4084 判型同源的取法）。
-     ⚠️ 只补渲染来源，不动 collect / 判分（值仍以 data-v 为准，链路零变化）。 */
+  /* 🔴 BANK-MAP-OPT-1 (10-27): in-group option fallback.
+     Root cause: listening map groups use "one letter pool A–J shared by the whole group" (same as the real exam), but in the question bank this pool
+     **only happens to land on q.options of the first few questions in the group** (field survey: 37 listening map groups, group-level options empty in 37/37,
+     while at least one question in the group carries the pool in 37/37) → rendering by "each question's own options" left
+     the questions without a pool as blank rows with a prompt and no clickable controls at all (she couldn't answer them when they came up, and grading always counted them wrong).
+     Fix: when a question has no options, borrow the first non-empty option pool from the **same group** (same retrieval approach as the type detection at :4084).
+     ⚠️ Only supplement the rendering source; don't touch collect / grading (values still follow data-v, zero change to the pipeline). */
   function groupOptPool(q, group){
     if((q.options || []).length) return q.options;
     var qs = (group && group.questions) || [];
@@ -1228,13 +1228,13 @@
     });
     return h + '</div>';
   }
-  /* 配对题：选项胶囊（拖进虚线框用） */
+  /* Matching questions: option chips (to be dragged into the dashed boxes) */
   function chipHtml(o){
     var v = String(o.optionNum || '');
     var t = String(o.optionContent || o.option || '');
     return '<span class="ex-chip" data-v="' + esc(v) + '">' + esc(v) + ' <b>' + esc(t) + '</b></span>';
   }
-  /* 单选题：圆点 + 字母加粗（对齐真机考） */
+  /* Single-choice questions: radio dot + bold letter (matching the real exam) */
   function radioHtml(q, numOf){
     var n = numOf(q.qNumber);
     var h = '<div class="ex-opts ex-radio-box" data-q="' + esc(n) + '">';
@@ -1246,10 +1246,10 @@
     });
     return h + '</div>';
   }
-  /* 多选题：方框 + 字母加粗；need = 题目要求勾几个（0 = 不限），选满其余变灰禁用（真机考行为）
-     share = 共享这份选项的其他题号（空格分隔）—— 真机考「Questions X–Y Choose N letters」
-     是**一份选项全组共用**，而题库数据里选项只挂在组内第一个题上（全库 109 个多选组
-     102 个如此），其余题若不共享就完全没有作答 UI。collect 时勾选值会同步写给每个共享题号。 */
+  /* Multiple-choice questions: checkbox + bold letter; need = how many the question asks you to select (0 = unlimited); once the limit is reached the rest gray out and disable (real-exam behavior)
+     share = other question numbers sharing this option set (space-separated) — in the real exam, "Questions X–Y Choose N letters"
+     means **one option set shared by the whole group**, but in the question-bank data the options are attached only to the first question in the group (out of 109 multiple-choice groups in the whole library,
+     102 are like this); without sharing, the remaining questions have no answering UI at all. On collect, checked values are written synchronously to every shared question number. */
   function cboxHtml(q, numOf, need, share){
     var h = '<div class="ex-cbox ex-opts" data-q="' + esc(numOf(q.qNumber)) + '"'
       + (need ? ' data-need="' + need + '"' : '')
@@ -1270,10 +1270,10 @@
       var n = pm ? pm[1] : '';
       if(n) had++;
       var gn = n ? numOf(n) : n;
-      /* 三态框（样子稿 104 → 10/13 她截图 3 口径修正）：外层 .ex-blankw 管「数字/空白输入」切换，
-         input 保持原类名供收集/判分。
-         10/13：点击后不再让数字「硬消失」——input 带 placeholder=题号（灰显），
-         光标在前、数字在后，输入第一个字符数字才让位（原生 placeholder 行为，她截图 3 指定口径）。 */
+      /* Three-state box (mockup 104 → revised per her screenshot 3 on 10/13): the outer .ex-blankw handles the "number / blank input" toggle,
+         while input keeps its original class name for collection / grading.
+         10/13: clicking no longer makes the number "hard-disappear" — input carries placeholder=question number (grayed out),
+         with the caret first and the number after; typing the first character makes way for it (native placeholder behavior, the policy specified in her screenshot 3). */
       return '<span class="ex-blankw" data-q="' + gn + '"><b>' + gn + '</b>'
         + '<input class="ex-blank" type="text" data-q="' + gn + '"'
         + ' placeholder="' + esc(gn) + '" autocomplete="off" spellcheck="false"></span>';
@@ -1281,17 +1281,17 @@
     return { html: '<div class="ex-html">' + html + '</div>', had: had };
   }
 
-  /* 逐题旗子（Mark）：题干右上（样子稿 104，迁移自底栏 Mark 按钮） */
+  /* Per-question flag (Mark): top-right of the prompt (mockup 104, migrated from the bottom-bar Mark button) */
   function flagHtml(n){
     return '<button type="button" class="ex-flagq" data-qn="' + esc(n) + '" title="Mark">\u2691</button>';
   }
-  /* 多选要勾几个（Choose TWO/THREE/FOUR）。派生链（10/16 二修，她复报「多选能选超限」）：
-     ① 组内答案文件的字母并集大小 —— 最可靠：题库有 39 组把「Choose TWO」的两个字母**拆到两个
-        题号**（21="A" 22="C"，与 Playing Soccer 那种「两题都存 C,E」并存），题干也不一定写 TWO，
-        只有答案并集能还原真实需要数；
-     ② 题干文本（Which/Choose TWO/THREE…）；
-     ③ 兜底 = 组内题数。
-     实测全库 109 组 → need 全落在 2(99)/3(10)，无 0（10/16 一批只读 description → 109/109 缺 → 恒 0）。 */
+  /* How many to select in multiple-choice (Choose TWO/THREE/FOUR). Derivation chain (10/16 second fix, after she re-reported "multiple-choice allows selecting beyond the limit"):
+     ① size of the letter union in the group's answer file — most reliable: 39 groups in the bank **split the two letters of "Choose TWO" across two
+        question numbers** (21="A" 22="C", coexisting with cases like Playing Soccer where "both questions store C,E"), and the prompt doesn't necessarily say TWO,
+        so only the answer union can recover the true required count;
+     ② prompt text (Which/Choose TWO/THREE…);
+     ③ fallback = number of questions in the group.
+     Verified across the whole library: 109 groups → need always lands at 2(99)/3(10), never 0 (a 10/16 batch read only description → 109/109 missing → always 0). */
   function groupNeed(g){
     var qs = g.questions || [];
     var src = plain(g.description || '');
@@ -1300,42 +1300,42 @@
     var stemNeed = m ? ({ two:2, three:3, four:4 }[m[0].toLowerCase()] || 0) : 0;
     return Math.max(stemNeed, g._needAns || 0) || (qs.length > 1 ? qs.length : 0);
   }
-  /* 共享选项形态：组内部分题带选项、部分不带（真机考「Questions X–Y Choose N」= 一份选项全组共用；
-     题库 109 个多选组 102 个如此）。
+  /* Shared-option shape: some questions in the group carry options and some don't (in the real exam "Questions X–Y Choose N" = one option set shared by the whole group;
+     102 of the 109 multiple-choice groups in the bank are like this).
 
-     🔴 BANK-SHARED-MAP-1（11-03）：**只对 multiple-choice 成立**。
-     原判据只看「组内部分题带 options」，于是 map / matching 也被判成共享组 ——
-     但这两类是真机考的「一份字母池 + 每题各自一个字母」：
-       · 听力 map：组级 options 全空，字母池只错落在组内前几题的 q.options 上
-         （渲染靠 groupOptPool 回退借池，见 :1176）→ 每题仍应各自判各题的字母；
-       · matching / 阅读段落信息匹配：同样是每题一字母。
-     被误判后 annotateGroups 把组内全部答案并成 gset，实测两处真错（探针
-     `_audit1_1027/_probe_sharedmap.cjs`，基线 07e25a53 上 5 红、修后 17/0）：
-       ① **缺答案键的题被 gset 遮蔽**：`_hasKey(key, gset)` 只要 gset 非空就认定"有键"，
-          于是 map 组里没答案的那几题照样进分母并恒判错。Home Improvement 按官方答案填
-          11=H/12=C/13=G/14=E/15=D，基线 total=10（应为 6），12-15 全判错；
-          修后 12-15 标 noKey、不进分母。全库逐组核过：map/matching 里「有缺键又被 gset
-          遮蔽」的只有这一组 4 题；另外 Foot Injuries、William Gilbert 两组是多选，
-          收窄不影响它们，归 BANK-KEY-FILL-1 补键解决。
-       ② **复盘"正确答案"列显示错**：detail.right 取的是 gset.toUpperCase()，于是
-          Corporate Social Responsibility Q23 明明答案是 C，基线复盘显示 "A,B,C"（组内并集）；
-          修后显示 C。逐组实测这类 355 组 1814 题全都显示错。
-     ⚠️ 判分结果本身（对错）在 map/matching 上没受影响 —— 那两类的作答值是字符串，
-        `Array.isArray(ua)` 为假 → 从来不进 setEq 分支，逐题各判。受影响的只有上面两处。
-     📐 误判面实测：map 115 组 608 题 + matching 245 组 1233 题 = 360 组 1841 题；
-        真共享组 multiple-choice 102 组 213 题不受影响。
-     ➜ 收窄到 multiple-choice：多选的「Choose TWO letters、一份选项全组共用、两题同答案、
-        作答值是数组」才是 10/16 那套共享口径真正要覆盖的形态（102 组 213 题）。 */
+     🔴 BANK-SHARED-MAP-1 (11-03): **only valid for multiple-choice**.
+     The old criterion only checked "some questions in the group carry options", so map / matching groups were also classified as shared groups —
+     but those two types are the real exam's "one letter pool + one letter per question":
+       · listening map: group-level options are all empty and the letter pool only happens to land on q.options of the first few questions in the group
+         (rendering borrows the pool via the groupOptPool fallback, see :1176) → each question should still be graded on its own letter;
+       · matching / reading information-matching: likewise one letter per question.
+     After misclassification, annotateGroups merged all answers in the group into gset, and two genuine errors were measured (probes
+     `_audit1_1027/_probe_sharedmap.cjs`, 5 red on baseline 07e25a53, 17/0 after the fix):
+       ① **questions missing an answer key are masked by gset**: `_hasKey(key, gset)` treats the key as present as long as gset is non-empty,
+          so questions in map groups with no answer still enter the denominator and are always marked wrong. For Home Improvement, filling in the official answers
+          11=H/12=C/13=G/14=E/15=D gave baseline total=10 (should be 6), with 12-15 all wrong;
+          after the fix 12-15 are marked noKey and excluded from the denominator. Checked group by group across the library: the only map/matching case with "missing keys masked by gset"
+          is these 4 questions in this one group; the other two groups, Foot Injuries and William Gilbert, are multiple-choice,
+          so narrowing doesn't affect them; they're handled by BANK-KEY-FILL-1 filling in keys.
+       ② **the review "Correct answer" column shows the wrong value**: detail.right takes gset.toUpperCase(), so although
+          Corporate Social Responsibility Q23's answer is plainly C, baseline review showed "A,B,C" (the group union);
+          after the fix it shows C. Measured group by group, all 1814 questions in 355 such groups displayed wrongly.
+     ⚠️ The grading result itself (right/wrong) was not affected on map/matching — answer values for those types are strings,
+        `Array.isArray(ua)` is false → they never enter the setEq branch and are graded per question. Only the two issues above were affected.
+     📐 Measured scope of the misclassification: map 115 groups / 608 questions + matching 245 groups / 1233 questions = 360 groups / 1841 questions;
+        genuinely shared multiple-choice groups (102 groups / 213 questions) are unaffected.
+     ➜ Narrow it to multiple-choice: "Choose TWO letters, one option set shared by the whole group, two questions with the same answer,
+        answer value is an array" is the shape the 10/16 shared policy was actually meant to cover (102 groups / 213 questions). */
   function isSharedGroup(g){
     if(!g || g.type !== 'multiple-choice') return false;
     var qs = g.questions || [];
     var withOpts = qs.filter(function(q){ return (q.options || []).length; }).length;
     return withOpts > 0 && withOpts < qs.length;
   }
-  /* 10/16：组级答案标注（加载时算一次，单篇与完整模考两条路径都挂）。
-     g._ansSet = 组内全部题号答案的**字母并集**（小写去重排序逗号串）——判分口径 = 勾选集合与它
-     相等（真机考 "21 & 22 IN EITHER ORDER: A, C"，不区分哪个字母归哪一题）；
-     g._needAns = 该并集大小 = 该组需要勾几个（答案文件是比题干更可靠的判据：39 组的题干没写 TWO）。 */
+  /* 10/16: group-level answer annotation (computed once at load time, attached on both single-passage and full-mock paths).
+     g._ansSet = the **letter union** of answers for all question numbers in the group (lowercase, deduplicated, sorted, comma-joined) — grading policy = the checked set must equal it
+     (real exam: "21 & 22 IN EITHER ORDER: A, C"; it doesn't matter which letter belongs to which question);
+     g._needAns = size of that union = how many the group requires (the answer file is a more reliable criterion than the prompt: 39 groups' prompts don't say TWO). */
   function annotateGroups(unit, answers){
     (unit.parts || []).forEach(function(p){
       (p.groups || []).forEach(function(g){
@@ -1351,12 +1351,12 @@
     });
   }
 
-  /* HEAD-STEMMARK（11-03，她截图「heading题不要有这个删掉」）：
-     heading 组的题干在题库里只是一句占位词 —— 「Paragraph」「Paragraph A」「Section」「Section A」
-     （实测 132 题只写 Paragraph、34 题只写 Section、20 题带字母）。
-     渲染到题目行里就变成「14 Paragraph」这种多余前缀，她明确要去掉。
-     处理：纯占位词不出文本；带字母的只留字母（段落定位信息不能丢，原文侧锚点槽靠它对齐）。
-     ⚠️ 配对题（matching 非 heading）的题干是真内容，绝不走这里。 */
+  /* HEAD-STEMMARK (11-03, her screenshot: "don't have this on heading questions, delete it"):
+     prompts for heading groups in the bank are just placeholder words — "Paragraph", "Paragraph A", "Section", "Section A"
+     (verified: 132 questions only say Paragraph, 34 only say Section, 20 include a letter).
+     Rendered into the question row they become a redundant prefix like "14 Paragraph", which she explicitly wants removed.
+     Handling: pure placeholder words produce no text; ones with a letter keep only the letter (paragraph-location info must not be lost; the anchor slots on the passage side align by it).
+     ⚠️ Prompts for matching questions (non-heading matching) are real content and must never go through this. */
   function headStem(q){
     var t = plain(q && q.question).replace(/\s+/g, ' ').trim();
     if(!t) return { text: '', letter: '' };
@@ -1364,9 +1364,9 @@
     if(!m) return { text: t, letter: '' };
     return { text: (m[2] || '').toUpperCase(), letter: (m[2] || '').toUpperCase() };
   }
-  /* HEAD-BLOCK-DEL：heading 题目行整块隐藏的样式。
-     从本文件注入而不是写进 bank.html / css/p/bank.css —— 页面样式归属不在本单范围内，
-     且这条规则只服务于本文件的渲染结构，放一起更好维护。 */
+  /* HEAD-BLOCK-DEL: style that hides the entire heading question row.
+     Injected from this file rather than written into bank.html / css/p/bank.css — page styles are outside this ticket's scope,
+     and this rule only serves this file's rendering structure, so keeping it together is easier to maintain. */
   function ensureHeadGhostCss(){
     if(document.getElementById('exHeadGhostCss')) return;
     var st = document.createElement('style');
@@ -1385,17 +1385,17 @@
     var ns = qNums(g).map(numOf);
     h += '<p class="ex-grp-h">Questions ' + esc(ns.length ? (ns[0] + '–' + ns[ns.length - 1]) : '') + '</p>';
     h += '<p class="ex-grp-i">' + instrFor(g, channel) + '</p>';
-    /* 题目配图（听力地图题 / 带图填空题）：图在 static.9fnnn.com，公开可直引，不下载。
-       🔴 10/11 踩过的坑：旧建库脚本的字段白名单把 groups[].imageUrl 丢了 →
-          我据此误判「听力地图题全站没图」，实际源数据 37/37 都有图。
-          现已由 tests/_patch_bank_assets_1011.cjs 补回。查数据前先确认查的是不是源数据。
-       🔴 10/11 二次修正：**不要给这张图加 `loading="lazy"`**。实测「懒加载 + 未声明宽高」= 图片先占 24px、
-          几秒后撑到 536px，把下方题目整块往下推（教科书级 layout shift，正撞她「绝不切内容、绝不错位」的判据）；
-          而且这张图就在打开篇目的首屏附近、又是做题必需内容 → 属「关键内容例外」，不该懒加载。
-          多个独立来源口径一致（Cloudinary / Scrimba / OpenReplay / webperfclinic）：
-          **above-the-fold 与 LCP 图必须 eager；防 CLS 要给 width/height 或 aspect-ratio**。
-          我们没有图片尺寸信息（源数据未带），所以这里选「eager 加载」把抖动压到看不见，而不是留白占位。
-          以后若要恢复 lazy，必须先拿到真实宽高（拿不到就别 lazy）。 */
+    /* Question images (listening map questions / gap-fill with diagrams): images are on static.9fnnn.com, publicly hotlinkable; don't download them.
+       🔴 10/11 pitfall we hit: the old bank-building script's field whitelist dropped groups[].imageUrl →
+          based on that I wrongly concluded "listening map questions have no images anywhere on the site", when in fact 37/37 of the source data have images.
+          They've now been restored by tests/_patch_bank_assets_1011.cjs. Before checking data, confirm you're looking at the source data.
+       🔴 10/11 second correction: **do not add `loading="lazy"` to this image**. Measured "lazy loading + undeclared dimensions" = the image first occupies 24px,
+          then expands to 536px a few seconds later, pushing all the questions below it down (a textbook layout shift, directly violating her "never shift content, never misalign" criterion);
+          besides, this image is near the first screen of the opened passage and is essential to answering → it's a "critical content exception" and shouldn't be lazy-loaded.
+          Multiple independent sources agree (Cloudinary / Scrimba / OpenReplay / webperfclinic):
+          **above-the-fold and LCP images must be eager; to prevent CLS, provide width/height or aspect-ratio**.
+          We have no image dimension info (not in the source data), so here we choose "eager loading" to make the jitter invisible instead of reserving blank space.
+          If lazy is ever restored, get the real width/height first (if you can't get them, don't use lazy). */
     if(g.imageUrl) h += '<div class="ex-gimg"><img src="' + esc(g.imageUrl) + '" alt=""></div>';
     var qs = g.questions || [];
 
@@ -1406,27 +1406,27 @@
       var opts = (g.options && g.options.length) ? g.options : ((qs[0] && qs[0].options) || []);
       var gid = 'mg' + idx;
       var isHead = opts.length && /^[ivx]+$/i.test(String(opts[0].optionNum || ''));
-      /* 10/20 她 ⑦「题目放左、选项放右竖排」（真题口径，省空间）：
-         **配对题（matching）且非 heading**，听力和阅读统一走左右布局。
-         10/20 16:3x 她选 2B「A + 阅读词条匹配一起统一」：
-           · A = 共用选项池的 matching（就是她图1 那种：选项池 + 每题一个槽）——**听力那批**
-             （Climate Allergies 等 89 组）；原先被 `channel === 'reading'` 挡住，
-             所以「两种 matching 形态不一致」（设计稿 §①「现在」那张实测截图就是听力的）。
-           · 阅读词条匹配（131 组）本就是左右布局，栏宽参数与新形态调齐即可。
-         Heading 题（isHead，选项是罗马数字 i–x）她 10/15 拍板必须拖放原样 → 不并。
-         交互完全不变（还是 chip 拖进 .ex-drop，_dg 状态机/判分/清理全复用），
-         变的只是**位置**：选项池从题干上方整块搬到右侧竖排一列。 */
-      /* WORD-BANK-FILL-1（11-18 她报 bug）：「选词填空」= matching 的变种 ——
-         题库形态 = g.contentHtml 里带 <input placeholder=27> 空格的完整摘要正文
-                   + g.options 一份词/短语池（A-H）+ 每题 q.question 为空。
-         旧分支只渲染选项池 + 空题干行 → 正文整块丢失，她看到「只有选项，题干原文全不见」。
-         真机考形态：摘要正文里的空格 = 可拖入槽，选项池放在**最下面**横排，拖词进空格。
-         做法：把 contentHtml 的 <input placeholder=N> 换成行内 .ex-drop（data-q/data-g 与既有
-         拖拽/点选/清除/collect/判分/复盘链路完全一致），选项池复用 .ex-pool 横排形态。
-         判据 = contentHtml 里确实有带数字 placeholder 的 input **且该组题干基本为空**；否则走原配对分支。
-         🔴 11-18 二修：只判「contentHtml 有 input」会误伤**人物/陈述配对**（如 Sweet Trouble：题干是真实
-            陈述句，但导出 HTML 里恰好夹了一个带数字 placeholder 的 input）→ 被错判成选词填空、题干被吞。
-            选词填空的判据是「答案空格在正文里、每题 q.question 为空」，所以补上题干空值守卫。 */
+      /* 10/20, her item ⑦: "questions on the left, options in a vertical column on the right" (real-exam layout, saves space):
+         **matching questions that are not heading**, unified left-right layout for both listening and reading.
+         At 10/20 16:3x she chose 2B, "unify A together with reading term matching":
+           · A = matching with a shared option pool (the kind in her image 1: an option pool + one slot per question) — **the listening batch**
+             (Climate Allergies and others, 89 groups); previously blocked by `channel === 'reading'`,
+             which is why "the two matching shapes were inconsistent" (the "now" screenshot in §① of the design draft was from listening).
+           · Reading term matching (131 groups) was already left-right; just align the column-width parameters with the new shape.
+         Heading questions (isHead, options are Roman numerals i–x) were decided by her on 10/15 to stay drag-and-drop as-is → not merged.
+         Interactions are completely unchanged (chips are still dragged into .ex-drop, and the _dg state machine / grading / cleanup are all reused);
+         only the **position** changed: the option pool moves from a block above the prompt to a vertical column on the right. */
+      /* WORD-BANK-FILL-1 (bug reported by her on 11-18): "word-bank fill-in" = a variant of matching —
+         bank shape = g.contentHtml contains the full summary text with <input placeholder=27> blanks
+                   + g.options, one pool of words/phrases (A-H) + each question's q.question is empty.
+         The old branch only rendered the option pool + empty prompt rows → the whole body text was lost, so she saw "only options, the original prompt text is all gone".
+         Real-exam shape: blanks in the summary text = droppable slots, with the option pool in a horizontal row at the **very bottom**; drag words into the blanks.
+         Approach: replace <input placeholder=N> in contentHtml with inline .ex-drop (data-q/data-g fully consistent with the existing
+         drag / click-select / clear / collect / grading / review pipeline), and reuse the .ex-pool horizontal layout for the pool.
+         Criterion = contentHtml really contains an input with a numeric placeholder **and the group's prompts are essentially empty**; otherwise use the original matching branch.
+         🔴 11-18 second fix: checking only "contentHtml has an input" would wrongly hit **person/statement matching** (e.g. Sweet Trouble: the prompt is a real
+            statement, but the exported HTML happens to contain an input with a numeric placeholder) → misclassified as word-bank fill and the prompt swallowed.
+            The criterion for word-bank fill is "answer blanks are in the body text and each question's q.question is empty", so add a guard for empty prompts. */
       var wbRaw = bodyOf(g.contentHtml);
       var wbHit = /<input[^>]*placeholder\s*=\s*["']?[0-9]+/i.test(wbRaw);
       var wbBlank = qs.filter(function(q){ return !String(q.question || '').replace(/[_\s]/g, ''); }).length;
@@ -1446,8 +1446,8 @@
       }
       var lside = !!(opts.length && !isHead && qs.length >= 3);
       if(lside){
-        /* 结构 = .ex-q--lside 容器 > 左列每题（题号 + 题干 + .ex-drop）+ 右列 .ex-q-side（竖排选项池）
-           ⚠️ 池子仍是全组唯一一份（dgPool/dgPoolChip 按 data-g 找，复制会双双失效）。 */
+        /* Structure = .ex-q--lside container > left column per question (number + prompt + .ex-drop) + right column .ex-q-side (vertical option pool)
+           ⚠️ There is still only one pool per group (dgPool/dgPoolChip look it up by data-g; duplicating it would break both). */
         var poolHtml = '<div class="ex-pool ex-pool--side" data-g="' + gid + '">'
           + '<div class="ex-pool-t">Options</div>'
           + '<div class="ex-pool-c">' + opts.map(chipHtml).join('') + '</div></div>';
@@ -1464,17 +1464,17 @@
       h += '<div class="ex-pool" data-g="' + gid + '">'
         + (isHead ? '<div class="ex-pool-t">List of Headings</div>' : '')
         + '<div class="ex-pool-c">' + opts.map(chipHtml).join('') + '</div></div>';
-      /* 10/15 回滚：她明确「heading 题就是要拖放的，你不要改错了」——
-         我一度把 isHead 改成表格行，改错了，恢复原拖放槽形态（她 10/12 亲自拍板）。 */
+      /* 10/15 rollback: she explicitly said "heading questions are meant to be drag-and-drop, don't change them wrong" —
+         I had temporarily changed isHead to table rows, which was wrong, so restore the original drop-slot shape (personally approved by her on 10/12). */
       qs.forEach(function(q){
         var n = numOf(q.qNumber);
-        /* HEAD-BLOCK-DEL（11-03，她口径）：「Paragraph 占位词 + 答案胶囊 + ✕」这一整块不要——
-           heading 题的题干本来就是原文各自然段，题目行这块是重复展示。
-           做法：整行 .ex-q--headghost 视觉不出现，但 DOM 保留 —— 原文各段上方的虚线框靠它取题号与选项池
-           （headSlotsInto 从题目区 DOM 读 data-q / data-g），collect/判分也走同一套 .ex-drop。
-           作答入口只剩原文段落上方的虚线框（真机考形态），dgSyncQ 双向同步照旧。
-           ⚠️ 不能真删 DOM：删了 .ex-drop 就没有题号→选项池的对应关系，题会答不了。 */
-        /* 只在 heading 组（选项是罗马数字）套用清理；别的 matching 组题干是真内容，原样输出 */
+        /* HEAD-BLOCK-DEL (11-03, her policy): don't want the whole "Paragraph placeholder + answer chip + ✕" block —
+           heading question prompts are the passage's own paragraphs, so the question row is a duplicate display.
+           Approach: hide the entire .ex-q--headghost row visually but keep it in the DOM — the dashed boxes above each passage paragraph rely on it for question numbers and the option pool
+           (headSlotsInto reads data-q / data-g from the question-area DOM), and collect / grading also use the same .ex-drop.
+           The only answering entry point left is the dashed boxes above the passage paragraphs (real-exam shape), with dgSyncQ two-way sync unchanged.
+           ⚠️ Can't actually delete the DOM: without .ex-drop there's no question-number → option-pool mapping, and questions become unanswerable. */
+        /* Apply this cleanup only to heading groups (options are Roman numerals); other matching groups have real prompt content, output as-is */
         var hs = isHead ? headStem(q) : { text: plain(q.question), letter: '' };
         h += '<div class="ex-q ex-q--headghost"><span class="ex-qn" data-qn="' + esc(n) + '">' + esc(n) + '</span>'
           + flagHtml(n)
@@ -1482,22 +1482,22 @@
           + '<div class="ex-drop" data-q="' + esc(n) + '" data-g="' + gid + '"></div></div>';
       });
     } else if(g.type === 'map' && channel === 'reading'){
-      /* 🔴🔴 10/15 她纠正：「段落匹配题和 heading 题是两种题型，不能混为一谈」（我一度混过，改错了又回滚）。
-         这两种在题库里分别是：
-         · 本分支 = type "map" 的**段落匹配**（Matching Information：哪一段包含以下信息）
-           —— 题干是「a contrast between...」这类信息描述，**无选项**，答案是**文章段落字母 A–I**
-           —— 她 10/14 拍板：**字母框**（表格行：题号 | 题干 | 右侧字母下拉）
-         · 上面 matching 分支里的 isHead（List of Headings）= **Heading 题**
-           —— 题干是「Paragraph A」，选项是**罗马数字 i–x**
-           —— 她 10/12 拍板、10/15 再次强调：**必须拖放**，不许改成字母框
-         答案口径：EX.user[题号] = 段落字母 → 判分/落库/草稿全复用，与形态无关。 */
+      /* 🔴🔴 10/15 correction from her: "paragraph matching and heading questions are two different question types, don't conflate them" (I did conflate them once, got it wrong, and rolled back).
+         In the bank these two are respectively:
+         · This branch = **paragraph matching** with type "map" (Matching Information: which paragraph contains the following information)
+           — the prompt is an information description like "a contrast between...", with **no options**, and the answer is a **passage paragraph letter A–I**
+           — approved by her on 10/14: **letter box** (table row: question number | prompt | letter dropdown on the right)
+         · isHead in the matching branch above (List of Headings) = **Heading question**
+           — the prompt is "Paragraph A" and the options are **Roman numerals i–x**
+           — approved by her on 10/12 and reaffirmed on 10/15: **must be drag-and-drop**, not to be changed into a letter box
+         Answer policy: EX.user[qno] = paragraph letter → grading / storage / drafts are all reused, regardless of shape. */
       var gid = 'loh' + idx;
-      var letters = 'ABCDEFGHI'.split('');   /* 官方矩阵固定 A–I 9 列（她 15:41 官方截图同款）；同一字母可被多题使用 → 每题独立 radio */
-      /* 🔴🔴 10/16 三修（她 15:41 官方截图：「表格不是这样下拉的，是这样的」）：
-         段落匹配的「表格」= **官方答题卡矩阵**——表头 A–I 列，每行题干，每格一个圆圈 radio，点选即答。
-         （15:19 我做成了「行+下拉」的表格，她指正形态不对。）
-         答案口径零改动：EX.user[题号] = 段落字母；radio 带 data-q（collect/domKeys/复盘全兼容）。
-         同一字母可重复使用（官方规则）→ 不做跨题互斥。 */
+      var letters = 'ABCDEFGHI'.split('');   /* The official matrix has a fixed 9 columns A–I (same as her official screenshot at 15:41); the same letter can be used by multiple questions → independent radio per question */
+      /* 🔴🔴 10/16 third fix (her official screenshot at 15:41: "the table doesn't have dropdowns like that, it's like this"):
+         the "table" for paragraph matching = **the official answer-sheet matrix** — column headers A–I, one prompt per row, one circle radio per cell, click to answer.
+         (At 15:19 I made it a "row + dropdown" table; she pointed out the shape was wrong.)
+         Zero change to the answer policy: EX.user[qno] = paragraph letter; radios carry data-q (fully compatible with collect / domKeys / review).
+         The same letter can be reused (official rule) → no cross-question mutual exclusion. */
       h += '<div class="ex-lomatrix-wrap"><table class="ex-lomatrix"><thead><tr><th class="mx-stem-h"></th>'
         + letters.map(function(L){ return '<th>' + L + '</th>'; }).join('')
         + '</tr></thead><tbody>';
@@ -1512,13 +1512,13 @@
       });
       h += '</tbody></table></div>';
     } else if(g.type === 'map'){
-      /* map 这一个 type 在题库里是两种题：
-         · 阅读 —— 实为「哪一段包含以下信息」的段落信息匹配（上面那个分支已经处理）；
-         · 听力 —— 真地图标注题：字母指地图上的位置，靠上面的 g.imageUrl 配图作答。
-         🔴 MAP-MATRIX（11-03，她口径「听力地图题是这样子的跟段落匹配题一样的」）：
-         原来是每题下面竖排一列 A–I 圆点 → 一屏放不下、也和她给的官方答题卡样子不符。
-         改成与段落匹配同一套「答题卡矩阵」：表头一排字母、每行一道题、交叉处一个圆点。
-         答案口径零改动（EX.user[题号] = 字母，collect/判分/落库全复用）。 */
+      /* The map type covers two question formats in the bank:
+         · Reading — actually "which paragraph contains the following information" paragraph matching (already handled by the branch above);
+         · Listening — a genuine map-labeling task: letters point to locations on the map, answered using the g.imageUrl image above.
+         🔴 MAP-MATRIX (11-03, per her spec "listening map questions are like this, same as paragraph matching"):
+         Previously each question had a vertical column of A–I dots → didn't fit on one screen and didn't match the official answer sheet she provided.
+         Switched to the same "answer-sheet matrix" as paragraph matching: letters across the header, one question per row, a dot at each intersection.
+         No change to the answer contract (EX.user[question number] = letter; collect, grading, and persistence all reuse the existing path). */
       var letters = [];
       var gopts = (g.options && g.options.length) ? g.options : [];
       var poolSrc = gopts.length ? gopts : ((qs[0] && qs[0].options) || []);
@@ -1545,17 +1545,17 @@
       h += '</tbody></table></div>';
     } else if(g.type === 'multiple-choice'){
       var need = groupNeed(g);
-      /* 🔴 10/16 修（她实测 Q9-10：题干被压成 40px 窄条 + 词中断 + Choose TWO 能勾 3 个 + Q10 无法作答）
-         ＋ 10/16 二修（她复报「题型 UI 不像考试 / 多选能选超限 / 有题只有题干没选项」）：
-         ① 选项原为 .ex-qt 的 flex 兄弟节点 → 长选项把题干栏压成窄条（1440px 实测仅 40px），
-            文字溢出被选项底色盖住 = 截图里的「词中断」。改：选项移入 .ex-qt 内部（题干下竖排整行）
-            —— 10/14 卷面格式批（597103d）写下的 `.ex-qt > .ex-opts{margin-top:8px}` 本意，
-            当时只包了题干没移选项（死代码）。形态与 104 样子稿 cb-opts 一致。
-         ② 共享选项组（102/109）逐题渲染 → 非承载题成了「有题干无选项」的孤儿行（她截图里的第 10 题）。
-            真机考 = **合并题号 + 一份选项**（104 样子稿同形：`19-20` 合并框）→ 合并成一行「9–10」，
-            承载题输出唯一 cbox + data-share 列出其余题号（collect 同步写全组 / 判分按集合）。
-         ③ 选项形态对齐真机考（爱听写真题站逆向实证：多选 = checkbox 方框 + ✓，单选 = radio 圆环，
-            见 bank.html .ex-cbox 样式）。 */
+      /* 🔴 Fixed 10/16 (she verified Q9-10: stem squeezed into a 40px strip + words cut off + Choose TWO allowed 3 selections + Q10 unanswerable)
+         + second fix 10/16 (she re-reported "question UI doesn't look like the exam / multi-select allows exceeding the limit / some questions show only the stem with no options"):
+         ① Options were flex siblings of .ex-qt → long options squeezed the stem column into a narrow strip (only 40px at 1440px in testing),
+            overflowing text was covered by the option background = the "cut-off words" in the screenshot. Fix: move options inside .ex-qt (full-width rows stacked below the stem)
+            — this was the intent of `.ex-qt > .ex-opts{margin-top:8px}` written in the 10/14 layout-format batch (597103d),
+            but at the time only the stem was wrapped and the options weren't moved (dead code). Shape now matches the 104 mockup's cb-opts.
+         ② Shared option groups (102/109) rendered per question → non-owning questions became orphan rows with "stem but no options" (question 10 in her screenshot).
+            Real exam = **merged question numbers + one shared set of options** (same pattern as the 104 mockup: `19-20` combined box) → merged into a single "9–10" row,
+            the owning question emits the only cbox + data-share lists the remaining question numbers (collect writes the whole group; grading works on the set).
+         ③ Option shape aligned with the real exam (reverse-engineered from the idictation actual-exam site: multi-select = checkbox square + ✓, single-select = radio circle,
+            see bank.html .ex-cbox styles). */
       if(isSharedGroup(g)){
         var carrier = null, nums = [];
         qs.forEach(function(q){
@@ -1566,12 +1566,12 @@
           var label = nums.length > 1 ? (nums[0] + '–' + nums[nums.length - 1]) : nums[0];
           var others = nums.filter(function(x){ return x !== numOf(carrier.qNumber); }).join(' ');
           var cst = numOf(carrier.qNumber);
-          /* 🔴🔴 10/20 16:4x 她复报：「这里原本是没问题的我也没叫你改这里，现在被你改坏掉了」（截图 = Choose TWO 组）。
-             根因 = **我超出了她拍板的范围**：她 10/20 拍板的是「配对题（matching）」改左题右选项，
-             我在同一批里顺手把**多选题共享组**也改成了左右布局（.ex-q--lside + .ex-q-side）。
-             → **多选题回滚到 10/16 二修形态**：合并题号一行（9–10）+ 题干与选项同在 .ex-qt 内竖排。
-             配对题的左右布局保留（那是她拍板的），只共用 .ex-q--lside 这个容器类，互不影响。
-             判分链路零改动：input 仍带 data-v + data-share（collect 同步写全组 / 判分按集合）。 */
+          /* 🔴🔴 10/20 16:4x she re-reported: "This was fine originally and I never asked you to change it; now you've broken it" (screenshot = Choose TWO group).
+             Root cause = **I went beyond what she approved**: what she approved on 10/20 was changing "matching" questions to stem-on-the-left / options-on-the-right,
+             and in the same batch I also casually switched the **shared multi-select group** to the same left-right layout (.ex-q--lside + .ex-q-side).
+             → **Multi-select rolls back to the 10/16 second-fix shape**: merged question numbers in one row (9–10) + stem and options stacked together inside .ex-qt.
+             The left-right layout for matching questions stays (that's what she approved); it only shares the .ex-q--lside container class, with no interaction between the two.
+             No change to the grading path: inputs still carry data-v + data-share (collect writes the whole group; grading works on the set). */
           h += '<div class="ex-q ex-q--mgroup"><span class="ex-qn ex-qn--wide" data-qns="' + esc(nums.join(' ')) + '">' + esc(label) + '</span>'
             + flagHtml(cst) + '<span class="ex-qt">' + clean(carrier.question) + cboxHtml(carrier, numOf, need, others) + '</span></div>';
         }
@@ -1595,25 +1595,25 @@
     return h + '</div>';
   }
 
-  /* ===== 考试页外壳（单篇 / 完整模考共用，避免两份 HTML 漂移）=====
-     10/12：顶栏照样子稿 104 窄单行；Aa 换三横杠 ☰ = Option 覆盖面板
-     （Colour = 原 Contrast 三档 exCt / Size = 原 Text size 三档 exTs，控件与委托不变只换皮）。
-     10/13：顶栏计时器旁加 #exFtMini 小徽章（她 10/13 报「左下绿胶囊太明显」→
-     考场内隐藏全站 floatTimer，改在顶栏时间旁边显示小号计时；数据源与 floatTimer 同口径）。 */
-  /* ===== 10/18 真机考工具栏：全屏 / 隐藏计时 =====
-     依据：IELTS Mocks 听力答题页实测顶栏 = `Full Screen · Settings · Help · Hide`
-     （截图见 design/竞品调研_2026-10-18/mocks-test-doing.png），真机考同款。
-     我方原本只有 ☰(Option) 一个按钮 → 缺真机考最显眼的两个控件。
-     · 全屏：走浏览器 Fullscreen API，不落库（会话级，退出即恢复常规）
-     · 隐藏计时：只把显示文本换成 --:--，**倒计时照跑**（EX._leftSec 仍在更新、到点照收卷）；
-       选择记 localStorage，下次沿用（她不用每次开考都点一次） */
-  /* 10/20 她 ①：全屏按钮「太丑，改好看的」→ 16:4x 复报「那个全屏按钮有问题重新改一下，好看一些」。
-     前一版是 ICO_FULL（四角直角折线，17px 下糊成一团，看不出是全屏）。
-     改成**对角箭头**式（成熟站点通用：Material Icons fullscreen / IELTS Mocks 顶栏同款）：
-       · 进入全屏 = 四个角各一支朝外箭头
-       · 退出全屏 = 四个角各一支朝内箭头（用户看得出「再点一次是退出」）
-     依据：design/109 §④ 引用竞品实测条（design/竞品调研_2026-10-18/p03-listen-bar.png，
-     IELTS Mocks 音频条右端工具组 = 全屏 + 静音 + ☰），其全屏键即为四向箭头形态。 */
+  /* ===== Exam page shell (shared by single-passage and full mock to keep the two HTML variants from drifting) =====
+     10/12: top bar follows mockup 104, narrow single row; Aa replaced by the hamburger ☰ = Option overlay panel
+     (Colour = former Contrast three levels exCt / Size = former Text size three levels exTs; controls and delegation unchanged, only the skin changed).
+     10/13: added a small #exFtMini badge next to the top-bar timer (she reported on 10/13 that "the green capsule at bottom-left is too conspicuous" →
+     hide the site-wide floatTimer inside the exam, and show a small timer next to the top-bar time instead; same data source as floatTimer). */
+  /* ===== 10/18 real-exam toolbar: fullscreen / hide timer =====
+     Basis: IELTS Mocks listening answer page verified top bar = `Full Screen · Settings · Help · Hide`
+     (screenshot at design/竞品调研_2026-10-18/mocks-test-doing.png ("competitor research")), same as the real exam.
+     We originally had only the ☰(Option) button → missing the two most prominent controls in the real exam.
+     · Fullscreen: uses the browser Fullscreen API, no persistence (session-level, reverts on exit)
+     · Hide timer: only swaps the displayed text to --:--, **the countdown keeps running** (EX._leftSec still updates, and the paper is still collected at time-up);
+       the choice is stored in localStorage and reused next time (so she doesn't have to click it at the start of every exam) */
+  /* 10/20 her ①: fullscreen button "too ugly, make it nicer" → re-reported at 16:4x "there's a problem with that fullscreen button, redo it and make it nicer".
+     The previous version was ICO_FULL (right-angled corner strokes, mushed together at 17px, didn't read as fullscreen).
+     Changed to the **diagonal-arrow** style (common on mature sites: Material Icons fullscreen / same as the IELTS Mocks top bar):
+       · Enter fullscreen = one outward-pointing arrow at each of the four corners
+       · Exit fullscreen = one inward-pointing arrow at each of the four corners (users can tell "clicking again exits")
+     Basis: design/109 §④ cites the competitor-verified note (design/竞品调研_2026-10-18/p03-listen-bar.png ("competitor research"),
+     IELTS Mocks audio bar right-end tool group = fullscreen + mute + ☰), whose fullscreen key uses the four-direction arrow shape. */
   function paintFsIcon(){
     var b = document.getElementById('exFsBtn');
     if(!b) return;
@@ -1628,27 +1628,27 @@
       document.addEventListener(ev, paintFsIcon);
     });
   }
-  /* 进入全屏：四角朝外箭头（↖↗↙↘ 四个 L 形箭头） */
-  /* 10-22 顶栏品牌图标：与本站顶栏壳 .tb-logo 同源（ICON.brand 的那枚白标），
-     这里内联一份避免 bank.js 依赖 common.js 的加载顺序（bank.html 不引 common.js 的 ICON）。 */
+  /* Enter fullscreen: outward arrows at the four corners (↖↗↙↘ four L-shaped arrows) */
+  /* 10-22 top-bar brand icon: same source as the site shell's .tb-logo (the white mark from ICON.brand),
+     inlined here so bank.js doesn't depend on common.js load order (bank.html doesn't include common.js's ICON). */
   var ICO_BRAND = '<svg viewBox="0 0 512 512" width="16" height="16" fill="none" aria-hidden="true">'
   + '<g fill="#fff" stroke="#fff" stroke-width="38" stroke-linejoin="round" stroke-linecap="round">'
   + '<path d="M256 136 L344 194 L256 252 L168 194 Z"/><path d="M160 304 L212 304 L256 362 L300 304 L352 304 L352 354 Q352 394 256 394 Q160 394 160 354 Z"/></g></svg>';
-  /* UNIFIED-EXAM-UI-3 笔1（10-31）：四角箭头方案（原版 L 形折角+对角线在 18px 下糊在一起） */
+  /* UNIFIED-EXAM-UI-3 note 1 (10-31): four-corner arrow scheme (the original L-shaped corners + diagonal blurred together at 18px) */
   var ICO_FULL = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M21 16v5h-5"/><path d="M3 16v5h5"/></svg>';
-  /* 退出全屏：四角朝内箭头（↘↙↗↖，箭头指向中心） */
+  /* Exit fullscreen: inward arrows at the four corners (↘↙↗↖, arrows pointing to the center) */
   var ICO_FULL_X = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h5V3"/><path d="M21 8h-5V3"/><path d="M16 21v-5h5"/><path d="M8 21v-5H3"/></svg>';
-  /* 10/20：音频条音量 / 静音图标（去 emoji，SVG 线性图标与全屏/隐藏计时同款） */
+  /* 10/20: audio bar volume / mute icons (emoji removed; SVG line icons, same style as fullscreen/hide-timer) */
   var ICO_VOL  = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h3.5L13 19V5L7.5 9H4z"/><path d="M16.5 9.5a4 4 0 0 1 0 5M19 7a7.5 7.5 0 0 1 0 10"/></svg>';
   var ICO_MUTE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h3.5L13 19V5L7.5 9H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg>';
-  /* 10/20：小旗子（标记本题）。考前指南卡与答题页旗标同款，卡上长什么样考场上就长什么样。
-     原来用 ⚑ 字符，全站禁 emoji → 换 SVG。 */
+  /* 10/20: small flag (mark this question). Same flag as on the pre-exam guide card and the answer page — it looks in the exam exactly as it does on the card.
+     Originally used the ⚑ character; emoji are banned site-wide → switched to SVG. */
   var ICO_FLAG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V4"/><path d="M6 4.5h11l-2.2 4.2L17 12.8H6"/></svg>';
-  /* 11-01 她定档：**0.7–1.5，0.1 一档（9 档）**，别弄那么多档。
-     前一版 MOCK-AUDIO-CTRL-1 扩到 0.5–2.0（16 档），她说太多，收回她 10/20 亲口定的原始区间。
-     1.3 仍在区间内 —— _probe_examtools_1018 / _probe_t031_audio / _probe_72_1023
-     三支探针都硬编码 selectOption('1.3')，不用改判据就能继续跑。
-     默认仍 1.0。AUDIO_RATES 旧数组改名保留索引兼容，新路径一律走 setRate()。 */
+  /* 11-01 she locked in: **0.7–1.5, 0.1 per step (9 steps)**, don't make so many steps.
+     The previous version, MOCK-AUDIO-CTRL-1, expanded it to 0.5–2.0 (16 steps); she said that was too many, so we reverted to the original range she personally specified on 10/20.
+     1.3 is still within the range — _probe_examtools_1018 / _probe_t031_audio / _probe_72_1023
+     all three probes hardcode selectOption('1.3'), so they keep running without changing the assertion.
+     Default remains 1.0. The old AUDIO_RATES array was renamed to keep index compatibility; all new paths go through setRate(). */
   var RATE_MIN = 0.7, RATE_MAX = 1.5, RATE_STEP = 0.1, RATE_DEFAULT = 1.0;
   function rateOptions(){
     var s = '', n = Math.round((RATE_MAX - RATE_MIN) / RATE_STEP), i;
@@ -1662,7 +1662,7 @@
     var n = parseFloat(v);
     if(!(n >= RATE_MIN - 1e-9 && n <= RATE_MAX + 1e-9)) return;
     n = Math.min(RATE_MAX, Math.max(RATE_MIN, +n.toFixed(2)));
-    _audioRate = n;                     /* 10/20：记住选择，换 Part / 重进考场沿用 */
+    _audioRate = n;                     /* 10/20: remember the choice; reuse it when switching Part or re-entering the exam */
     try{ localStorage.setItem('hub_bank_rate', String(n)); }catch(e){}
     var a = document.getElementById('exAudio');
     if(a) a.playbackRate = n;
@@ -1673,8 +1673,8 @@
   var HIDE_T_KEY = 'hub_exam_hide_timer_v1';
   var _hideT = false;
   try{ _hideT = localStorage.getItem(HIDE_T_KEY) === '1'; }catch(e){}
-  /* 10/20 她 ②：眼睛标（隐藏计时）整块删除。setHideTimer 一并删除，
-     但 HIDE_T_KEY 留在库里兼容旧 localStorage（有人存过 '1' 也不报错）。 */
+  /* 10/20 her ②: removed the eye icon (hide timer) entirely. setHideTimer deleted along with it,
+     but HIDE_T_KEY stays in the codebase for old localStorage compatibility (no error even if someone stored '1'). */
   function fmtHMS(sec){
     var s = Math.max(0, sec | 0);
     return pad2(Math.floor(s / 3600)) + ':' + pad2(Math.floor((s % 3600) / 60)) + ':' + pad2(s % 60);
@@ -1692,79 +1692,79 @@
     }catch(e){}
   }
   function wireExamTools(){
-    /* 与 wireOptionPanel 同款：元素级绑定、每次渲染重绑（DOM 会重建，__bound 打在元素上防重复） */
+    /* Same as wireOptionPanel: element-level binding, rebind on every render (the DOM is rebuilt; __bound is set on the element to prevent duplicates) */
     var fs = document.getElementById('exFsBtn');
     if(fs && !fs.__toolBound){ fs.__toolBound = true; fs.addEventListener('click', function(ev){ ev.preventDefault(); toggleFullscreen(); }); }
-    paintFsIcon();                     /* 10/20 ①：每次渲染把全屏图标刷成当前态 */
-    /* 10/20 她 ②：眼睛标删了 → 没有 #exHideBtn，这里什么都不用绑 */
+    paintFsIcon();                     /* 10/20 ①: refresh the fullscreen icon to the current state on every render */
+    /* 10/20 her ②: eye icon removed → no #exHideBtn, nothing to bind here */
   }
-  /* ===== 听力答题页的工具区（10/18 补 10/14 漏洞）=====
-     10/14「两行并一行」把 .ex-top 整行 display:none，顶栏里的整场倒计时 / ☰ Option / Saved
-     就一起没了；10/16 音频条瘦身又把 #eaFullTimer 撤掉 → 听力考场既看不到剩余时间，也打不开
-     字号与配色面板。这里把它们搬进音频条那一行：视觉上仍是一行，功能全部恢复。
-     ⚠️ 只在「单篇听力」调用。完整听力模考的音频条会随换 Part 重建（renderListenPart 重写
-     #exAudioHost.innerHTML），搬进去的节点会被一起冲掉 —— 那条路径保持顶栏可见即可。 */
+  /* ===== Tool area on the listening answer page (10/18 patch for a 10/14 regression) =====
+     The 10/14 "merge two rows into one" set the whole .ex-top row to display:none, so the top bar's full-exam countdown / ☰ Option / Saved
+     disappeared along with it; the 10/16 audio-bar slimming then removed #eaFullTimer → in the listening exam you could neither see the remaining time nor open
+     the font-size and colour panel. Here they're moved into the audio-bar row: still visually one row, with all functionality restored.
+     ⚠️ Only called for "single-passage listening". In the full listening mock the audio bar is rebuilt when switching Part (renderListenPart rewrites
+     #exAudioHost.innerHTML), so nodes moved into it would be wiped too — that path just keeps the top bar visible. */
   function mountListenTools(host){
     host = host || document.getElementById('examRoot');
     if(!host) return;
     var bar = host.querySelector('#exAudioBar');
     var top = host.querySelector('.ex-top');
     if(bar){
-      /* 10/20 她 ⑤：听力单篇不显示整场计时 → 不再创建 #eaFullTimer。
-         旧 DOM 若残留（软导航壳没重建）会由上一处 bar.innerHTML = ... 冲掉。 */
+      /* 10/20 her ⑤: single-passage listening doesn't show the full-exam timer → stop creating #eaFullTimer.
+         Any leftover old DOM (when the soft-navigation shell wasn't rebuilt) gets wiped by the earlier bar.innerHTML = ... . */
       var icons = host.querySelector('.ex-icons');
       if(icons) bar.appendChild(icons);
       bar.classList.add('has-tools');
     }
     if(top) top.style.display = (EX && EX.submitted) ? '' : 'none';
-    /* LISTEN-RV-TOP-1（11-02 B1 真机定性）：做题态照旧藏 .ex-top（并入音频条一行）；复盘态不藏 ——
-       四钮/对错小字全住顶栏（mountReviewTools），inline display:none 藏了它们就全不可达。
-       这里是源头守卫（renderExam 路径：只读复盘/软导航重渲染每次都走这里）；
-       刚交卷 doSubmit 路径不重跑 renderExam，inline 已挂上时由 mountReviewTools 兜底摘除。 */
+    /* LISTEN-RV-TOP-1 (11-02 B1 classified against the real exam): in answering mode keep hiding .ex-top as before (merged into the audio-bar row); in review mode don't hide it —
+       the four buttons / small correct-wrong labels all live in the top bar (mountReviewTools), and inline display:none would make them all unreachable.
+       This is the source-level guard (renderExam path: read-only review / soft-navigation re-renders always come through here);
+       the just-submitted doSubmit path doesn't rerun renderExam, so if inline was already applied, mountReviewTools removes it as a fallback. */
   }
-  /* 🔴 MOCK-EXAM-TOPBAR-1（10-29 她：「最上面那个倒计时的东西，去掉多余的文案」）：
-     顶栏倒计时文案统一走这一个口子。原来写的是「N minutes remaining」一整句 ——
-     手机 390 上这句（133px）比篇名还宽，把顶栏挤成两行。
-     收敛成「N min」：分钟粒度不变、warn/soon 两级警示色不动，只去掉多余的措辞。
-     🔴 初值与 tick 必须同一个函数 —— 否则渲染瞬间显示一套、下一秒 tick 又换一套。 */
+  /* 🔴 MOCK-EXAM-TOPBAR-1 (10-29 she said: "the countdown thing at the very top, remove the redundant wording"):
+     Top-bar countdown text is unified through this one entry point. It used to be the full sentence "N minutes remaining" —
+     on a 390px phone that string (133px) is wider than the passage title and pushes the top bar onto two lines.
+     Condensed to "N min": minute granularity unchanged, the two warning colours warn/soon unchanged, only the extra wording removed.
+     🔴 The initial value and tick must use the same function — otherwise the render moment shows one thing and the next second's tick swaps in another. */
   function examTimerLabel(s){ return Math.floor(Math.max(0, Number(s) || 0) / 60) + ' min'; }
   window.__examTimerLabel = examTimerLabel;
 
   function shellHtml(nameText, subText, timerText){
-    /* 🔴 BUGFIX（10-25 停工期间只修 bug）：顶栏那颗「暂停」用的是 `showPause`，
-       但那个变量定义在**另一个函数 barHtml() 的局部作用域**里（:1392），这里根本取不到
-       → `ReferenceError: showPause is not defined`，而 shellHtml 是 renderExam 的必经之路，
-       **整篇题目直接加载失败**（不是少个按钮，是打不开卷子）。
-       由 W-EXTOP-1（顶栏加暂停）引入；探针 `_probe_guide_1018` 的 F1 那条一直红着在报它。
-       修法：这里按**同一条表达式**自己算一次（= 与底栏完全同源，不另造判断）。
-       为什么不提取成共用函数：两人都是 IIFE 内的局部，提出来要动调用约定；
-       而这条判断只有三个字段，重复一次比多一层间接更不容易再错。 */
+    /* 🔴 BUGFIX (10-25, bug fixes only during the work stoppage): the top-bar "Pause" used `showPause`,
+       but that variable is defined in **the local scope of another function, barHtml()** (:1392), so it can't be reached here
+       → `ReferenceError: showPause is not defined`, and shellHtml is a mandatory step in renderExam,
+       **the whole question paper fails to load** (not just a missing button — the paper can't be opened at all).
+       Introduced by W-EXTOP-1 (add Pause to the top bar); probe `_probe_guide_1018`'s F1 case stayed red reporting it.
+       Fix: recompute it here using **the same expression** (= fully shared with the bottom bar, no second judgement).
+       Why not extract a shared function: both are locals inside the IIFE, extracting would change the calling convention;
+       and this check only has three fields, so duplicating it once is less error-prone than adding another layer of indirection. */
     var showPause = !!(EX && !EX.submitted && EX.listenMode !== 'exam');
-    /* 🔴 10-22 她拍板照 IDP 官方 demo 复刻：「把左上角那个 iELTS 改成我们网站的那个网址
-       yasihub.com 其他完全照抄」。官方顶栏 = 左「IELTS 红标 + Test taker ID」+ 右四个图标；
-       我们 = 左「本站图标 + yasihub.com」+ 中篇名/计时 + 右工具组（Saved/全屏/Option）。
-       ⚠️ 篇名/计时仍在原位不动（官方那条是考号，我们没有也不该编）；图标组沿用本站既有的
-        Saved / 全屏 / ☰ Option（官方是 wifi/消息/菜单/笔记四个，功能不对等，不硬搬）。 */
+    /* 🔴 10-22 she approved a replica of the IDP official demo: "change the iELTS at top-left to our site's URL
+       yasihub.com, copy everything else exactly". Official top bar = left "IELTS red mark + Test taker ID" + four icons on the right;
+       ours = left "site icon + yasihub.com" + passage title/timer in the centre + tool group on the right (Saved/fullscreen/Option).
+       ⚠️ Passage title/timer stay where they are (the official one is a test-taker number, which we don't have and shouldn't invent); the icon group keeps the site's existing
+        Saved / fullscreen / ☰ Option (the official four are wifi/messages/menu/notes — not functionally equivalent, so we don't force them in). */
     return '<div class="ex-top">'
       +    '<a class="ex-brand" href="home.html" title="yasihub.com">'
       +      '<i aria-hidden="true">' + ICO_BRAND + '</i><span>yasihub.com</span></a>'
       +    '<div class="ex-name">' + esc(nameText)
       +      (subText ? '<small>' + esc(subText) + '</small>' : '') + '</div>'
       +    '<span class="ex-timer" id="exTimer">' + timerText + '</span>'
-      + ''   /* 10/14 她拍板：顶栏计时徽章关掉（音频长短不一，与整场计时并存重复） */
-      /* 10/20 她：眼睛标删掉（顶栏不再提供「隐藏计时」；听力单篇本来就不显示计时，
-         模考的计时是核心信息不该藏）。同时把整栏只留 Saved + Fullscreen + ☰。 */
-      /* 10/20 她给的爱听写（idictation）真实机考实证截图：‹ › 前后箭头在**题目区右上角**、
-         深色方块，底栏里没有箭头。放在顶栏右侧而不是绝对定位浮层 —— 浮层会压住右上角的
-         题目文字（她「绝不切内容、绝不错位」的红线），顶栏位置视觉等价且永不错位。
-         🔴 必须放在 .ex-icons **里面**：单篇听力会把整个 .ex-icons 搬进音频条、并藏掉
-         .ex-top（mountListenTools）—— 箭头做成 .ex-top 的直接子节点会被一起藏掉，
-         在听力单篇里直接消失。手机（≤860）由 CSS 隐藏：窄屏点 Part/题号就够。 */
+      + ''   /* 10/14 she approved: turn off the top-bar timer badge (audio lengths vary; having it alongside the full-exam timer is redundant) */
+      /* 10/20 she said: remove the eye icon (the top bar no longer offers "hide timer"; single-passage listening never showed a timer anyway,
+         and in a mock exam the timer is core information and shouldn't be hidden). At the same time leave only Saved + Fullscreen + ☰ in the whole bar. */
+      /* 10/20 real-exam evidence screenshot she provided from idictation: the ‹ › previous/next arrows are at the **top-right of the question area**,
+         dark squares, with no arrows in the bottom bar. Placed on the right of the top bar rather than as an absolutely positioned overlay — an overlay would cover the
+         question text in that corner (her red line: "never clip content, never shift position"), while the top-bar spot is visually equivalent and never shifts.
+         🔴 Must be placed **inside** .ex-icons: single-passage listening moves the whole .ex-icons into the audio bar and hides
+         .ex-top (mountListenTools) — if the arrows were direct children of .ex-top they'd be hidden along with it and
+         vanish in single-passage listening. Hidden by CSS on mobile (≤860): on narrow screens tapping Part/question numbers is enough. */
       +    '<div class="ex-icons">'
-      /* W-EXTOP-1（10-25）：她「头上那个黑的左右箭头也删了」→ .ex-step / .ex-arrow 整块下线。 翻题入口不受影响：底部 Part 题号行（.ex-nav 的题号按钮）一直都能点，是主入口。 */
-      /* W-EXTOP-1（10-25）：顶栏右侧加「暂停」，与底栏 #exPauseBtn 同一个开关、状态双向同步。
-         🔴 showPause 条件与底栏完全同源（同一变量）—— 听力考试模式本来就不渲染 Pause，此处不另造判断。
-         🔴 手机（≤860）由 CSS 隐藏，底栏 Pause 还在，功能不丢（见 bank.html 的 .ex-top-pause 规则）。 */
+      /* W-EXTOP-1 (10-25): she said "also delete those black left-right arrows up top" → .ex-step / .ex-arrow taken offline entirely. Question navigation is unaffected: the bottom Part number row (.ex-nav's number buttons) is always clickable and remains the primary entry point. */
+      /* W-EXTOP-1 (10-25): added "Pause" on the right of the top bar, same toggle as the bottom bar's #exPauseBtn, state synced both ways.
+         🔴 The showPause condition is fully shared with the bottom bar (same variable) — listening exam mode doesn't render Pause anyway, so no separate check here.
+         🔴 Hidden by CSS on mobile (≤860); the bottom-bar Pause remains, so no functionality is lost (see the .ex-top-pause rule in bank.html). */
       +      (showPause ? '<button class="ex-ico ex-top-pause" id="exTopPauseBtn" type="button" title="Pause" aria-label="Pause">⏸</button>' : '')
       +      '<span class="ex-saved" id="exSaved" hidden>Saved</span>'
       +      '<button class="ex-ico ex-toolbtn" id="exFsBtn" type="button" title="Full screen" aria-label="Full screen">' + ICO_FULL + '</button>'
@@ -1772,11 +1772,11 @@
       +    '</div></div>'
       + '<div class="ex-option" id="exOptionPanel">'
       +    '<button type="button" class="ex-opx" data-opclose>\u2715</button>'
-      +    '<h3>Options</h3>'   /* 10/22 官方对照：标题是复数 Options（我们原来写成 Option 单数） */
+      +    '<h3>Options</h3>'   /* 10/22 official comparison: the heading is plural "Options" (we originally wrote singular "Option") */
       +    '<div class="ex-oplist" id="exOptMain">'
       +      '<div class="ex-oprow" data-sub="colour">Colour<span class="ar">\u203A</span></div>'
       +      '<div class="ex-oprow" data-sub="size">Size<span class="ar">\u203A</span></div>'
-      /* 10/16 她：「第三个调节音频的删掉」（音频调节界面晚点再说）→ Audio 子面板整套删除 */
+      /* 10/16 she said: "delete the third one that adjusts audio" (leave the audio controls for later) → removed the entire Audio sub-panel */
       +    '</div>'
       +    '<div class="ex-opsub" id="exOptColour">'
       +      '<label class="ex-oprow" data-theme=""><input type="radio" name="exCt" value="light" checked> Black on white</label>'
@@ -1788,15 +1788,15 @@
       +      '<label class="ex-oprow" data-fs="large"><input type="radio" name="exTs" value="large"> Large</label>'
       +      '<label class="ex-oprow" data-fs="xl"><input type="radio" name="exTs" value="xl"> Extra large</label>'
       +    '</div>'
-      /* 10/14 她拍板：音量滑杆与倍速从音频条移到这里（进度条折叠，三科顶栏一致）。
-         data 属性与音频条时代完全相同 → 事件绑定（data-avsl / data-arate / data-avol）零改动。
-         🔴 10/16：文案英文化（音量→Volume / 倍速→Speed / 静音→Mute / 已静音→Muted / 开启中→On）。 */
-      /* 10/16 她：Audio 子面板已删（原音量/倍速/静音） */
+      /* 10/14 she approved: move the volume slider and playback speed here from the audio bar (progress bar collapsed; top bars consistent across all three subjects).
+         data attributes are exactly the same as in the audio-bar era → zero changes to event binding (data-avsl / data-arate / data-avol).
+         🔴 10/16: copy anglicised (volume label → Volume / playback speed → Speed / mute → Mute / muted → Muted / on → On). */
+      /* 10/16 she said: Audio sub-panel removed (formerly volume/speed/mute) */
       +    '<div class="ex-opback"><button type="button" data-opback>\u2039 Back</button></div>'
       + '</div>';
   }
   function splitHtml(artHtml, qHtml){
-    /* RV-BOTTOM-23：复盘态（EX.submitted）挂 rv-done → 手机并一列、分隔线只留桌面档 */
+    /* RV-BOTTOM-23: in review mode (EX.submitted) attach rv-done → single column on mobile, divider kept only at the desktop breakpoint */
     return '<div class="ex-split' + ((EX && EX.submitted) ? ' rv-done' : '') + '" id="exSplit">'
       +    '<div class="ex-article" id="exArt">' + artHtml + '</div>'
       +    '<button type="button" class="ex-split-handle" id="exSplitHandle" role="separator" aria-label="拖动调整原文和题目宽度" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50" tabindex="0"></button>'
@@ -1807,7 +1807,7 @@
       +    '</aside>'
       +  '</div>';
   }
-  /* 只调整原文与题目宽度，不移动底栏、答题控件或手机布局。 */
+  /* Only adjust the width of the transcript and questions; do not move the bottom bar, answer controls, or mobile layout. */
   var _exSplitPct = 50;
   try{ _exSplitPct = Math.max(25,Math.min(75,Number(localStorage.getItem('hub_ex_split_pct')) || 50)); }catch(e){}
   function setExSplit(pct){
@@ -1839,7 +1839,7 @@
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();setExSplit(_exSplitPct+(e.key==='ArrowLeft'?-5:5))}
     else if(e.key==='Home'||e.key==='End'){e.preventDefault();setExSplit(e.key==='Home'?25:75)}
   });
-  /* RV-FIX5-5：固定解析面板垂直分隔线拖动（桌面档）——改 --ex-ai-h（面板高度），上栏自适应。 */
+  /* RV-FIX5-5: fixed dragging of the explanation panel's vertical divider (desktop breakpoint) — changes --ex-ai-h (panel height); the upper pane adapts automatically. */
   var _exAiH = 240;
   try{ _exAiH = Math.max(120,Math.min(560,Number(localStorage.getItem('hub_ex_ai_h')) || 240)); }catch(e){}
   function setExAiH(px){
@@ -1852,13 +1852,13 @@
     var h=e.target.closest&&e.target.closest('#exAiHandle'); if(!h||window.innerWidth<=860)return;
     e.preventDefault();
     h.setPointerCapture&&h.setPointerCapture(e.pointerId);
-    /* RV-FIX5 挑刺②（自测实锤）：面板是 sticky bottom:0 —— 高度一变 top 就跟着动，
-       move 里重读 top 会让增量被「面板自己上移」吃掉（sticky 自锁：想拖大只挪 13px 就咬死）。
-       改固定参考：pointerdown 时刻的 top/clientY 为基准，new = downH + (downY - ev.clientY)。 */
+    /* RV-FIX5 nitpick ② (confirmed by self-test): the panel is sticky bottom:0 — when the height changes, top moves with it,
+       so re-reading top in move lets the delta be eaten by "the panel moving up on its own" (sticky self-lock: trying to drag it larger only moves 13px then jams).
+       Switched to a fixed reference: use top/clientY at pointerdown as the baseline, new = downH + (downY - ev.clientY). */
     var downY = e.clientY;
     var downH = (document.getElementById('exAiCard')||{getBoundingClientRect:function(){return{height:240}}}).getBoundingClientRect().height;
     var move=function(ev){
-      setExAiH(downH + (downY - ev.clientY));   /* 鼠标上移 = 面板变高，clamp 兜底 */
+      setExAiH(downH + (downY - ev.clientY));   /* Mouse up = panel taller, with clamp as the fallback */
     };
     var up=function(){document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',up,true)};
     document.addEventListener('pointermove',move,true);document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',up,true);
@@ -1868,15 +1868,15 @@
     if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();setExAiH(_exAiH+(e.key==='ArrowUp'?20:-20))}
   });
   window.addEventListener('hub:exam-rendered',function(){setExSplit(_exSplitPct)});
-  /* ===== 10/14 补 Option 面板交互 =====
-   既有 bug：Colour / Size / Audio 三个分组行点击无反应 —— .ex-opsub.on 这个类从来没有任何 JS 去加
-   （CSS 写好了显示规则，JS 侧缺失）。本批补齐：点分组 → 显示子页；点 Back/✕ → 回主列表。 */
+  /* ===== 10/14 fill in Option panel interactions =====
+   Existing bug: clicks on the three group rows Colour / Size / Audio did nothing — no JS ever added the .ex-opsub.on class
+   (the CSS display rules were written, but the JS side was missing). This batch fills it in: click a group → show its sub-page; click Back/✕ → return to the main list. */
 function optShowSub(key){
   var panel = document.getElementById("exOptionPanel"); if(!panel) return;
-  /* 10/14 直接操作 style.display —— class 切换（.on）实测时灵时不灵
-     （疑与软导航二次 eval bank.js 有关：旧监听器引用旧函数、DOM 却是新的），
-     用最笨的 style 写法，100% 可控。 */
-  var MAP = { colour: "exOptColour", size: "exOptSize" };   /* 10/16：audio 子面板已删 */
+  /* 10/14 manipulate style.display directly — class toggling (.on) worked intermittently in testing
+     (suspected link to soft navigation evaluating bank.js a second time: old listeners referenced old functions while the DOM was new),
+     so use the dumbest style-based approach, 100% controllable. */
+  var MAP = { colour: "exOptColour", size: "exOptSize" };   /* 10/16: audio sub-panel removed */
   var want = MAP[key] || "";
   var main = document.getElementById("exOptMain");
   if(main) main.style.display = "none";
@@ -1893,9 +1893,9 @@ function optShowMain(){
   var back = panel.querySelector("[data-opback]"); if(back) back.style.display = "none";
 }
 function wireOptionPanel(){
-  /* 10/14 元素级绑定（document 委托实测对 audio 行不触发 —— colour/size 行却正常，
-     查不出原因；元素级监听优先级最高、绝不丢失，且每次渲染重绑也不会叠）
-     ⚠️ 不用 __optPanelWired 守卫：渲染会重建 DOM，必须每次重新绑。 */
+  /* 10/14 element-level binding (document delegation didn't fire for the audio row in testing — colour/size rows worked,
+     cause unknown; element-level listeners have the highest priority, never get lost, and rebinding on each render doesn't stack)
+     ⚠️ Don't use a __optPanelWired guard: renders rebuild the DOM, so we must rebind every time. */
   var panel = document.getElementById("exOptionPanel"); if(!panel) return;
   panel.querySelectorAll(".ex-oprow[data-sub]").forEach(function(row){
     if(row.__optBound) return; row.__optBound = true;
@@ -1917,13 +1917,13 @@ function wireOptionPanel(){
   });
 }
 
-/* 10/15 修「模考突然刷新跳出」：把「我正在考试中」告诉 SW。
-   SW 更新时原本会 c.navigate() 强制刷新所有页面 —— 正在答题的人会被刷出去、考试中断。
-   上报后，SW 遇到 inExam:true 的客户端只发提示、不导航，等考完再刷。
-   🔴 10/20：同时开/关全局「模考锁」（common-shell.js）。
-   锁解决的是另一条路径 —— 软导航换 <main> 会直接销毁 #examRoot（它就在 <main> 里），
-   模考中点侧栏 = 考场连同已答内容瞬间消失（实测 examRoot 从 6 个子节点变「不存在」）。
-   两条路径互补：EXAM_STATE 挡 SW 强刷，模考锁挡页面内跳转。 */
+/* 10/15 fix for "mock exam suddenly refreshed and kicked me out": tell the SW "I'm in an exam".
+   On update, the SW used to c.navigate() force-reload every page — someone mid-answer got kicked out and the exam was interrupted.
+   After reporting, the SW only notifies clients with inExam:true and doesn't navigate, waiting until the exam is over to refresh.
+   🔴 10/20: also turn the global "mock-exam lock" on/off (common-shell.js).
+   The lock solves a different path — soft navigation swaps <main> and directly destroys #examRoot (it lives inside <main>),
+   so clicking the sidebar during a mock = the exam and all answered content vanish instantly (verified: examRoot went from 6 child nodes to "nonexistent").
+   The two paths are complementary: EXAM_STATE blocks SW forced reloads, the mock-exam lock blocks in-page navigation. */
 function reportExamState(inExam, flushHeal){
   try{
     if(typeof hubExamLock === 'function'){
@@ -1939,33 +1939,33 @@ function reportExamState(inExam, flushHeal){
 window.__reportExamState = reportExamState;
 
   function barHtml(){
-    /* 10/12 批A：底栏重构为真机考形态（她 22:03「切换考题不该放上面，要放下面」）。
-       10/13 她报两件：①「题号和 Pause/Exit/Finish 分成两行不好，并成一行」→ 桌面 .ex-bar 改
-         row（题号行 flex:1 占满，按钮行 flex:none 靠右）；≤860 移动端保持两行（390 宽放不下）。
-       ②「Pause 是个摆设」→ 本批实现 pauseExam/resumeExam（见下）。
-       🔴🔴🔴 10/20 22:3x 她发来爱听写（idictation）里**真实机考的截图**（剑雅21 Test 4 听力），
-       原话「底栏听力阅读模考的做成这个样子，你改错了」—— 我 10/20 上一批照 IDP 英文文档做的
-       「全卷 40 题 + 底栏前后箭头 + 左下角 Review」与真实软件不符，本批逐条纠回截图口径：
-         · Part 行（左）：当前 Part 加粗 + 紧跟**本 Part 全部题号**（截图：Part 3 → 21…30）；
-           其他 Part 只有「Part N」+ 灰色「x of y」已答数；做完的 Part = 绿勾 + 篇名
-           （截图：☑ Part 2），不显示数字。
-         · 底栏**没有**前后箭头（10-25 W-EXTOP-1 之后**顶栏也没有箭头了**（她「黑的左右箭头删了」），翻题走底部题号行）、
-           **没有** Review 按钮（flag 保留题干右上角小旗子，与题号圆圈同步）。
-         · Pause 恢复渲染（截图里 Finish section / Pause / Exit 三个按钮同在底栏）。
-           ⚠️ 听力完整模考（listenMode==='exam'）仍不渲染：她 10/20 定的「考试模式锁定播放」
-           是行为铁律（录音不可暂停/不可拖动），渲染了也是摆设。
-         · 视觉：44px / #eef0f2 不变（与写作页 .wt-bar 同一套）；Part 不再是白胶囊，改纯文字；
-           三个动作按钮同款浅灰（截图里三者同色，Finish section 不再是主色蓝）。 */
+    /* 10/12 batch A: rebuilt the bottom bar into the real-exam shape (she said at 22:03 "switching questions shouldn't be up top, put it at the bottom").
+       10/13 she reported two things: ① "splitting question numbers and Pause/Exit/Finish across two rows is bad, merge into one" → desktop .ex-bar changed to
+         row (number row flex:1 fills, button row flex:none on the right); ≤860 mobile keeps two rows (won't fit at 390 wide).
+       ② "Pause is just decoration" → this batch implements pauseExam/resumeExam (see below).
+       🔴🔴🔴 10/20 22:3x she sent a **screenshot of the real exam** from idictation (Cambridge 21 Test 4 Listening),
+       her words: "make the bottom bar for listening/reading mocks look like this, you changed it wrong" — last batch on 10/20 I followed the IDP English documentation and built
+       "all 40 questions + prev/next arrows in the bottom bar + Review at bottom-left", which doesn't match the real software; this batch corrects it point by point to the screenshot:
+         · Part row (left): current Part bold + immediately followed by **all question numbers for that Part** (screenshot: Part 3 → 21…30);
+           other Parts show only "Part N" + grey "x of y" answered count; a finished Part = green tick + passage name
+           (screenshot: ☑ Part 2), with no numbers shown.
+         · Bottom bar has **no** prev/next arrows (after 10-25 W-EXTOP-1 the **top bar has no arrows either** (she said "delete the black left-right arrows"); navigating questions uses the bottom number row),
+           and **no** Review button (flag stays as the small flag at the top-right of the stem, in sync with the question-number circle).
+         · Pause renders again (in the screenshot Finish section / Pause / Exit all sit together in the bottom bar).
+           ⚠️ Full listening mock (listenMode==='exam') still doesn't render it: the "exam mode locks playback" rule she set on 10/20
+           is a hard behavioural law (recording can't be paused or scrubbed), so rendering it would just be decoration.
+         · Visuals: 44px / #eef0f2 unchanged (same set as the writing page's .wt-bar); Part is no longer a white pill, now plain text;
+           the three action buttons are all the same light grey (all three are the same colour in the screenshot; Finish section is no longer primary blue). */
     var full = !!(EX && EX.full);
     var showPause = !!(EX && !EX.submitted && EX.listenMode !== 'exam');
-    /* RV-BOTTOM-23（她 11-02 三条口径）：交卷/复盘态底栏 = 题号行 + Exit 整行压底；
-       做题态（!EX.submitted）一个字节不变。类名挂 .ex-bar 上，CSS 按 rv-done 分叉。 */
+    /* RV-BOTTOM-23 (her three-point spec on 11-02): submitted/review-state bottom bar = question-number row + Exit pinned across the full bottom row;
+       answering state (!EX.submitted) unchanged byte-for-byte. The class goes on .ex-bar, and CSS branches on rv-done. */
     var rvDone = !!(EX && EX.submitted);
     return '<div class="ex-bar' + (rvDone ? ' rv-done' : '') + '">'
       +    '<div class="ex-bar-main">'
       +      '<div class="ex-nav' + (full ? '' : ' ex-nav--plain') + '" id="exNav">'
-      /* full = Part 行（当前 Part 内嵌题号容器 #exNums，由 paintPgSwitch 建、paintSheet 填）；
-         单篇 = 只有题号行（#exNums 直接由 barHtml 建）。 */
+      /* full = Part row (current Part embeds the question-number container #exNums, created by paintPgSwitch and filled by paintSheet);
+         single-passage = number row only (#exNums created directly by barHtml). */
       +        (full ? '<div class="ex-parts" id="exParts"></div>'
       :               '<div class="ex-nums" id="exNums"></div>')
       +      '</div>'
@@ -1976,10 +1976,10 @@ window.__reportExamState = reportExamState;
       +    '</div>'
       +    '</div>';
   }
-  /* 底栏箭头图标（与全屏键同款 stroke 风格，1.9 粗、圆头） */
-  /* 底栏箭头图标（与全屏键同款 stroke 风格）。⚠️ 用 function 声明而不是 var ——
-     函数声明会提升，barHtml() 在任何位置调用都拿得到；上次写 var 渲染成 "undefined" 就是这么踩的。 */
-  /* 10-24 7-3：盲听遮罩用的眼睛图标（描边风格，与全屏/箭头一致） */
+  /* Bottom-bar arrow icons (same stroke style as the fullscreen key, 1.9 weight, round caps) */
+  /* Bottom-bar arrow icons (same stroke style as the fullscreen key). ⚠️ Use a function declaration, not var —
+     function declarations are hoisted, so barHtml() can reach it no matter where it's called; last time var rendered as "undefined" because of exactly this. */
+  /* 10-24 7-3: eye icon for the blind-listening overlay (stroke style, consistent with fullscreen/arrows) */
   function icoEye(){
     return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></svg>';
   }
@@ -1990,55 +1990,55 @@ window.__reportExamState = reportExamState;
     return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><path d="M9.6 6.3A9.7 9.7 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-3 3.7"/><path d="M6.2 8.2A16.6 16.6 0 0 0 2.5 12S6 18 12 18a9.4 9.4 0 0 0 3.4-.6"/></svg>';
   }
   function ctxHtml(){
-    /* 10/12 改：由竖排五项改横向浮动工具条。
-       🔴 10/16 按她的指示 + 真实机考实证再次校正（她 18:34 两条）：
-          · 选中**普通文字** → Note 左 / Highlight 右（她 11-02 定的顺序）
-            —— 原先多给的 "Clear all" **真题里没有**，已整块删掉（她原话「真题里没有的功能不要加」）。
-          · 选中**已高亮文字** → 只有 Clear Highlight
-            —— 她记的「好像是 delete」（NOTE 按钮删除笔记），实际这条是 Clear Highlight，
-               来源 = 爱听写（idictation.cn，还原机考的真题站）线上产物实证：
-               其划词工具条的取消按钮渲染的是两个独立 span → `<span>Clear</span><span>Highlight</span>`
-               （tests/_rea_out/idict/toolbar-702282c8.js 的 cancelHighlight 分支）；
-               未高亮时则是 `Note` + `Highlight` 两项，**没有 Clear all / Remove 这类第三项**。
-            → 「Remove」这个我自己编的词一并去掉，改成机考实际用的 Clear Highlight。
-       显示哪一个由 paintCtxButtons() 按上下文决定。 */
+    /* 10/12 change: switched from a vertical five-item list to a horizontal floating toolbar.
+       🔴 10/16 corrected again per her instructions + real-exam evidence (her two notes at 18:34):
+          · Selecting **plain text** → Note on the left / Highlight on the right (order she set on 11-02)
+            — the extra "Clear all" we had **isn't in the actual exam questions**, so it was removed entirely (her words: "don't add features that aren't in the actual exam").
+          · Selecting **already-highlighted text** → only Clear Highlight
+            — what she remembered as "something like delete" (the NOTE button deletes a note) is actually Clear Highlight,
+               source = evidence from the live output of idictation.cn (a site reproducing real exam questions):
+               its selection toolbar's cancel button renders as two separate spans → `<span>Clear</span><span>Highlight</span>`
+               (the cancelHighlight branch in tests/_rea_out/idict/toolbar-702282c8.js);
+               when nothing is highlighted it's just `Note` + `Highlight`, with **no third item like Clear all / Remove**.
+            → Dropped "Remove", a word I invented myself, in favour of Clear Highlight, which is what the real exam actually uses.
+       Which one shows is decided by paintCtxButtons() based on context. */
     return '<div class="ex-ctx" id="exCtx">'
       +    '<button type="button" data-hact="note">Note</button>'
       +    '<button type="button" data-hact="hl">Highlight</button>'
       +    '<button type="button" data-hact="unhl">Clear Highlight</button>'
       +  '</div>';
-    /* RV-FIX5-7：Note/Highlight 与 Clear Highlight 之间的 <hr> 已删（她 11-03「中间多出来一条线」，
-       真机考工具条三项间无分隔线，B2 复审 P2 同项） */
+    /* RV-FIX5-7: removed the <hr> between Note/Highlight and Clear Highlight (she said on 11-03 "there's an extra line in the middle";
+       the real-exam toolbar has no divider between its three items; same item in the B2 re-review P2). */
   }
 
-  /* ===== 听力音频条（10/11 第 9 项）=====
-     双模式做法来自成熟练习站（来源与结论见 bank.html 内联样式里那段注释）：
-       练习模式 = 可暂停 / 可拖进度 / 可倍速（默认）
-       考试模式 = 直通：不给暂停、不给拖动、不给倍速，还原「录音只播一遍」
-     首次播放后模式锁死（防考到一半切回练习模式）；交卷后解锁，可自由复听。 */
+  /* ===== Listening audio bar (10/11 item 9) =====
+     The dual-mode approach comes from a mature practice site (source and conclusion in the comment inside bank.html's inline styles):
+       Practice mode = pausable / scrubbable / variable speed (default)
+       Exam mode = pass-through: no pause, no scrubbing, no speed change, reproducing "the recording plays only once"
+     Mode locks after the first play (to prevent switching back to practice mode halfway through an exam); unlocks after submission, so it can be replayed freely. */
   var AUDIO_RATES = [1, 1.25, 1.5, 0.75], _rateIx = 0, _audioBound = null;
-  /* 10/20：倍速改 0.8–1.5 / 0.1 一档（8 档，默认 1.0），用 <select> 直接选。
-     AUDIO_RATES/_rateIx 保留只为兼容旧调用点，新逻辑一律走 _audioRate + setRate()。 */
+  /* 10/20: playback speed changed to 0.8–1.5 / 0.1 per step (8 steps, default 1.0), selected directly via <select>.
+     AUDIO_RATES/_rateIx are kept only for compatibility with old call sites; all new logic goes through _audioRate + setRate(). */
   var _audioRate = 1.0;
-  /* 音量：真机考界面**只有音量控制，没有暂停/回退/重播**（IDP 官方问答等四处口径一致）
-     → 两种模式下都必须可用，且音量要跨页记住（练习场景比考场更需要）。
-     模块加载时就读回 —— audioBarHtml() 早于 wireAudio() 渲染，这里不读的话首屏滑杆会显示 100%。 */
+  /* Volume: the real exam UI has **only a volume control, no pause/rewind/replay** (four sources agree, including the IDP official FAQ)
+     → it must work in both modes, and volume must persist across pages (more needed in practice than in the exam).
+     Read back at module load — audioBarHtml() renders before wireAudio(), so without reading here the first-paint slider would show 100%. */
   var _audioVol = 1, _audioMuted = false;
   try{
     var _v0 = parseFloat(localStorage.getItem('hub_bank_vol'));
     if(isFinite(_v0)){ _audioVol = Math.max(0, Math.min(1, _v0)); _audioMuted = _audioVol === 0; }
   }catch(e){}
-  /* 1 → "1.0×"，1.25 → "1.25×"（别用 toFixed(1)：1.25 会显示成 1.3，看着像另一个倍速） */
-  /* 10/20：倍速跨页记忆（音量已有 hub_bank_vol，倍速同款）。模块加载时就读回，
-     audioBarHtml() 早于 wireAudio() 渲染，这里不读首屏 select 会显示默认 1.0。 */
+  /* 1 → "1.0×", 1.25 → "1.25×" (don't use toFixed(1): 1.25 would display as 1.3, looking like a different speed) */
+  /* 10/20: persist playback speed across pages (volume already has hub_bank_vol; same pattern for speed). Read back at module load,
+     since audioBarHtml() renders before wireAudio() — without reading here the first-paint select would show the default 1.0. */
   try{
     var _r0 = parseFloat(localStorage.getItem('hub_bank_rate'));
     if(isFinite(_r0) && _r0 >= RATE_MIN - 1e-9 && _r0 <= RATE_MAX + 1e-9) _audioRate = _r0;
   }catch(e){}
 
-  /* ===== 10-24 7-3 · 复盘态三件套（盲听优先 / 单句遍数 / 收藏星）=====
-     口径：全部只在「听力 + 已交卷」出现，考试态一律不给（考试态没有回退/重播这一说）。
-     存储全部走 localStorage（本机），不碰 DATA → 不参与云端同步，也不影响判分。 */
+  /* ===== 10-24 7-3 · review-mode trio (blind-listen first / per-sentence repeat count / favourite star) =====
+     Spec: all of it appears only for "listening + already submitted", never during the exam (there's no rewind/replay in exam mode).
+     All storage goes through localStorage (local machine), never touches DATA → not part of cloud sync and doesn't affect grading. */
   var REPEAT_KEY = 'hub_bank_repeat';
   var STAR_KEY   = 'hub_bank_stars';
   var BLIND_KEY  = 'hub_bank_blind';
@@ -2061,7 +2061,7 @@ window.__reportExamState = reportExamState;
     var sel = document.getElementById('eaRepeat');
     if(sel && sel.value !== String(n)) sel.value = String(n);
   }
-  /* 收藏：按 unitId + 句索引存，一篇一张星图；结构 { "<unitId>": [i0,i2,...] } */
+  /* Favourites: keyed by unitId + sentence index, one star map per passage; structure { "<unitId>": [i0,i2,...] } */
   function starStore(){
     try{ return JSON.parse(localStorage.getItem(STAR_KEY) || '{}') || {}; }catch(e){ return {}; }
   }
@@ -2086,9 +2086,9 @@ window.__reportExamState = reportExamState;
     paintStarCount();
     return now;
   }
-  /* 10-24 7-3：盲听开关的两个按钮是同一枚硬币的两面 —— 统一在这里切，
-     杜绝「只藏自己不亮对面」的半截状态（那样按钮会一起消失，她就回不来了）。
-     blind=true：原文藏起 → 亮「显示原文」；false：原文可见 → 亮「收起」。 */
+  /* 10-24 7-3: the two buttons of the blind-listen toggle are two sides of the same coin — switch them together here,
+     to avoid a half-state where one hides itself without lighting the other (that would make both buttons disappear and she couldn't get back).
+     blind=true: transcript hidden → light up "Show transcript"; false: transcript visible → light up "Collapse". */
   function setBlindBtns(blind){
     var bar = document.getElementById('exAudioBar');
     if(!bar) return;
@@ -2097,7 +2097,7 @@ window.__reportExamState = reportExamState;
     if(bRev) bRev.hidden = !blind;
     if(bHid) bHid.hidden = !!blind;
   }
-  /* 「已收藏 N 句」：挂在原文区底部那一行，换篇/重进都实时重算 */
+  /* "N sentences favourited": attached to the bottom line of the transcript area, recalculated live on passage change or re-entry */
   function paintStarCount(){
     var el = document.getElementById('scStarCount');
     if(!el) return;
@@ -2105,37 +2105,37 @@ window.__reportExamState = reportExamState;
     el.textContent = '已收藏 ' + a.length + ' 句';
     el.hidden = a.length === 0;
   }
-  /* 盲听优先：一次决定跨刷新（她不会再被同一个遮罩烦第二次） */
+  /* Blind-listen first: one decision survives refreshes (she won't be bothered by the same overlay a second time) */
   function blindRevealed(){ try{ return localStorage.getItem(BLIND_KEY) === '1'; }catch(e){ return false; } }
   function markBlindRevealed(){ try{ localStorage.setItem(BLIND_KEY, '1'); }catch(e){} }
 
-  /* ===== 10-25 7-4a · 标记式精听（理解度标记）=====
-     口径（她 10-25 拍板的默认）：
-       ① 两种模式并存，默认停在「连续播放」（7-3 那套），不打扰现有用法
-       ② 标记模式 = 一轮一句：听 → 选「听懂/模糊/茫然」→ 自动跳下一句
-       ③ 只标记、不自动排复习（爱听写同口径）；报告页留到 7-4b
-       ④ 存储走 localStorage，不碰 DATA → 不参与云端同步、不影响判分 */
+  /* ===== 10-25 7-4a · marking-based intensive listening (comprehension marks) =====
+     Spec (defaults she approved on 10-25):
+       ① Both modes coexist, defaulting to "continuous playback" (the 7-3 set), so existing usage isn't disturbed
+       ② Marking mode = one sentence per pass: listen → choose "understood / vague / lost" → auto-advance to the next sentence
+       ③ Only mark, don't auto-schedule review (same as Love Dictation); the report page is left for 7-4b
+       ④ Storage goes through localStorage, never touches DATA → not part of cloud sync, doesn't affect grading */
   var MARK_KEY    = 'hub_bank_marks';
   var INTMODE_KEY = 'hub_bank_intmode';
   var _intMode = 'cont';
   try{ if(localStorage.getItem(INTMODE_KEY) === 'mark') _intMode = 'mark'; }catch(e){}
-  /* 当前精听走到第几句（模块级；换篇由 render 重建时重算） */
+  /* Which sentence the intensive-listening pass is on (module-level; recalculated when render rebuilds on passage change) */
   var _mkIdx = 0;
   function setIntMode(m){
     _intMode = (m === 'mark') ? 'mark' : 'cont';
     try{ localStorage.setItem(INTMODE_KEY, _intMode); }catch(e){}
-    /* 标记模式本身就是「先听后看」，盲听遮罩在它没有意义（遮罩会让三卡失去作用对象）→ 撤掉。
-       ⚠️ 只撤当前这次的遮罩，不改 BLIND_KEY：切回连续播放仍按她原来的记忆走。 */
+    /* Marking mode is already "listen first, look later", so the blind-listen overlay is meaningless there (it would leave the three cards with nothing to act on) → remove it.
+       ⚠️ Only remove the overlay for this session; don't change BLIND_KEY: switching back to continuous playback still follows her original stored choice. */
     if(_intMode === 'mark'){
       var host = document.getElementById('exListenIn');
       if(host && host.hasAttribute('data-blind')){ host.removeAttribute('data-blind'); renderBlindCard(); setBlindBtns(false); }
       /* 7-4b: record when this marking pass started - the report page derives elapsed from it.
-         Not reset while re-entering the same item (she comes back via「返回继续练习」). */
+         Not reset while re-entering the same item (she comes back via "Return to continue practicing"). */
       if(!_mkStartTs) _mkStartTs = Date.now();
     }
     mountIntensive();
   }
-  /* 理解度：按 unitId + 句索引存，一篇一张图；结构 { "<unitId>": { "3":"mid", ... } } */
+  /* Comprehension: keyed by unitId + sentence index, one map per passage; structure { "<unitId>": { "3":"mid", ... } } */
   function markStore(){
     try{ return JSON.parse(localStorage.getItem(MARK_KEY) || '{}') || {}; }catch(e){ return {}; }
   }
@@ -2150,8 +2150,8 @@ window.__reportExamState = reportExamState;
     if(k !== 'ok' && k !== 'mid' && k !== 'no') return;
     var id = unitIdOf(); if(!id) return;
     var o = markStore(), m = o[id] || {};
-    /* 再点同一档 = 取消（三档统一 —— 只有一档能取消会让人以为另两个按钮坏了）。
-       改档直接点别的档；取消留给「这句我不标」。 */
+    /* Clicking the same level again = cancel (uniform across all three — if only one could cancel, people would think the other two buttons were broken).
+       To change level just click another one; cancel is for "I'm not marking this sentence". */
     if(m[i] === k) delete m[i];
     else m[i] = k;
     var empty = true; for(var q in m){ if(m.hasOwnProperty(q)){ empty = false; break; } }
@@ -2159,7 +2159,7 @@ window.__reportExamState = reportExamState;
     saveMarkStore(o);
     paintMarks();
   }
-  /* 把理解度画到句子条上（行首小标签 + 左侧色条）；已渲染的行就地改类，不重建 innerHTML */
+  /* Paint comprehension onto the sentence row (small label at line start + colour bar on the left); change classes in place on already-rendered rows, don't rebuild innerHTML */
   function paintMarks(){
     var m = marksOf();
     var rows = document.querySelectorAll('#examRoot .ex-script .sc-body.sc-tl .sc-line');
@@ -2184,15 +2184,15 @@ window.__reportExamState = reportExamState;
     el.innerHTML = '已标记 ' + tot + ' 句：<b class="ok">' + n.ok + '</b> 听懂 · '
       + '<b class="mid">' + n.mid + '</b> 模糊 · <b class="no">' + n.no + '</b> 茫然';
   }
-  /* ===== 10-25 7-4b · 标记式精听报告页 =====
-     她 10-25 拍板的默认口径（照抄 7-4b 条目 note，别再问）：
-       ① 走完一遍出报告：四格（听懂% / 模糊% / 茫然% / 用时）
-       ② 每句一行：左边彩色标签复述当时的选择，右边复用 7-3 那颗收藏星
-       ③ 底部「返回继续练习 / 完成练习」两件；**导出 PDF 不做**（要引库，她平时不导出）
-       ④ 「茫然」只标、不排复习（爱听写同口径）—— 报告只展示，不写任何复习计划
-     数据来源全是现成的：marksOf()（理解度）+ 时间轴 lines（原文与中文）+ _mkStartTs（本场用时）
-     零新增存储、不碰 DATA、不参与云同步、不影响判分。 */
-  var _mkStartTs = 0;          /* 进标注模式那一刻（算「用时」的起点） */
+  /* ===== 10-25 7-4b · marking-based intensive listening report page =====
+     Defaults she approved on 10-25 (copied from the 7-4b item note, don't ask again):
+       ① Show a report after one pass: four tiles (understood% / vague% / lost% / time spent)
+       ② One row per sentence: coloured label on the left restating the choice made, the 7-3 favourite star reused on the right
+       ③ Two things at the bottom: "Return to continue practicing / Finish practicing"; **no PDF export** (would need a library, and she doesn't normally export)
+       ④ "Lost" is only marked, never scheduled for review (same as Love Dictation) — the report only displays, and writes no review plan at all
+     All data sources already exist: marksOf() (comprehension) + timeline lines (transcript and Chinese) + _mkStartTs (time for this session)
+     Zero new storage, never touches DATA, not part of cloud sync, doesn't affect grading. */
+  var _mkStartTs = 0;          /* The moment marking mode is entered (the starting point for "time spent") */
   function mkElapsed(){
     if(!_mkStartTs) return 0;
     return Math.max(0, Math.round((Date.now() - _mkStartTs) / 1000));
@@ -2245,14 +2245,14 @@ window.__reportExamState = reportExamState;
       +   '<button class="btn btn-primary" type="button" id="rptDone">完成练习</button>'
       + '</div>';
 
-    /* 插到原文区上方（不删原文：她可能想边看报告边对原文） */
+    /* Insert above the transcript area (don't delete the transcript: she may want to check it while reading the report) */
     var old = document.getElementById('exMarkReport');
     if(old) old.remove();
     var script = document.querySelector('#examRoot .ex-script');
     if(script && script.parentNode) script.parentNode.insertBefore(wrap, script);
     else host.appendChild(wrap);
 
-    /* 报告里的收藏星：复用 7-3 的 toggleStar，只改按钮自身状态，不重建列表 */
+    /* Favourite star in the report: reuse 7-3's toggleStar, only change the button's own state, don't rebuild the list */
     wrap.addEventListener('click', function(ev){
       var st = ev.target.closest && ev.target.closest('[data-star]');
       if(st){
@@ -2269,11 +2269,11 @@ window.__reportExamState = reportExamState;
       if(!b) return;
       if(b.id === 'rptBack'){
         wrap.remove();
-        /* 回到刚才那句，方便接着听 */
+        /* Go back to that sentence so listening can continue from there */
         try{ playLine(_mkIdx || 0); }catch(e){}
       }else if(b.id === 'rptDone'){
         wrap.remove();
-        /* 「完成练习」= 收起精听区回连续播放（不弹窗、不打断，她最烦弹窗） */
+        /* "Finish practicing" = collapse the intensive-listening area back to continuous playback (no modal, no interruption — she hates modals most) */
         setIntMode('cont');
         try{ toast('这一遍练完了。标记都留着，下次还能看。'); }catch(e){}
       }
@@ -2282,7 +2282,7 @@ window.__reportExamState = reportExamState;
     wrap.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
-  /* 跳到第 i 句并播（三卡选完自动递进 + 点句子条共用） */
+  /* Jump to sentence i and play (shared by auto-advance after picking one of the three cards and by clicking the sentence row) */
   function playLine(i){
     var a = document.getElementById('exAudio'); if(!a) return;
     var rows = document.querySelectorAll('#examRoot .ex-script .sc-body.sc-tl .sc-line');
@@ -2290,7 +2290,7 @@ window.__reportExamState = reportExamState;
     var st = parseFloat(el.getAttribute('data-t')); if(!isFinite(st)) return;
     _mkIdx = i;
     try{ a.currentTime = st; }catch(e){}
-    /* 标记模式下「一轮一句」= 不套用单句遍数（那是连续精听的参数，两套玩法不混） */
+    /* "One sentence per pass" in marking mode = don't apply the per-sentence repeat count (that's a parameter of continuous intensive listening; the two modes don't mix) */
     _repeatLeft = 0; _repeatFrom = null;
     try{ a.play(); }catch(e){}
   }
@@ -2300,35 +2300,35 @@ window.__reportExamState = reportExamState;
     for(var i = 0; i < parts.length; i++) if(parts[i].audioUrl) return parts[i];
     return null;
   }
-  /* 🔴 11-26 听力音频改走同源代理：第三方图床 static.9fnnn.com 在部分网络不可达（她报「别人的可以、
-     你这不行」）。浏览器不再直引第三方，改从本站 /audio?u=<路径> 取，由 Cloudflare 边缘 Function 回源，
-     把「跨域第三方源」这个单点去掉。只重写 static.9fnnn.com 的 URL，其余（本地 /sfx 等）原样返回。 */
+  /* 🔴 11-26 listening audio now goes through a same-origin proxy: the third-party host static.9fnnn.com is unreachable on some networks (she reported "other people's works,
+     yours doesn't"). The browser no longer references the third party directly; it fetches from this site's /audio?u=<path> instead, with a Cloudflare edge Function fetching from origin,
+     removing the single point of failure that was a cross-origin third-party source. Only static.9fnnn.com URLs are rewritten; everything else (local /sfx, etc.) is returned unchanged. */
   function proxiedAudioUrl(u){
     if(typeof u !== 'string') return u;
     var m = u.match(/^https?:\/\/static\.9fnnn\.com\/(.+)$/);
     return m ? '/audio?u=' + encodeURIComponent(m[1]) : u;
   }
-  function audioBarHtml(partLabel, nameText, timerText, showModes){   /* 10/16：nameText/timerText 参数保留签名兼容（顶栏已承载，不再渲染） */
+  function audioBarHtml(partLabel, nameText, timerText, showModes){   /* 10/16: nameText/timerText parameters kept for signature compatibility (now carried by the top bar, no longer rendered here) */
     var p = listenPart();
-    if(!p || !p.audioUrl) return '<div class="ex-audio" id="exAudioBar"><span class="ea-label">No audio for this part</span></div>';   /* 🔴 10/16：原「本部分没有音频」= 考场内中文，违反零中文铁律 */
-    /* 🔴 10-22 她拍板照 IDP 官方 demo 复刻（截图 01/02/13/19 存档在 _mock-ref-20261022/）：
-       官方听力 = 进 Part 时**整页深色遮罩**（白耳机图标 + 「You will be listening to an audio clip
+    if(!p || !p.audioUrl) return '<div class="ex-audio" id="exAudioBar"><span class="ea-label">No audio for this part</span></div>';   /* 🔴 10/16: the old "no audio in this section" message was Chinese inside the exam, violating the zero-Chinese hard rule */
+    /* 🔴 10-22 she approved a replica of the IDP official demo (screenshots 01/02/13/19 archived in _mock-ref-20261022/):
+       Official listening = on entering a Part, a **full-page dark overlay** (white headphone icon + "You will be listening to an audio clip
        during this test. You will not be permitted to pause or rewind the audio while answering the
-       questions.」+「To continue, click Play.」+ 黑底 Play 键），点 Play 后遮罩消失，
-       顶栏只多一行小字「Audio is Playing」—— 进度条 / 时间 / 倍速**统统没有**（真机考不给拖）。
-       ⚠️ 本站保留的：音量键（真机考有音量控制，官方 FAQ 口径一致）+ 音频元素本身（JS 全靠它）。
-       ⚠️ 遮罩里那句「不许暂停/回退」对**练习模式**是假话（练习模式就是给暂停回拖的）——
-          文案按 listenMode 分流：考试模式用官方原句，练习模式换成「practice 可暂停可回拖」，
-          不骗用户（她「真诚不要套路」的规矩）。 */
+       questions." + "To continue, click Play." + black Play button); after clicking Play the overlay goes away and
+       the top bar only gains a small line "Audio is Playing" — progress bar / time / speed **all absent** (the real exam doesn't allow scrubbing).
+       ⚠️ What this site keeps: the volume control (the real exam has volume control, consistent with the official FAQ) + the audio element itself (all the JS relies on it).
+       ⚠️ The overlay's "no pause/rewind" line is a lie for **practice mode** (practice mode exists exactly to allow pausing and rewinding) —
+          copy branches on listenMode: exam mode uses the official sentence, practice mode switches to "practice allows pausing and rewinding",
+          so we don't mislead users (her rule: "be sincere, no tricks"). */
     var exam = EX.listenMode === 'exam';
     var gateTx = exam
       ? 'You will be listening to an audio clip during this test. You will not be permitted to pause or rewind the audio while answering the questions.'
       : 'You will be listening to an audio clip. In practice mode you can pause and rewind freely.';
     var partChip = partLabel ? '<span class="ea-part">' + esc(partLabel) + '</span>' : '';
-    /* 🔵 10-23 3-1：**恒渲染**播放控制组，靠 `.locked`（考试模式）用 CSS 隐藏 ——
-       而不是按 exam 分支不渲染。理由：练习⇄考试可以来回切，按分支渲染的话切回来
-       就没有节点了（也没人重渲染音频条）。现在切模式只换一个类，节点与监听都不动。
-       考试模式下被 CSS 藏起来 → 真机考「不给暂停/回退/倍速」的口径一点没破。 */
+    /* 🔵 10-23 3-1: **always render** the playback control group and hide it with CSS via `.locked` (exam mode) —
+       rather than skipping rendering based on an exam branch. Reason: practice⇄exam can be toggled back and forth; with branch-based rendering, switching back
+       would leave no nodes (and nothing re-renders the audio bar). Now switching modes only swaps a class; nodes and listeners stay untouched.
+       Hidden by CSS in exam mode → the real-exam rule of "no pause/rewind/speed change" isn't broken at all. */
     var ctrl = '<button class="ea-play" type="button" data-aplay aria-label="Play">'
       +   '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
       + '</button>'
@@ -2338,14 +2338,14 @@ window.__reportExamState = reportExamState;
       + '</div>'
       + '<span class="ea-time" id="eaTime">00:00 / 00:00</span>'
       + '<select class="ea-rate" id="eaRate" aria-label="Speed" title="Speed">' + rateOptions() + '</select>'
-      /* 10-24 7-3：单句遍数（复盘态专属）。放在倍速右边 —— 二者是同一类「抠句子」参数，
-         挨着才看得出可叠加；CSS 在考试/未交卷时藏掉（见 bank.html 的 .ea-repeat 段）。 */
+      /* 10-24 7-3: per-sentence repeat count (review mode only). Placed to the right of speed — both are "sentence-digging" parameters,
+         sitting together makes it clear they can be combined; CSS hides it during exams / before submission (see the .ea-repeat section in bank.html). */
       + '<span class="ea-repeat" id="eaRepeatWrap" title="点句子时这一句播几遍">'
       +   '<span class="ea-repeat-lb">单句</span>'
       +   '<select class="ea-rate ea-repeat-sel" id="eaRepeat" aria-label="单句播放遍数" title="单句播放遍数">' + repeatOptions() + '</select>'
       + '</span>'
-      /* 10-24 7-3：复盘态「显示/收起原文」入口挂在音频条（sticky，永远够得着）。
-         盲听遮罩出现时「显示原文」亮起；揭开过一次就换成「收起」。 */
+      /* 10-24 7-3: in review mode the "Show/Hide transcript" entry lives on the audio bar (sticky, always reachable).
+         When the blind-listen overlay is up, "Show transcript" lights up; once it's been revealed, it switches to "Hide". */
       + '<button class="ea-ico ea-blind-btn" type="button" data-screveal hidden'
       +   ' title="显示原文" aria-label="显示原文">' + icoEye() + '</button>'
       + '<button class="ea-ico ea-blind-btn" type="button" data-schide hidden'
@@ -2353,20 +2353,20 @@ window.__reportExamState = reportExamState;
     return '<div class="ex-audio' + (exam ? ' locked' : '') + '" id="exAudioBar">'
       + partChip
       + ctrl
-      /* 音量键两种模式都保留（官方实锤有音量控制）。 */
+      /* Keep the volume control in both modes (officially confirmed there is a volume control). */
       + '<button class="ea-vol" type="button" data-avol aria-label="Mute" title="Mute">' + (_audioMuted || _audioVol === 0 ? ICO_MUTE : ICO_VOL) + '</button>'
-      /* MOCK-AUDIO-CTRL-1（10-31）新增：音量滑杆。她 10-28 原话「音量只能开关不能调大小」——
-         原先 CSS 里早有 .ea-vsl 样式，但**从来没有任何地方渲染这个节点**，滑杆从未存在。
-         取值 0–1（step 0.01）：既有 [data-avsl] 处理器就按 0–1 解析，静音键回写
-         sl0.value = _audioMuted ? 0 : _audioVol 也是 0–1 口径 —— 用 0–100 会把它冲掉。
-         两模式都保留（真机考只有音量可控）；窄屏由 CSS 收起。 */
+      /* MOCK-AUDIO-CTRL-1 (10-31) adds: volume slider. Her words on 10-28: "volume can only be toggled, not adjusted" —
+         the CSS already had .ea-vsl styles, but **nothing ever rendered the node**, so the slider never existed.
+         Value 0–1 (step 0.01): the existing [data-avsl] handler parses 0–1, and the mute button writes back
+         sl0.value = _audioMuted ? 0 : _audioVol on the same 0–1 scale — using 0–100 would clobber it.
+         Kept in both modes (the real exam only allows volume control); collapsed by CSS on narrow screens. */
       + '<input class="ea-vsl" type="range" data-avsl min="0" max="1" step="0.01" value="' + (_audioMuted ? 0 : _audioVol) + '" aria-label="Volume" title="Volume">'
       + '</div>'
       + '<div class="ex-gate" id="exAudioGate">'
       +   '<svg class="ex-gate-ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><path d="M4 14h2.5a1.5 1.5 0 0 1 1.5 1.5v3A1.5 1.5 0 0 1 6.5 20H5a1 1 0 0 1-1-1z"/><path d="M20 14h-2.5a1.5 1.5 0 0 0-1.5 1.5v3A1.5 1.5 0 0 0 17.5 20H19a1 1 0 0 0 1-1z"/></svg>'
-      /* 10-23 她报（音频加载静默、点 Play 没声音）：遮罩改成「音频就绪状态机」——
-         未就绪时显示真实进度 + 可跳过（先看题、音频后台下）；就绪后才显示官方那句 + Play。
-         进度用 <audio> 的 progress 事件算（buffered/duration），不轮询。 */
+      /* 10-23 she reported (silent audio loading, clicking Play produced no sound): overlay changed to an "audio-ready state machine" —
+         while not ready show real progress + a skip option (look at the questions first, audio downloads in the background); only once ready show the official line + Play.
+         Progress is computed from the <audio> progress event (buffered/duration), no polling. */
       +   '<div class="ex-gate-tx">' + gateTx + '</div>'
       +   '<div class="ex-gate-load" id="exAudioLoad" hidden>'
       +     '<div class="ex-gate-bar"><i id="exAudioLoadBar" style="width:0%"></i></div>'
@@ -2379,8 +2379,8 @@ window.__reportExamState = reportExamState;
       + '</div>'
       + '<audio id="exAudio" preload="auto" src="' + esc(proxiedAudioUrl(p.audioUrl)) + '"></audio>';
   }
-  /* 10-22 官方口径：点 Play → 遮罩消失、开始播。遮罩只在「本篇没播过」时出现，
-     状态记在 EX.audioGateDone[part] 上 —— 切 Part 再切回来不重出（官方同行为）。 */
+  /* 10-22 official spec: click Play → overlay disappears, playback starts. The overlay only appears when "this passage hasn't been played yet",
+     state stored on EX.audioGateDone[part] — switching Part away and back doesn't show it again (same behaviour officially). */
   function hideAudioGate(){
     var g = document.getElementById('exAudioGate');
     if(g) g.hidden = true;
@@ -2393,10 +2393,10 @@ window.__reportExamState = reportExamState;
     var l = document.getElementById('eaLabel');
     if(l) l.hidden = true;
   }
-  /* ===== 10-23 音频就绪状态机（她报「点 Play 没声音」）=====
-     题库与音频是两次独立请求：题库先到、音频还在下 → 旧形态直接放人进考场，
-     点 Play 时音频可能没就绪（静默卡住）。现在进听力先把音频 preload=auto 拉起来，
-     遮罩里显示真实进度（buffered/duration），并给「先看题，音频后台下」的跳过链。 */
+  /* ===== 10-23 audio-ready state machine (she reported "clicking Play gives no sound") =====
+     Question bank and audio are two independent requests: the bank arrives first while audio is still downloading → the old shape let people straight into the exam,
+     and audio might not be ready when they clicked Play (silent hang). Now on entering listening we first start the audio with preload=auto,
+     show real progress in the overlay (buffered/duration), and offer a skip path for "look at the questions first, audio downloads in the background". */
   var _audioReadyWatch = null;
   function audioPct(){
     var a = document.getElementById('exAudio'); if(!a) return 0;
@@ -2413,9 +2413,9 @@ window.__reportExamState = reportExamState;
     var go  = document.getElementById('exAudioGateGo');
     var btn = document.querySelector('#exAudioGate [data-aplay]');
     if(!a || !box) return;
-    /* 已就绪（有元数据且能播）→ 收进度区、显示官方那句 + Play。
-       ⚠️ 失败（a.error）不算就绪 —— 走失败分支：显示错误原因 + 重试（既有 showAudioErr 兜底），
-       但不把 Play 藏死（练习模式下她可能想再点一次触发重载）。 */
+    /* Ready (has metadata and can play) → collapse the progress area, show the official line + Play.
+       ⚠️ Failure (a.error) doesn't count as ready — take the failure branch: show the error reason + retry (existing showAudioErr fallback),
+       but don't hide Play permanently (in practice mode she may want to click again to trigger a reload). */
     if(a.readyState >= 1){
       box.hidden = true;
       if(go) go.hidden = false;
@@ -2424,7 +2424,7 @@ window.__reportExamState = reportExamState;
       return;
     }
     if(a.error){
-      /* 音频失败：进度区改成一句失败说明 + 重试按钮；Play 仍可点（audioToggle 内部会 reload） */
+      /* Audio failure: progress area becomes a failure message + retry button; Play stays clickable (audioToggle reloads internally) */
       box.hidden = false;
       if(go) go.hidden = true;
       if(btn) btn.hidden = false;
@@ -2440,7 +2440,7 @@ window.__reportExamState = reportExamState;
     }
     box.hidden = false;
     if(go) go.hidden = true;
-    if(btn) btn.hidden = true;                 /* 没就绪不给点 Play（点了也是静默卡住） */
+    if(btn) btn.hidden = true;                 /* Don't allow clicking Play before ready (it would just hang silently anyway) */
     var pct = audioPct();
     var bar = document.getElementById('exAudioLoadBar');
     if(bar) bar.style.width = pct + '%';
@@ -2452,8 +2452,8 @@ window.__reportExamState = reportExamState;
   function watchAudioReady(){
     if(_audioReadyWatch) clearInterval(_audioReadyWatch);
     paintAudioGate();
-    /* 轮询只为刷新遮罩里的进度（浏览器 progress 事件对大文件不总是细粒度），
-       就绪即停；30 秒还没动静 → 保留跳过链 + 让 Play 可点（点了由既有 error 兜底提示）。 */
+    /* Polling exists only to refresh the overlay's progress (browser progress events aren't always fine-grained for large files),
+       stop as soon as ready; if nothing happens after 30 seconds → keep the skip path + make Play clickable (clicking falls back to the existing error prompt). */
     var n = 0;
     _audioReadyWatch = setInterval(function(){
       n++;
@@ -2472,15 +2472,15 @@ window.__reportExamState = reportExamState;
       }
     }, 500);
   }
-  /* 跳过：收遮罩、开始看题；音频继续在后台下（preload=auto 已挂着），
-     就绪后顶栏音频条照常可点播放（audioToggle 首播会补收遮罩）。 */
+  /* Skip: dismiss the overlay and start reading the questions; audio keeps downloading in the background (preload=auto is already attached),
+     once ready the top-bar audio bar can be clicked to play as usual (audioToggle also dismisses the overlay on first play). */
   function skipAudioGate(){
     var a = document.getElementById('exAudio');
     if(a){ try{ a.preload = 'auto'; a.load(); }catch(e){} }
     hideAudioGate();
     if(EX && EX.audioGateDone) EX.audioGateDone[EX.curP] = true;
   }
-  /* Part 行内标签文案（音频条行首胶囊）：听力口径「Part N · Questions X–Y」（她 10/13 截图 1 口径） */
+  /* Inline label copy for the Part row (capsule at the start of the audio bar): listening wording "Part N · Questions X–Y" (per her screenshot 1 on 10/13) */
   function partChipText(){
     var u = EX && EX.unit, parts = (u && u.parts) || [];
     var nums = [];
@@ -2495,9 +2495,9 @@ window.__reportExamState = reportExamState;
     var playing = !a.paused && !a.ended;
     var bar = document.getElementById('exAudioBar');
     if(bar) bar.classList.toggle('playing', playing);
-    /* 🔵 10-23 3-1：练习模式的进度条 / 时间 / 播放键三态（考试模式这些节点根本不存在，判空跳过）。
-       进度用 <audio> 自己的 currentTime/duration，不另存状态；拖动时临时用 _seekDrag 冻住，
-       否则 timeupdate 会把手指正拖的位置抢回去。 */
+    /* 🔵 10-23 3-1: Three states for the progress bar / time / play button in practice mode (in exam mode these nodes don't exist at all; skip via null checks).
+       Progress uses <audio>'s own currentTime/duration; don't store a separate state; while dragging, temporarily freeze it with _seekDrag,
+       otherwise timeupdate will steal back the position the finger is currently dragging to. */
     var play = bar && bar.querySelector('.ea-play');
     if(play){
       play.classList.toggle('playing', playing);
@@ -2523,14 +2523,14 @@ window.__reportExamState = reportExamState;
       seekBar.setAttribute('aria-valuetext', fmtClock(cur) + ' / ' + fmtClock(dur));
     }
   }
-  /* 拖动中标记（paintAudio 读它决定要不要覆盖进度） */
+  /* Dragging flag (paintAudio reads it to decide whether to overwrite the progress) */
   var _seekDrag = false;
-  /* 🔴 10/16 她报「听力音频播放不了」→ 本地/线上都复现不出（音频 200、duration 正常、无报错），
-     她那边是 00:00 / 00:00 + 进度条塌成小点 = 元数据没加载（旧缓存版布局也印证）。
-     不管根因是缓存还是网络/插件拦截，**失败必须是可见且可自救的**：在音频条上给提示 + 一键重试。 */
-  /* 音频失败原因文案（10/20 升级：她那边所有听力都没声音，但 CDN 实测 200/8.5MB/CORS 全通
-     → 根因只可能在她本机浏览器（插件拦截 / 网络 / 旧缓存）。既然远程复现不了，就把
-     「到底哪种失败」直接显示在音频条上，她不用开 F12 也能回贴给我。 */
+  /* 🔴 10/16 She reported "listening audio won't play" → couldn't reproduce locally or online (audio 200, normal duration, no errors).
+     On her side it was 00:00 / 00:00 + the progress bar collapsed into a tiny dot = metadata never loaded (the old cached layout corroborates this).
+     Regardless of whether the root cause is cache, network, or extension blocking, **failure must be visible and self-recoverable**: show a hint on the audio bar + one-click retry. */
+  /* Copy for audio failure reasons (10/20 update: on her side all listening items had no sound, but CDN tests showed 200/8.5MB/CORS all fine
+     → the root cause can only be in her local browser (extension blocking / network / stale cache). Since we can't reproduce it remotely, show
+     exactly "which kind of failure" directly on the audio bar, so she can paste it back to me without opening F12. */
   var AUDIO_ERR_WHY = {
     1: 'Loading aborted',
     2: 'Network error (request never reached the server — usually an ad blocker, VPN or firewall)',
@@ -2550,42 +2550,42 @@ window.__reportExamState = reportExamState;
       e.remove();
       try{ a.load(); }catch(err){}
       if(EX && EX.listenMode !== 'exam'){ try{ a.play(); }catch(err){} }
-      /* 重试后再给一次兜底提示（6 秒还没起来就再报一次） */
+      /* After a retry, give one more fallback hint (if it still hasn't come up after 6 seconds, report again) */
       setTimeout(function(){
         var cur = document.getElementById('exAudio');
         if(cur && cur === a && !(cur.duration > 0) && !cur.error) showAudioErr(a);
       }, 6000);
     });
-    /* 她 11-26：报错标签不能占右上角固定位（全屏/菜单在那一带），把它插在音量键左侧。 */
+    /* Her note on 11-26: the error label can't occupy a fixed top-right position (fullscreen/menu are in that area); insert it to the left of the volume button. */
     var volBtn = bar.querySelector('.ea-vol');
     if(volBtn) bar.insertBefore(e, volBtn); else bar.appendChild(e);
   }
   function wireAudio(){
     var a = document.getElementById('exAudio');
-    if(!a || a === _audioBound) return;                  /* 记住绑过哪个元素，别重复绑 */
+    if(!a || a === _audioBound) return;                  /* Remember which element was bound; don't bind it twice */
     _audioBound = a;
-    /* 音量：套用上次的值（模块加载时已回读） */
+    /* Volume: apply the last value (already read back at module load) */
     a.volume = _audioVol;
-    a.playbackRate = _audioRate;   /* 10/20：倍速改成 _audioRate（0.8–1.5），旧 _rateIx 路径退役 */
+    a.playbackRate = _audioRate;   /* 10/20: playback rate switched to _audioRate (0.8–1.5); the old _rateIx path is retired */
     var sel = document.getElementById('eaRate');
     if(sel) sel.value = String(_audioRate);
     a.addEventListener('loadedmetadata', function(){ paintAudio(); paintAudioGate(); });
     a.addEventListener('timeupdate', paintAudio);
     a.addEventListener('progress', function(){ paintAudioGate(); });
     a.addEventListener('canplay', function(){ paintAudioGate(); });
-    /* 🔴 10/16 她报「听力音频播放不了」：先在本地/线上复现——都正常（duration 正常、无报错），
-       她那边时间停在 00:00 / 00:00 + 进度条塌成一个小圆点 = **元数据没加载**（旧缓存版本）。
-       不管她那边是缓存还是网络/插件拦截，现在的失败形态是**完全静默**的（只有 00:00/00:00，
-       谁也看不出原因）→ 加自解释：加载失败时在音频条上给明确提示 + 一键重试（reload）。 */
+    /* 🔴 10/16 She reported "listening audio won't play": first tried reproducing locally/online — both worked normally (normal duration, no errors),
+       on her side time was stuck at 00:00 / 00:00 + the progress bar collapsed into a small dot = **metadata never loaded** (old cached version).
+       Whether her side is cache, network, or extension blocking, the current failure mode is **completely silent** (only 00:00/00:00,
+       no one can tell why) → add self-explanation: on load failure, show a clear hint on the audio bar + one-click retry (reload). */
     a.addEventListener('error', function(){ showAudioErr(a); });
-    /* 6 秒兜底：既没 error 也没 metadata（请求挂起/被拦）= 同样静默 → 也给提示 */
+    /* 6-second fallback: neither error nor metadata (request hanging/blocked) = equally silent → show a hint too */
     setTimeout(function(){
       var cur = document.getElementById('exAudio');
       if(cur && cur === a && !(cur.duration > 0) && !cur.error) showAudioErr(a);
     }, 6000);
     a.addEventListener('play', function(){
       if(EX){
-        /* 听力完整模考：按 Part 记「这部分的音频已播过」→ 切走再切回来不许重播（整场只播一遍） */
+        /* Full listening mock exam: record per Part "this part's audio has already played" → switching away and back must not replay it (play once for the whole session) */
         if(EX.full && EX.channel === 'listening'){
           EX.audioStartedBy = EX.audioStartedBy || {};
           EX.audioStartedBy[EX.curP] = true;
@@ -2594,9 +2594,9 @@ window.__reportExamState = reportExamState;
       }
     });
     a.addEventListener('pause', paintAudio);
-    /* 10-24 7-3：单句遍数续播 —— 播放自然结束后补下一遍。
-       只在「复盘态 + 还有遍数 + 还是起点那一句」时续；任何一条不满足就清状态。
-       ⚠️ 不在这里判断是否交卷之外的场景：遍数只在复盘态选过一次才非 1。 */
+    /* 10-24 7-3: Single-sentence repeat continuation — after playback ends naturally, play the next repetition.
+       Continue only when "review mode + repetitions remain + still the starting sentence"; clear the state if any condition fails.
+       ⚠️ Don't judge scenarios other than post-submission here: the repeat count is only non-1 if it was chosen once in review mode. */
     a.addEventListener('ended', function(){
       paintAudio();
       if(_repeatLeft > 0 && _repeatFrom != null && EX && EX.submitted && EX.channel === 'listening'){
@@ -2614,11 +2614,11 @@ window.__reportExamState = reportExamState;
       }
       _repeatLeft = 0; _repeatFrom = null;
     });
-    /* 🔵 10-23 3-1：进度条拖动（练习模式）
-       点击已经在事件委托里走 audioSeek；这里补「按住拖动」——
-       pointerdown 起拖 → pointermove 实时改 currentTime → pointerup 结束。
-       ⚠️ 用 pointer 事件而不是 mouse：触屏 / 手写笔一起覆盖，一套代码。
-       ⚠️ setPointerCapture：手指拖出条外也要继续跟手，否则一动出条就断。 */
+    /* 🔵 10-23 3-1: Progress bar dragging (practice mode)
+       Clicks already go through audioSeek via event delegation; this adds "press and drag" —
+       pointerdown starts the drag → pointermove updates currentTime in real time → pointerup ends it.
+       ⚠️ Use pointer events rather than mouse: covers touch / stylus with one code path.
+       ⚠️ setPointerCapture: keep tracking the finger even when it drags outside the bar; otherwise it breaks as soon as it leaves. */
     var seekBar = document.getElementById('eaBar');
     if(seekBar && seekBar !== seekBar.__seekBound){
       seekBar.__seekBound = seekBar;
@@ -2652,7 +2652,7 @@ window.__reportExamState = reportExamState;
       };
       seekBar.addEventListener('pointerup', _endDrag);
       seekBar.addEventListener('pointercancel', _endDrag);
-      /* 键盘：左右箭头 ±5 秒（进度条 tabindex=0，能 Tab 到才谈得上可访问） */
+      /* Keyboard: left/right arrows ±5 seconds (the progress bar has tabindex=0; it's only accessible if Tab can reach it) */
       seekBar.addEventListener('keydown', function(ev){
         if(ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
         var a3 = document.getElementById('exAudio');
@@ -2672,24 +2672,24 @@ window.__reportExamState = reportExamState;
   function audioToggle(){
     var a = document.getElementById('exAudio'); if(!a || !EX) return;
     if(a.paused){
-      /* 🔴 10-22 官方口径：第一次点 Play 就收掉整页遮罩（官方遮罩出现一次即不再来）。
-         记在 EX.audioGateDone[curP] 上：完整模考切 Part 回来不重出。 */
+      /* 🔴 10-22 Official behavior: dismiss the full-page overlay the first time Play is clicked (the official overlay appears only once and never returns).
+         Record it on EX.audioGateDone[curP]: switching Parts in a full mock exam and coming back must not show it again. */
       if(EX.audioGateDone) EX.audioGateDone[EX.curP] = true;
       hideAudioGate();
       a.play();
     }
-    else if(EX.listenMode !== 'exam') a.pause();          /* 考试模式：不给暂停 */
+    else if(EX.listenMode !== 'exam') a.pause();          /* Exam mode: no pausing */
   }
   function audioSeek(e){
     var a = document.getElementById('exAudio'); if(!a || !EX) return;
-    if(EX.listenMode === 'exam' && !EX.submitted) return;/* 考试模式：不给拖动（交卷后解锁） */
+    if(EX.listenMode === 'exam' && !EX.submitted) return;/* Exam mode: no seeking (unlocked after submission) */
     var bar = document.getElementById('eaBar'); if(!bar || !a.duration) return;
     var r = bar.getBoundingClientRect();
     var pct = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     a.currentTime = pct * a.duration;
-    /* 10-24 7-3：手动拖了进度条 = 明确不想被「连播 N 遍」纠缠 → 作废续播 */
+    /* 10-24 7-3: Manually dragging the progress bar = clearly doesn't want to be bothered by "play N times in a row" → invalidate continuation */
     _repeatLeft = 0; _repeatFrom = null;
-    /* 拖动即时反馈（不等 timeupdate，手感才跟得上） */
+    /* Immediate feedback while dragging (don't wait for timeupdate; that's the only way it feels responsive) */
     var fill = document.getElementById('eaFill'), knob = document.getElementById('eaKnob');
     if(fill) fill.style.width = (pct * 100) + '%';
     if(knob) knob.style.left = (pct * 100) + '%';
@@ -2702,21 +2702,21 @@ window.__reportExamState = reportExamState;
     if(b){ b.classList.toggle('exam', !!exam); b.textContent = exam ? 'Exam mode' : 'Practice mode'; }
     var rt = bar.querySelector('[data-arate]');
     if(rt) rt.style.display = exam ? 'none' : '';
-    /* 🔵 10-23 3-1：练习/考试切换后播放控制组的显隐完全由 `.locked` 这个类决定
-       （CSS：`.ex-audio.locked .ea-play/.ea-bar/.ea-time/.ea-rate{display:none}`）——
-       所以这里不用重建 DOM、不用重绑监听，切回练习模式倍速和进度条就自己回来。
-       ⚠️ 早先写成「exam 分支干脆不渲染这些节点」，那样切模式就回不来了（本次已改成恒渲染 + 按类隐藏）。 */
+    /* 🔵 10-23 3-1: After switching practice/exam, visibility of the playback controls is determined entirely by the `.locked` class
+       (CSS: `.ex-audio.locked .ea-play/.ea-bar/.ea-time/.ea-rate{display:none}`) —
+       so there's no need to rebuild the DOM or rebind listeners here; switching back to practice mode brings the rate control and progress bar back automatically.
+       ⚠️ It used to be written as "the exam branch simply doesn't render these nodes", which meant they couldn't come back when switching modes (now changed to always render + hide by class). */
     try{ localStorage.setItem('hub_bank_lmode', exam ? 'exam' : 'practice'); }catch(e){}
   }
   function audioToggleMode(){
-    if(!EX || EX.audioStarted) return;                   /* 已经开始播 → 锁死 */
-    if(EX.full) return;                                  /* 听力完整模考全程考试模式，不提供切换（按钮也不渲染） */
+    if(!EX || EX.audioStarted) return;                   /* Playback has already started → lock it down */
+    if(EX.full) return;                                  /* Full listening mock exam stays in exam mode throughout; no switching is offered (the button isn't rendered either) */
     audioSetMode(EX.listenMode !== 'exam');
   }
-  /* 交卷后：听力原文出来 + 音频解锁（可自由回放/拖动复听 —— Zoju / PrepAsk 都是交卷后解锁）
-     🔵 10-23 3-4：原文按「句子时间轴」渲染成可点句子条 —— 点哪句跳哪句、播放时当前句高亮、
-     自动滚到可见区。没有时间轴的篇目（bank/timeline/<unitId>.json 不存在）就退回原来的
-     整段 HTML（一句一行、不可点），行为与这次改动之前一模一样。 */
+  /* After submission: listening transcript appears + audio is unlocked (free replay/seek for reviewing — Zoju / PrepAsk both unlock after submission)
+     🔵 10-23 3-4: The transcript is rendered as clickable sentence strips based on the "sentence timeline" — click a sentence to jump to it, highlight the current sentence during playback,
+     and auto-scroll it into view. Items without a timeline (bank/timeline/<unitId>.json missing) fall back to the original
+     whole-block HTML (one sentence per line, not clickable); behavior is exactly the same as before this change. */
   function showScript(){
     var inner = document.getElementById('exListenIn'); if(!inner) return;
     if(!inner.querySelector('.ex-script')){
@@ -2725,54 +2725,54 @@ window.__reportExamState = reportExamState;
       if(html){
         var d = document.createElement('details');
         d.className = 'ex-script'; d.open = true;
-        d.innerHTML = '<summary>Script</summary><div class="sc-body">' + html + '</div>';   /* 🔴 10/16：原「听力原文 Script」= 考场内中文 */
+        d.innerHTML = '<summary>Script</summary><div class="sc-body">' + html + '</div>';   /* 🔴 10/16: The original "listening transcript Script" = Chinese shown inside the exam */
         inner.insertBefore(d, inner.firstChild);
       }
     }
     audioSetMode(false);
-    /* 10-24 7-3：复盘态必须能直接听 —— 交卷后「点 Play 才进」那层音频遮罩要撤掉。
-       此前只有切篇/换 Part 的两条路径（2251 / 2470）撤过它，**直接交卷这条路径从来没撤**
-       → 她交完卷看到的是一块黑底遮罩挡在最上面，「显示原文」按钮被它盖住点不到。 */
+    /* 10-24 7-3: Review mode must allow listening directly — remove the "click Play to enter" audio overlay after submission.
+       Previously only the two paths for switching passages/Parts (2251 / 2470) removed it; **the direct submission path never did**
+       → after submitting, she saw a black overlay on top, covering the "show transcript" button so it couldn't be clicked. */
     hideAudioGate();
     var bar = document.getElementById('exAudioBar');
     if(bar){
       var b = bar.querySelector('[data-amode]');
       if(b){ b.disabled = true; b.classList.remove('exam'); b.textContent = 'Submitted'; }
-      /* 3-2（7-2 核心三条之一、二）：交卷后仍然可播、可拖、可调倍速 —— 精听就是在复盘页发生的。
-         原来 audioSetMode(false) 已经把 .locked 摘掉（播放控制组回来），这里只补两件事：
-         ① 音频条加 .review 标记（CSS 让它在复盘区固定显眼）
-         ② 确保倍速 select 不被禁用（曾经 exam 模式把它 display:none，切回练习后要显式复原） */
+      /* 3-2 (items one and two of 7-2's three core points): after submission it must still be playable, seekable, and rate-adjustable — intensive listening happens on the review page.
+         audioSetMode(false) already removed .locked (bringing the playback controls back); this only adds two things:
+         ① add a .review marker to the audio bar (CSS keeps it prominently visible in the review area)
+         ② ensure the rate select isn't disabled (exam mode once used display:none on it; switching back to practice must explicitly restore it) */
       bar.classList.add('review');
       var rt2 = bar.querySelector('.ea-rate');
       if(rt2){ rt2.style.display = ''; rt2.disabled = false; }
-      /* 10-24 7-3：复盘态才让「显示/收起原文」两个按钮现身。
-         未揭开过 → 显示「显示原文」（data-screveal）亮着；揭开过 → 亮「收起」。
-         audioBarHtml 里两个按钮都带 hidden，这里按状态显。 */
+      /* 10-24 7-3: Only in review mode do the two "show/hide transcript" buttons appear.
+         Never revealed → the "show transcript" button (data-screveal) is lit; already revealed → "hide" is lit.
+         Both buttons carry hidden in audioBarHtml; this shows them according to state. */
       var bRev = bar.querySelector('[data-screveal]');
       var bHid = bar.querySelector('[data-schide]');
       if(bRev) bRev.hidden = blindRevealed();
       if(bHid) bHid.hidden = !blindRevealed();
-      /* 若这次是「收起」状态（mountBlindCover 之前就挂了遮罩），两个按钮要跟着当前状态 */
+      /* If this is the "hidden" state (the cover was already mounted before mountBlindCover), the two buttons need to follow the current state */
       var inner0 = document.getElementById('exListenIn');
       if(inner0 && inner0.hasAttribute('data-blind')) setBlindBtns(true);
     }
-    /* 10-24 7-3：盲听优先遮罩 —— 只在「没揭开过」时挂，且只挂在有时间轴的篇
-       （没时间轴仍是整段 <p>，遮罩没有意义：那里本来就没有逐句回听）。 */
+    /* 10-24 7-3: Blind-listening-first cover — only mount it when "never revealed", and only on items with a timeline
+       (without a timeline it's still a whole <p> block; a cover is pointless: there's no sentence-by-sentence replay there anyway). */
     mountBlindCover();
-    /* 10-25 7-4a：模式切换先挂出来（句子条 fetch 回来后 render 会再算一次进度） */
+    /* 10-25 7-4a: Mount the mode switch first (render will recalculate progress once the sentence strips come back from fetch) */
     mountIntensive();
-    /* 3-4：时间轴到了就把原文换成可点句子条 */
+    /* 3-4: Once the timeline arrives, replace the transcript with clickable sentence strips */
     mountScriptTimeline();
     mountListenResultLayout();
   }
 
-  /* ===== 10-24 7-3 · 盲听优先遮罩 =====
-     形态：原文区被一层卡片挡住，中间一个大按钮「点击显示原文」。
-     口径：① 只在复盘态第一次进这篇时挡（揭开过一次 → 记住，跨刷新不再挡）
-          ② 遮罩期间音频条照常可用（可以整段播 —— 遮的是字不是声）
-          ③ 揭开后可以随时「收起原文，回到盲听」再听一遍 */
-  /* 只管「按当前 data-blind 属性画卡片」—— 决策（要不要挡）不在这里，
-     这样「收起」走的是同一条渲染路径，不会出现「属性设了但卡片没画出来」的半截状态。 */
+  /* ===== 10-24 7-3 · Blind-listening-first cover =====
+     Shape: the transcript area is covered by a card with a big "click to show transcript" button in the middle.
+     Spec: ① Only cover it the first time this item is entered in review mode (once revealed → remember it; no cover after refresh)
+          ② The audio bar stays usable while covered (you can play the whole thing — we're hiding the text, not the sound)
+          ③ After revealing, you can at any time "hide transcript, return to blind listening" and listen again */
+  /* Only handles "draw the card according to the current data-blind attribute" — the decision (whether to cover) isn't made here,
+     so "hide" goes through the same render path and there's no half-state where the attribute is set but the card isn't drawn. */
   function renderBlindCard(){
     var inner = document.getElementById('exListenIn'); if(!inner) return;
     var old = inner.querySelector('.sc-blind');
@@ -2788,9 +2788,9 @@ window.__reportExamState = reportExamState;
   }
   function mountBlindCover(){
     var inner = document.getElementById('exListenIn'); if(!inner) return;
-    /* 已经手动收起过 → 尊重当前状态，不要再按「揭开过」把它翻回来 */
+    /* Already manually hidden → respect the current state; don't flip it back just because it was "revealed before" */
     if(inner.hasAttribute('data-blind')){ renderBlindCard(); return; }
-    /* 揭开过 → 不挡；没有句子条 → 不挡（整段原文，遮了没意义） */
+    /* Revealed before → don't cover; no sentence strips → don't cover (whole-block transcript; covering is pointless) */
     if(blindRevealed()){ inner.removeAttribute('data-blind'); renderBlindCard(); return; }
     if(!inner.querySelector('.ex-script .sc-body.sc-tl')) return;
     inner.setAttribute('data-blind', '1');
@@ -2798,13 +2798,13 @@ window.__reportExamState = reportExamState;
     setBlindBtns(true);
   }
 
-  /* ===== 10-25 7-4a · 精听面板（模式切换 + 三卡）=====
-     形态：原文区上方一条分段控件「连续播放 / 标记式精听」；切到标记式才展开三卡。
-     口径：
-       ① 只在「听力 + 已交卷 + 有句子条」时出现（没时间轴的篇没有逐句，不给空壳）
-       ② 默认连续播放（7-3 那套），切过一次记在本机
-       ③ 三卡 = 听懂 / 模糊 / 茫然；选完立刻记 + 自动跳下一句（一轮一句）
-       ④ 快捷键 1 / 2 / 3（见下方 keydown；输入框内不抢） */
+  /* ===== 10-25 7-4a · Intensive-listening panel (mode switch + three cards) =====
+     Shape: a segmented control above the transcript area, "continuous playback / marked intensive listening"; the three cards only expand when marked mode is selected.
+     Spec:
+       ① Appears only when "listening + submitted + sentence strips exist" (items without a timeline have no sentence-by-sentence view; don't show an empty shell)
+       ② Defaults to continuous playback (the 7-3 behavior); remember a switch once made locally
+       ③ Three cards = understood / fuzzy / lost; record immediately on selection + auto-jump to the next sentence (one sentence per round)
+       ④ Shortcuts 1 / 2 / 3 (see keydown below; don't hijack keypresses inside inputs) */
   function mountIntensive(){
     var inner = document.getElementById('exListenIn'); if(!inner) return;
     if(!EX || EX.channel !== 'listening' || !EX.submitted) return;
@@ -2833,7 +2833,7 @@ window.__reportExamState = reportExamState;
         +   '<div class="sc-mk-tip"><button type="button" class="sc-mk-rpt" data-mkreport="1">看报告 →</button></div>'
         + '</div>'
         : '');
-    /* 「已标记 N 句」：与 7-3 的「已收藏 N 句」并排挂在原文区底部 */
+    /* "N sentences marked": hangs at the bottom of the transcript area alongside 7-3's "N sentences starred" */
     var box = inner.querySelector('.ex-script .sc-body.sc-tl');
     if(box && !box.querySelector('#scMarkCount')){
       var c = document.createElement('p');
@@ -2843,17 +2843,17 @@ window.__reportExamState = reportExamState;
     paintMarks();
   }
 
-  /* ===== 3-4 复盘句子条 =====
-     数据：bank/timeline/<unitId>.json（3-3 定的格式：{lines:[{i,start,end,text}]}）
-     口径：
-       ① 只在「听力 + 已交卷」时有；没时间轴就静默不接（不报错、不提示、不显示空壳）
-       ② 点一句 = 音频跳到这句开头并播放；播放中当前句高亮
-       ③ 高亮变化时若该句不在可视区，平滑滚进去（只在 .sc-body 里滚，不带动整页）
-       ④ 当前句判定：start <= t < 下一句 start。句间空档（官方报幕/看题时间）保留上一句高亮，
-          不清空 —— 否则播到报幕处句子条会闪一下没有当前句 */
+  /* ===== 3-4 Review sentence strips =====
+     Data: bank/timeline/<unitId>.json (format defined in 3-3: {lines:[{i,start,end,text}]})
+     Spec:
+       ① Only present when "listening + submitted"; silently opt out if there's no timeline (no error, no hint, no empty shell)
+       ② Clicking a sentence = jump the audio to that sentence's start and play; highlight the current sentence during playback
+       ③ When the highlight changes, if that sentence isn't in view, smooth-scroll it in (scroll only inside .sc-body; don't move the whole page)
+       ④ Current sentence rule: start <= t < next sentence's start. Gaps between sentences (official announcement / question-reading time) keep the previous sentence highlighted,
+          don't clear it — otherwise the strip would briefly show no current sentence during announcements */
   var _stLines = null, _stBound = null;
-  /* 10-24 7-3：单句遍数的续播状态。_repeatFrom = 从哪句开始（data-i），
-     _repeatLeft = 还要补播几遍；中途点了别的句子或拖了进度条就清掉。 */
+  /* 10-24 7-3: Continuation state for single-sentence repeats. _repeatFrom = which sentence to start from (data-i),
+     _repeatLeft = how many more times to play; clear it if another sentence is clicked or the progress bar is dragged mid-way. */
   var _repeatLeft = 0, _repeatFrom = null;
   function starred(i){ return isStarred(i); }
   function scriptTimelineUrl(unitId){
@@ -2880,11 +2880,11 @@ window.__reportExamState = reportExamState;
       rows.forEach(function(el, i){
         var on = (i === idx);
         if(el.classList.contains('on') !== on){ el.classList.toggle('on', on); changed = true; }
-        /* 3-2：播到答案句时额外加 .hit（更醒目的底 + 徽章点亮）；只在这一句时成立 */
+        /* 3-2: When playback reaches the answer sentence, also add .hit (more prominent background + lit badge); only true for that sentence */
         el.classList.toggle('hit', on && el.classList.contains('sc-ans'));
         if(on) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current');
       });
-      /* 10-25 7-4a：播放中的当前句 = 精听走到第几句（三卡是对「当前句」打分） */
+      /* 10-25 7-4a: The current sentence during playback = which sentence intensive listening has reached (the three cards score the "current sentence") */
       if(_stLines && _stLines.length && idx >= 0){
         _mkIdx = idx;
         var now = document.getElementById('scMkNow');
@@ -2892,7 +2892,7 @@ window.__reportExamState = reportExamState;
       }
       if(changed && EX._stFollow !== false){
         var cur = rows[idx];
-        /* 只在句子滚出可视区时才滚（否则每句都滚，正在看上面几句会被强行拖走） */
+        /* Only scroll when the sentence is out of view (otherwise every sentence scrolls, forcibly dragging the user away from the sentences they were reading above) */
         var bh = box.getBoundingClientRect(), rh = cur.getBoundingClientRect();
         if(rh.top < bh.top + 6 || rh.bottom > bh.bottom - 6){
           try{ cur.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
@@ -2904,10 +2904,10 @@ window.__reportExamState = reportExamState;
     var render = function(lines){
       _stLines = lines;
       box.classList.add('sc-tl');
-      /* 3-2（7-2 核心三条之三）：答案句高亮。
-         answerQ / answerText 由 bank/timeline/*.json 预先标注（答案取自 bank/answers/*.json，
-         按「答案串出现在该句里」反查，只加字段、没改任何时间与原文）。
-         行首挂 Q 徽章；音频播到该句时整行加 .hit。 */
+      /* 3-2 (item three of 7-2's three core points): answer-sentence highlighting.
+         answerQ / answerText are pre-annotated in bank/timeline/*.json (answers come from bank/answers/*.json,
+         reverse-looked-up by "the answer string appears in that sentence"; only fields were added — no timestamps or transcript text changed).
+         A Q badge is attached at the start of the line; when audio reaches that sentence, add .hit to the whole line. */
       box.innerHTML = lines.map(function(l, i){
         var qs = (l.answerQ && l.answerQ.length) ? l.answerQ : null;
         var badge = qs ? '<i class="sc-q" title="第 ' + qs.join(' / ') + ' 题答案句">Q' + qs.join('·Q') + '</i>' : '<i class="sc-q sc-q--none" aria-hidden="true"></i>';
@@ -2918,16 +2918,16 @@ window.__reportExamState = reportExamState;
              + (mk ? '<i class="sc-mk ' + mk + '">' + MK_TX[mk] + '</i>' : '')
              + badge
              + '<span class="sc-tx">' + esc(l.text || '') + '</span>'
-             /* 10-24 7-3：每句收藏星 —— 只读态也能点（点星不触发跳播，见下面 stopPropagation） */
+             /* 10-24 7-3: A star for starring each sentence — clickable even in read-only mode (clicking a star doesn't trigger a jump/play; see stopPropagation below) */
              + '<button class="sc-star" type="button" data-star="' + i + '" aria-pressed="' + (starred(i) ? 'true' : 'false') + '"'
              +   ' title="' + (starred(i) ? '取消收藏' : '收藏这句') + '" aria-label="' + (starred(i) ? '取消收藏' : '收藏这句') + '">' + icoStar() + '</button>'
              + '</p>';
       }).join('');
-      /* 事件：点句子 → 跳到这句开头并播（复听场景，点就是想听这句） */
+      /* Event: click a sentence → jump to its start and play (in a replay scenario, clicking means you want to hear that sentence) */
       if(_stBound !== box){
         _stBound = box;
         box.addEventListener('click', function(ev){
-          /* 10-24 7-3：点星 = 只收藏，不跳播（点它是为了记住这句，不是想听这句） */
+          /* 10-24 7-3: Clicking a star = just star it, no jump/play (you click it to remember the sentence, not to hear it) */
           var starBtn = ev.target.closest && ev.target.closest('[data-star]');
           if(starBtn){
             ev.stopPropagation();
@@ -2943,8 +2943,8 @@ window.__reportExamState = reportExamState;
           var st = parseFloat(el.getAttribute('data-t'));
           if(!isFinite(st)) return;
           try{ a.currentTime = st; }catch(e){}
-          /* 10-24 7-3：单句遍数 > 1 时这句要连播 N 遍 —— 用 ended 事件续播，不轮询。
-             ⚠️ 只记「从哪句开始 + 还要播几遍」；中途手点别的句子/拖进度条就作废。 */
+          /* 10-24 7-3: When single-sentence repeat count > 1, play that sentence N times in a row — continue via the ended event, don't poll.
+             ⚠️ Only record "which sentence to start from + how many more plays remain"; manually clicking another sentence or dragging the progress bar mid-way invalidates it. */
           if(_audioRepeat > 1){
             _repeatLeft = _audioRepeat - 1;
             _repeatFrom = el.getAttribute('data-i');
@@ -2955,7 +2955,7 @@ window.__reportExamState = reportExamState;
           paint();
         });
       }
-      /* 10-24 7-3：「已收藏 N 句」挂在句子条后面（换篇会跟着重算，因为 render 会重建 innerHTML） */
+      /* 10-24 7-3: "N sentences starred" hangs after the sentence strips (it's recalculated when switching passages, since render rebuilds innerHTML) */
       var cnt = document.getElementById('scStarCount');
       if(!cnt){
         cnt = document.createElement('p');
@@ -2964,10 +2964,10 @@ window.__reportExamState = reportExamState;
         box.appendChild(cnt);
       }
       paintStarCount();
-      /* 10-24 7-3：句子条是异步 fetch 回来才有的 —— 遮罩要等它就位再挂，
-         否则 showScript 那次调用会因找不到 .sc-tl 而静默跳过（她就不会看到盲听层）。 */
+      /* 10-24 7-3: Sentence strips only exist after an async fetch — wait for them to be in place before mounting the cover,
+         otherwise the showScript call will silently skip because it can't find .sc-tl (so she won't see the blind-listening layer). */
       mountBlindCover();
-      /* 10-25 7-4a：同理，模式切换 + 三卡也要等句子条就位（没句子条就没有「逐句」可言） */
+      /* 10-25 7-4a: Same for the mode switch + three cards — wait until the sentence strips are in place (without strips there's no such thing as "sentence by sentence") */
       mountIntensive();
       paint();
     };
@@ -2978,11 +2978,11 @@ window.__reportExamState = reportExamState;
       .catch(function(){ return null; })
       .then(function(j){
         var lines = j && j.lines;
-        if(!lines || !lines.length) return;      /* 没时间轴 → 什么都不做，保持原整段原文 */
+        if(!lines || !lines.length) return;      /* No timeline → do nothing; keep the original whole-block transcript */
         render(lines);
       });
 
-    /* 播放/跳转时刷高亮（每 250ms 一次：timeupdate 在 seek 后不一定立刻触发，且 250ms 对高亮足够细） */
+    /* Refresh the highlight during playback/seeking (every 250ms: timeupdate isn't guaranteed to fire immediately after a seek, and 250ms is granular enough for highlighting) */
     if(!a.__stTick){
       a.__stTick = setInterval(function(){
         if(!document.getElementById('examRoot')) { clearInterval(a.__stTick); a.__stTick = null; return; }
@@ -2991,8 +2991,8 @@ window.__reportExamState = reportExamState;
     }
   }
 
-  /* Part 横幅（样子稿 104）：一行淡绿，Part 名 + 题号范围；阅读附 20 分钟说明，
-     听力不附（她截图 1 口径：听力只有「Part 4 / Questions 31-40」）。完整模考切篇时更新内容。 */
+  /* Part banner (mockup 104): one light-green line, Part name + question range; reading includes the 20-minute note,
+     listening doesn't (per her screenshot 1: listening only has "Part 4 / Questions 31-40"). Content updates when switching passages in a full mock exam. */
   function partBannerHtml(label, from, to, withTime){
     var span = (from != null && to != null)
       ? (withTime ? ' \u00b7 You should spend about 20 minutes on Questions ' + from + '\u2013' + to
@@ -3001,8 +3001,8 @@ window.__reportExamState = reportExamState;
     return '<div class="ex-part" id="exPartBanner"><b>' + esc(label) + '</b><span>' + esc(span) + '</span></div>';
   }
   function updatePartBanner(label, from, to, withTime){
-    /* withTime=false = 听力口径「Part N · Questions X–Y」（她截图 1：听力不附 20 分钟说明）；
-       缺省/true = 阅读口径（阅读完整模考切篇沿用原文案，行为不变）。 */
+    /* withTime=false = listening spec "Part N · Questions X–Y" (her screenshot 1: listening has no 20-minute note);
+       default/true = reading spec (switching passages in the full reading mock exam keeps the original copy; behavior unchanged). */
     var el = document.getElementById('exPartBanner'); if(!el) return;
     var span = (from != null)
       ? (withTime === false ? ' \u00b7 Questions ' + from + '\u2013' + to
@@ -3011,7 +3011,7 @@ window.__reportExamState = reportExamState;
     el.innerHTML = '<b>' + esc(label) + '</b><span>' + esc(span) + '</span>';
   }
 
-  /* 渲染后统一同步：填空三态（草稿值→filled）、多选限数灰、旗子态 */
+  /* Synchronize uniformly after render: the three fill-in states (draft value → filled), multi-select limit greying, flag state */
   function syncExamStates(){
     var root = document.getElementById('examRoot'); if(!root) return;
     root.querySelectorAll('.ex-blankw').forEach(function(w){
@@ -3032,7 +3032,7 @@ window.__reportExamState = reportExamState;
     parts.forEach(function(p){ (p.groups || []).forEach(function(g){ groups.push(g); }); });
     EX.groups = groups;
     EX.flagged = EX.flagged || {};
-    EX.audioGateDone = EX.audioGateDone || {};   /* 🔴 10-22 官方口径：听力遮罩「只出一次」记忆表 */
+    EX.audioGateDone = EX.audioGateDone || {};   /* 🔴 10-22 Official behavior: memory table for the listening overlay's "only shown once" rule */
     if(EX.listenMode !== 'exam') EX.listenMode = 'practice';
     if(!EX.cur) EX.cur = 1;
 
@@ -3044,37 +3044,37 @@ window.__reportExamState = reportExamState;
     var isListen = EX.channel === 'listening';
 
     if(isListen){
-      /* 听力：窄顶栏（音频控制并入）+ Part 胶囊并入音频条行首 + 单栏题目（听力没有独立文章区，不做左右分栏）。
-         Highlight/Note 菜单依赖 #exArt，听力没有 → 不渲染，避免出现点不动的入口。
-         10/13 她报「上面三行缩两行」→ 原独立 Part 横幅（.ex-part）撤销，信息并入音频条。 */
-      /* 10/14 她拍板：两行并一行省空间——不渲染独立标题行，标题+计时并入音频条（见 audioBarHtml 第三参） */
-      host.classList.add('ex-listen-on');   /* 10/14：CSS 靠这个类把标题行压掉，只留音频条一行 */
+      /* Listening: narrow top bar (audio controls folded in) + Part pill folded into the start of the audio bar row + single-column questions (listening has no separate passage area; no two-column layout).
+         The Highlight/Note menu depends on #exArt, which listening doesn't have → don't render it, to avoid a dead entry point.
+         10/13 She reported "three lines at the top shrank to two" → the original standalone Part banner (.ex-part) was removed and its info folded into the audio bar. */
+      /* 10/14 She approved: merge two lines into one to save space — don't render a separate title row; title + timer fold into the audio bar (see the third argument of audioBarHtml) */
+      host.classList.add('ex-listen-on');   /* 10/14: CSS uses this class to suppress the title row, leaving only the one audio bar row */
       host.innerHTML = shellHtml(u.title, '', '')
         + audioBarHtml(partChipText(), u.title, '00:30:00')
         + '<div class="ex-listen" id="exListen"><div class="ex-listen-in" id="exListenIn">'
         + groups.map(function(g, i){ return groupHtml(g, i, null, 'listening'); }).join('')
         + '</div></div>'
         + barHtml();
-      /* 10/14 她拍板：两行并一行省空间 → 标题行藏掉。
-         🔴 10/18 修这里留下的漏洞：顶栏整行 display:none 之后，**住在顶栏里的东西一起消失**——
-            整场倒计时（#exTimer）、☰ Option（字号/配色从这里进）、以及本批新加的全屏/隐藏计时，
-            在听力答题页全部不可达；10/16 又把 #eaFullTimer 从音频条撤走，
-            结果是听力考场连倒计时都看不见（探针实测：页面上没有任何可见的 mm:ss）。
-         修法 = 仍是「一行」，但把「倒计时 + 工具组」搬进音频条那一行（见 mountListenTools）。
-         ⚠️ 用 style.display 而非 class：examRoot 的 class 会被后续 render 重建清掉（实测踩过）。 */
+      /* 10/14 She approved: merge two lines into one to save space → hide the title row.
+         🔴 10/18 Fixed the hole this left: after display:none on the whole top bar, **everything living in the top bar disappeared too** —
+            the full-session countdown (#exTimer), ☰ Option (font size/colors are entered here), and the newly added fullscreen/hide-timer controls
+            were all unreachable on the listening answer page; on 10/16 #eaFullTimer was also removed from the audio bar,
+            so the listening exam had no visible countdown at all (probe test confirmed: no visible mm:ss anywhere on the page).
+         Fix = still "one line", but move the "countdown + tool group" into the audio bar row (see mountListenTools).
+         ⚠️ Use style.display rather than a class: examRoot's class gets cleared by later render rebuilds (hit this in practice). */
       mountListenTools(host);
     } else {
       var artHtml = '';
       parts.forEach(function(p){ artHtml += clean(p.article || ''); });
       var _rm = (EX._timerMin == null) ? 60 : EX._timerMin;
-      /* RV-TOP-24（她口径①）：复盘态删「Part 1 · Questions 1–13」整行列——做题态照旧渲染。 */
+      /* RV-TOP-24 (her spec ①): in review mode delete the entire "Part 1 · Questions 1–13" row — keep rendering it in answering mode as before. */
       host.innerHTML = shellHtml(u.title, '', _rm > 0 ? examTimerLabel(_rm * 60) : examUsedLabel(0))
         + (!EX.submitted ? partBannerHtml((parts[0] && parts[0].partNum) || u.partNum || 'Part 1', nums.length ? nums[0] : null, nums.length ? nums[nums.length - 1] : null) : '')
         + splitHtml(artHtml, groups.map(function(g, i){ return groupHtml(g, i, null, 'reading'); }).join(''))
         + barHtml() + ctxHtml();
     }
 
-    /* 10/16：heading 题的原文段落槽（她 18:16 口径）——须早于 applyAnswer，草稿恢复才找得到槽 */
+    /* 10/16: original-passage slot for heading questions (her 18:16 spec) — must run before applyAnswer so draft restoration can find the slot */
     if(!isListen) headSlotsInto();
     Object.keys(EX.user || {}).forEach(function(qn){ applyAnswer(qn, EX.user[qn]); });
     syncExamStates();
@@ -3082,29 +3082,29 @@ window.__reportExamState = reportExamState;
     if(EX.scored === false) showNoAnsBanner();
     if(isListen){ wireAudio(); mountListenTools(); watchAudioReady(); }
     else { setExSplit(_exSplitPct); renderNotes(); replayMarks(); }
-    wireOptionPanel();   /* 10/14 Option 面板交互（Colour/Size/Audio 分组点击） */
-    wireExamTools();     /* 10/18 顶栏工具栏：全屏（眼睛标 10/20 删除） */
-    /* BANK-DONE-ROW-1 笔 2：只读复盘不是考试 —— 不上考试锁、不告诉 SW「我在考试中」，
-       否则她只是想看一眼上次错题，却被锁住切不了页面。 */
-    if(!EX.readonly) reportExamState(true);   /* 10/15 告诉 SW：我在考试中，别刷我 */
+    wireOptionPanel();   /* 10/14 Option panel interactions (grouped clicks for Colour/Size/Audio) */
+    wireExamTools();     /* 10/18 Top-bar toolbar: fullscreen (eye icon removed 10/20) */
+    /* BANK-DONE-ROW-1 note 2: read-only review isn't an exam — don't apply the exam lock and don't tell SW "I'm in an exam",
+       otherwise she just wants to glance at last time's wrong answers but gets locked out of switching pages. */
+    if(!EX.readonly) reportExamState(true);   /* 10/15 Tell SW: I'm in an exam, don't refresh me */
     if(EX.submitted){ if(isListen){ showScript(); decoratePassage(EX.curP); hideAudioGate(); } }
-    /* EXAM-SCORE-COMPACT-1：软导航/切篇重渲染后顶栏开关不丢 —— 已交卷（含只读复盘）
-       就重挂（mountReviewTools 幂等：先清旧节点再插）。doSubmit 主路径也走它，无重复。 */
+    /* EXAM-SCORE-COMPACT-1: top-bar switches survive soft navigation / passage-switch re-renders — once submitted (including read-only review)
+       remount them (mountReviewTools is idempotent: clear old nodes before inserting). The main doSubmit path also goes through it; no duplication. */
     if(EX.submitted && EX.result) mountReviewTools(EX.result);
-    /* 🔴 10/20 她 ⑤：听力单篇不显示计时（音频长短不一，30 分钟倒计时对单篇没意义），
-       只有「完整模考」才开倒计时（line 1500 / line 1435 那两处）。这里不再起表，
-       顺带顶栏计时小徽章也不显示 —— 单篇页面整个不出现时间数字。 */
-    /* EXAM-TIMER-CHOICE-1：阅读单篇按选择框给的分钟数起表（默认 20）；
-       选了不计时就传 0 走正计时。听力单篇永远走不到这里（isListen 挡掉）。 */
-    /* BANK-DONE-ROW-1 笔 2：只读复盘（看上次结果）不起表、不挂小徽章 —— 它不是一场考试，
-       时间数字会让人以为「我现在还在做题」。用时在上次成绩里另给。 */
+    /* 🔴 10/20 Her item ⑤: no timer for a single listening passage (audio lengths vary; a 30-minute countdown is meaningless for one passage),
+       only "full mock exams" start the countdown (the two spots at line 1500 / line 1435). Don't start a timer here,
+       and don't show the small top-bar timer badge either — no time digits at all on single-passage pages. */
+    /* EXAM-TIMER-CHOICE-1: single reading passages start a timer with the minutes from the select (default 20);
+       if "no timing" is selected, pass 0 to use count-up timing. Single listening passages never reach here (blocked by isListen). */
+    /* BANK-DONE-ROW-1 note 2: read-only review (viewing last result) starts no timer and mounts no small badge — it isn't an exam,
+       and time digits would make it look like "I'm still answering questions". Time spent is provided separately in the previous score. */
     if(!isListen && !EX.readonly) startTimer((EX._timerMin == null ? 60 : EX._timerMin) * 60);
-    if(!isListen && !EX.readonly) startFtMini();     /* 10/13：顶栏计时小徽章（考场内替代全站 floatTimer） */
+    if(!isListen && !EX.readonly) startFtMini();     /* 10/13: Small top-bar timer badge (replaces the site-wide floatTimer inside the exam) */
   }
 
-  /* ===== 完整模考（3 篇一套 · 40 题 / 60 分钟 · 随机组卷）=====
-     卷面题号 1–40 连续：P1 → 1..N1，P2 → N1+1.. ，P3 → …
-     内部按 (篇, 篇内题号) 映射回各篇自己的 unit + 答案文件；答案统一存在 EX.user（键 = 卷面题号）。 */
+  /* ===== Full mock exam (3 passages per set · 40 questions / 60 minutes · randomly assembled) =====
+     Paper question numbers 1–40 are continuous: P1 → 1..N1, P2 → N1+1.. , P3 → …
+     Internally map (passage, question number within passage) back to each passage's own unit + answer file; answers are stored uniformly in EX.user (key = paper question number). */
   function loadPack(channel, unitId){
     var p1 = fetch('bank/' + channel + '/' + unitId + '.json', { cache: 'no-cache' })
               .then(function(r){ if(!r.ok) throw new Error('unit ' + r.status); return r.json(); });
@@ -3112,15 +3112,15 @@ window.__reportExamState = reportExamState;
               .then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; });
     return Promise.all([p1, p2]).then(function(res){
       var a = res[1] || {};
-      annotateGroups(res[0], a.answers || {});   /* 10/16：组级答案标注（完整模考同路） */
+      annotateGroups(res[0], a.answers || {});   /* 10/16: Set-level answer annotation (same path for full mock exams) */
       return { id: unitId, unit: res[0], answers: a.answers || {}, alts: a.alts || {} };
     });
   }
 
-  /* EXAM-E2P（10-26）：ids → picks 还原（「重做一遍」要用）。
-     按 id 在 unitsOf(channel) 里找 unit；**任一篇找不到就整组返回 null**，
-     绝不「跳过继续」—— 三篇少一篇 = 卷子题数不是 40，判分分母就错，
-     会给出系统性偏低的假分数（HANDOFF §三 那条判分红线）。调用方拿到 null 自行降级。 */
+  /* EXAM-E2P (10-26): Restore ids → picks (needed for "do it again").
+     Find the unit by id in unitsOf(channel); **if any passage can't be found, return null for the whole set**,
+     never "skip and continue" — one missing passage out of three means the paper doesn't have 40 questions, so the scoring denominator is wrong,
+     yielding a systematically low false score (the scoring red line in HANDOFF §3). Caller handles null with its own fallback. */
   function picksFromIds(channel, ids){
     if(!Array.isArray(ids) || !ids.length) return null;
     var all = unitsOf(channel) || [];
@@ -3129,23 +3129,23 @@ window.__reportExamState = reportExamState;
     if(out.some(function(x){ return !x; })) return null;
     return out;
   }
-  /* EXAM-E2P（10-26）：整卷入口加可选参数 —— 传了就按这三篇开，不传还是老行为（现抽）。
-     🔴 examGuideGate 的回调**必须把 fixedPicks 原样传下去**：她第一次点「重做」会先弹考前指南，
-        看完指南若把参数丢了，卷子就变成随机的新题 —— 她以为在重做原题，其实分数不可比（本质是骗人）。 */
+  /* EXAM-E2P (10-26): Add an optional parameter to the full-paper entry — if passed, start with those three passages; if not, keep the old behavior (draw fresh).
+     🔴 The examGuideGate callback **must pass fixedPicks through unchanged**: the first time she clicks "redo", the pre-exam guide pops up first;
+        if the parameter is lost after the guide, the paper becomes a random new set of questions — she thinks she's redoing the original, but the scores aren't comparable (essentially deceptive). */
   function openFullTest(fixedPicks){
     if(!guidePassed('reading')){ examGuideGate('reading', function(){ openFullTest(fixedPicks); }); return; }
-    /* EXAM-TIMER-CHOICE-1：完整阅读模考 = 模考类 → 每次都问要不要计时（默认 60 分钟可调） */
+    /* EXAM-TIMER-CHOICE-1: Full reading mock exam = mock-exam category → ask whether to time it every time (default 60 minutes, adjustable) */
     timerChoiceGate('read_full', null, function(min){ openFullTestNow(fixedPicks, min); });
   }
   function openFullTestNow(fixedPicks, timerMin){
     _pendingTimerMin = (timerMin > 0) ? Math.round(timerMin) : 0;
-    /* 纯随机组卷（她 10/12「不用提前写好题目在那」）：点 Start 这一刻才抽篇，每次都不一样 */
+    /* Pure random assembly (per her 10/12 "no need to pre-write the questions there"): passages are drawn at the moment Start is clicked; every run is different */
     var picks = fixedPicks || composeFullTest();
     if(!picks) return;
     var root = document.getElementById('bankRoot');
     if(root) root.style.display = 'none';
     var host = document.getElementById('examRoot');
-    /* B-1a：完整模考也走四态。11-02 同改：给取消（退回列表）+ 25s 超时兜底。 */
+    /* B-1a: Full mock exams also use the four states. Same change on 11-02: add cancel (back to list) + a 25s timeout fallback. */
     if(host){
       host.hidden = false;
       fetchWithStates(host, 'Test', 'bank/reading/' + picks[0].id + '.json', function(box){
@@ -3156,24 +3156,24 @@ window.__reportExamState = reportExamState;
     startFullTest(picks);
   }
 
-  /* B-1a：完整阅读模考「拿到加载信号后」的原有逻辑（原样搬入，一行没改） */
+  /* B-1a: Original logic for the full reading mock exam "after receiving the load signal" (moved in verbatim; not a single line changed) */
   function startFullTest(picks){
     var root = document.getElementById('bankRoot');
     Promise.all(picks.map(function(u){ return loadPack('reading', u.id); })).then(function(packs){
       EX = {
         full: true, channel: 'reading', packs: packs, ids: picks.map(function(u){ return u.id; }),
-        /* 10/17 B：随机抽到的篇子可能有没有答案的 → 混合卷按「全有答案才判分」，
-           缺一篇就整场不判分（不做「部分判分」：那会给出一个偏低的假分数）。 */
+        /* 10/17 B: Randomly drawn passages may have no answer key → mixed papers are scored only "if all have answers";
+           if one is missing, don't score the whole session (no "partial scoring": that would give a spuriously low score). */
         scored: packs.every(function(pk){ return pk.answers && Object.keys(pk.answers).length; }),
         user: {}, submitted: false, flagged: {}, curP: 1, cur: 1, qs: [], byKey: {}, byG: {}
       };
-      /* EXAM-TIMER-CHOICE-1：取走本次进场所选时长（取完即清；null = 老路径按 60 分钟） */
+      /* EXAM-TIMER-CHOICE-1: Consume the duration chosen on entry this time (clear it once consumed; null = old path uses 60 minutes) */
       EX._timerMin = (_pendingTimerMin == null) ? null : _pendingTimerMin;
       _pendingTimerMin = null;
       packs.forEach(function(pk, pi){
         (pk.unit.parts || []).forEach(function(part){
           (part.groups || []).forEach(function(g){
-            var gset = isSharedGroup(g) ? (g._ansSet || '') : '';   /* 10/16：共享组判分集合 */
+            var gset = isSharedGroup(g) ? (g._ansSet || '') : '';   /* 10/16: Scoring set for shared groups */
             (g.questions || []).forEach(function(q){
               if(q.qNumber == null) return;
               var ent = { g: EX.qs.length + 1, p: pi + 1, loc: String(q.qNumber), q: q, pack: pk, gset: gset, grp: g };
@@ -3198,19 +3198,19 @@ window.__reportExamState = reportExamState;
         var _fm = (EX._timerMin == null) ? 60 : EX._timerMin;
         host2.innerHTML = shellHtml('Reading Test', 'Full Test', _fm > 0 ? examTimerLabel(_fm * 60) : examUsedLabel(0))
 
-          + (!EX.submitted ? partBannerHtml('Passage 1', pnAll.length ? pnAll[0] : null, pnAll.length ? pnAll[pnAll.length - 1] : null) : '')   /* RV-TOP-24：复盘态同款守卫（B2 红修），做题态照旧 */
+          + (!EX.submitted ? partBannerHtml('Passage 1', pnAll.length ? pnAll[0] : null, pnAll.length ? pnAll[pnAll.length - 1] : null) : '')   /* RV-TOP-24: Same guard in review mode (B2 red fix); answering mode unchanged */
           + splitHtml('', '') + barHtml() + ctxHtml();
       }
       renderPassage(1);
       renderNotes();
-      wireOptionPanel();   /* 10/14 Option 面板交互 —— 完整模考不走 renderExam，必须在这里也调一次 */
-      wireExamTools();     /* 10/18 同上（完整模考路径也要绑一次） */
+      wireOptionPanel();   /* 10/14 Option panel interactions — full mock exams don't go through renderExam, so this must also be called here */
+      wireExamTools();     /* 10/18 Same as above (bind once on the full mock exam path too) */
       reportExamState(true);
       if(EX.scored === false) showNoAnsBanner();
-      /* EXAM-TIMER-CHOICE-1：按选择框给的分钟数起表（默认 60）；0 = 不计时走正计时 */
+      /* EXAM-TIMER-CHOICE-1: Start the timer with the minutes from the select (default 60); 0 = no countdown, use count-up timing */
       startTimer((_fm > 0 ? _fm : 0) * 60);
-      startFtMini();                                     /* 10/13：顶栏计时小徽章 */
-      bankStartTimer();                               /* C-3：完整模考（阅读）开专注计时 */
+      startFtMini();                                     /* 10/13: Small top-bar timer badge */
+      bankStartTimer();                               /* C-3: Enable focus timing for full mock exams (reading) */
     }).catch(function(err){
       if(window.console && console.error) console.error('[bank] 完整模考加载失败：', err);
       var h = document.getElementById('examRoot');
@@ -3220,26 +3220,26 @@ window.__reportExamState = reportExamState;
     });
   }
 
-  /* ===== 听力完整模考（10/12 第 10 项 · Part 1–4 各一篇 = 40 题 / 30 分钟）=====
-     复用阅读完整模考的骨架（EX.full / packs / 卷面题号连续映射 / 答题卡 / 交卷确认），
-     差异三点：① 单栏布局（听力无文章区）② 每个 Part 自己的音频，**整场只播一遍且不可回退**
-     （真机考口径：官方录音只播一遍、不可暂停/拖动；切走再切回来也不能重播 —— 真机考各 Part
-     录音只在「到这一部分」时播一次）③ 30 分钟总倒计时。 */
+  /* ===== Full listening mock exam (10/12 item 10 · one passage per Part 1–4 = 40 questions / 30 minutes) =====
+     Reuses the skeleton of the full reading mock exam (EX.full / packs / continuous paper-question-number mapping / answer sheet / submission confirmation),
+     with three differences: ① single-column layout (listening has no passage area) ② each Part has its own audio, **played only once for the whole session and non-rewindable**
+     (real computer-based test spec: the official recording plays once, no pause/seek; switching away and back must not replay it — in the real test each Part's
+     recording plays only when "you reach that part") ③ a 30-minute overall countdown. */
   function openFullListenTest(){
     if(!guidePassed('listening')){ examGuideGate('listening', function(){ openFullListenTest(); }); return; }
-    /* EXAM-TIMER-CHOICE-1：她 11-01 拍板「听力模考可以计时，练习不计时」
-       → 完整听力模考进选择框（默认 30 分钟可调），听力单篇仍不弹不计时。 */
+    /* EXAM-TIMER-CHOICE-1: She approved on 11-01: "timing is allowed for listening mock exams, not for practice"
+       → full listening mock exams get the select (default 30 minutes, adjustable); single listening passages still don't prompt or time. */
     timerChoiceGate('listen_full', null, function(min){ openFullListenTestNow(min); });
   }
   function openFullListenTestNow(timerMin){
     _pendingTimerMin = (timerMin > 0) ? Math.round(timerMin) : 0;
-    /* 同阅读：点 Start 这一刻才随机抽 Part 1–4 各一篇 */
+    /* Same as reading: Part 1–4 passages are drawn randomly at the moment Start is clicked */
     var picks = composeFullListenTest();
     if(!picks) return;
     var root = document.getElementById('bankRoot');
     if(root) root.style.display = 'none';
     var host = document.getElementById('examRoot');
-    /* B-1a：同阅读完整模考，走四态。11-02 同改：给取消 + 25s 超时兜底。 */
+    /* B-1a: Same as the full reading mock exam, uses the four states. Same change on 11-02: add cancel + a 25s timeout fallback. */
     if(host){
       host.hidden = false;
       fetchWithStates(host, 'Test', 'bank/listening/' + picks[0].id + '.json', function(box){
@@ -3250,7 +3250,7 @@ window.__reportExamState = reportExamState;
     startFullListenTest(picks);
   }
 
-  /* B-1a：听力完整模考「拿到加载信号后」的原有逻辑（原样搬入，一行没改） */
+  /* B-1a: Original logic for the full listening mock exam "after receiving the load signal" (moved in verbatim; not a single line changed) */
   function startFullListenTest(picks){
     var root = document.getElementById('bankRoot');
     Promise.all(picks.map(function(u){ return loadPack('listening', u.id); })).then(function(packs){
@@ -3258,17 +3258,17 @@ window.__reportExamState = reportExamState;
         full: true, channel: 'listening', packs: packs, ids: picks.map(function(u){ return u.id; }),
         scored: packs.every(function(pk){ return pk.answers && Object.keys(pk.answers).length; }),
         user: {}, submitted: false, flagged: {}, seen: {}, curP: 1, cur: 1, qs: [], byKey: {}, byG: {},
-        /* 听力完整模考全程考试模式（不给练习模式 —— 真机考没有这一说） */
+        /* Full listening mock exam stays in exam mode throughout (no practice mode — the real computer-based test has no such thing) */
         listenMode: 'exam', audioStarted: false, audioStartedBy: {}
       };
-      /* EXAM-TIMER-CHOICE-1：取走本次所选时长（0 = 不计时，正数 = 分钟） */
+      /* EXAM-TIMER-CHOICE-1: Consume the duration selected this time (0 = no timing, positive number = minutes) */
       EX._timerMin = (_pendingTimerMin == null) ? null : _pendingTimerMin;
       _pendingTimerMin = null;
-      _stLines = null; _stBound = null;   /* 3-4：换场清句子条缓存 */
+      _stLines = null; _stBound = null;   /* 3-4: Clear the sentence-strip cache when switching sessions */
       packs.forEach(function(pk, pi){
         (pk.unit.parts || []).forEach(function(part){
           (part.groups || []).forEach(function(g){
-            var gset = isSharedGroup(g) ? (g._ansSet || '') : '';   /* 10/16：共享组判分集合 */
+            var gset = isSharedGroup(g) ? (g._ansSet || '') : '';   /* 10/16: Scoring set for shared groups */
             (g.questions || []).forEach(function(q){
               if(q.qNumber == null) return;
               var ent = { g: EX.qs.length + 1, p: pi + 1, loc: String(q.qNumber), q: q, pack: pk, gset: gset, grp: g };
@@ -3286,8 +3286,8 @@ window.__reportExamState = reportExamState;
 
       var host2 = document.getElementById('examRoot');
       if(host2){
-        /* 10/13 她报「上面三行缩两行」→ 听力完整模考不渲染独立 Part 横幅，
-           Part 信息并入音频条行首胶囊（renderListenPart 里随篇更新）。 */
+        /* 10/13 She reported "three lines at the top shrank to two" → the full listening mock exam doesn't render a standalone Part banner;
+           Part info is folded into the pill at the start of the audio bar (updated with each passage in renderListenPart). */
         var _lm = (EX._timerMin == null) ? 30 : EX._timerMin;
         host2.innerHTML = shellHtml('Listening Test', 'Full Test', _lm > 0 ? examTimerLabel(_lm * 60) : examUsedLabel(0))
           + '<div id="exAudioHost"></div>'
@@ -3296,10 +3296,10 @@ window.__reportExamState = reportExamState;
       }
       renderListenPart(1);
       if(EX.scored === false) showNoAnsBanner();
-      /* EXAM-TIMER-CHOICE-1：按选择框给的分钟数起表（默认 30）；0 = 不计时 */
+      /* EXAM-TIMER-CHOICE-1: Start the timer with the minutes from the select (default 30); 0 = no timing */
       startTimer((_lm > 0 ? _lm : 0) * 60);
-      startFtMini();                                     /* 10/13：顶栏计时小徽章 */
-      bankStartTimer();                               /* C-3：完整模考（听力）开专注计时 */
+      startFtMini();                                     /* 10/13: Small top-bar timer badge */
+      bankStartTimer();                               /* C-3: Enable focus timing for full mock exams (listening) */
     }).catch(function(err){
       if(window.console && console.error) console.error('[bank] 听力完整模考加载失败：', err);
       var h = document.getElementById('examRoot');
@@ -3309,29 +3309,29 @@ window.__reportExamState = reportExamState;
     });
   }
 
-  /* 渲染某一个 Part（听力完整模考的「切篇」）：音频条随篇换 + 题目单栏 + 卷面题号映射。
-     与 renderPassage 平行（阅读用左右分栏 + 文章；听力单栏 + 音频条）。 */
+  /* Render one Part (the "passage switch" in a full listening mock exam): swap the audio bar with the passage + single-column questions + paper question-number mapping.
+     Parallel to renderPassage (reading uses two columns + passage; listening uses one column + audio bar). */
   function renderListenPart(pi){
     if(!EX || !EX.full) return;
     EX.curP = pi;
-    /* 🔴 10-22 官方口径：遮罩「只出一次」的记忆表（切 Part 回来不重出） */
+    /* 🔴 10-22 Official behavior: memory table for the "shown only once" overlay (don't show it again when switching back to a Part) */
     EX.audioGateDone = EX.audioGateDone || {};
     var pk = EX.packs[pi - 1];
-    EX.unit = pk.unit;                                  /* 音频条 / 原文按篇取 → 复用同一套取数路径 */
+    EX.unit = pk.unit;                                  /* Audio bar / transcript are fetched per passage → reuse the same data-fetch path */
     var barHost = document.getElementById('exAudioHost');
-    /* 🔴 10/19 修：原来这里是 `if(barHost)` **不带花括号** —— 只护住了紧随的一行
-       （`var _t = ...` 因为 var 提升本来也无所谓），而下一行 `barHost.innerHTML = ...`
-       完全裸奔。一旦 #exAudioHost 不存在（DOM 结构变动 / 软导航换了壳 / 渲染顺序变化），
-       这里抛 TypeError，**并直接中断本函数后续的题目渲染**（下面 inner.innerHTML = qh
-       整段不执行）→ 表现就是「考场打开了但没有题目、音频条也没有」，静默无提示。
-       改成显式花括号护住两行，且失败时给可见兜底提示（不静默中断）。 */
+    /* 🔴 10/19 Fix: this used to be `if(barHost)` **without braces** — it protected only the immediately following line
+       (`var _t = ...` didn't matter anyway due to var hoisting), while the next line `barHost.innerHTML = ...`
+       was completely unprotected. Once #exAudioHost doesn't exist (DOM structure changed / soft navigation swapped the shell / render order changed),
+       this throws a TypeError **and directly aborts the rest of the question rendering in this function** (the whole `inner.innerHTML = qh`
+       block below never runs) → the symptom was "exam opened but no questions and no audio bar", silently with no hint.
+       Changed to explicit braces protecting both lines, and on failure show a visible fallback hint (don't abort silently). */
     if(barHost){
-      /* 10/14：计时文本从现有 DOM 读（tick 里会双向同步，见 startTimer），不新建函数 */
+      /* 10/14: Read the timer text from the existing DOM (tick syncs it both ways; see startTimer); don't create a new function */
       var _t = (document.getElementById('exTimer') || {}).textContent || '00:30:00';
-      barHost.innerHTML = audioBarHtml(partChipText(), (EX.unit && EX.unit.title) || '', _t);   /* 换篇 = 旧 <audio> 随 innerHTML 销毁（播放自动停）；Part 胶囊随篇更新 */
-      wireAudio();                                      /* ⚠️ 新 <audio> 元素必须重绑事件（play 监听 = 「只播一遍」的记号来源） */
+      barHost.innerHTML = audioBarHtml(partChipText(), (EX.unit && EX.unit.title) || '', _t);   /* Switching passages = the old <audio> is destroyed with innerHTML (playback stops automatically); the Part pill updates with the passage */
+      wireAudio();                                      /* ⚠️ The new <audio> element must have its events rebound (the play listener = source of the "play only once" marker) */
     } else {
-      /* 容器丢了也要让用户看见「哪里不对」，而不是一个没有音频、没有题目的空考场 */
+      /* Even if the container is missing, show the user "what's wrong" rather than an empty exam with no audio and no questions */
       try{
         if(typeof toast === 'function') toast('音频条容器缺失（#exAudioHost），已跳过音频');
         console.warn('[bank] renderListenPart: #exAudioHost 不存在，音频条未渲染');
@@ -3351,15 +3351,15 @@ window.__reportExamState = reportExamState;
     syncExamStates();
     if(EX.submitted){ showScript(); decoratePassage(pi); hideAudioGate(); }
     else if(EX.audioStartedBy && EX.audioStartedBy[pi]){
-      /* 这个 Part 的音频已经播过 → 不可重播（整场只播一遍）。交卷后不在此列（解锁复听口径不变）。
-         🔴 10-22 官方口径：播过的 Part 直接进题，不再出遮罩（官方同行为）。 */
+      /* This Part's audio has already played → cannot replay (only once for the whole session). Post-submission is excluded (unlocked replay behavior unchanged).
+         🔴 10-22 Official behavior: go straight to the questions for an already-played Part, with no overlay (same as the official test). */
       hideAudioGate();
     }
     else {
-      /* 没播过的 Part → 官方那一屏整页遮罩（点 Play 才进） */
+      /* Unplayed Part → the official full-page overlay (click Play to enter) */
       showAudioGate();
     }
-    /* 10/13：Part 横幅已并入音频条行首胶囊（#exPartBanner 不存在了）→ 切篇只刷题号行 */
+    /* 10/13: The Part banner has been folded into the pill at the start of the audio bar (#exPartBanner no longer exists) → switching passages only refreshes the question-number row */
     paintSheet();
   }
 
@@ -3371,7 +3371,7 @@ window.__reportExamState = reportExamState;
     if(!EX || !EX.full) return;
     EX.curP = pi;
     var pk = EX.packs[pi - 1];
-    EX.unit = pk.unit;                                  /* 标注 / 便签按篇存 → 复用同一套键 */
+    EX.unit = pk.unit;                                  /* Annotations / notes are stored per passage → reuse the same key set */
     var art = document.getElementById('exArt'), qcol = document.getElementById('exQCol');
     if(art){
       var ah = '';
@@ -3385,30 +3385,30 @@ window.__reportExamState = reportExamState;
       });
       qcol.innerHTML = qh; qcol.scrollTop = 0;
     }
-    /* 10/16：heading 题段前虚线槽（她 18:16 口径）
-       ⚠️ 10/20 17:1x 移位：headSlotsInto() 现在**从题目区 DOM 读 data-q / data-g**（原来是从 #exArt 里
-       找题目区槽，永远找不到）→ 必须等 qcol.innerHTML 渲染完再跑，否则读到的是上一篇的题目区。 */
+    /* 10/16: Dashed slot before the paragraph for heading questions (her 18:16 spec)
+       ⚠️ 10/20 17:1x move: headSlotsInto() now **reads data-q / data-g from the question-area DOM** (it used to look for the question-area slot inside #exArt
+       and never find it) → it must run after qcol.innerHTML has rendered, otherwise it reads the previous passage's question area. */
     if(art) headSlotsInto();
     var list = qsOfPassage(pi);
     if(list.length) EX.cur = list[0].g;
     list.forEach(function(e){ if(EX.user[e.g] != null) applyAnswer(e.g, EX.user[e.g]); });
     syncExamStates();
     if(EX.submitted) decoratePassage(pi);
-    if(EX.submitted && EX.result) mountAiExplain();   /* RV-FIX5-6：切篇重渲染冲掉了讲解壳（qcol.innerHTML），按篇重挂（幂等） */
+    if(EX.submitted && EX.result) mountAiExplain();   /* RV-FIX5-6: Passage-switch re-render wiped out the explanation shell (qcol.innerHTML); remount it per passage (idempotent) */
     replayMarks();
     updatePartBanner('Passage ' + pi, list.length ? list[0].g : null, list.length ? list[list.length - 1].g : null);
     paintSheet();
   }
 
-  /* ===== 复盘：逐题上色（10/17 起；11-02 结论条整条退役）=====
-     🔴 11-02 她点名删：「Q1 Incorrect / Show」那一排还在 → 逐题结论条整块删干净。
-        删的是渲染（原 box.innerHTML 的 Q<n>/Correct|Incorrect/Show 三件套）、
-        样式（bank.html .ex-rv 全族）、展开监听（原 RVIEW_MAXN/rviewToggle/EX._rview/
-        data-rvtoggle 点击分支）。**判分与上色一个字段都没动**：.ex-qn.hit/.miss、
-        .ex-opt.right/.wrong、答题卡红绿、d.ok/d.right/d.user 全在 —— 复盘对错照旧看得见。
-     ⚠️ 铁律仍在：站内没有解析能力（analyses 实测 0 命中），不写「查看解析」这类入口文案。 */
+  /* ===== Review: per-question coloring (since 10/17; the conclusion bar was fully retired on 11-02) =====
+     🔴 11-02 She explicitly asked to delete it: the "Q1 Incorrect / Show" row was still there → remove the entire per-question conclusion bar.
+        What was deleted: the rendering (the old box.innerHTML trio Q<n>/Correct|Incorrect/Show),
+        styles (the whole bank.html .ex-rv family), and the expand listener (the old RVIEW_MAXN/rviewToggle/EX._rview/
+        data-rvtoggle click branch). **Not a single scoring or coloring field was touched**: .ex-qn.hit/.miss,
+        .ex-opt.right/.wrong, the answer sheet's red/green, d.ok/d.right/d.user are all still there — right/wrong remains visible in review as before.
+     ⚠️ The iron rule still stands: the site has no explanation capability (analyses had 0 hits in testing); don't write entry-point copy like "view explanation". */
 
-  /* 交卷后给「当前这一篇」逐题上色（切篇时按篇重跑） */
+  /* After submission, color each question for the "current passage" (rerun per passage when switching) */
   function decoratePassage(pi){
     var root = document.getElementById('examRoot'); if(!root || !EX || !EX.result) return;
     EX.result.detail.forEach(function(d){
@@ -3426,11 +3426,11 @@ window.__reportExamState = reportExamState;
       });
       var sel = root.querySelector('select[data-q="' + d.qn + '"]'); if(sel) sel.disabled = true;
       root.querySelectorAll('.ex-cbox[data-q="' + d.qn + '"] input').forEach(function(b){ b.disabled = true; });
-      /* 选项（单选/多选）：正确的标绿、选错的标红。
-         RV-FIX5-2（她 11-02 复盘截图：多选三选项全绿）——多选判色改为「勾选为准」：
-         勾了且在正答集 → 绿（她勾对的）；勾了但不在正答集 → 红（她勾错的）；
-         没勾的选项一律不标（连正答项也不提前标绿——正答展示由「打开答案态」接管）。
-         单选（本组只有一个勾选）行为不变：勾=绿/红、未勾的错项不标。 */
+      /* Options (single/multiple choice): mark correct ones green, wrongly selected ones red.
+         RV-FIX5-2 (her 11-02 review screenshot: all three multi-select options green) — multi-select coloring changed to "judge by what was checked":
+         checked and in the correct set → green (she got it right); checked but not in the correct set → red (she got it wrong);
+         unchecked options are never marked (not even correct ones are pre-marked green — showing correct answers is handled by "answers open" state).
+         Single choice (only one check in the group) behavior unchanged: checked = green/red; unchecked wrong options aren't marked. */
       var rights = String(d.right == null ? '' : d.right).toUpperCase().split(/[,\s\/]+/).filter(Boolean);
       var multi = root.querySelector('.ex-opts[data-q="' + d.qn + '"].ex-cbox, .ex-cbox[data-q="' + d.qn + '"]');
       root.querySelectorAll('.ex-opts[data-q="' + d.qn + '"] .ex-opt').forEach(function(lb){
@@ -3443,20 +3443,20 @@ window.__reportExamState = reportExamState;
           if(picked) lb.classList.add(rights.indexOf(v) > -1 ? 'right' : 'wrong');
         }
       });
-      /* 配对题：拖入的答案标对错 */
-      /* 10/16：同题号可能有原文槽 + 题目区槽两个（heading 题）→ 都上色 */
+      /* Matching questions: mark dragged-in answers right/wrong */
+      /* 10/16: The same question number may have two slots — a passage slot and a question-area slot (heading questions) → color both */
       root.querySelectorAll('.ex-drop[data-q="' + d.qn + '"]').forEach(function(dpEl){
         if(!dpEl.getAttribute('data-v')) return;
         dpEl.classList.add(normKey(dpEl.getAttribute('data-v')) === normKey(d.right) ? 'right' : 'wrong');
         dpEl.style.pointerEvents = 'none';
       });
-      /* 段落信息匹配：槽位按对错上色（答案字母 vs 正确字母） */
+      /* Paragraph information matching: color slots by right/wrong (answer letter vs correct letter) */
       var psEl = root.querySelector('.ex-pslot[data-q="' + d.qn + '"]');
       if(psEl && psEl.getAttribute('data-v')){
         psEl.classList.add(normKey(psEl.getAttribute('data-v')) === normKey(d.right) ? 'right' : 'wrong');
         psEl.style.pointerEvents = 'none';
       }
-      /* 10/16 三修：段落匹配矩阵——正确字母的格子标绿、错选标红、全部禁用（复盘口径与其他题型一致） */
+      /* 10/16 Third fix: paragraph-matching matrix — mark cells with the correct letter green, wrong selections red; disable all cells (review behavior consistent with other question types) */
       root.querySelectorAll('#examRoot .ex-lomatrix input[type=radio][data-q="' + d.qn + '"]').forEach(function(r){
         r.disabled = true;
         var td = r.closest('td');
@@ -3466,25 +3466,25 @@ window.__reportExamState = reportExamState;
         }
       });
       var bl = root.querySelector('input.ex-blank[data-q="' + d.qn + '"]'); if(bl) bl.disabled = true;
-      /* RV-COLOR-LOGIC-1：填词题对错改 class（原内联红边在答案关闭态退化成「红变黑」她不接受——
-         其实那版语义是「关闭态隐藏判分色」，她新口径是「关闭态照显对错但正确零标识」，
-         填词的错要一直红、对要一直绿；正答填入只在答案打开态，见 applyReviewToggles）。 */
+      /* RV-COLOR-LOGIC-1: Fill-in-the-blank right/wrong now uses classes (the old inline red border degraded into "red turns black" when answers were closed, which she wouldn't accept —
+         actually that version meant "hide scoring colors in closed state", but her new spec is "still show right/wrong in closed state but with zero marking for correct answers";
+         wrong fills must stay red and correct fills stay green; correct answers are filled in only in the answers-open state, see applyReviewToggles). */
       if(bl){
         bl.classList.add(d.ok ? 'right' : 'wrong');
-        bl.style.borderBottomColor = ''; bl.style.color = '';   /* 清掉旧内联（老复盘记录重挂时残留） */
+        bl.style.borderBottomColor = ''; bl.style.color = '';   /* Clear old inline styles (left over when old review records are remounted) */
         if(bl.getAttribute('data-rv-user') == null) bl.setAttribute('data-rv-user', bl.value || '');
       }
 
-      /* 11-02 她拍板：逐题结论条（Q<n> / Correct|Incorrect / Show）整块退役，
-         这里不再往题组里 append 任何节点 —— 复盘只靠上面那套上色（.ex-qn.hit/.miss、
-         .ex-opt.right/.wrong、矩阵 td.mx-right/.mx-wrong、blank 红边）表达对错。 */
+      /* 11-02 She approved: the per-question conclusion bar (Q<n> / Correct|Incorrect / Show) is fully retired;
+         don't append any nodes to the question group here — review expresses right/wrong only via the coloring above (.ex-qn.hit/.miss,
+         .ex-opt.right/.wrong, matrix td.mx-right/.mx-wrong, red border on blanks). */
     });
   }
 
-  /* 阅读 raw score（40 题）→ 总分换算（Academic Reading 通用对照） */
-  /* 听力 raw score（40 题）→ 总分换算。听力表与阅读表**不一样**（门槛更低），别混用。
-     来源：ieltsworldly.com/ielts-ac-gt-listening-faq-paper-based-and-computer-based
-     （与 IDP 官方换算口径一致，两个独立来源核对过） */
+  /* Reading raw score (40 questions) → band score conversion (standard Academic Reading table) */
+  /* Listening raw score (40 questions) → band score conversion. The listening table is **different** from the reading table (lower thresholds); don't mix them up.
+     Source: ieltsworldly.com/ielts-ac-gt-listening-faq-paper-based-and-computer-based
+     (consistent with IDP's official conversion; cross-checked against two independent sources) */
   function bandOfListening(raw){
     var t = [[39,9],[37,8.5],[35,8],[32,7.5],[30,7],[26,6.5],[23,6],[18,5.5],
              [16,5],[13,4.5],[11,4],[8,3.5],[6,3],[4,2.5],[3,2],[2,1.5],[1,1],[0,0]];
@@ -3493,8 +3493,8 @@ window.__reportExamState = reportExamState;
   }
   function isListen(){ return !!(EX && EX.channel === 'listening'); }
 
-  /* LISTEN-RESULT-1118：听力复盘沿用阅读的双栏题区与底部答题卡。
-     左栏只承载音频与逐句原文，右栏仍是原题 + 既有固定解析；不复制判分/作答/讲解逻辑。 */
+  /* LISTEN-RESULT-1118: Listening review reuses the reading layout of a two-column question area and bottom answer sheet.
+     The left column only holds audio and the sentence-by-sentence transcript; the right column still holds the original questions + existing fixed explanations; don't duplicate scoring/answering/explanation logic. */
   function mountListenResult(){
     var root=document.getElementById('examRoot');
     if(!root || !EX || EX.channel!=='listening' || !EX.submitted || !EX.result) return;
@@ -3505,7 +3505,7 @@ window.__reportExamState = reportExamState;
     var band=typeof estimateBand==='function'?estimateBand('listening',res.right,res.total):null;
     var sec=Math.max(0,Math.round(EX._usedSec||0));
     var time=sec?Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'):'—';
-    /* 她 11-26 批注：成绩概览条整块删掉，不再插入。 */
+    /* Her 11-26 annotation: delete the score overview bar entirely; don't insert it anymore. */
   }
   function mountListenResultLayout(){
     var root=document.getElementById('examRoot'), inner=document.getElementById('exListenIn');
@@ -3532,32 +3532,32 @@ window.__reportExamState = reportExamState;
     if(EX.result) mountAiExplain();
   }
 
-  /* ═══ EXAM-SCORE-COMPACT-1（11-02 她 8 条口径）═══
-     交卷后顶栏 = 一行：品牌 + 篇名 + [显示答案][显示高亮] + 对错小字 + 工具组。
-     ① 成绩卡（.fx-score 分数块/按钮排/WHAT TO DO NEXT）整删；
-     ② 交卷 = 回看同页：不另做成绩视图，题目区就是复盘视图（decoratePassage 上色不变）；
-     ③ 对错个数顶栏右侧一行小字（32 correct · 8 incorrect）；
-     ④ 显示答案开关默认关：关 = 只看自己作答（图二口径），开 = 正确答案标绿/标进空格（图一口径）；
-     ⑤ 显示高亮开关默认开：控制她做题时画的 ex-hl/ex-nt 黄色标注（不是答案！）；
-     ⑥ 逐题结论条（Q<n> Correct/Incorrect Show）11-02 她点名删除，已整块退役；不做解析入口；
-     ⑦ 答题卡 UI 不动：paintSheet 已有绿 hit / 红 miss（只变色，布局零改动）；
-     ⑧ 分隔线可拖动：exSplitHandle 既有能力，交卷态不没收（见 toggleReviewHl 里不动 split）。
-     🔴 只读复盘（openLastResult → renderExam → EX.submitted 先手分支）复用同一函数，
-        从外面回看卷子看到的就是同一套顶栏开关 —— 单一真相源，不长歪。 */
+  /* ═══ EXAM-SCORE-COMPACT-1 (her 8-point spec on 11-02) ═══
+     Post-submission top bar = one line: brand + passage name + [show answers][show highlights] + small right/wrong text + tool group.
+     ① Delete the score card entirely (.fx-score score block / button row / WHAT TO DO NEXT);
+     ② Submitting = reviewing on the same page: no separate score view; the question area is the review view (decoratePassage coloring unchanged);
+     ③ Right/wrong counts in one line of small text at the top-right (32 correct · 8 incorrect);
+     ④ Show answers switch defaults off: off = see only your own answers (per image 2), on = correct answers marked green / filled into blanks (per image 1);
+     ⑤ Show highlights switch defaults on: controls the yellow ex-hl/ex-nt annotations she drew while answering (not answers!);
+     ⑥ The per-question conclusion bar (Q<n> Correct/Incorrect Show) was explicitly deleted by her on 11-02 and fully retired; no explanation entry point;
+     ⑦ Answer sheet UI untouched: paintSheet already has green hit / red miss (color only, zero layout changes);
+     ⑧ Divider stays draggable: exSplitHandle already supports it; don't take it away after submission (see toggleReviewHl leaving split alone).
+     🔴 Read-only review (openLastResult → renderExam → EX.submitted first branch) reuses the same function,
+        so reviewing a paper from outside shows the same set of top-bar switches — single source of truth; no drift. */
   function mountReviewTools(res){
     var root = document.getElementById('examRoot'); if(!root) return;
     var top = root.querySelector('.ex-top'); if(!top) return;
     var old = top.querySelector('.ex-toggles'); if(old) old.remove();
     var oldMini = top.querySelector('.ex-score-mini'); if(oldMini) oldMini.remove();
-    /* 开关状态存 EX（同一篇软导航重渲染不丢）；默认：答案关、高亮开（她的口径） */
+    /* Switch states are stored on EX (survive soft navigation re-renders of the same passage); defaults: answers off, highlights on (her spec) */
     if(EX._rvShowAns == null) EX._rvShowAns = false;
     if(EX._rvShowHl == null) EX._rvShowHl = true;
     var wrong = res.detail.filter(function(d){ return !d.ok; }).length;
-    /* RV-TOP-24（她口径③）：用时数字搬进顶栏中间原「已用几分钟/计时」位 ——
-       值取本场实际用时（EX._usedSec 交卷时已结算；只读复盘 rec.usedSec 传入 mountReviewTools 前已还原进 EX）。 */
+    /* RV-TOP-24 (her spec ③): move the time-spent digits into the middle of the top bar, in the former "minutes used/timer" slot —
+       value is the actual time spent this session (EX._usedSec is settled at submission; in read-only review rec.usedSec has already been restored into EX before being passed to mountReviewTools). */
     var usedSec = Math.max(0, Math.round(EX._usedSec || 0));
-    /* RV-TOP-CN-1（11-18 她「除了网址和题目其他都改成中文…省空间」）：
-       用时 / 对错 / 四个开关全部中文化并收短，网址与篇名原样保留。 */
+    /* RV-TOP-CN-1 (11-18, per her "change everything to Chinese except the URL and questions… to save space"):
+       time spent / right-wrong / all four switches were all converted to Chinese and shortened; the URL and passage name stay as they are. */
     var usedTxt = usedSec ? (Math.floor(usedSec / 60) + ' 分') : '';
     var mini = document.createElement('span');
     mini.className = 'ex-score-mini';
@@ -3566,42 +3566,42 @@ window.__reportExamState = reportExamState;
       + '<b class="ok">' + (res.total - wrong) + '</b> 对 · <b class="no">' + wrong + '</b> 错';
     var tg = document.createElement('span');
     tg.className = 'ex-toggles';
-     /* RV-SW-26：第三钮「答案句」（默认开）—— 听力按 timeline 答案句，阅读按题库定位句。 */
-    if(EX._rvShowAnsQ == null) EX._rvShowAnsQ = true;    /* 她口径：默认开 */
-    if(EX._rvShowCn == null) EX._rvShowCn = false;       /* 她口径：默认关 */
+     /* RV-SW-26: Third button "answer sentence" (on by default) — for listening, use the timeline answer sentence; for reading, use the question bank's location sentence. */
+    if(EX._rvShowAnsQ == null) EX._rvShowAnsQ = true;    /* Her spec: on by default */
+    if(EX._rvShowCn == null) EX._rvShowCn = false;       /* Her spec: off by default */
     tg.innerHTML = '<button type="button" class="ex-tg' + (EX._rvShowAns ? ' on' : '') + '" data-rvtg="ans">答案</button>'
       + '<button type="button" class="ex-tg' + (EX._rvShowHl ? ' on' : '') + '" data-rvtg="hl">高亮</button>'
       + '<button type="button" class="ex-tg' + (EX._rvShowAnsQ ? ' on' : '') + '" data-rvtg="ansq">答案句</button>'
-      /* RV-SW-26 2：中文翻译钮听力/阅读都出，读取题库同源的固定译文。 */
+      /* RV-SW-26 2: The Chinese translation button appears for both listening and reading; it reads the fixed translation from the same question-bank source. */
       + '<button type="button" class="ex-tg' + (EX._rvShowCn ? ' on' : '') + '" data-rvtg="cn">中文</button>';
     var icons = top.querySelector('.ex-icons');
     var nameEl = top.querySelector('.ex-name');
-    /* RV-TOP390-1（11-02）：多出两个开关后手机 390 一行放不下（实测 .ex-toggles x=476 出屏），
-       打上 rv-tooled 让 CSS 只对复盘态放开换行；做题态没有这个类，仍是「只要一行」。 */
+    /* RV-TOP390-1 (11-02): with two more switches, a 390px phone can't fit them on one line (measured .ex-toggles x=476, off-screen),
+       add rv-tooled so CSS only allows wrapping in review mode; answering mode doesn't have this class and remains "one line only". */
     top.classList.add('rv-tooled');
-    /* RV-TOP-24（她口径②）：红绿对错块移到最左 —— 篇名右侧第一格（ex-timer 在复盘态整藏，
-       mini 顶到中间原计时位，视觉即「最左的内容块」）。 */
+    /* RV-TOP-24 (her spec ②): move the red/green right-wrong block to the far left — the first cell to the right of the passage name (ex-timer is entirely hidden in review mode,
+       the mini pushes into the middle at the former timer slot, visually becoming "the leftmost content block"). */
     if(nameEl && nameEl.nextSibling){ top.insertBefore(mini, nameEl.nextSibling); }
     else if(icons){ top.insertBefore(mini, icons); }
     else top.appendChild(mini);
     if(icons){ top.insertBefore(tg, icons); }
     else top.appendChild(tg);
     applyReviewToggles();
-    /* LISTEN-RV-TOP-1（11-02 B1 真机定性）兜底：刚交卷（doSubmit）不重跑 renderExam/mountListenTools，
-       L1541 挂上的 inline display:none 还在 —— mountReviewTools 注入的四钮/对错小字全住这个藏着的
-       .ex-top 里，整排不可达（阅读不受影响是因为阅读路径没有这条藏顶栏逻辑）。
-       mountReviewTools 是三条路径（doSubmit/renderExam 先手/openLastResult）的公共必经口，
-       在这里统一摘掉 inline（提交时 EX.submitted 恒 true，做题态到不了这里，零误伤）。 */
+    /* LISTEN-RV-TOP-1 (11-02 B1 real-device characterization) fallback: right after submission (doSubmit) doesn't rerun renderExam/mountListenTools,
+       so the inline display:none attached at L1541 is still there — the four buttons / small right-wrong text injected by mountReviewTools all live inside this hidden
+       .ex-top, making the whole row unreachable (reading isn't affected because its path has no top-bar-hiding logic).
+       mountReviewTools is the common mandatory pass-through for three paths (doSubmit / renderExam first branch / openLastResult),
+       so remove the inline style here uniformly (EX.submitted is always true at submission, answering mode never reaches here, zero collateral damage). */
     top.style.display = '';
     var pause = top.querySelector('#exTopPauseBtn'); if(pause) pause.remove();
-    if(EX.submitted && EX.result) mountAiExplain();          /* RV-AI-EXPLAIN-1：固定解析卡宿主（无图标无按钮，点答案才出） */
+    if(EX.submitted && EX.result) mountAiExplain();          /* RV-AI-EXPLAIN-1: Host for the fixed explanation card (no icon, no button; appears only when an answer is clicked) */
   }
 
-  /* ===== RV-AI-EXPLAIN-1（11-02 她口径：「点了答案会显示解析的功能在右下角」）=====
-     复盘态（交卷 / 只读回看）点某题的作答控件（选项 / 空格 / 槽 / 题号）→
-     右栏锚定该题固定解析卡。**不加任何图标、不加触发按钮、不改卷面 DOM**（解析位已退役，她不另加）。
-     · 解析与定位句全部取自题库 JSON 自带的 analyses 字段，本地直接渲染，**不调用任何 AI / API**。
-     · 无答案键篇目（EX.scored===false / 该题 d.right 为空）不触发——没有正答就没有可讲的对象。 */
+  /* ===== RV-AI-EXPLAIN-1 (11-02, her spec: "clicking an answer shows the explanation in the lower right") =====
+     In review mode (submitted / read-only review), click a question's answering control (option / blank / slot / question number) →
+     anchor that question's fixed explanation card in the right column. **Don't add any icon, don't add a trigger button, don't change the paper DOM** (the explanation slot was retired; she doesn't want a new one).
+     · Explanations and locator sentences all come from the analyses field built into the question-bank JSON and are rendered locally — **no AI / API calls at all**.
+     · Items without an answer key (EX.scored===false / that question's d.right empty) don't trigger — with no correct answer there's nothing to explain. */
   function reviewQuestion(qn){
     if(!EX) return null;
     if(!EX.full){
@@ -3630,7 +3630,7 @@ window.__reportExamState = reportExamState;
     var q = reviewQuestion(qn), out = { text: '', tip: '', evidence: '' };
     var analyses = q && q.analyses || [];
     if(!analyses.length && EX && EX.result && Array.isArray(EX.result.detail)){
-      /* 同一道多选题在部分题库中分成两个题号，但解析只挂在承载题上。 */
+      /* In some question banks, the same multiple-choice question is split across two question numbers, but the explanation is attached only to the carrier question. */
       var mine = EX.result.detail.filter(function(d){ return String(d.qn) === String(qn); })[0];
       if(mine){
         reviewQuestions().forEach(function(other){
@@ -3703,7 +3703,7 @@ window.__reportExamState = reportExamState;
     var node = answerSentenceNode(d, evidence);
     if(!node) return false;
     if(EX._rvShowAnsQ === false){ EX._rvShowAnsQ = true; applyReviewAnsQ(); }
-    /* ANS-SENT-1：current 也收句子级；Highlight API 不可用才退回整块加类。 */
+    /* ANS-SENT-1: current also accepts sentence-level values; fall back to adding a class to the whole block only if the Highlight API isn't available. */
     var range = sentenceRangeOf(node, evidence);
     var scroller = node.closest('.ex-article, .ex-qcol, .ex-script');
     if(ensureHighlights() && range){
@@ -3726,9 +3726,9 @@ window.__reportExamState = reportExamState;
     if(entry) scrollToQ(d.qn);
     return true;
   }
-  /* ANS-SENT-1（11-18 她「高亮不用整段，要定位到具体那句话」）：
-     用 CSS Custom Highlight API 把答案句按 Range 标出来，不动段落 DOM、不拆句子；
-     浏览器不支持（或句子定位失败）时退回原整段高亮，功能不丢。 */
+  /* ANS-SENT-1 (11-18, per her "don't highlight the whole paragraph; pinpoint the exact sentence"):
+     Use the CSS Custom Highlight API to mark the answer sentence by Range; don't touch the paragraph DOM or split sentences;
+     if the browser doesn't support it (or sentence location fails), fall back to the original whole-block highlight so the feature isn't lost. */
   var _hlAns = null, _hlCur = null, _hlDark = false;
   function highlightOk(){
     return !!(window.CSS && CSS.highlights && typeof window.Highlight === 'function' && typeof document.createRange === 'function');
@@ -3768,7 +3768,7 @@ window.__reportExamState = reportExamState;
   }
   function sentenceRangeOf(block, evidence){
     if(!block || !highlightOk()) return null;
-    if(block.classList && (block.classList.contains('sc-line') || block.classList.contains('sc-ans'))) return null;  /* 听力已句子级 */
+    if(block.classList && (block.classList.contains('sc-line') || block.classList.contains('sc-ans'))) return null;  /* Listening is already sentence-level */
     var text = String(block.textContent || '');
     if(!text || !/[A-Za-z]{3}/.test(text)) return null;
     var parts = evidenceParts(evidence), needle = '';
@@ -3791,7 +3791,7 @@ window.__reportExamState = reportExamState;
       var a = m.index, b = a + m[0].length;
       if(at >= a && at < b){ s = a; e = b; break; }
     }
-    var lead = text.slice(s, e).match(/^[A-H][\s.:]+/); if(lead) s += lead[0].length;   /* 段落字母 A/B/C 不进高亮 */
+    var lead = text.slice(s, e).match(/^[A-H][\s.:]+/); if(lead) s += lead[0].length;   /* Don't include paragraph letters A/B/C in the highlight */
     var tail = text.slice(s, e).match(/\s+$/); if(tail) e -= tail[0].length;
     if(e <= s) return null;
     return rangeFromOffsets(block, s, e);
@@ -3818,11 +3818,11 @@ window.__reportExamState = reportExamState;
   function mountAiExplain(){
     var root = document.getElementById('examRoot'); if(!root) return;
     if(!EX || !EX.submitted || !EX.result) return;
-    if(EX.scored === false) return;                         /* 无答案键篇目不挂（无正答可讲） */
-    /* RV-FIX5-6（她 11-03 口径「把右边分成两块，不是弄一个悬浮框」）：讲解嵌进右栏文档流——
-       右栏分上下两块：上 = 题干滚动区（原 #exQCol 内容包进 #exQScroll），下 = 固定解析面板，
-       中间 #exAiHandle 分隔线可上下拖。分栏只在讲解开着时存在（openAiExplain 挂 ai-open /
-       ✕ 摘除还原单列），做题态零影响。手机档 scroll 壳 display:contents 交还页面滚动。 */
+    if(EX.scored === false) return;                         /* Don't mount on items without an answer key (no correct answer to explain) */
+    /* RV-FIX5-6 (her 11-03 spec: "split the right side into two blocks, not a floating box"): the explanation is embedded in the right column's document flow —
+       the right column splits into top and bottom: top = scrollable question-stem area (original #exQCol contents wrapped in #exQScroll), bottom = fixed explanation panel,
+       with a draggable #exAiHandle divider in between. The split exists only while the explanation is open (openAiExplain adds ai-open /
+       ✕ removes it and restores a single column); zero impact on answering mode. On mobile the scroll shell uses display:contents to hand page scrolling back. */
     var qcol = root.querySelector('#exQCol'); if(!qcol) return;
     var card = root.querySelector('#exAiCard');
     if(!card){
@@ -3863,8 +3863,8 @@ window.__reportExamState = reportExamState;
       }
     }
   }
-  /* 点击锚：作答控件优先（选项 / 空格 / 槽 / 矩阵格），都没有再认题号徽章。
-     返回 { qn, detail }；detail 取自 EX.result.detail（含 right/user/ok/q）。 */
+  /* Click anchor: prefer answering controls (option / blank / slot / matrix cell); if none, fall back to the question-number badge.
+     Returns { qn, detail }; detail comes from EX.result.detail (containing right/user/ok/q). */
   function aiExpTargetOf(t){
     if(!EX || !EX.submitted || !EX.result || EX.scored === false) return null;
     if(!t || !t.closest) return null;
@@ -3879,9 +3879,9 @@ window.__reportExamState = reportExamState;
       var badge2 = t.closest('.ex-qn[data-qn]');
       if(badge2) qn = badge2.getAttribute('data-qn');
     }
-    /* RV-FIX5 挑刺①：多选共享组（.ex-q--mgroup）—— 组 qn 挂在 .ex-cbox[data-q] 容器、
-        题号徽章是 data-qns（"9 10"）而非 data-qn，上面两条链全落空 → 固定解析点不开（她多选必踩）。
-       补两条兜底：行内 cbox 容器 data-q / data-qns 空格拆分匹配。 */
+    /* RV-FIX5 nitpick ①: Multiple-choice shared groups (.ex-q--mgroup) — the group qn sits on the .ex-cbox[data-q] container,
+        and the question-number badge is data-qns ("9 10") rather than data-qn, so both chains above miss → the fixed explanation won't open (she always hits this with multi-select).
+       Add two fallbacks: match data-q / data-qns on the inline cbox container, splitting on spaces. */
     if(!qn){
       var row2 = ctl && ctl.closest('.ex-q');
       var cbox = row2 && row2.querySelector('.ex-cbox[data-q]');
@@ -3891,16 +3891,16 @@ window.__reportExamState = reportExamState;
       var qnsEl = t.closest('.ex-qn[data-qns]');
       if(qnsEl){
         var nums = String(qnsEl.getAttribute('data-qns') || '').split(/\s+/).filter(Boolean);
-        /* 点到组内某选项 → 优先取「该选项所属 cbox 的 q」；无 cbox 上下文时取组首题 */
+        /* Clicking an option inside a group → prefer "the q of the cbox that option belongs to"; if there's no cbox context, take the group's first question */
         var optIn = t.closest && t.closest('.ex-opt[data-v], input.ex-check');
         var cb2 = optIn && optIn.closest && optIn.closest('.ex-cbox[data-q]');
         qn = (cb2 && cb2.getAttribute('data-q')) || nums[0] || null;
       }
     }
-    /* RV-FIX5-13（她 11-03 晚「我点了错题弹不出讲解」）：容器级点击兜底 —— 填空整框
-       .ex-blankw[data-q]、框内绿字正答 .ex-ca-in、矩阵单元格、共享组容器 .ex-cbox[data-q]
-       这些「要素外层」原来一条 closest 链都匹配不上（.ex-blankw 是容器、绿字是它的孩子），
-       点了就是没反应。这里两级兜底：祖先 [data-q] → 所在行（.ex-q / td）内的控件。 */
+    /* RV-FIX5-13 (her 11-03 evening "I clicked a wrong answer and no explanation popped up"): container-level click fallback — the whole fill-in box
+       .ex-blankw[data-q], the green correct-answer text inside it .ex-ca-in, matrix cells, and the shared-group container .ex-cbox[data-q]
+       are all "outer wrappers of the element" that none of the original closest chains matched (.ex-blankw is a container and the green text is its child),
+       so clicking did nothing. Two-level fallback here: ancestor [data-q] → control within the same row (.ex-q / td). */
     if(!qn){
       var qEl = t.closest('[data-q]');
       if(qEl) qn = qEl.getAttribute('data-q');
@@ -3913,37 +3913,37 @@ window.__reportExamState = reportExamState;
       }
     }
     if(qn == null || String(qn) === '') return null;
-    /* 合并题号（"9 10" / "A,D"）按「首个在答案明细里存在的题号」取，别整串去比对 */
+    /* For merged question numbers ("9 10" / "A,D"), take the "first number that exists in the answer detail"; don't compare the whole string */
     var cands = String(qn).split(/[,\s\/]+/).filter(Boolean);
     var d = null;
     for(var ci = 0; ci < cands.length && !d; ci++){
       d = (EX.result.detail || []).filter(function(x){ return String(x.qn) === String(cands[ci]); })[0] || null;
     }
     if(!d) return null;
-    if(d.right == null || String(d.right).length === 0) return null;   /* 无答案键的题不触发 */
+    if(d.right == null || String(d.right).length === 0) return null;   /* Don't trigger for questions without an answer key */
     return { qn: String(qn), detail: d };
   }
   function openAiExplain(hit){
     var root = document.getElementById('examRoot'); if(!root) return;
     var card = root.querySelector('#exAiCard'); if(!card) return;
-    EX._aiHit = hit;                                        /* AI 讲解按钮取当前题（按需调用，不自动） */
+    EX._aiHit = hit;                                        /* The AI explanation button takes the current question (called on demand; not automatic) */
     card.hidden = false;
-    /* RV-FIX5-6：点开讲解才分栏（右栏上下两块）；✕ 关闭摘 ai-open 还原单列滚动 */
+    /* RV-FIX5-6: Split into columns only when the explanation is opened (right column in two stacked blocks); ✕ closes by removing ai-open and restoring single-column scrolling */
     var qcol = root.querySelector('#exQCol'); if(qcol) qcol.classList.add('ai-open');
-    /* 手机档面板挂在题目末尾（display:contents 交还页面滚动）——不滚过去她看到的就是「点了没反应」；
-       桌面档分栏在视口内恒可见，不需要滚。 */
+    /* On mobile, the panel is mounted at the end of the questions (display:contents hands scrolling back to the page) — unless she scrolls there, it looks like "nothing happened when I clicked";
+       on desktop the split view is always visible in the viewport; no scrolling needed. */
     if(window.innerWidth <= 860 && card.scrollIntoView){ try{ card.scrollIntoView({ block: 'start', behavior: 'smooth' }); }catch(e){} }
     var title = card.querySelector('#exAiTitle');
     if(title) title.textContent = '第 ' + hit.qn + ' 题 · 固定解析';
     var aiBtn = card.querySelector('[data-aiexpai]');
     if(aiBtn){ aiBtn.disabled = false; aiBtn.textContent = 'AI 讲解'; }
     var body = card.querySelector('#exAiBody'); if(!body) return;
-    /* 高亮当前题：题号徽章优先；填空题等无徽章的退到 .ex-blankw 容器（只留当前题） */
+    /* Highlight the current question: prefer the question-number badge; for questions without a badge, such as fill-in-the-blank, fall back to the .ex-blankw container (leave only the current question highlighted) */
     root.querySelectorAll('.ai-cur').forEach(function(n){ n.classList.remove('ai-cur'); });
     var qnEl = root.querySelector('.ex-qn[data-qn="' + hit.qn + '"]') || root.querySelector('.ex-qn[data-qns~="' + hit.qn + '"]');
     if(qnEl) qnEl.classList.add('ai-cur');
     else {
-      /* 填空题（文章内 blankw）/ 矩阵题（mx-no 题号格）兜底高亮 */
+      /* Fallback highlighting for fill-in-the-blank questions (blankw inside the passage) / matrix questions (mx-no question-number cells) */
       var bw = root.querySelector('.ex-blankw[data-q="' + hit.qn + '"]');
       if(bw) bw.classList.add('ai-cur');
       else {
@@ -3954,8 +3954,8 @@ window.__reportExamState = reportExamState;
     }
     var d = hit.detail;
     var fixed = fixedExplanation(hit.qn);
-    /* RV-FIXED-TRIM-1（11-18 她口径⑤）：题区已有对错与正答，「回答错误」「正确答案 / 你的答案」
-       不再在解析卡里重复一遍；固定解析直接从定位句开始。 */
+    /* RV-FIXED-TRIM-1 (11-18, approved by her as item ⑤): the question area already shows correct/incorrect status and the correct answer, so "Incorrect" and "Correct answer / Your answer"
+       are no longer repeated in the explanation card; the fixed explanation starts directly from the locating sentence. */
     var html = '';
     if(fixed.evidence) html += '<section class="ex-fixed-evidence"><h5>定位句</h5><p>' + esc(fixed.evidence) + '</p></section>';
     if(fixed.text) html += '<section class="ex-fixed-text"><h5>答案解析</h5><p>' + esc(fixed.text).replace(/\n/g, '<br>') + '</p></section>';
@@ -3966,8 +3966,8 @@ window.__reportExamState = reportExamState;
     applyReviewAnsQ(); applyReadingEvidence();
     focusAnswerSentence(d, fixed.evidence);
   }
-  /* AI-EXPLAIN-BTN-1（11-18 她口径⑦）：解析卡标题栏「AI 讲解」——只在点击后调一次，
-     固定解析始终本地零请求；讲解带上题干原文、正确答案与她的错误答案。 */
+  /* AI-EXPLAIN-BTN-1 (11-18, approved by her as item ⑦): "AI Explanation" in the explanation card header — invoked only once on click,
+     the fixed explanation always makes zero local requests; the explanation carries the original question stem, the correct answer, and her incorrect answer. */
   function aiStemOf(qn){
     var ctl = document.querySelector('#examRoot [data-q="' + qn + '"]');
     var host = ctl && ctl.closest ? ctl.closest('.ex-q') : null;
@@ -4018,23 +4018,23 @@ window.__reportExamState = reportExamState;
   function closeAiExplain(){
     var root = document.getElementById('examRoot'); if(!root) return;
     var card = root.querySelector('#exAiCard'); if(card) card.hidden = true;
-    var qcol = root.querySelector('#exQCol'); if(qcol) qcol.classList.remove('ai-open');   /* RV-FIX5-6：关讲解 = 撤分栏还原单列 */
+    var qcol = root.querySelector('#exQCol'); if(qcol) qcol.classList.remove('ai-open');   /* RV-FIX5-6: closing the explanation = removing the split columns and restoring a single column */
     root.querySelectorAll('.ai-cur').forEach(function(n){ n.classList.remove('ai-cur'); });
-    if(_hlCur) _hlCur.clear();                                   /* ANS-SENT-1：current 高亮随卡关闭 */
+    if(_hlCur) _hlCur.clear();                                   /* ANS-SENT-1: the current highlight is cleared when the card closes */
   }
-  /* 开关落内容：答案 = .right/.wrong 上色 + 结论条 Show/Hide 显隐 + 空格填正答；
-     高亮 = ex-hl/ex-nt 显隐（visibility 而非 remove —— 再点开要原样回来，replayMarks 不重跑）。 */
+  /* What the toggle affects: Answer = .right/.wrong coloring + Show/Hide of the conclusion bar + filling correct answers into blanks;
+     Highlight = ex-hl/ex-nt visibility (visibility rather than remove — toggling back on must restore them exactly as-is, replayMarks is not re-run). */
   function applyReviewToggles(){
     var root = document.getElementById('examRoot'); if(!root || !EX || !EX.submitted) return;
     root.classList.toggle('rv-noans', !EX._rvShowAns);
     root.classList.toggle('rv-nohl', !EX._rvShowHl);
-    /* RV-COLOR-LOGIC-1 ④：答案打开态错项旁加绿色正确答案（.ex-ca 行，只挂错的、只挂答案打开态）；
-       空格正答 = 打开态把 input 值换成本题正答、关闭态还原她的作答（data-rv-user 里存着原值）。
-       判分数据（d.ok/d.right/d.user、EX.marks）一字不动；她的作答有 data-rv-user 兜底不丢。 */
+    /* RV-COLOR-LOGIC-1 ④: when answers are shown, add the green correct answer next to wrong choices (.ex-ca line, attached only to wrong ones and only in the answers-shown state);
+       blank correct answers = in the shown state replace the input value with this question's correct answer, in the hidden state restore her response (the original value is stored in data-rv-user).
+       Scoring data (d.ok/d.right/d.user, EX.marks) is left untouched; her response has the data-rv-user fallback so it isn't lost. */
     var showAns = !!EX._rvShowAns;
-    root.classList.toggle('rv-ans-on', showAns);   /* RV-FIX5-11：复盘打开答案态根标记（未勾正答满浓度绿用） */
+    root.classList.toggle('rv-ans-on', showAns);   /* RV-FIX5-11: root marker for the answers-shown state in review (used to render unchecked correct answers in full-strength green) */
     root.querySelectorAll('.ex-ca-in').forEach(function(n){ n.parentNode && n.parentNode.removeChild(n); });
-    /* RV-FIX5-10 收尾：关答案/重跑先把上轮的「框宽自适应」还原（她 11-03 晚截图：绿字跑框外压题干） */
+    /* RV-FIX5-10 wrap-up: when hiding answers or re-running, first revert the previous "box width auto-fit" (her 11-03 evening screenshot: green text ran outside the box and overlapped the question stem) */
     root.querySelectorAll('.ex-blankw.rv-open').forEach(function(w){
       w.classList.remove('rv-open');
       var i = w.querySelector('input.ex-blank'); if(i) i.style.width = '';
@@ -4042,20 +4042,20 @@ window.__reportExamState = reportExamState;
     if(!EX.result || !Array.isArray(EX.result.detail)) return;
     EX.result.detail.forEach(function(d){
       var qn = String(d.qn);
-      /* 空格：RV-FIX5-3（她 11-02 复盘截图：正答替换了她的原词、两个词全红）——
-         她的原词永远留在 input 里（红字，不换值）；打开答案态把正答作为绿字 span 追加在
-         同一 .ex-blankw 框内（.ex-ca-in 跟在红字后面），关闭态只摘正答 span、原词不丢。
-         data-rv-user 仍兜底存原值（防渲染链早段清值），判分数据零碰。 */
+      /* Blanks: RV-FIX5-3 (her 11-02 review screenshot: the correct answer replaced her original word and both words turned red) —
+         her original word always stays in the input (red text, value not swapped); in the answers-shown state the correct answer is appended as a green span
+         inside the same .ex-blankw box (.ex-ca-in follows the red text); in the hidden state only the correct-answer span is removed, the original word isn't lost.
+         data-rv-user still stores the original value as a fallback (in case an early stage of the render chain clears it); scoring data is left completely untouched. */
       var bl = root.querySelector('input.ex-blank[data-q="' + qn + '"]');
       if(bl){
         if(bl.getAttribute('data-rv-user') == null) bl.setAttribute('data-rv-user', bl.value || '');
         var w = bl.closest('.ex-blankw'); if(w) w.classList.toggle('filled', !!bl.value);
       }
-      /* 错项旁绿字正答行：答错 + 有正答 + 答案打开态才挂。
-         她 11-02 口径：填空不再挂框外「Correct: xx」行 —— 正答直接进框内，绿字跟在她写的红字后面；
-         选择/胶囊/拖槽/矩阵仍走 .ex-ca 行（她只嫌填空那个形式）。 */
-      /* 正答绿字：只挂填空（.ex-ca-in 框内后缀，跟在她写的红字后面）；其他题型没有框外行（笔②已退役）。
-         答对/关答案态/无正答都不挂；重复进出开关先清旧再挂（幂等）。 */
+      /* Green correct-answer line next to wrong choices: attached only when answered incorrectly + a correct answer exists + answers are shown.
+         Her 11-02 instruction: fill-in-the-blank no longer gets an out-of-box "Correct: xx" line — the correct answer goes directly inside the box, in green right after the red text she wrote;
+         choice / pill / drag-slot / matrix questions still use the .ex-ca line (she only objected to the fill-in-the-blank form). */
+      /* Green correct-answer text: attached only to fill-in-the-blank (an in-box .ex-ca-in suffix, following the red text she wrote); other question types have no out-of-box line (pen ② has been retired).
+         Not attached when answered correctly / answers hidden / no correct answer; repeated toggling clears the old one before attaching again (idempotent). */
       if(bl && showAns && !d.ok && d.right != null && String(d.right).length){
         var w2 = bl.closest('.ex-blankw'); if(w2){
           var oldIn = w2.querySelector('.ex-ca-in'); if(oldIn) oldIn.parentNode.removeChild(oldIn);
@@ -4063,62 +4063,62 @@ window.__reportExamState = reportExamState;
           cin.className = 'ex-ca-in';
           cin.textContent = String(d.right);
           w2.appendChild(cin);
-          /* RV-FIX5-10（她 11-03 晚截图：「正确答案应该出现在同一个框内的右边，而不是跑到框外
-             把题干也覆盖了」）：框宽自适应 —— td 里的 .ex-blankw 钉死 118px（段落档 min118/max200），
-             她的错词 + 正答绿字排不进去，绿字从框右缘外 50~63px 开始、表格题还出 td 30px
-             （11-03 晚实测数据）。给 input 按她的词长定宽、整框放开截断，绿字就落在同一个框内、
-             紧跟红字右边。关闭态/重跑由函数开头统一还原（rv-open 摘除 + 内联宽清空）。 */
+          /* RV-FIX5-10 (her 11-03 evening screenshot: "the correct answer should appear on the right inside the same box, not run outside the box
+             and cover the question stem too"): box width auto-fit — .ex-blankw inside a td is pinned at 118px (paragraph case min118/max200),
+             her wrong word + the green correct answer don't fit, so the green text starts 50~63px beyond the box's right edge and in table questions even spills 30px out of the td
+             (measured on the evening of 11-03). Sizing the input to her word length and letting the whole box avoid truncation puts the green text inside the same box,
+             immediately to the right of the red text. The hidden state and re-runs are uniformly reverted at the top of the function (rv-open removed + inline widths cleared). */
           w2.classList.add('rv-open');
           bl.style.width = Math.max(2, String(bl.value || '').length + 1) + 'ch';
         }
       }
-      /* RV-FIX5-2（她 11-02 复盘截图：框外「Correct: C,E,F」行全删 + 共享选项组曾重复挂 3 遍）——
-         框外 .ex-ca 行整族退役；正确答案的展示只剩两条路：选项本题内 green 标（.right）与
-         填空框内绿字后缀（.ex-ca-in）。判分数据零碰。 */
-      /* RV-FIX5-4（她 11-03 真机①「开不开答案都一样」另一半根因）：FIX5-2 只让 decoratePassage
-         给「勾过的选项」标色，正答展示承诺走「选项本题内 green 标」却没人挂 —— 打开答案态
-         选项题连正答标都不出现，两态又少一处差别。现在打开态把未勾的正答项补标 .right
-         （多选正答集逐项标），关闭态摘掉；她勾对的 .right（decoratePassage 挂）不吃这条、照显。 */
+      /* RV-FIX5-2 (her 11-02 review screenshot: out-of-box "Correct: C,E,F" lines all removed + shared option groups once had the same line attached 3 times) —
+         the whole family of out-of-box .ex-ca lines is retired; correct answers are now shown in only two ways: an in-question green mark on choices (.right) and
+         an in-box green suffix for fill-in-the-blank (.ex-ca-in). Scoring data is left completely untouched. */
+      /* RV-FIX5-4 (the other half of the root cause of her 11-03 real-exam test ① "showing answers makes no difference"): FIX5-2 only had decoratePassage
+         color the choices she had ticked, while the promised correct-answer display via "in-question green marks on choices" was never attached — in the answers-shown state
+         choice questions didn't even show a correct-answer mark, leaving one fewer difference between the two states. Now the shown state additionally marks unticked correct choices with .right
+         (each item of a multi-select correct-answer set is marked), and the hidden state removes them; the .right she ticked correctly (attached by decoratePassage) is unaffected and still shows. */
       var rightsSet = String(d.right == null ? '' : d.right).toUpperCase().split(/[,\s\/]+/).filter(Boolean);
       root.querySelectorAll('.ex-opts[data-q="' + qn + '"] .ex-opt').forEach(function(lb){
         var inp = lb.querySelector('input');
-        if(inp && inp.checked) return;                     /* 她勾的（对绿/错红）由 decoratePassage 定色，不动 */
+        if(inp && inp.checked) return;                     /* Choices she ticked (green if correct / red if wrong) are colored by decoratePassage — left untouched */
         var isRight = rightsSet.indexOf(String(lb.getAttribute('data-v') || '').toUpperCase()) > -1;
         if(showAns && isRight) lb.classList.add('right');
         else lb.classList.remove('right');
       });
     });
   }
-  /* 🔴 答案开关语义（她 11-02 两图口径）：图一「显示答案」= 正确答案标进空格 + 标绿；
-     图二「不显示」= 空格只留她的作答。关掉时**上色隐藏但不弃判分数据**：
-     CSS rv-noans 把 .right/.wrong 藏掉；blank 正答由 decoratePassage 写进
-     style.borderBottomColor —— 用 class 反选盖回默认色（不碰判分字段）。 */
-  /* RV-SW-26：答案句开关（听力复盘）—— 根类 rv-noansq 切换 .sc-ans 高亮与 Q 徽章显隐；
-     visibility 保位（再开原样回来，不重渲染不丢收藏）。 */
+  /* 🔴 Answer toggle semantics (per her two 11-02 screenshots): screenshot 1 "Show answers" = correct answer written into the blank + marked green;
+     screenshot 2 "Don't show" = the blank keeps only her response. When turned off, **colors are hidden but scoring data is not discarded**:
+     CSS rv-noans hides .right/.wrong; the blank's correct answer was written by decoratePassage into
+     style.borderBottomColor — an inverse-selector class overrides it back to the default color (without touching scoring fields). */
+  /* RV-SW-26: answer-sentence toggle (listening review) — the root class rv-noansq switches the visibility of .sc-ans highlights and Q badges;
+     visibility preserves layout (turned back on they return as-is, no re-render, bookmarks not lost). */
   function applyReviewAnsQ(){
     var root = document.getElementById('examRoot'); if(!root) return;
     root.classList.toggle('rv-noansq', !EX._rvShowAnsQ);
     applyReadingEvidence();
   }
-  /* RV-SW-26：逐句中文翻译（固定译文）——
-     译文按篇随题库预生成在 bank/translations/<id>.json，运行时只读本地文件，
-     不调用任何 AI / API；同一篇加载后缓存在 unit._cnContent，重开不重复请求。 */
-  /* 逐句中文翻译要翻的「行」：
-     · 听力卷 → 逐句稿 .sc-line；
-     · 阅读卷 → ① 左栏原文 #exArt 段落（两种文章格式都认）＋ ② 右栏 #exQCol 的
-       组指令 .ex-grp-i / 题干 .ex-qt / 流程图表格格 .ex-html td / 独立选项 .ex-opt。
-       她 11-05 点名「左边的原文还有右边的题干，可以进行逐字的中文翻译」—— 原来只翻左栏，
-       右栏题干点开翻译后一条都没有（真机实测 1440 档 left=10 / right=0）。
-     · 两种文章格式（阅读库 280 篇里 179 篇 = 64% 是 Lark 导出）：
-       - Lark：正文多包一层 div[data-lark-html-role=root]，每段是 div.ace-line；
-       - 普通：正文就是裸 p/h4 平铺。只看 box.children 会让 Lark 篇取行恒为 0。
-     · 右栏按「题干 / 选项」分别取原文：题干行取 .ex-qt（摘掉 .ex-opts），选项逐个取 .ex-opt，
-       与预生成译文时的 question / optionContent 字段一一对应。
-     · 空行 / 纯箭头 / 纯题号（如「27 28 29 30」）不进翻译。 */
+  /* RV-SW-26: sentence-by-sentence Chinese translation (fixed translations) —
+     translations are pre-generated per passage along with the question bank at bank/translations/<id>.json; at runtime only local files are read,
+     no AI / API is called; once a passage is loaded it is cached in unit._cnContent, so reopening makes no repeat request. */
+  /* The "lines" to translate sentence by sentence:
+     · Listening papers → transcript lines .sc-line;
+     · Reading papers → ① left-column source text #exArt paragraphs (both article formats recognized) + ② in the right column #exQCol:
+       group instructions .ex-grp-i / question stems .ex-qt / flowchart table cells .ex-html td / standalone options .ex-opt.
+       On 11-05 she specifically called out "the passage on the left and the question stems on the right should both support word-by-word Chinese translation" — previously only the left column was translated,
+       and opening translation for right-column stems produced zero results (measured on a real exam at the 1440 breakpoint: left=10 / right=0).
+     · Two article formats (179 of the 280 reading passages = 64% are Lark exports):
+       - Lark: the body is wrapped in one extra div[data-lark-html-role=root], and each paragraph is a div.ace-line;
+       - Normal: the body is plain p/h4 laid out flat. Looking only at box.children always yields 0 lines for Lark passages.
+     · Right column: source text is taken separately for "stem / option" — stems from .ex-qt (with .ex-opts stripped), options one by one from .ex-opt,
+       matching the question / optionContent fields used when the translations were pre-generated one-to-one.
+     · Blank lines / arrows only / question numbers only (e.g. "27 28 29 30") are excluded from translation. */
   function rvCnRows(){
     var root = document.getElementById('examRoot'); if(!root) return [];
     var rows = root.querySelectorAll('.ex-script .sc-body .sc-line');
-    if(rows && rows.length) return Array.prototype.slice.call(rows);   /* 听力：逐句稿 */
+    if(rows && rows.length) return Array.prototype.slice.call(rows);   /* Listening: sentence-by-sentence transcript */
     var out = [];
     var box = root.querySelector('#exArt, .ex-article');
     if(box){
@@ -4139,17 +4139,17 @@ window.__reportExamState = reportExamState;
     }
     return out;
   }
-  /* 这一行有没有值得翻的英文（≥2 个连续字母）：纯符号 / 纯数字 / 纯题号跳过。 */
+  /* Does this line contain English worth translating (≥2 consecutive letters): skip symbol-only / digit-only / question-number-only lines. */
   function rvCnHasEn(el){
     return /[A-Za-z]{2,}/.test(String(el.textContent || ''));
   }
 
-  /* 取一行要翻的原文：阅读段落里混着填空框（.ex-blankw）、Mark 旗子、已插的译文，
-     克隆一份摘干净再取文字，不动真 DOM。 */
+  /* Extract the source text of a line to translate: reading paragraphs mix in blank boxes (.ex-blankw), Mark flags, and already-inserted translations,
+     so clone a copy and clean it before taking the text — the real DOM is not touched. */
   function rvCnTextOf(el){
     var c = el.cloneNode(true);
-    /* BR-CN-1（11-18）：Python 产物把 <br> 当 ". " 分词（strip_html），浏览器 textContent 不换行；
-       不复刻这一条，含 <br> 的题干/表格格永远 hash 不上。 */
+    /* BR-CN-1 (11-18): the Python output tokenizes <br> as ". " (strip_html), while browser textContent inserts no line break;
+       without replicating this behavior, stems/table cells containing <br> can never be hash-matched. */
     Array.prototype.forEach.call(c.querySelectorAll('br'), function(n){
       if(n.parentNode) n.parentNode.replaceChild(document.createTextNode('. '), n);
     });
@@ -4161,10 +4161,10 @@ window.__reportExamState = reportExamState;
     else Array.prototype.forEach.call(c.querySelectorAll('.ex-blankw,.sc-cn,.sc-q,.ex-flagq,.ex-qn,.ex-ai-panel,.ex-score-mini,.ex-opts,.ex-pills'), function(n){ n.remove(); });
     return (c.textContent || '').replace(/\s+/g, ' ').trim();
   }
-  /* CN-MATCH-1（11-18 她报「中文翻译还是用不了」）：译文 key 是 scripts/fill-bank-translations.py
-     用「HTML 实体解码成直引号 + 正则切句」算的 FNV；浏览器 textContent 把 &lsquo; 解码成弯引号 ‘，
-     且 Intl.Segmenter 的句界与预生成正则不一致 —— 两处都会让 hash 落空、整句没译文。
-     这里把归一与切句严格对齐产物口径（弯引号→直引号、空白归一、同一条切句正则）。 */
+  /* CN-MATCH-1 (11-18, she reported "Chinese translation still doesn't work"): the translation key is scripts/fill-bank-translations.py
+     computed as FNV using "HTML-entity decode to straight quotes + regex sentence splitting"; browser textContent decodes &lsquo; into the curly quote ‘,
+     and Intl.Segmenter's sentence boundaries don't match the pre-generation regex — either mismatch makes the hash miss and leaves the whole sentence with no translation.
+     Here normalization and sentence splitting are strictly aligned with the output pipeline (curly quotes → straight quotes, whitespace normalized, the same sentence-splitting regex). */
   function rvCnNorm(text){
     return String(text || '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, ' ').trim();
   }
@@ -4208,8 +4208,8 @@ window.__reportExamState = reportExamState;
       rvCnPaint(doc);
     });
   }
-  /* 译文落在「那一行」里（听力 .sc-line 内、阅读 <p> 内）：.sc-cn 是 display:block
-     的小一号灰字子行，样式壳 bank.html 早就有；关闭态由 #examRoot:not(.rv-cn-on) 整藏。 */
+  /* The translation goes inside "that line" (within a listening .sc-line, within a reading <p>): .sc-cn is a display:block
+     sub-line in smaller gray type; the style shell already exists in bank.html; the hidden state is handled wholesale by #examRoot:not(.rv-cn-on). */
   function rvCnPaint(items){
     rvCnRows().forEach(function(row, i){
       row.querySelectorAll('.sc-cn').forEach(function(old){ old.remove(); });
@@ -4234,9 +4234,9 @@ window.__reportExamState = reportExamState;
     }
     if(k === 'ans' || k === 'hl') applyReviewToggles();
   }
-  /* 10/17 B：「本次未判分」横幅 —— 没有对错、没有总分、不进记录。
-     EXAM-SCORE-COMPACT-1 保留：这是「无答案键」的如实告知（不是成绩卡），
-     版面沿用横幅语言，不违反她「成绩卡整删」口径（成绩卡=分数块+按钮排，这里是状态条）。 */
+  /* 10/17 B: "Not graded this time" banner — no correct/incorrect, no total score, nothing recorded.
+     Kept under EXAM-SCORE-COMPACT-1: this is an honest notice that there is "no answer key" (not a score card),
+     the layout uses banner language and doesn't violate her "remove the score card entirely" instruction (score card = score block + button row; this is a status bar). */
   function addNoScoreCard(){
     var root = document.getElementById('examRoot'); if(!root) return;
     var old = root.querySelector('.fx-noscore');
@@ -4254,8 +4254,8 @@ window.__reportExamState = reportExamState;
       + '</div>';
     root.insertBefore(el, root.firstChild);
   }
-  /* 10/17 B：进场提示条（可关闭）—— 交卷前就告诉用户这篇不计分，
-     别等交卷后才知道。sessionStorage 记「已关闭」：同一次会话内不再弹。 */
+  /* 10/17 B: dismissible entry notice bar — tell the user before submission that this passage isn't scored,
+     don't let them find out only after submitting. sessionStorage records "dismissed": it won't pop up again in the same session. */
   function showNoAnsBanner(){
     var root = document.getElementById('examRoot'); if(!root) return;
     var key = 'hub_noans_banner_' + (EX.unit ? EX.unit.id : '');
@@ -4275,7 +4275,7 @@ window.__reportExamState = reportExamState;
     });
   }
 
-  /* ===== 配对题拖拽（Pointer Events：鼠标 + 触屏通用；不用 HTML5 DnD —— 它在触屏完全不工作）===== */
+  /* ===== Drag-and-drop for matching questions (Pointer Events: works for both mouse and touch; not HTML5 DnD — it doesn't work at all on touch) ===== */
   var _dg = null, _ghost = null, _dgOff = { x: 0, y: 0 }, _dgStart = { x: 0, y: 0 }, _sel = null;
   function dgDrops(){ return [].slice.call(document.querySelectorAll('#examRoot .ex-drop, #examRoot .ex-pslot')); }
   function dgPool(gid){ return document.querySelector('#examRoot .ex-pool[data-g="' + gid + '"]'); }
@@ -4291,7 +4291,7 @@ window.__reportExamState = reportExamState;
   function dgPlace(drop, v, silent){
     var gid = drop.getAttribute('data-g');
     var old = drop.getAttribute('data-v');
-    if(old) dgMark(old, false, gid);                        /* 换掉的退回池子 */
+    if(old) dgMark(old, false, gid);                        /* Replaced items are returned to the pool */
     var src = dgPoolChip(v, gid);
     drop.setAttribute('data-v', v);
     drop.classList.add('filled');
@@ -4302,7 +4302,7 @@ window.__reportExamState = reportExamState;
     dgSyncQ(drop);
     if(!silent){ saveDraft(); paintSheet(); }
   }
-  /* 10/16：同一题号可能有两个槽（原文段落上方 .ex-hslot + 题目区行内 .ex-drop）→ 填入/清除后互相同步 */
+  /* 10/16: the same question number can have two slots (.ex-hslot above the passage paragraph + inline .ex-drop in the question area) → keep them in sync after filling/clearing */
   function dgSyncQ(drop){
     var q = drop.getAttribute('data-q'); if(!q) return;
     var v = drop.getAttribute('data-v');
@@ -4333,10 +4333,10 @@ window.__reportExamState = reportExamState;
   }
   function dgDropAt(x, y){ var el = document.elementFromPoint(x, y); return el ? el.closest('.ex-drop, .ex-pslot') : null; }
 
-  /* ===== 段落信息匹配（阅读 map 改版 · 她 10/12 22:16 截图要求的真机考形态）=====
-     文章每段上方虚线槽 + 题号气泡：Pointer Events 拖拽与点选两路（与配对题同一套手势层，
-     触屏可用——HTML5 DnD 在触屏完全不工作，10/12 教训）。
-     存储不变：答案 = 段落字母，EX.user[题号] = 字母，collect/判分/落库全部复用。 */
+  /* ===== Paragraph information matching (reading map redesign · real-exam form requested in her 10/12 22:16 screenshot) =====
+     Dashed slot + question-number bubble above each passage paragraph: two input paths via Pointer Events — drag and tap (same gesture layer as matching questions,
+     touch-friendly — HTML5 DnD doesn't work at all on touch, lesson learned on 10/12).
+     Storage unchanged: answer = paragraph letter, EX.user[question number] = letter; collect / scoring / persistence are all reused. */
   function lohSlots(){ return [].slice.call(document.querySelectorAll('#examRoot .ex-pslot')); }
   function lohBubble(qn){ return document.querySelector('#examRoot .ex-lohb[data-q="' + qn + '"]'); }
   function lohSlotOf(qn){ return document.querySelector('#examRoot .ex-pslot[data-q="' + qn + '"]'); }
@@ -4369,45 +4369,45 @@ window.__reportExamState = reportExamState;
     lohPaintRow(qn);
     if(!silent){ saveDraft(); paintSheet(); }
   }
-  /* 文章侧：每个段落字母前插虚线槽。字母集取自该篇 map 组题目的 options（A–G），
-     只认块级元素开头的独立字母（飞书导出形态 = <strong>A</strong> 开头），不猜文本。
-     单篇练习走 EX.unit；完整模考走 EX.packs[EX.curP-1]。 */
-  /* 🔴🔴 10/16 五修（她 18:16：「这个 heading 题是把右边的选项拖到原文里的，每一段的上面会有一个
-     虚像框让你拖的」）——Heading 题（List of Headings）的落点从「只在题目区行内」扩到**原文每段上方**：
-     在 #exArt 里给每个段落字母（题干 "Paragraph A"）插一个虚线槽 .ex-drop.ex-hslot（data-q=该段题号，
-     data-g 与题目区同题号槽一致），拖放/点选/清除全部复用既有手势层（.ex-drop 选择器自动收录）。
-     两处槽（原文 + 题目区）同 data-q → dgSyncQ 保持显示一致；答案口径仍 EX.user[题号]=罗马数字。 */
+  /* Passage side: insert a dashed slot before each paragraph letter. The letter set comes from the options (A–G) of that passage's map question group,
+     only standalone letters at the start of a block element are recognized (Feishu export form = starting with <strong>A</strong>), no guessing from text.
+     Single-passage practice uses EX.unit; full mock exams use EX.packs[EX.curP-1]. */
+  /* 🔴🔴 10/16 fifth fix (her 18:16: "for this heading question you drag the options on the right into the passage, and there's a
+     dashed box above every paragraph to drag into") — Heading questions (List of Headings) now accept drops not only inline in the question area but **above every passage paragraph**:
+     in #exArt insert a dashed slot .ex-drop.ex-hslot before each paragraph letter (stem "Paragraph A") (data-q = that paragraph's question number,
+     data-g matching the slot with the same number in the question area); drag/drop, tap-to-place and clear all reuse the existing gesture layer (picked up automatically by the .ex-drop selector).
+     Both slots (passage + question area) share the same data-q → dgSyncQ keeps their displays in sync; the answer convention remains EX.user[question number] = Roman numeral. */
   function headSlotsInto(){
     var art = document.getElementById('exArt');
     var qcol = document.getElementById('exQCol');
     if(!art || !EX) return;
-    art.querySelectorAll('.ex-hslot').forEach(function(s){ s.remove(); });     /* 幂等：重渲染先清 */
+    art.querySelectorAll('.ex-hslot').forEach(function(s){ s.remove(); });     /* Idempotency: clear first on re-render */
     if(!qcol) return;
-    /* 🔴🔴 10/20 17:0x 修 bug（她 2B 补充：「heading题是拖到原文里而且拖进去之后得全部显示不能只留一个数字标题」）：
-       旧实现两处错，叠一起 → 原文段落槽里只剩罗马数字：
-       ① 用 `art.querySelector('.ex-drop[data-q=...]')` 去题目区抄 data-g ——
-          **题目区在 #exQCol，不在 #exArt 里**（splitHtml：文章 | 题目 两栏）→ 永远查不到
-          → 原文槽没有 data-g → 拖放时 dgPoolChip(v, '') 找不到源 chip
-          → dgPlace 退化成 `esc(v)` = 只写罗马数字（= 她说的「只留一个数字标题」）。
-       ② 用题库内局部题号 q.qNumber 当 data-q —— 完整模考里显示题号是全局号（numOfPassage 映射），
-          两者对不上 → 槽与题目区槽的 data-q 不同步。
-       **改法：全部以 DOM 为准** —— 从题目区读出 heading 组的 (显示题号, 池 gid, 段落字母)，
-       再把文章里的段落块按字母/顺序对上，槽带正确的 data-q + data-g。
-       这样原文槽与题目区槽 data-q 相同 → dgSyncQ 双向同步，答案口径也一致。 */
+    /* 🔴🔴 10/20 17:0x bug fix (her 2B follow-up: "heading questions are dragged into the passage, and once dropped the full text must be shown — not just a numeric heading"):
+       the old implementation had two mistakes that compounded → passage paragraph slots ended up with only the Roman numeral:
+       ① It used `art.querySelector('.ex-drop[data-q=...]')` to copy data-g from the question area —
+          **the question area is in #exQCol, not inside #exArt** (splitHtml: passage | questions in two columns) → the query never found anything
+          → passage slots had no data-g → on drop, dgPoolChip(v, '') couldn't find the source chip
+          → dgPlace degraded to `esc(v)` = writing only the Roman numeral (= what she called "only a numeric heading").
+       ② It used the bank-local question number q.qNumber as data-q — in a full mock exam the displayed number is a global number (numOfPassage mapping),
+          so the two didn't match → the passage slot and the question-area slot had out-of-sync data-q.
+       **Fix: treat the DOM as the source of truth** — read the heading group's (display number, pool gid, paragraph letter) from the question area,
+       then match the paragraph blocks in the passage by letter/order and give the slots the correct data-q + data-g.
+       Now the passage slot and question-area slot share the same data-q → dgSyncQ syncs them bidirectionally, and the answer convention is consistent too. */
     var rows = [];
     qcol.querySelectorAll('.ex-group').forEach(function(grp){
       var pool = grp.querySelector('.ex-pool');
       if(!pool) return;
       var c0 = pool.querySelector('.ex-chip');
-      /* heading 组判据 = 选项池首个 chip 是罗马数字（与 groupHtml 的 isHead 同判据） */
+      /* Heading group criterion = the first chip in the option pool is a Roman numeral (same criterion as isHead in groupHtml) */
       if(!c0 || !/^[ivx]+$/i.test(String(c0.getAttribute('data-v') || ''))) return;
       var gid = pool.getAttribute('data-g');
       grp.querySelectorAll('.ex-q').forEach(function(q){
         var d = q.querySelector('.ex-drop');
         if(!d) return;
         var qt = q.querySelector('.ex-qt');
-        /* HEAD-STEMMARK：题干里的「Paragraph/Section」占位词已不渲染，段落字母改挂在 data-l 上
-           （旧形态仍回退文本正则，防别的入口灌进来的 DOM 没有 data-l）。 */
+        /* HEAD-STEMMARK: the "Paragraph/Section" placeholder word is no longer rendered in the stem; the paragraph letter is now carried on data-l
+           (the old form still falls back to a text regex, in case DOM injected from another entry point has no data-l). */
         var dl = qt ? (qt.getAttribute('data-l') || '').toUpperCase() : '';
         var m = dl ? null : /(?:paragraph|section)?\s*([A-Z])\b/i.exec(qt ? (qt.textContent || '') : '');
         rows.push({ q: d.getAttribute('data-q'), g: gid, L: dl || (m ? m[1].toUpperCase() : '') });
@@ -4416,15 +4416,15 @@ window.__reportExamState = reportExamState;
     if(!rows.length) return;
     var byL = {};
     rows.forEach(function(r){ if(r.L) byL[r.L] = r; });
-    /* 扫文章块级元素找段落起始标记（题库形态 = 块首「A 正文…」或「(A) 正文…」），
-       用**字母增量序列**校验（A→B→C…）排除正文里偶然以大写字母开头的句子。 */
+    /* Scan block-level elements in the passage for paragraph-start markers (bank form = a block beginning with "A body text…" or "(A) body text…"),
+       validated with an **increasing letter sequence** (A→B→C…) to exclude sentences in the body that happen to start with a capital letter. */
     var seq = [], expected = 65;
     art.querySelectorAll('p, div, h1, h2, h3, h4, li').forEach(function(b){
       var t = (b.textContent || '').replace(/\u00a0/g, ' ').trim();
       if(!t) return;
-      /* HEAD-BLOCK-DEL（11-03）：原先只认「A 正文…」「(A) 正文…」。实测两篇（Music Language We All Speak、
-         New Zealand Seaweed）原文段落头写成「Section A」「Section A - Music and language contrasted」→ 认不出
-         → 这两篇一个锚点槽都没有。题目行一旦隐藏，这两篇就没有作答入口了，所以先把识别补上。 */
+      /* HEAD-BLOCK-DEL (11-03): previously only "A body text…" and "(A) body text…" were recognized. Two passages tested (Music Language We All Speak,
+         New Zealand Seaweed) have paragraph headers written as "Section A" / "Section A - Music and language contrasted" → not recognized
+         → neither passage had a single anchor slot. Once question rows are hidden, these two passages have no way to answer, so recognition is being fixed first. */
       var m = /^\(([A-Z])\)/.exec(t) || /^([A-Z])[\s\.\)]/.exec(t)
         || /^(?:section|paragraph)\s+([A-Z])(?:\s|$|[\-–—:：])/i.exec(t);
       if(!m) return;
@@ -4436,39 +4436,39 @@ window.__reportExamState = reportExamState;
     var n = Math.min(seq.length, rows.length);
     for(var i = 0; i < n; i++){
       var L = seq[i].L;
-      /* 题干带字母（"Paragraph A"）按字母对；题干只有 "Paragraph"（字母缺失）按顺序对 */
+      /* Stems with a letter ("Paragraph A") are matched by letter; stems with only "Paragraph" (letter missing) are matched by order */
       var row = byL[L] || rows[i];
       if(!row || !row.q) continue;
       var qn = row.q;
-      if(art.querySelector('.ex-hslot[data-q="' + qn + '"]')) continue;       /* 同题号只插一个 */
+      if(art.querySelector('.ex-hslot[data-q="' + qn + '"]')) continue;       /* Insert only one per question number */
       var slot = document.createElement('div');
       slot.className = 'ex-drop ex-hslot';
       slot.setAttribute('data-q', qn);
-      /* HEAD-BLOCK-DEL：题目行整块隐藏后，答案框成了唯一入口 —— 框上直接标题号，
-         否则用户看不出哪一段对应第几题（段落字母 A–G 与题号 14–20 的对应关系看不见）。 */
+      /* HEAD-BLOCK-DEL: once the question rows are hidden wholesale, the answer box becomes the only entry point — label the box directly with the question number,
+         otherwise users can't tell which paragraph corresponds to which question (the mapping between paragraph letters A–G and question numbers 14–20 is invisible). */
       slot.innerHTML = '<span class="ex-hslot-n">' + esc(qn) + '</span>';
       if(row.g) slot.setAttribute('data-g', row.g);
       slot.setAttribute('title', 'Drag a heading here');
-      /* ⚠️ 10/16 踩坑：题库文章是**嵌套 div**，命中的段落块往往不是 #exArt 的直接子节点 →
-         `art.insertBefore(slot, block)` 会抛 NotFoundError（整个考场加载被 catch 吞掉、白屏）。
-         正确做法：插到**该块自己的父节点**里、紧挨它前面。 */
+      /* ⚠️ Pitfall from 10/16: bank passages use **nested divs**, so a matched paragraph block is often not a direct child of #exArt →
+         `art.insertBefore(slot, block)` throws NotFoundError (the whole exam page load gets swallowed by catch → blank screen).
+         Correct approach: insert into **that block's own parent**, immediately before it. */
       var parent = seq[i].el.parentNode;
       if(!parent) continue;
-      parent.insertBefore(slot, seq[i].el);                                   /* 段落**上方** */
+      parent.insertBefore(slot, seq[i].el);                                   /* **Above** the paragraph */
     }
   }
-  /* ===== Highlight / Note（划词即弹 · 按篇存本地，下次打开还在）=====
-     10/12 改：原来**必须右键**才能出菜单 —— 与成熟站通例不符（Notion / Medium 的 selection
-     bubble menu 都是「选中即弹」，四来源口径一致，详见 bank.html 内联注释）。
-     现在：mouseup 时若选区内是文章文字 → 直接在选区上方浮出工具条；
-     右键一并保留（真机考两种都支持：申友雅思「右键单击 Highlight 和 Note」）。
-     ⚠️ 两个坑：① 右键按下那一下浏览器会把选区折叠掉 → pointerdown(button=2) 先 cloneRange() 缓存；
-              ② 点工具条按钮的 mousedown 会把选区清掉 → 对 #exCtx 做 preventDefault。 */
+  /* ===== Highlight / Note (pops up on text selection · stored locally per passage, still there next time) =====
+     10/12 change: previously the menu **required a right-click** — out of step with established sites (Notion / Medium selection
+     bubble menus are all "select and it pops up", consistent across four sources, see the inline comments in bank.html).
+     Now: on mouseup, if the selection is passage text → float the toolbar directly above the selection;
+     right-click is kept as well (real exam simulations support both: Shenyou IELTS says "right-click Highlight and Note").
+     ⚠️ Two pitfalls: ① pressing the right mouse button collapses the selection in the browser → cache it with cloneRange() on pointerdown(button=2);
+              ② mousedown on a toolbar button clears the selection → call preventDefault on #exCtx. */
   var _hlRange = null, _hlSpan = null, _hlCache = null;
 
   function artEl(){
     var art=document.getElementById('exArt'),q=document.getElementById('exQCol');
-    /* 原文和题干共用同一套标注。题干里有答题控件，跨控件选区不包，防止高亮吃掉选项。 */
+    /* Passage text and question stems share one annotation system. Stems contain answer controls, so selections spanning a control are excluded, to prevent highlights from swallowing choices. */
     if(art&&q){var box=art.parentNode;if(box&&!box.__hlBoth){box.setAttribute('data-hl-both','1');box.__hlBoth=true;}return box}
     return art||q;
   }
@@ -4476,7 +4476,7 @@ window.__reportExamState = reportExamState;
     if(!range||!root)return false;
     if(!root.contains(range.commonAncestorContainer))return false;
     var c=range.cloneContents();
-    /* 题号、旗标是题干排版的一部分，不是答案控件；其余输入/拖放控件不纳入标注。 */
+    /* Question numbers and flags are part of stem layout, not answer controls; other input/drag-drop controls are excluded from annotation. */
     c.querySelectorAll('.ex-qn,.ex-flagq').forEach(function(n){n.remove()});
     return !c.querySelector('input,select,textarea,button,.ex-drop,.ex-pslot,.ex-chip,.ex-lohb');
   }
@@ -4514,7 +4514,7 @@ window.__reportExamState = reportExamState;
     var t = range.toString();
     if(!t || !hlSelectionIn(range,art)) return null;
     var map=textMap(art),start=-1;
-    /* 题号在题干节点之前：从真实起点向前逐字符找它属于哪个文本节点，避免元素节点边界误算。 */
+    /* A question number preceding the stem node: walk backwards character by character from the real start to find which text node it belongs to, avoiding miscalculation at element-node boundaries. */
     if(range.startContainer&&range.startContainer.nodeType===3){
       for(var i=0;i<map.nodes.length;i++){if(map.nodes[i].node===range.startContainer){start=map.nodes[i].s+range.startOffset;break}}
     }else{
@@ -4525,7 +4525,7 @@ window.__reportExamState = reportExamState;
     if(start<0)return{text:t,pre:'',post:''};
     return{text:t,pre:map.full.slice(Math.max(0,start-24),start),post:map.full.slice(start+t.length,start+t.length+24)};
   }
-  /* 按「原文片段 + 前后文」把标注重新贴回文章（文本没变就能定位） */
+  /* Re-attach annotations to the passage by "source fragment + surrounding context" (locatable as long as the text hasn't changed) */
   function replayMarks(){
     var art = artEl(); if(!art) return;
     loadMarks().forEach(function(m){
@@ -4540,7 +4540,7 @@ window.__reportExamState = reportExamState;
       var a = locAt(map, start), b = locAt(map, start + m.text.length);
       if(!a || !b) return;
       var r=document.createRange();try{r.setStart(a.node,a.offset);r.setEnd(b.node,b.offset)}catch(e){return}
-      /* 题干重渲染会重建答题控件，包含控件的旧标注不强行套回；纯题干文字仍按原文原法回显。 */
+      /* Re-rendering a stem rebuilds its answer controls; old annotations that include a control are not force-restored; pure stem text is still displayed using the original method. */
       if(!hlSelectionIn(r,art))return;
       var sp = wrapRange(r, m.kind === 'hl' ? 'ex-hl' : 'ex-nt', m.id);
       if(sp && m.rep) sp.classList.add('rep');
@@ -4575,9 +4575,9 @@ window.__reportExamState = reportExamState;
     var art = artEl(); if(!art) return;
     var list = loadMarks();
     if(act === 'hl' && _hlRange){
-      /* 真机考 2026 新版行为（课窝/搜狐/雅思无忧三来源一致）：
-         对同一处重复高亮 → 变玫红（再点一次变回棕），双色分区标记定位词/干扰项。
-         → 选区压到已有高亮时不新建（会套娃），改为 toggle 这些高亮的玫红态。 */
+      /* Behavior in the 2026 real-exam version (consistent across three sources: Kewo / Sohu / IELTS Wuyou):
+         highlighting the same spot again → turns rose red (clicking once more turns it back to brown), using two colors to distinguish keywords from distractors.
+         → when a selection overlaps an existing highlight, don't create a new one (that would nest them); toggle the rose-red state of those highlights instead. */
       var hitHl = marksInRange(_hlRange).filter(function(sp){ return sp.classList.contains('ex-hl'); });
       if(hitHl.length){
         var ids = {}, toRep = !hitHl[0].classList.contains('rep');
@@ -4608,7 +4608,7 @@ window.__reportExamState = reportExamState;
       }
       var s2 = window.getSelection(); if(s2) s2.removeAllRanges();
     } else if(act === 'unhl'){
-      /* 取消标注：选区压到几个就取消几个；右键只压到一个就走 _hlSpan 那条 */
+      /* Removing annotations: remove as many as the selection overlaps; if a right-click overlaps only one, take the _hlSpan path */
       var spans = _hlRange ? marksInRange(_hlRange) : (_hlSpan ? [_hlSpan] : []);
       if(spans.length){
         var ids = {};
@@ -4621,9 +4621,9 @@ window.__reportExamState = reportExamState;
         var s3 = window.getSelection(); if(s3) s3.removeAllRanges();
       }
     }
-    /* 10/16 删：`clearall` 分支（清空本篇全部标注）—— 真实机考没有这个功能，她明确要求下线
-       （「真题里没有的功能不要加」）。按钮已从 ctxHtml 移除，这里一并删掉处理分支，
-       避免留下「没有入口却还能被调」的死路径。 */
+    /* 10/16 removal: the `clearall` branch (clearing all annotations for this passage) — real exam simulations don't have this feature and she explicitly asked to take it offline
+       ("don't add features that aren't in the real exam"). The button was removed from ctxHtml, and the handler branch is deleted here too,
+       to avoid leaving a dead path that can still be called with no UI entry point. */
     _hlRange = null; _hlSpan = null;
   }
   function hlReset(){
@@ -4632,8 +4632,8 @@ window.__reportExamState = reportExamState;
     var sp = document.getElementById('exSplit'); if(sp){sp.classList.remove('hasnotes');setExSplit(_exSplitPct)}
   }
 
-  /* ===== 划词浮动工具条（选中即弹）—— 定位 / 显隐 / 开合 =====
-     成熟做法（四来源一致）：锚在选区上方、上方没空间翻下方、左右不出屏、点按钮不清选区。 */
+  /* ===== Selection floating toolbar (pops up on selection) — positioning / visibility / open-close =====
+     Established practice (consistent across four sources): anchor above the selection, flip below if there's no room above, keep it within the viewport horizontally, and don't clear the selection when a button is clicked. */
   function marksInRange(range){
     var art = artEl(); if(!art || !range) return [];
     var out = [];
@@ -4645,21 +4645,21 @@ window.__reportExamState = reportExamState;
   function closeCtx(){ var c = document.getElementById('exCtx'); if(c) c.classList.remove('on'); }
   function placeCtx(rect){
     var ctx = document.getElementById('exCtx'); if(!ctx || !rect) return;
-    ctx.classList.add('on');                        /* 先显示才能量到宽高 */
+    ctx.classList.add('on');                        /* Must be displayed before width/height can be measured */
     var w = ctx.offsetWidth, h = ctx.offsetHeight;
-    var x = rect.left + rect.width / 2 - w / 2;      /* 水平居中于选区 */
-    var y = rect.top - h - 8;                        /* 优先选区上方 */
-    if(y < 8) y = rect.bottom + 8;                   /* 上方没空间 → 翻到下方 */
+    var x = rect.left + rect.width / 2 - w / 2;      /* Horizontally centered on the selection */
+    var y = rect.top - h - 8;                        /* Prefer above the selection */
+    if(y < 8) y = rect.bottom + 8;                   /* No room above → flip below */
     x = Math.max(8, Math.min(x, window.innerWidth - w - 8));
     y = Math.max(8, Math.min(y, window.innerHeight - h - 8));
     ctx.style.left = x + 'px';
     ctx.style.top = y + 'px';
   }
-  /* 按钮显隐规则（10/16 按真实机考校正）：
-      · 有选区且是普通文字 → Highlight + Note；
-      · 压到已有笔记 → Note 隐藏（再记会套娃）；
-      · 压到任何已有标注（或右键单个标注）→ Clear Highlight。
-     没有可显示的按钮就不弹工具条（返回 false）。 */
+  /* Button visibility rules (corrected on 10/16 against the real exam):
+      · selection exists and is ordinary text → Highlight + Note;
+      · overlaps an existing note → hide Note (adding another would nest them);
+      · overlaps any existing annotation (or right-click on a single annotation) → Clear Highlight.
+     If no buttons are visible, don't show the toolbar (return false). */
   function paintCtxButtons(){
     var ctx = document.getElementById('exCtx'); if(!ctx){ return false; }
     var hasR = !!_hlRange, span = !!_hlSpan;
@@ -4675,8 +4675,8 @@ window.__reportExamState = reportExamState;
     set('note', hasR && !overlapNt && !canClear);
     set('unhl', canClear);
     var hr = ctx.querySelector('hr');
-    /* 分隔线只在「左半边确实有按钮」时才画：压到已有标注时 Highlight/Note 都藏了，
-       再留一条竖线会变成孤零零一根（她最反感的「多余标注」）。 */
+    /* Draw the separator only when there really are buttons on the left half: when an existing annotation is overlapped, both Highlight and Note are hidden,
+       and leaving a vertical line would make it a lone stray line (the "superfluous markup" she dislikes most). */
     if(hr){ hr.style.display = (hasR && !overlapNt && !canClear) ? '' : 'none'; }
     return hasR || span;
   }
@@ -4693,12 +4693,12 @@ window.__reportExamState = reportExamState;
     if(inp){
       inp.value = Array.isArray(val) ? (val[0] || '') : val;
       var w = inp.closest('.ex-blankw');
-      if(w) w.classList.toggle('filled', !!inp.value);   /* 三态同步：草稿恢复后显示内容而非数字 */
+      if(w) w.classList.toggle('filled', !!inp.value);   /* Three-state sync: after draft restoration, show content rather than a number */
       return;
     }
     var sel = root.querySelector('select[data-q="' + qn + '"]');
     if(sel){ sel.value = val; return; }
-    /* 10/16 三修：段落匹配矩阵 radio（官方答题卡形态）——草稿恢复/答案回显按 value 勾选 */
+    /* 10/16 third fix: paragraph-matching matrix radios (official answer-sheet form) — draft restoration / answer display check by value */
     var mxr = root.querySelector('#examRoot .ex-lomatrix input[type=radio][data-q="' + qn + '"]');
     if(mxr){
       root.querySelectorAll('#examRoot .ex-lomatrix input[type=radio][data-q="' + qn + '"]').forEach(function(r){ r.checked = false; });
@@ -4709,15 +4709,15 @@ window.__reportExamState = reportExamState;
     var box = cboxForQ(qn);
     if(box){
       var need = Number(box.getAttribute('data-need') || 0);
-      /* RV-FIX5-9（她 11-03 真机②「多选题选的答案提交就消失了」）：只读复盘回放的 EX.user
-         来自落库明细 d.user —— 多选在 score() 里就是 ua.join(',') 的**逗号串**（"A,D"），
-         而本分支原写法 (val ? [val] : []) 会把它包成 ["A,D"]，跟单值 "A"/"D" 永远配不上
-         → 复盘打开勾选全空（radio 题是整串直接比对所以幸存，与她截图「radio 有选中、多选全空」一致）。
-         修：字符串值按逗号/斜杠/空格拆回数组再勾（checkbox 的 value 是单字母，无内嵌逗号，拆分安全）；
-         数组值（草稿链）原样走，行为不变。 */
+      /* RV-FIX5-9 (her 11-03 real-exam test ② "answers selected in multi-select questions disappear after submission"): in read-only review replay, EX.user
+         comes from the saved detail d.user — for multi-select, score() stores it as a **comma-joined string** from ua.join(',') ("A,D"),
+         while this branch's original code (val ? [val] : []) wrapped it as ["A,D"], which could never match the single values "A"/"D"
+         → all checkboxes appear empty when review opens (radio questions survived because the whole string is compared directly, matching her screenshot "radio has a selection, multi-select all empty").
+         Fix: split string values back into an array on commas/slashes/spaces before checking (checkbox values are single letters with no embedded commas, so splitting is safe);
+         array values (draft path) pass through unchanged, behavior unaffected. */
       var arr = Array.isArray(val) ? val.slice()
         : (val == null || val === '' ? [] : String(val).split(/[,\s\/]+/).filter(Boolean));
-      /* 10/16：旧草稿里可能存着超限的勾选（限数修复前留下的）→ 恢复时裁到 need，避免「又超限了」 */
+      /* 10/16: old drafts may contain selections beyond the allowed limit (left over from before the limit was fixed) → trim to need on restoration to avoid "over the limit again" */
       if(need && arr.length > need) arr = arr.slice(0, need);
       box.querySelectorAll('input[type=checkbox]').forEach(function(c){ c.checked = arr.indexOf(c.value) > -1; });
       syncCboxDis(box);
@@ -4736,14 +4736,14 @@ window.__reportExamState = reportExamState;
     if(ps){ lohPlace(ps, qn, true); return; }
     var lv = root.querySelector('.ex-lohb[data-q="' + qn + '"]');
     if(lv){
-      /* 兜底：该字母的槽被别的题占了（数据里同字母多题）→ 只显示答案不进槽 */
+      /* Fallback: if the slot for that letter is taken by another question (multiple questions share the same letter in the data) → show the answer only, don't put it in a slot */
       var row = lv.closest('.ex-q'), v2 = row ? row.querySelector('.ex-lohv') : null;
       if(v2){ v2.textContent = (val == null ? '' : String(val)); if(val != null && val !== '') v2.setAttribute('data-q', qn); else v2.removeAttribute('data-q'); }
       return;
     }
   }
-  /* 按题号找多选框：先找自带 data-q 的，再找 data-share 里共享给它的（10/16 共享选项组）。
-     草稿恢复/答案回显都要能通过共享题号找到那份唯一选项框。 */
+  /* Find the checkbox group by question number: first one with its own data-q, then one that shares it via data-share (10/16 shared option groups).
+     Both draft restoration and answer display must be able to locate that single option group through a shared question number. */
   function cboxForQ(qn){
     var root = document.getElementById('examRoot'); if(!root) return null;
     var boxes = root.querySelectorAll('.ex-cbox[data-q]');
@@ -4754,10 +4754,10 @@ window.__reportExamState = reportExamState;
     }
     return null;
   }
-  /* 多选限数的「选满变灰」：need 个勾满 → 未勾的选项 dis；否则全恢复。
-     ⚠️ 统计口径必须与 CSS 选中态一致：选中靠 :has(input:checked) 渲染，
-     所以这里也统计 input.ex-check:checked，不能数 .on class（10/12 T14 实测踩坑）。
-     ⚠️ dis 必须同时禁用 input —— 只加 class 的话键盘 Tab 到 input 仍能勾，绕过限数（10/12 复查抓到的）。 */
+  /* Multi-select limit "gray out when full": once need boxes are checked → disable unchecked options; otherwise restore all.
+     ⚠️ The count must match the CSS checked state: selection is rendered via :has(input:checked),
+     so count input.ex-check:checked here too, not the .on class (pitfall found in testing on 10/12, T14).
+     ⚠️ dis must also disable the input itself — adding only the class still lets keyboard Tab reach the input and check it, bypassing the limit (caught in the 10/12 recheck). */
   function syncCboxDis(box){
     if(!box) return;
     var need = Number(box.getAttribute('data-need') || 0);
@@ -4774,13 +4774,13 @@ window.__reportExamState = reportExamState;
   function collect(){
     var root = document.getElementById('examRoot');
     var out = {};
-    /* 完整模考：未渲染的那两篇答案只在 EX.user 里 → 先铺底，再用 DOM 现值覆盖 */
+    /* Full mock exam: answers for the two unrendered passages exist only in EX.user → lay them down first, then override with current DOM values */
     if(EX && EX.user){ Object.keys(EX.user).forEach(function(k){ out[k] = EX.user[k]; }); }
     if(!root) return out;
     var domKeys = {};
     root.querySelectorAll('[data-q]').forEach(function(el){
       var k = el.getAttribute('data-q');
-      if(k){ domKeys[k] = 1; delete out[k]; }        /* 当前渲染出来的题以 DOM 为准（可能刚被清空） */
+      if(k){ domKeys[k] = 1; delete out[k]; }        /* For currently rendered questions, the DOM is authoritative (it may have just been cleared) */
     });
     root.querySelectorAll('input.ex-blank[data-q]').forEach(function(i){
       if(i.getAttribute('data-q') && i.value.trim()) out[i.getAttribute('data-q')] = i.value.trim();
@@ -4790,9 +4790,9 @@ window.__reportExamState = reportExamState;
     });
     root.querySelectorAll('.ex-cbox[data-q]').forEach(function(b){
       var vals = []; b.querySelectorAll('input:checked').forEach(function(c){ vals.push(c.value); });
-      /* 10/16 共享选项组（Questions X–Y Choose N）：一份选项全组共用 → 勾选值同步写给
-         data-share 里的每个题号；取消勾选时也要显式 delete（这些题号没有自己的 data-q 元素，
-         domKeys 兜底删不到，不删会残留上一条草稿的旧答案）。 */
+      /* 10/16 shared option groups (Questions X–Y Choose N): one option set shared by the whole group → write checked values synchronously to
+         every question number in data-share; when unchecked, also delete explicitly (these question numbers have no data-q element of their own,
+         the domKeys fallback can't delete them, and leaving them would retain stale answers from the previous draft). */
       var keys = [b.getAttribute('data-q')];
       var sh = b.getAttribute('data-share') || '';
       if(sh) keys = keys.concat(sh.split(/[\s,]+/).filter(Boolean));
@@ -4807,15 +4807,15 @@ window.__reportExamState = reportExamState;
       var v = d.getAttribute('data-v');
       if(v) out[d.getAttribute('data-q')] = v;
     });
-    /* 段落信息匹配：槽位（data-q=题号, data-v=段落字母）为主，行尾答案为兜底 */
+    /* Paragraph information matching: slots (data-q = question number, data-v = paragraph letter) are primary; end-of-row answers are the fallback */
     root.querySelectorAll('.ex-pslot[data-q]').forEach(function(s){ out[s.getAttribute('data-q')] = s.getAttribute('data-v'); });
     root.querySelectorAll('.ex-lohv[data-q]').forEach(function(v){ var t = v.textContent.trim(); if(t) out[v.getAttribute('data-q')] = t; });
     root.querySelectorAll('select[data-q]').forEach(function(s){ if(s.value) out[s.getAttribute('data-q')] = s.value; });
-    /* 10/16 三修：段落匹配矩阵（官方答题卡形态）——每题一格 radio，值 = 段落字母 */
+    /* 10/16 third fix: paragraph-matching matrix (official answer-sheet form) — one radio per question, value = paragraph letter */
     root.querySelectorAll('#examRoot .ex-lomatrix input[type=radio]:checked').forEach(function(c){
       out[c.getAttribute('data-q')] = c.value;
     });
-    /* 完整模考：没渲染成控件的题（另外两篇 / 漏渲染）→ 保留 EX.user 里已存的值 */
+    /* Full mock exam: questions not rendered as controls (the other two passages / missing render) → keep values already stored in EX.user */
     if(EX && EX.full){
       qsOfPassage(EX.curP).forEach(function(e){
         var k = String(e.g);
@@ -4841,12 +4841,12 @@ window.__reportExamState = reportExamState;
       if(EX.full && EX.channel === 'listening') localStorage.setItem('hub_bank_full_l_draft', JSON.stringify({ ids: EX.ids, user: c, ts: Date.now() }));
       else if(EX.full) localStorage.setItem('hub_bank_full_draft', JSON.stringify({ ids: EX.ids, user: c, ts: Date.now() }));
       else localStorage.setItem('hub_bank_draft_' + EX.unit.id, JSON.stringify(c));
-      exSavedFlash();   /* 10/15 对标爱听写：顶栏右侧亮一下「Saved」，让她确信作答已落盘 */
+      exSavedFlash();   /* 10/15 matching Aitingxie: flash "Saved" on the right of the top bar so she's confident answers were written to disk */
     }catch(e){}
   }
 
-  /* 10/15 自动保存指示（爱听写顶栏同款「Saved」）：写盘成功后亮 1.6s 再隐。
-     只在真的写成功时亮 —— 写失败（隐私模式/配额满）不亮，避免「假承诺」。 */
+  /* 10/15 autosave indicator (same "Saved" as Aitingxie's top bar): lights up for 1.6s after a successful write, then fades.
+     Only lights up on a real successful write — not on write failure (private mode / quota full), to avoid a "false promise". */
   var _savedT = null;
   function exSavedFlash(){
     var el = document.getElementById('exSaved'); if(!el) return;
@@ -4857,28 +4857,28 @@ window.__reportExamState = reportExamState;
 
   function paintSheet(){
     var root = document.getElementById('examRoot'); if(!root || !EX) return;
-    /* 🔴🔴🔴 10/20 22:3x 照她发来的爱听写真实机考截图重做（她原话「做成这个样子，你改错了」）：
-       底栏只展开【当前 Part】的题号（截图：Part 3 → 21 22 … 30），其他 Part 在 Part 行里
-       只显示「x of y」已答数 / 绿勾。上一批照 IDP 英文文档改成「全卷 40 题全列」被她当场判错。
-       三态照旧（爱听写 + 新西兰官方 Quick Guide「答过的题上方出现线 / flag 由方变圆」）：
-       cur = 当前题黑框 / done = 数字上方黑线 / flag = 圆圈。
-       单篇练习（非 full）仍旧列本篇全部题号。 */
+    /* 🔴🔴🔴 10/20 22:3x rebuilt from the real Aitingxie exam screenshot she sent (her words: "make it look like this, you got it wrong"):
+       the bottom bar expands question numbers only for the [current Part] (screenshot: Part 3 → 21 22 … 30); other Parts show
+       only the "x of y" answered count / green check in the Part row. The previous batch changed it to "list all 40 questions" following the IDP English document and she immediately judged it wrong.
+       Three states unchanged (Aitingxie + New Zealand official Quick Guide: "answered questions get a line above / flag changes from square to circle"):
+       cur = black frame on the current question / done = black line above the number / flag = circle.
+       Single-passage practice (non-full) still lists all question numbers for that passage. */
     EX.seen = EX.seen || {};
     EX.seen[String(EX.cur)] = 1;
     var user = collect();
-    /* full = 当前 Part 的题号；单篇 = 本篇全部（allNums 本来就是单篇口径） */
+    /* full = question numbers of the current Part; single passage = all of this passage (allNums is already single-passage scope) */
     var nums = (EX.full && EX.qs) ? qsOfPassage(EX.curP).map(function(e){ return e.g; }) : allNums();
-    /* 10/17 复盘：交卷后题号行变「答题卡」—— 绿=对 / 红=错（爱听写 bg-green-100 / bg-red-100 口径）。
-       此前交卷后只有「已答」态（一道黑线），用户看不出哪题错，只能一路滚页面逐条找。 */
+    /* 10/17 review: after submission the question-number row turns into an "answer sheet" — green = correct / red = wrong (Aitingxie bg-green-100 / bg-red-100 convention).
+       Previously after submission there was only an "answered" state (one black line), so users couldn't tell which questions were wrong and had to scroll through the page one by one. */
     var mark = null;
     if(EX.submitted && EX.result){
       mark = {};
       EX.result.detail.forEach(function(d){ mark[String(d.qn)] = !!d.ok; });
     }
-    /* 10/17「只看错题」：EX._filt='wrong' 时答题卡只列错题号（点一下跳过去）。
-       EXAM-SCORE-COMPACT-1 后成绩卡 chip 没了、_filt 无生产方 —— 分支保留（防御性：
-       老会话内存态可能残留 _filt='wrong'，软导航重渲染时仍能正确只列错题），成本一行判断。
-       不改题目本身的显示——隐藏内容会违反她「绝不切内容、绝不错位」的判据。 */
+    /* 10/17 "wrong answers only": when EX._filt='wrong', the answer sheet lists only wrong question numbers (click to jump there).
+       After EXAM-SCORE-COMPACT-1 the score-card chip is gone and nothing sets _filt anymore — keep the branch anyway (defensive:
+       an old in-memory session may still hold _filt='wrong', and soft-navigation re-renders should still correctly list only wrong answers), cost is one condition.
+       Don't change the display of the questions themselves — hiding content would violate her criteria of "never cut content, never misalign". */
     if(EX.submitted && EX._filt === 'wrong' && mark){
       nums = nums.filter(function(n){ return mark[String(n)] === false; });
     }
@@ -4892,14 +4892,14 @@ window.__reportExamState = reportExamState;
       if(mark && Object.prototype.hasOwnProperty.call(mark, k)) cls += mark[k] ? ' ex-num--hit' : ' ex-num--miss';
       return '<button type="button" class="' + cls + '" data-jump="' + esc(k) + '" title="Q' + esc(k) + '">' + esc(k) + '</button>';
     }).join('');
-    /* Part 行先重建（当前 Part 里才有 #exNums 容器），再把题号填进去。
-       ⚠️ 顺序不能反：paintPgSwitch 会整块替换 #exParts 的 innerHTML。 */
+    /* Rebuild the Part row first (the #exNums container exists only inside the current Part), then fill in the question numbers.
+       ⚠️ Order can't be reversed: paintPgSwitch replaces the entire innerHTML of #exParts. */
     paintPgSwitch();
     var box = document.getElementById('exNums');
     if(box) box.innerHTML = numsHtml;
-    /* W-EXTOP-1（10-25）：顶栏 ‹ › 已删 → 这段「到头置灰」随之退役（没有箭头可置灰了）。
-       翻题主入口是底部 Part 题号行（.ex-nav），不受影响。 */
-    /* 溢出兜底：题号行横向滚时把当前题滚进可视区（点 ‹ › 跨 Part 后用户要看得见自己在哪）。 */
+    /* W-EXTOP-1 (10-25): the top-bar ‹ › arrows were removed → this "gray out at the ends" logic is retired along with them (no arrows left to gray out).
+       The main question-navigation entry point is the bottom Part question-number row (.ex-nav), unaffected. */
+    /* Overflow fallback: when the question-number row scrolls horizontally, bring the current question into view (after clicking ‹ › across Parts, users must see where they are). */
     var curBtn = box && box.querySelector('.ex-num--cur');
     if(curBtn && box.scrollWidth > box.clientWidth + 2){
       var bx = curBtn.offsetLeft, bw = curBtn.offsetWidth;
@@ -4909,37 +4909,37 @@ window.__reportExamState = reportExamState;
     }
   }
 
-  /* 整卷题序（顶栏箭头「到头没」/ 前后步进用）：full = EX.byG 全部键升序；单篇 = 本篇全部。
-     🔴 不能改用 `#exNums .ex-num` 的 DOM 顺序 —— 10/20 起题号行只渲染当前 Part，
-     按 DOM 顺序算的话，Part 1 最后一题就会被当成「最后一题」把 › 置灰。 */
-  /* 做完的 Part 的绿勾（爱听写实证：☑ Part 2，绿底白勾小方块） */
+  /* Whole-paper question order (used by the top-bar arrows to detect "at the end" / step forward-back): full = all keys of EX.byG in ascending order; single passage = all of this passage.
+     🔴 Don't switch to the DOM order of `#exNums .ex-num` — from 10/20 the number row renders only the current Part,
+     so computing from DOM order would treat the last question of Part 1 as the "last question" and gray out ›. */
+  /* Green check for a completed Part (confirmed from Aitingxie: ☑ Part 2, small square with green background and white check) */
   function icoCheck(){
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
   }
 
-  /* Part 行（full 模式才有）—— 🔴 10/20 22:3x 照她发来的爱听写真实机考截图重画
-     （她原话「底栏听力阅读模考的做成这个样子，你改错了」）：
-       · 当前 Part：加粗篇名 + 紧跟本 Part 全部题号（题号容器就是 #exNums，paintSheet 填）
-       · 其他 Part：篇名 + 灰色「x of y」已答数
-       · 已做完的 Part：绿色小勾 + 篇名（截图：☑ Part 2），不显示数字
-       · 点击切换 Part 的功能不变（10/15 她拍板「各个 Part 是可以这样切换的」）
-       · ⚠️ .ex-pt 从 <button> 改成 <div role="button" tabindex="0">：当前 Part 里要嵌题号
-         <button>，而 <button> 不能嵌套 <button>（HTML 解析器会强行截断外层，DOM 直接烂掉）。
-         键盘 Enter/Space 激活在 keydown 监听里补（见文件末尾）。
-     阅读文案 = Passage N（官方卷面用词，10/15 与爱听写核对过）；听力 = Part N；写作 = Task N。 */
+  /* Part row (full mode only) — 🔴 redrawn on 10/20 22:3x from the real Aitingxie exam screenshot she sent
+     (her words: "make the bottom bar of the listening/reading mock exam look like this, you got it wrong"):
+       · current Part: bold passage name + all question numbers for that Part immediately after it (the number container is #exNums, filled by paintSheet)
+       · other Parts: passage name + gray "x of y" answered count
+       · completed Parts: small green check + passage name (screenshot: ☑ Part 2), no numbers shown
+       · click-to-switch-Part behavior unchanged (on 10/15 she approved: "Parts can be switched like this")
+       · ⚠️ .ex-pt changed from <button> to <div role="button" tabindex="0">: the current Part must embed question-number
+         <button>s, and <button> cannot nest <button> (the HTML parser forcibly closes the outer one and the DOM breaks).
+         Keyboard Enter/Space activation is added in the keydown listener (see end of file).
+     Reading wording = Passage N (official paper wording, checked against Aitingxie on 10/15); Listening = Part N; Writing = Task N. */
   function paintPgSwitch(){
     var parts = document.getElementById('exParts');
-    if(!parts) return;                      /* 单篇模式没有 Part 行，只有题号行 */
+    if(!parts) return;                      /* Single-passage mode has no Part row, only the question-number row */
     if(!EX || !EX.full){ parts.innerHTML = ''; return; }
     var isL = EX.channel === 'listening', isW = EX.channel === 'writing';
-    /* 10/15 口径对齐官方/爱听写：阅读是 Passage 1/2/3（官方卷面用词），听力才是 Part 1–4，
-       写作两篇是 Task 1/2。此前阅读也写 Part（10/15 并排切换器那批的副作用），本次纠回。 */
+    /* 10/15 wording aligned with official/Aitingxie: reading is Passage 1/2/3 (official paper wording), listening is Part 1–4,
+       the two writing tasks are Task 1/2. Reading used to say Part too (a side effect of the 10/15 side-by-side switcher batch), corrected here. */
     var lbl = isL ? 'Part' : (isW ? 'Task' : 'Passage');
     var n = isL ? 4 : (isW ? 2 : 3);
     var user = collect();
-    /* 手机/窄桌面缩写：P1/P2…（省宽度）。
-       🔴 10/20 阈值 860 → 1180：1080/1280 窄桌面里「Passage 1 0 of 13」四个全称会把
-       题号行挤到剩二十几个、还得横向滑。题号导航是官方底栏的核心信息，优先级高于全称。 */
+    /* Abbreviations on mobile/narrow desktop: P1/P2… (save width).
+       🔴 10/20 threshold 860 → 1180: on 1080/1280 narrow desktops, four full labels like "Passage 1 0 of 13" squeeze the
+       question-number row down to twenty-odd pixels and force horizontal scrolling. Question-number navigation is the core information of the official bottom bar and takes priority over full labels. */
     var narrow = window.matchMedia && window.matchMedia('(max-width:1180px)').matches;
     var h = '';
     for(var pi = 1; pi <= n; pi++){
@@ -4954,18 +4954,18 @@ window.__reportExamState = reportExamState;
       var alldone = tot > 0 && done === tot;
       if(alldone) h += '<span class="ex-pt-ck" aria-hidden="true">' + icoCheck() + '</span>';
       h += '<span class="ex-pt-t">' + txt + '</span>';
-      if(on) h += '<span class="ex-nums" id="exNums"></span>';           /* 当前 Part 展开题号 */
+      if(on) h += '<span class="ex-nums" id="exNums"></span>';           /* Expand question numbers for the current Part */
       else if(!alldone) h += '<span class="ex-pt-n">' + done + ' of ' + tot + '</span>';
       h += '</div>';
     }
     parts.innerHTML = h;
   }
 
-  /* 🔴 10/18 修既有 bug（本批搭车）：跳题锚点选择器长期是错的。
-     原来写的 `.ex-qn[data-qn]` 与 `input.ex-blank[data-q]` 在真实 DOM 里都**不存在**
-     （题号宽框只有 data-qns；填空 input 没有 ex-blank 类），所以除「多选合并组」外，
-     点题号行/答题卡基本不会滚动 —— 属于「点了没反应、也不报错」那类最难自查的失灵。
-     改按真实 DOM 找锚点，并滚到整行（只有小旗子会被滚到屏幕中间、看着像没动）。 */
+  /* 🔴 10/18 fix of an existing bug (riding along in this batch): the jump-to-question anchor selectors have been wrong for a long time.
+     The written selectors `.ex-qn[data-qn]` and `input.ex-blank[data-q]` both **don't exist** in the real DOM
+     (the wide question-number box has only data-qns; fill-in inputs don't have the ex-blank class), so apart from "merged multi-select groups",
+     clicking the question-number row / answer sheet basically never scrolled — one of those failures that "do nothing and throw no error" and are hardest to self-diagnose.
+     Now anchors are found from the real DOM and scrolled to the whole row (scrolling only the tiny flag to the middle of the screen looks like nothing moved). */
   function qAnchor(n){
     var root = document.getElementById('examRoot'); if(!root) return null;
     return root.querySelector('.ex-qn[data-qns~="' + n + '"]')
@@ -4985,8 +4985,8 @@ window.__reportExamState = reportExamState;
     if(EX.full){
       var ent = EX.byG[n]; if(!ent) return;
       if(ent.p !== EX.curP){
-        if(EX.channel === 'listening') renderListenPart(ent.p);   /* 听力完整模考：切 Part（单栏壳） */
-        else renderPassage(ent.p);                                /* 阅读完整模考：切 Passage（分栏壳） */
+        if(EX.channel === 'listening') renderListenPart(ent.p);   /* Full listening mock exam: switch Part (single-column shell) */
+        else renderPassage(ent.p);                                /* Full reading mock exam: switch Passage (split-column shell) */
       }
       EX.cur = n;
       paintSheet();
@@ -4999,37 +4999,37 @@ window.__reportExamState = reportExamState;
     scrollToQ(n);
     if(edit && !EX.submitted) focusBlank(n);
   }
-  /* 双击 Tab 跳到下一题：若该题是填空，直接进输入态 */
+  /* Double-clicking Tab jumps to the next question: if that question is a fill-in-the-blank, go straight into input mode */
   function focusBlank(n){
     var w = document.querySelector('#examRoot .ex-blankw[data-q="' + n + '"]');
     if(w){ var i = w.querySelector('input'); if(i) i.focus(); }
   }
 
-  /* ===== 计时（倒计时，格式与写作机考一致：时:分:秒）=====
-     双档提醒对齐真机考「10 分钟和 5 分钟自动闪烁」（eickaopei 机考复盘）：
-       10 分钟 = 琥珀色常亮（轻提醒，不闪 —— 还有 10 分钟就闪会干扰答题）
-        5 分钟 = 红色闪烁（强提醒）
-     到点 = 强制交卷（所有成熟机考模拟器的通例；原文 `left<=0` 只是停表，考卷会一直挂在那）。 */
+  /* ===== Timer (countdown, format matching the writing exam: h:m:s) =====
+     Two-level reminders aligned with the real exam's "automatic flashing at 10 minutes and 5 minutes" (eickaopei exam retrospective):
+       10 minutes = steady amber (gentle reminder, no flashing — flashing with 10 minutes left would distract from answering)
+        5 minutes = flashing red (strong reminder)
+     Time up = force submission (standard across all mature exam simulators; the original `left<=0` merely stopped the clock and left the paper hanging there). */
   function pad2(n){ return (n < 10 ? '0' : '') + n; }
-  /* 10/13 Pause 支持：暂停时把剩余秒数存 EX._leftSec，resume 用它重启倒计时（不重算、不丢已过时间）。
-     🔴 EXAM-TIMER-CHOICE-1（10-31）：sec <= 0 = 用户在选择框里点了「不计时」→ 走正计时。
-        · EX._noTimer = true，倒计时那条「到点强制交卷」整条不走（不计时没有「到点」）
-        · 显示改成「已用 N min」（她自己常常想知道做了多久；显示 --:-- 等于把这块信息全丢了）
-        · EX._leftSec 在这个模式下仍是「已用秒的正值」，交卷算用时那行靠 _noTimer 分支区分
-        · 同一次考试里不再改主意（进了考场就没有第二次选择框），所以没有「计时⇄不计时」切换。 */
+  /* 10/13 Pause support: on pause, store remaining seconds in EX._leftSec; resume restarts the countdown from it (no recomputation, no lost elapsed time).
+     🔴 EXAM-TIMER-CHOICE-1 (10-31): sec <= 0 = the user chose "no timer" in the selector → use count-up instead.
+        · EX._noTimer = true, the countdown's "force submit at time up" rule is skipped entirely (with no timer there is no "time up")
+        · display changes to "N min elapsed" (she often wants to know how long she's worked; showing --:-- throws that information away)
+        · EX._leftSec in this mode is still the positive value of elapsed seconds; the submit-time calculation distinguishes it via the _noTimer branch
+        · no changing your mind within the same exam (there's no second selector once you're in), so there is no "timed ⇄ untimed" switch. */
   function startTimer(sec){
     stopTimer();
     var noTimer = !(Number(sec) > 0);
-    /* 10/16：记下开局时长 —— 复盘要显示「用时」= 开局秒 − 剩余秒（此前没有 elapsed 概念）。
-       🔴 只在头一次赋值：resumeExam() 也走 startTimer(EX._leftSec)，每次都覆盖的话
-       「开局时长」会被改写成「剩余秒」，暂停一次用时就算错。 */
+    /* 10/16: record the starting duration — review needs to show "time spent" = start seconds − remaining seconds (there was no elapsed concept before).
+       🔴 Assign only on the first call: resumeExam() also goes through startTimer(EX._leftSec), and overwriting every time would
+       replace "starting duration" with "remaining seconds", making the elapsed time wrong after a single pause. */
     if(EX && EX._totalSec == null) EX._totalSec = noTimer ? 0 : Number(sec);
     if(EX) EX._noTimer = noTimer;
-    /* 不计时模式的 `sec` 语义是「已用秒的负值」——resumeExam() 传回 EX._leftSec 就天然接续，
-       暂停一次不会把「已用」清零重算。startTimer(0) / startTimer(null) = 从 0 开始正计时。 */
+    /* In untimed mode, the semantics of `sec` are "the negative value of elapsed seconds" — resumeExam() passing back EX._leftSec continues naturally,
+       and one pause doesn't reset elapsed time to zero and recount. startTimer(0) / startTimer(null) = count up from 0. */
     var left = noTimer ? 0 : Number(sec), used = noTimer ? Math.max(0, -Number(sec)) : 0, el = document.getElementById('exTimer');
-    /* 12-15：按墙钟折算而不是每次 tick 减 1 —— 浏览器切后台会节流 setInterval，
-       旧写法切回来一分钟能少掉好几分钟，模考到点强制交卷时机就不准。 */
+    /* 12-15: compute from wall-clock time instead of subtracting 1 per tick — browsers throttle setInterval when a tab is in the background,
+       and the old approach could lose several minutes after a minute away, making the forced submission at time-up inaccurate. */
     var last = Date.now();
     function tick(){
       var now = Date.now(), stepped = Math.max(0, Math.floor((now - last) / 1000));
@@ -5044,8 +5044,8 @@ window.__reportExamState = reportExamState;
         el.classList.toggle('warn', !noTimer && left <= 300 && left > 0);
         el.classList.toggle('soon', !noTimer && left <= 600 && left > 300);
       }
-      /* 10/14 听力顶栏一行化：音频条里的整场计时同步刷新（标题行 CSS 隐藏但 JS 仍跑，双写保平安）
-         10/18：听力单篇的计时已搬进音频条（#eaFullTimer），这里同步给 10/5 分钟双档警示色。 */
+      /* 10/14 listening top bar flattened to one line: the whole-session timer in the audio bar refreshes in sync (the title row is hidden by CSS but the JS still runs — dual writes for safety)
+         10/18: the timer for single-passage listening has moved into the audio bar (#eaFullTimer); here we sync the two-level 10/5-minute warning colors. */
       var ft = document.getElementById('eaFullTimer');
       if(ft){
         var fh = Math.floor(shown / 3600), fm = Math.floor((shown % 3600) / 60), fs2 = shown % 60;
@@ -5061,27 +5061,27 @@ window.__reportExamState = reportExamState;
       _visibleHookTimer = 1;
       document.addEventListener('visibilitychange', function(){
         if(document.hidden || !_timer || !_currentTick) return;
-        /* 切前台把「上次 tick 之后的时间」按墙钟补齐；计时器本身照跑（旧 interval 会在后台被节流）。 */
+        /* When returning to the foreground, catch up "time since the last tick" from the wall clock; the timer itself keeps running (old intervals get throttled in the background). */
         _currentTick();
       });
     }
     tick(); _timer = setInterval(tick, 1000);
   }
-  /* 不计时模式的顶栏读数：「已用 N min」（与 examTimerLabel 同一套口径，只有前缀不同） */
+  /* Top-bar readout in untimed mode: "N min elapsed" (same convention as examTimerLabel, only the prefix differs) */
   function examUsedLabel(s){
     var m = Math.floor(Math.max(0, Number(s) || 0) / 60);
     return '已用 ' + m + ' min';
   }
   function stopTimer(){ if(_timer){ clearInterval(_timer); _timer = null; } _currentTick = null; }
 
-  /* ===== Pause / Resume（10/13 她报「Pause 是个摆设」→ 本批实现）=====
-     语义按成熟站双模式口径：真机考录音不可暂停（BC 官方 FAQ「The Listening and Speaking tests
-     are a recording and cannot be paused」；Zoju Strict/Breath、ieltsfreepractice Practice/Exam
-     同款）→ 本站 Pause 只属于练习模式（考试模式/听力完整模考连按钮都不渲染，见 barHtml）。
-     暂停 = 音频停 + 考试倒计时停（剩余秒数入 EX._leftSec）；按钮变 Resume，再点恢复。 */
-  /* W-EXTOP-1（10-25）：底栏 #exPauseBtn 与顶栏 #exTopPauseBtn 的状态**一处刷**，
-     避免「两处 if 各自漂移」（施工书 §二.2 明确要求抽函数）。
-     ⚠️ 底栏保持英文 Pause/Resume（与官方一致）；顶栏按设计稿用中文「暂停/继续」。 */
+  /* ===== Pause / Resume (10/13 she reported "Pause is just decoration" → implemented in this batch) =====
+     Semantics follow the established two-mode convention: the real exam recording cannot be paused (BC official FAQ: "The Listening and Speaking tests
+     are a recording and cannot be paused"; same in Zoju Strict/Breath and ieltsfreepractice Practice/Exam)
+     → Pause on this site belongs only to practice mode (exam mode / full listening mock don't even render the button, see barHtml).
+     Pause = audio stops + exam countdown stops (remaining seconds stored in EX._leftSec); the button becomes Resume, click again to resume. */
+  /* W-EXTOP-1 (10-25): the state of bottom-bar #exPauseBtn and top-bar #exTopPauseBtn is refreshed **in one place**,
+     to avoid "two ifs drifting apart" (the construction spec §2.2 explicitly requires extracting a function).
+     ⚠️ The bottom bar stays English Pause/Resume (matching the official site); the top bar uses the Chinese labels "Pause/Continue" per the design mockup. */
   function paintPauseBtn(){
     var on = !!(EX && EX.paused);
     ['exTopPauseBtn'].forEach(function(id){
@@ -5106,7 +5106,7 @@ window.__reportExamState = reportExamState;
   }
   function pauseExam(){
     if(!EX || EX.submitted || EX.paused) return;
-    if(EX.listenMode === 'exam') return;                   /* 考试模式没有暂停（按钮也不渲染，双保险） */
+    if(EX.listenMode === 'exam') return;                   /* No pause in exam mode (the button isn't rendered either — double safeguard) */
     EX.paused = true;
     if(EX._leftSec == null) EX._leftSec = EX._noTimer ? 0 : (EX._totalSec || 60 * 60);
     stopTimer();
@@ -5120,8 +5120,8 @@ window.__reportExamState = reportExamState;
   function resumeExam(){
     if(!EX || !EX.paused) return;
     EX.paused = false;
-    /* 🔴 EXAM-TIMER-CHOICE-1：原来硬编码 60*60，会让「选了不计时 → 暂停 → 恢复」凭空长出
-       一小时倒计时；现在沿用本次考试真正开局的时长（_totalSec），不计时卷接回负值继续正计时。 */
+    /* 🔴 EXAM-TIMER-CHOICE-1: the old hard-coded 60*60 would spontaneously create a
+       one-hour countdown after "choose no timer → pause → resume"; now the actual starting duration of this exam (_totalSec) is used, and untimed papers pick up the negative value to continue counting up. */
     startTimer(EX._leftSec == null ? (EX._noTimer ? 0 : (EX._totalSec || 60 * 60)) : EX._leftSec);
     var a = document.getElementById('exAudio');
     if(a && EX._wasPlaying) a.play();
@@ -5130,10 +5130,10 @@ window.__reportExamState = reportExamState;
     paintFtMini();
   }
 
-  /* ===== 顶栏计时小徽章（#exFtMini，10/13 她报「左下绿胶囊太明显，放时间旁边、小一点」）=====
-     考场内隐藏全站 floatTimer（common.js syncFloatTimer 已扩判断），改在顶栏显示同数据源的小徽章：
-     window.active（计时页实时态）优先，回落 DATA.activeTimer 云端镜像；口径与 floatTimer 一致
-     （正计时/倒计时、暂停中/计时中）。暂停态由 pauseExam 直接 paintFtMini() 刷，不等 1s。 */
+  /* ===== Top-bar timer mini badge (#exFtMini; 10/13 she said "the green pill at bottom-left is too conspicuous, put it next to the time and make it smaller") =====
+     Inside the exam page, hide the site-wide floatTimer (common.js syncFloatTimer has been extended with a check) and show a small badge in the top bar from the same data source instead:
+     window.active (live state on the timing page) takes priority, falling back to the DATA.activeTimer cloud mirror; semantics match floatTimer
+     (count-up/countdown, paused/running). The paused state is repainted directly by pauseExam via paintFtMini(), without waiting 1s. */
   function ftSource(){
     if(window.active && window.active.startTs && !window.active.ended) return window.active;
     var m = (typeof DATA !== 'undefined') && DATA.activeTimer;
@@ -5152,8 +5152,8 @@ window.__reportExamState = reportExamState;
     var box = document.getElementById('exFtMini'); if(!box) return;
     var src = ftSource();
     if(!src){ box.hidden = true; return; }
-    /* 🔴 考试页零中文铁律（10/11 她定）：徽章文案纯英文最小集（Timing/Paused + 时间），
-       不显示中文模块名（ bankTimerModule 的「听力模考」只用于落库，不上屏）。 */
+    /* 🔴 No-Chinese-on-exam-pages hard rule (set by her on 10/11): badge text is a minimal all-English set (Timing/Paused + time),
+       no Chinese module names (bankTimerModule's "listening mock exam" label is only used for persistence, never displayed on screen). */
     var lb = document.getElementById('exFtLabel'), tm = document.getElementById('exFtTime');
     if(lb) lb.textContent = (src.paused || (EX && EX.paused)) ? 'Paused' : 'Timing';
     if(tm){
@@ -5166,13 +5166,13 @@ window.__reportExamState = reportExamState;
   function startFtMini(){ stopFtMini(); paintFtMini(); _ftTimer = setInterval(paintFtMini, 1000); }
   function stopFtMini(){ if(_ftTimer){ clearInterval(_ftTimer); _ftTimer = null; } }
 
-  /* ===== C-3 模考时长计入「今日专注」（她 10/12 拍板「计入」，与口语/写作模考一致）=====
-     照搬 speaking.js maybeStartSpkTimer / commitSpkTimer 范式（那边 9/22 定版）：
-     · 开考即开一个「阅读/听力」计时表（moduleId 对齐 data.js MODULES 的 reading/listening）
-     · 三种结算路径全覆盖：交卷 doSubmit / 未交卷退出 exitExam / 刷新关闭（写 DATA.activeTimer
-       镜像，由 common.js settleOrphanActiveTimer 心跳>10min 遗弃自愈兜底，不自己造恢复逻辑）
-     · durationSec = 实际做题时长（startTs→结算，扣暂停），与页内考试倒计时并行不混用
-     · <30s 误点不落 session（与口语 autostart 同口径，她 9/26 拍板） */
+  /* ===== C-3 mock-exam time counts toward "Today's Focus" (she approved "count it" on 10/12, consistent with speaking/writing mocks) =====
+     Copy the speaking.js maybeStartSpkTimer / commitSpkTimer pattern (finalized there on 9/22):
+     · start a "reading/listening" timer as soon as the exam starts (moduleId aligned with reading/listening in data.js MODULES)
+     · all three settlement paths covered: submit doSubmit / exit without submitting exitExam / refresh-close (write the DATA.activeTimer
+       mirror; common.js settleOrphanActiveTimer self-heals abandoned timers when heartbeat >10min — don't build custom recovery logic)
+     · durationSec = actual time spent working (startTs → settlement, minus pauses), running alongside the on-page exam countdown without mixing the two
+     · accidental clicks under <30s don't create a session (same convention as speaking autostart, approved by her on 9/26) */
   var BANK_TIMER_MIN_SEC = 30;
   function bankTimerModule(){
     var ch = (EX && EX.channel) || 'reading';
@@ -5183,7 +5183,7 @@ window.__reportExamState = reportExamState;
   function bankStartTimer(){
     if(!EX) return;
     try{
-      /* 已有本模块的表在计（含刷新恢复的）→ 不重复开；别的模块在计 → 先正规结算再开新表 */
+      /* A timer for this module is already running (including one restored after refresh) → don't start a duplicate; another module's timer is running → settle it properly first, then start a new one */
       var m = DATA.activeTimer;
       var cur = (window.active && !window.active.ended) ? window.active
               : ((m && !m.ended && m.timerId) ? m : null);
@@ -5205,8 +5205,8 @@ window.__reportExamState = reportExamState;
       hubSave();
     }catch(e){ console.warn('[bank] 计时开表失败', e); }
   }
-  /* 正规结算「其他模块」的进行中计时（背词/口语/手动）：时长记到当前时刻，绝不丢表。
-     与 speaking.js spkSettleForeignTimer 同构（含 resolveTimerNames 名称解析 + 同 timerId 去重）。 */
+  /* Properly settle in-progress timers for "other modules" (vocabulary / speaking / manual): record duration up to now, never drop a timer.
+     Structurally the same as speaking.js spkSettleForeignTimer (including resolveTimerNames name resolution and deduplication by the same timerId). */
   function bankSettleForeignTimer(){
     var a = (window.active && !window.active.ended) ? window.active
             : ((DATA.activeTimer && !DATA.activeTimer.ended && DATA.activeTimer.timerId) ? DATA.activeTimer : null);
@@ -5257,8 +5257,8 @@ window.__reportExamState = reportExamState;
       }catch(e){}
     }catch(e){ console.warn('[bank] 计时结算失败', e); }
   }
-  /* 心跳 30s 节流：刷 lastBeat + DATA.activeTimer 镜像（settleOrphanActiveTimer 靠它判活，
-     缺心跳会被当遗弃表提前结算）。hubSave 自带 debounce，不担心写放大。 */
+  /* Heartbeat throttled to 30s: refresh lastBeat + the DATA.activeTimer mirror (settleOrphanActiveTimer uses it to judge liveliness,
+     a missing heartbeat gets the timer treated as abandoned and settled early). hubSave has its own debounce, so write amplification isn't a concern. */
   if(!window.__bankTimerBeat){
     window.__bankTimerBeat = setInterval(function(){
       var a = window.active;
@@ -5271,19 +5271,19 @@ window.__reportExamState = reportExamState;
       hubSave();
     }, 30000);
   }
-  /* 关标签兜底：beforeunload 结算（与口语同款）。刷新/崩溃没跑到的，
-     由 common.js settleOrphanActiveTimer 按心跳>10min 遗弃自愈，不自己造恢复逻辑。 */
+  /* Tab-close fallback: settle on beforeunload (same as speaking). If refresh/crash prevented that,
+     common.js settleOrphanActiveTimer self-heals by treating a heartbeat >10min as abandoned — don't build custom recovery logic. */
   if(!window.__bankTimerLeaveHook){
     window.__bankTimerLeaveHook = true;
     window.addEventListener('beforeunload', function(){ try{ bankCommitTimer(); }catch(e){} });
   }
 
-  /* ===== 判分 =====
-     10/16 二修：共享选项组（一份选项全组共用）的判分必须按**组答案集合**比，不能按单题 key。
-     题库两种答案存储并存：① 同一对字母存两题（Playing Soccer 20/21 都存 "C,E"）
-     ② 两个字母拆到两题（Learning from the Romans 21="A" 22="C"）。collect 把整组勾选写给每题，
-     若逐题比单题 key，②型会全判错（用户勾 A,C → 与 key "A" 不等）。真机考口径 =
-     "21 & 22 IN EITHER ORDER: A, C" → 勾选集合 == 组答案集合 ⇒ 组内每题都算对。 */
+  /* ===== Scoring =====
+     10/16 second fix: scoring for shared option groups (one option set shared by the whole group) must compare against the **group answer set**, not each question's key.
+     Two answer-storage conventions coexist in the bank: ① the same pair of letters stored on both questions (Playing Soccer 20/21 both store "C,E")
+     ② the two letters split across two questions (Learning from the Romans 21="A" 22="C"). collect writes the whole group's selections to every question,
+     so comparing each question against its own key marks every answer wrong in case ② (user selects A,C → not equal to key "A"). The real-exam convention =
+     "21 & 22 IN EITHER ORDER: A, C" → selected set == group answer set ⇒ every question in the group counts as correct. */
   function setEq(ua, gset){
     return !!gset && ua.map(function(x){ return String(x).toLowerCase(); }).sort().join(',') === gset;
   }
@@ -5295,16 +5295,16 @@ window.__reportExamState = reportExamState;
     }
     return { ok: eqAns(ua, key, alts), shown: ua };
   }
-  /* 10/17 #9 层次 3：逐题明细的题型口径。
-     必须与 groupHtml 的渲染分支一致（她 10/15 纠正：「段落匹配题和 heading 题是两种题型，不能混为一谈」）：
-       · fill-in-the-blank        → 填空题
-       · matching + 选项是罗马数字 → Heading 题（List of Headings）
-       · matching                 → 匹配题
-       · map + 阅读                → 段落匹配题（Matching Information，答案=段落字母 A–I）
-       · map + 听力                → 地图题（靠配图作答）
-       · multiple-choice / single-choice → 多选题 / 单选题
-     只落一个短代码进 detail（约 6B/题）；标签文案在回顾页（js/scores.js 的 QTYPE_LABELS），
-     这里不写中文 —— 考试页全英文，且代码短、跨版本稳定。 */
+  /* 10/17 #9 Layer 3: question-type conventions for the per-question detail.
+     Must stay consistent with groupHtml's render branches (corrected by her on 10/15: "Matching Information and Heading questions are two different question types and must not be conflated"):
+       · fill-in-the-blank        → fill-in-the-blank
+       · matching + roman-numeral options → Heading question (List of Headings)
+       · matching                 → matching question
+       · map + reading            → Matching Information (answer = paragraph letter A–I)
+       · map + listening          → map question (answered using the accompanying diagram)
+       · multiple-choice / single-choice → multiple-choice / single-choice
+     Only one short code goes into detail (~6B/question); label text lives on the review page (js/scores.js QTYPE_LABELS),
+     no Chinese here — the exam page is all English, and the codes are short and stable across versions. */
   function qtypeCode(g, channel){
     if(!g) return 'other';
     var t = g.type, qs = g.questions || [];
@@ -5320,24 +5320,24 @@ window.__reportExamState = reportExamState;
     return t ? String(t) : 'other';
   }
   function score(){
-    /* 10/17 B：本篇没有答案 → 不判分。空 detail + right 0 / total 0，
-       调用方（doSubmit）按 EX.scored===false 走「未判分」分支，不会拿这组数当成绩。 */
+    /* 10/17 B: no answer key for this passage → do not score. Empty detail plus right 0 / total 0;
+       the caller (doSubmit) takes the "not scored" branch via EX.scored===false and will not treat these numbers as a score. */
     if(EX && EX.scored === false) return { right: 0, total: 0, detail: [], scored: false };
-    /* 🔴 BANK-SCORED-1（10-27）：**没有答案键的题不参与计分** —— 既不计正确，也不进分母。
-       病根：8 篇答案不全（7 听力 + 1 阅读），答案文件里缺那几题。原来无条件 total++，
-       于是「她答不对」和「题库没给答案」被算成同一件事：分母虚高、正确率被系统性压低、还照常落库。
-       实测基准：Hollies Supermarket（10 题只有 11-14 有答案）填对 11-14 交卷 → 原来 4/10，
-       本笔起应为 **4/4**（Overall 按 4 题算、落库 total=4）。
-       ⚠️ 边界：这里只处理「题目缺答案键」；答案文件整体为空仍由上面 :4107 那道闸判「不判分」，
-          两者不要混。混合卷「全有答案才判分」是她 10-17 拍板设计（见 :2613 注释），本笔不动它。
-       ⚠️ 无答案题仍然进 detail（用来显示「这题没答案可对」），只是不计入分母。 */
+    /* 🔴 BANK-SCORED-1 (10-27): **questions without an answer key do not participate in scoring** — neither counted correct nor included in the denominator.
+       Root cause: 8 passages have incomplete answer keys (7 listening + 1 reading), with those questions missing from the answer file. total++ used to run unconditionally,
+       so "she answered wrong" and "the bank provided no answer" were treated as the same thing: inflated denominator, systematically depressed accuracy, and still persisted to storage.
+       Measured baseline: Hollies Supermarket (only 11-14 have answers out of 10 questions) — fill in 11-14 correctly and submit → previously 4/10,
+       from this change onward it should be **4/4** (Overall computed over 4 questions, persisted total=4).
+       ⚠️ Boundary: this only handles "question missing an answer key"; an entirely empty answer file is still judged "not scored" by the gate at :4107 above,
+          do not confuse the two. The "score only when all answers present" rule for mixed sets was her 10-17 design decision (see :2613 comment), left untouched here.
+       ⚠️ Questions without answers still go into detail (to show "no answer to check against"), they are simply excluded from the denominator. */
     var _hasKey = function(key, gset){ return gset ? !!gset : (key != null && String(key).length > 0); };
     var user = collect(), right = 0, total = 0, detail = [];
     if(EX.full){
       EX.qs.forEach(function(e){
         var key = e.pack.answers[e.loc], ua = user[e.g];
         var alts = (e.pack.alts && e.pack.alts[e.loc]) ? [].concat(e.pack.alts[e.loc]) : [];
-        /* 本卷这一题有没有答案键（共享组用 gset）；没有就只进明细、不进分母 */
+        /* Whether this question in the current set has an answer key (shared groups use gset); if not, include in detail only, not the denominator */
         var keyed = _hasKey(key, e.gset);
         if(keyed) total++;
         var j = (e.gset && Array.isArray(ua))
@@ -5354,7 +5354,7 @@ window.__reportExamState = reportExamState;
       (g.questions || []).forEach(function(q){
         var qn = String(q.qNumber), key = EX.answers[qn], ua = user[qn];
         var alts = (EX.alts && EX.alts[qn]) ? [].concat(EX.alts[qn]) : [];
-        /* BANK-SCORED-1：缺答案键的题只进明细、不进分母（见函数开头说明） */
+        /* BANK-SCORED-1: questions missing an answer key go into detail only, not the denominator (see function header) */
         var keyed = _hasKey(key, gset);
         if(keyed) total++;
         var j = (gset && Array.isArray(ua))
@@ -5368,9 +5368,9 @@ window.__reportExamState = reportExamState;
     return { right: right, total: total, detail: detail };
   }
 
-  /* ===== 交卷 =====
-     10/12 改：原来点 Submit 直接判分 → 与成熟机考不符（IDP / 申友 / 雅思哥模拟器交卷前都弹一次确认，
-     并告知还有几题没答）。现在先弹确认；「时间到」的强制交卷走 doSubmit() 不经确认（没时间犹豫）。 */
+  /* ===== Submission =====
+     Changed 10/12: clicking Submit used to score immediately → inconsistent with mature computer-based tests (IDP / Shenyou / IELTS Brother simulators all show a confirmation before submission,
+     telling you how many questions are unanswered). Now a confirmation appears first; the forced submission on "time is up" goes through doSubmit() without confirmation (no time to hesitate). */
   function submit(){
     if(!EX || EX.submitted) return;
     var user = collect();
@@ -5380,9 +5380,9 @@ window.__reportExamState = reportExamState;
   function showSubmitConfirm(unanswered){
     var host = document.getElementById('examRoot'); if(!host) return;
     closeSubmitConfirm();
-    /* 10/18 P2-2：把本场「标记」的题号也列进交卷确认里。
-       此前 flag 只影响颜色，标完没有任何后续动作（用户标了「回头再看」却没地方集中看）。
-       这里做成可点题号 —— 点一个就直接跳回那道题，弹窗顺手关掉。 */
+    /* 10/18 P2-2: also list the flagged question numbers in the submission confirmation.
+       Previously flag only affected color; there was no follow-up action after flagging (user marked "come back to this" but nowhere to see them together).
+       They are now clickable question numbers — click one to jump straight back to that question and close the dialog in the process. */
     var flags = [];
     if(EX && EX.flagged){
       Object.keys(EX.flagged).forEach(function(k){ if(EX.flagged[k]) flags.push(Number(k)); });
@@ -5395,8 +5395,8 @@ window.__reportExamState = reportExamState;
       + '<h4>确认交卷？</h4>'
       + (unanswered
           ? '<p>还有 <b>' + unanswered + '</b> 题未作答。可以回去检查，也可以直接交卷。</p>'
-            /* 10/18 P1-4：未答数从「只能看的文字」变成本按钮 —— 点了回第一道没答的题。
-               未答在机考里是纯丢分，把「糊里糊涂交卷」变成「补完再交」。 */
+            /* 10/18 P1-4: the unanswered count changes from "text you can only look at" into this button — click to return to the first unanswered question.
+               In the computer-based test, unanswered questions are pure lost points; turn "submitting without realizing" into "finish it, then submit". */
             + '<button type="button" class="ex-modal-jump" data-sjump="first">回到第一道未作答 \u203A</button>'
           : '<p>所有题目都已作答，现在交卷吗？</p>')
       + (flags.length
@@ -5419,51 +5419,51 @@ window.__reportExamState = reportExamState;
     if(!EX || EX.submitted) return;
     try{ if(window.__hubAnalytics) window.__hubAnalytics.track('exam_submit'); }catch(e){}
     removePauseMask(); EX.paused = false;
-    EX.submitted = true; stopTimer(); stopFtMini();      /* 10/13：小徽章随交卷停 */
-    /* 🔴 10/20：交卷 = 解锁导航（成绩与作答已落库，可以离开了），
-       但**不执行**待刷新（flushHeal 不传）—— 她刚交卷要在这看成绩解析，
-       此刻刷掉等于「页面乱动」。等她点 Exit 真正离开时再刷。 */
+    EX.submitted = true; stopTimer(); stopFtMini();      /* 10/13: small badge stops along with submission */
+    /* 🔴 10/20: submission = unlock navigation (scores and answers already persisted, safe to leave),
+       but do NOT execute the pending refresh (flushHeal not passed) — she just submitted and wants to read the score analysis here,
+       refreshing now would mean "the page moves around on its own". Refresh when she actually leaves via Exit. */
     reportExamState(false, false);
-    /* RV-FIX5-9（她 11-03 真机②「多选题选的答案提交就消失了」，B2 根因报告 + ssr 自查双证）：
-       交卷链上 collect() 的结果一直是局部变量（submit() 算未答数、score() 判分），**从不回灌 EX.user**；
-       多选 ex-check 的 onchange 又只调 syncCboxDis+paintSheet 不调 saveDraft（pill 单选是写了的）
-       → 只做多选直接交卷时 EX.user 还是 startTest 的空对象。判分不受影响（score 读 DOM 现值），
-       但复盘态 applyAnswer 全读 EX.user → 空值把勾选清掉，她勾的答案「提交就消失」。
-       修：交卷时把 DOM 现值回灌 EX.user（一行，放在 score() 之前，判分口径不变）；
-       只读回看那条链的逗号串问题（openLastResult ← rec.detail.user "A,D"）由 applyAnswer
-       多选分支的拆串修复兜住（见 cboxForQ 分支注释）。 */
+    /* RV-FIX5-9 (her 11-03 real-device test ② "answers selected in multiple-choice disappear on submission", dual evidence from B2 root-cause report + ssr self-check):
+       The result of collect() along the submission chain has always been a local variable (submit() counts unanswered, score() scores), **never written back into EX.user**;
+       the multiple-choice ex-check onchange only calls syncCboxDis+paintSheet and not saveDraft (pill radio does write it)
+       → when submitting with only multiple-choice interactions, EX.user is still the empty object from startTest. Scoring is unaffected (score reads live DOM values),
+       but review-mode applyAnswer reads everything from EX.user → the empty value clears the checkmarks, so her selected answers "disappear on submission".
+       Fix: write live DOM values back into EX.user at submission time (one line, placed before score(); scoring semantics unchanged);
+       the comma-string issue on the read-only replay path (openLastResult ← rec.detail.user "A,D") is covered by the applyAnswer
+       multiple-choice branch's string-splitting fix (see cboxForQ branch comment). */
     EX.user = collect();
     var res = score(); EX.correct = res.right; EX.result = res;
-    /* 10/17 B：本篇无答案 → 「本次未判分」。
-       跳过逐题结论条（decoratePassage）、未判分横幅也照走 addNoScoreCard、答题卡对错底色
-       （paintSheet 的 mark 段靠 EX.result.detail，空 detail 自然不会涂色）与全部落库
-       （DATA.mockRecords / hub_bank_last_*）—— 不产假分数、不写假记录。 */
+    /* 10/17 B: no answers for this passage → "not scored this time".
+       Skip the per-question conclusion bar (decoratePassage), still run the not-scored banner via addNoScoreCard, the answer-sheet right/wrong shading
+       (paintSheet's mark section relies on EX.result.detail; empty detail naturally paints nothing), and all persistence
+       (DATA.mockRecords / hub_bank_last_*) — no fake scores, no fake records. */
     var _noAns = !!(EX && EX.scored === false);
     EX.marks = {};
     res.detail.forEach(function(d){ EX.marks[d.qn] = d.ok ? 'hit' : 'miss'; });
     if(_noAns) addNoScoreCard();
 
-    /* 用时 = 开局秒 − 剩余秒（startTimer 已记 _totalSec；EX._leftSec 每 tick 更新）
-       🔴 EXAM-TIMER-CHOICE-1：不计时卷的 _leftSec 是「已用秒的负值」（-used），
-          所以用时直接取反，而不是走 _totalSec - _leftSec（那样会算出负数或 0）。 */
+    /* Elapsed time = seconds at start − seconds remaining (startTimer already recorded _totalSec; EX._leftSec updated each tick)
+       🔴 EXAM-TIMER-CHOICE-1: for untimed sets, _leftSec is "negative elapsed seconds" (-used),
+          so just negate it instead of using _totalSec - _leftSec (which would yield a negative number or 0). */
     EX._usedSec = EX._noTimer
       ? Math.max(0, -(Number(EX._leftSec) || 0))
       : ((EX._totalSec && EX._leftSec != null) ? (EX._totalSec - EX._leftSec) : 0);
 
     if(!_noAns){
       decoratePassage(EX.curP);
-      /* 🔴 EXAM-SCORE-COMPACT-1（11-02 她 8 条口径）：成绩卡整删 —— 交卷落在的页面 =
-         从外面回看卷子的同一个页面（题目回看 + 答题卡红绿），没有分数块/按钮排/WHAT TO DO NEXT。
-         对错个数 = 顶栏一行小字；「显示答案 / 显示高亮」两个开关也住顶栏（mountReviewTools）。
-         ⚠️ addScoreCard 已退役（函数删除），深链消费方走 openLastResult 同一条渲染链，无两套视图。 */
+      /* 🔴 EXAM-SCORE-COMPACT-1 (her 8-point spec on 11-02): score card removed entirely — the page you land on after submission =
+         the same page you use to review a set from outside (question replay + red/green answer sheet), with no score block/button row/WHAT TO DO NEXT.
+         Correct/incorrect counts = one line of small text in the top bar; the "Show answers / Show highlights" toggles also live in the top bar (mountReviewTools).
+         ⚠️ addScoreCard is retired (function deleted); deep-link consumers go through the same render chain as openLastResult, there is only one view. */
       mountReviewTools(res);
     }
-    if(isListen()) showScript();                       /* 交卷后才给听力原文 + 解锁音频复听 */
+    if(isListen()) showScript();                       /* Listening transcript and audio replay unlocked only after submission */
 
-    /* C-1 回顾自动记录：阅读/听力模考成绩落库 DATA.mockRecords（回顾页直接消费，已登记云同步）
-       口径：完整模考=whole 每次追加（随机组卷）；单篇=part 同日同篇覆盖（仿 writeSyncMock）。
-       band 用全站统一 estimateBand（内部折算 40 题，<4 题不估分），不用本文件 bandOfXxx（口径未对齐）。 */
-    /* 10/17 B：未判分不进任何统计（DATA.mockRecords） */
+    /* C-1 review auto-recording: reading/listening mock scores persisted to DATA.mockRecords (consumed directly by the review page, already registered for cloud sync)
+       Convention: full mock = whole, appended every time (randomly assembled sets); single passage = part, overwritten for the same day and same passage (mirrors writeSyncMock).
+       band uses the site-wide estimateBand (internally normalized to 40 questions, no band for <4 questions), not this file's bandOfXxx (conventions not aligned). */
+    /* 10/17 B: not scored → not included in any statistics (DATA.mockRecords) */
     if(_noAns) hubSave();
     if(!_noAns) try {
       var _ch = EX.channel === 'listening' ? 'listening' : 'reading';
@@ -5478,16 +5478,16 @@ window.__reportExamState = reportExamState;
           if (tot) _parts.push({ label: 'P' + (i + 1), correct: ok, total: tot });
         });
       } else {
-        /* 🔴 单篇不能用 EX.byG[d.qn] 逐篇统计 —— 单篇的 detail[].qn 是题号字符串（String(q.qNumber)），
-           而 EX.byG 的键是连续整数（EX.qs.length+1），两者对不上，逐题匹配恒 0 → _parts 空 → 静默不落库。
-           单篇就一段，直接用 score() 的汇总值（res.right/res.total），不需要逐题遍历。 */
+        /* 🔴 Single passages cannot use EX.byG[d.qn] for per-passage stats — for a single passage, detail[].qn is the question-number string (String(q.qNumber)),
+           while EX.byG keys are consecutive integers (EX.qs.length+1); the two never match, per-question matching is always 0 → _parts empty → silently no persistence.
+           A single passage has just one segment; use score()'s aggregate values directly (res.right/res.total), no per-question traversal needed. */
         _unitId = (EX.unit && EX.unit.id) || '';
         _parts.push({ label: (EX.unit && EX.unit.title) || '单篇', correct: res.right, total: res.total });
       }
       if (_parts.length) {
-        /* 🔴 老账号数据（localStorage 里的旧 DATA）可能没有 mockRecords 字段 ——
-           指令只核了 data.js 的默认值，没核「旧数据迁移」这条路，首版直接 unshift 抛错被 try 吞掉
-           表现为静默失败（localStorage 兜底成功、mockRecords 恒 0）。老用户缺字段要兜底建数组。 */
+        /* 🔴 Old-account data (old DATA in localStorage) may lack the mockRecords field —
+           the instructions only checked data.js defaults, not the "old data migration" path; the first version threw on unshift and the error was swallowed by try,
+           presenting as silent failure (localStorage fallback succeeded, mockRecords stayed 0). Missing field on old users must be backfilled with an array. */
         if (!Array.isArray(DATA.mockRecords)) DATA.mockRecords = [];
         var _band = estimateBand(_ch, res.right, res.total);
         var _rec = {
@@ -5496,27 +5496,27 @@ window.__reportExamState = reportExamState;
           type: _ch, parts: _parts,
           src: 'bank', note: '模考自动记录'
         };
-        if (_band != null) _rec.overall = _band;          /* estimateBand 可能返回 null（<4 题），此时不写 overall */
-        if (_unitId) _rec.unitId = _unitId;              /* 单篇覆盖匹配用 */
-        /* EXAM-PLAN-1 · E-1（10-26）：整卷记录补「这一场用了哪三篇」——「重做一遍」的地基。
-           为什么必须现在补：EX.ids 一直只活在内存（见上面 startFullTest 里的 ids: picks.map…），
-           落库时没写 → 每场考完就再也还原不出当时那套卷，重做只能退化成随机（等于骗人）。
-           体积：3 个 id ≈ 60~80B/条，相对 detail（1~3KB）可忽略。
-           同步：mockRecords 早已在 SYNC_ARRAY_FIELDS，加字段天然随云同步走，不用改白名单。
-           🔴 只在 EX.full 写。单篇用 unitId —— 两者语义不同（unitId 是"覆盖匹配用的那一个篇"，
-              不是"这一场用了哪几篇"），**不许合并**。 */
+        if (_band != null) _rec.overall = _band;          /* estimateBand may return null (<4 questions); do not write overall in that case */
+        if (_unitId) _rec.unitId = _unitId;              /* For matching single-passage overwrites */
+        /* EXAM-PLAN-1 · E-1 (10-26): full-set records now also capture "which three passages were used in this session" — the foundation for "redo this set".
+           Why it must be added now: EX.ids only ever lived in memory (see ids: picks.map… in startFullTest above),
+           and was not written on persistence → after every session the exact set could never be reconstructed, and redo would degrade to random (i.e. deceiving the user).
+           Size: 3 ids ≈ 60–80B/record, negligible next to detail (1–3KB).
+           Sync: mockRecords is already in SYNC_ARRAY_FIELDS, adding a field naturally rides cloud sync, no whitelist change needed.
+           🔴 Write only for EX.full. Single passages use unitId — the two have different semantics (unitId is "the one passage used for overwrite matching",
+              not "which passages were used in this session"), **do not merge them**. */
         if (EX.full && Array.isArray(EX.ids)) _rec.ids = EX.ids.slice();
-        /* 10/17 #9 前提：逐题明细落盘。
-           此前只存 parts（篇级汇总），res.detail[]（每题 qn/user/right/ok）只活在内存 → 刷新即丢，
-           做「做题记录」必须先把它存住。体量：13~40 题 × 约 80B ≈ 1~3KB/次。
-           ⚠️ 只存标量，不存 d.q（整个 question 对象含题干/解析，体积大且没必要）。 */
+        /* 10/17 #9 prerequisite: per-question details persisted.
+           Previously only parts (passage-level aggregates) were stored, and res.detail[] (per question qn/user/right/ok) lived only in memory → lost on refresh,
+           so "question history" requires persisting it first. Size: 13–40 questions × ~80B ≈ 1–3KB per session.
+           ⚠️ Store scalars only, not d.q (the whole question object with stem and explanation is large and unnecessary). */
         _rec.detail = res.detail.map(function(d){
           return { qn: String(d.qn), user: d.user == null ? '' : String(d.user),
                    right: d.right == null ? '' : String(d.right), ok: !!d.ok, t: d.t ? String(d.t) : '' };
         });
-        /* 用时总是写（哪怕 0）：记录页要显示「用时」，字段时有时无会让上层到处判空 */
+        /* Elapsed time is always written (even 0): the history page needs to show "elapsed time", and a field that comes and goes forces null checks everywhere upstream */
         _rec.usedSec = Math.max(0, Math.round(EX._usedSec || 0));
-        /* 单篇重做覆盖：同 date + type + src:bank + granularity:part + unitId → 改写旧条 */
+        /* Single-passage redo overwrite: same date + type + src:bank + granularity:part + unitId → rewrite the old record */
         var _old = null;
         if (!EX.full && _unitId) {
           _old = DATA.mockRecords.find(function(r) {
@@ -5526,17 +5526,17 @@ window.__reportExamState = reportExamState;
         }
         if (_old) {
           _old.parts = _rec.parts;
-          _old.overall = _rec.overall;                   /* 覆盖时 band 可能从 null→数字或反之 */
+          _old.overall = _rec.overall;                   /* On overwrite, band may go null→number or vice versa */
           if (_old.overall == null) delete _old.overall;
-          _old.detail = _rec.detail;                     /* 明细随重做一起刷新 */
-          _old.usedSec = _rec.usedSec;                   /* 用时随重做一起刷新 */
+          _old.detail = _rec.detail;                     /* Detail refreshed together with the redo */
+          _old.usedSec = _rec.usedSec;                   /* Elapsed time refreshed together with the redo */
           _old.updatedAt = Date.now();
         } else {
           DATA.mockRecords.unshift(_rec);
         }
-        /* 10/17：条数上限（每类最近 200 条）。否则几年后 DATA 会大到拖慢云同步
-           （CF 免费版 KV 每天 1000 次写、单次 PUT 有体积上限）。
-           只淘汰 src==='bank' 的自动记录，手工记录（回顾页录入）不动。 */
+        /* 10/17: record cap (most recent 200 per category). Otherwise after a few years DATA grows large enough to slow cloud sync
+           (CF free tier KV allows 1000 writes/day, with a size limit per PUT).
+           Only auto-records with src==='bank' are evicted; manual records (entered on the review page) are untouched. */
         var _bankRecs = DATA.mockRecords.filter(function(r){ return r.src === 'bank'; });
         if (_bankRecs.length > 200) {
           var _drop = _bankRecs.slice(200);
@@ -5547,10 +5547,10 @@ window.__reportExamState = reportExamState;
     } catch (e) { console.warn('[bank] mockRecords 落库失败', e); }
 
     try{
-      /* 10/17 B：未判分不写「上次成绩」—— 否则列表页会显示 0/0 的假成绩 */
+      /* 10/17 B: not scored → do not write "last score" — otherwise the list page would show a fake 0/0 score */
       if(!_noAns){
         if(EX.full){
-          /* 三篇各自写各自的成绩 → 列表页每篇还能显示「上次成绩」 */
+          /* Each of the three passages writes its own score → the list page can still show "last score" for each passage */
           EX.packs.forEach(function(pk, i){
             var tot = 0, ok = 0;
             res.detail.forEach(function(d){
@@ -5563,66 +5563,66 @@ window.__reportExamState = reportExamState;
           localStorage.setItem('hub_bank_last_' + EX.unit.id, JSON.stringify({ correct: res.right, total: res.total, ts: Date.now() }));
         }
       }
-      /* 草稿清理与判分无关：交卷即本次作答结束，照常清。
-         AUDIT-D2-2（10/28）：原先只清完整模考草稿，单篇 hub_bank_draft_<id> 从没清过
-         → 交卷后重开同篇，startUnitExam 里那句静默 JSON.parse 会把已交卷的答案复活，
-         她看到的是「上次交过的答案又填回来了」。单篇也一并清（含无答案文件那档，交卷即结束）。 */
+      /* Draft cleanup is unrelated to scoring: submission ends this attempt, clean up as usual.
+         AUDIT-D2-2 (10/28): previously only full-mock drafts were cleared, single-passage hub_bank_draft_<id> was never cleared
+         → reopening the same passage after submission, the silent JSON.parse in startUnitExam would resurrect already-submitted answers,
+         and she saw "last time's submitted answers filled back in". Clear single-passage drafts too (including the no-answer-file case; submission means done). */
       if(EX.full) localStorage.removeItem(EX.channel === 'listening' ? 'hub_bank_full_l_draft' : 'hub_bank_full_draft');
       else if(EX.unit) localStorage.removeItem('hub_bank_draft_' + EX.unit.id);
     }catch(e){}
 
-    /* 10/17 B：未判分也照常走 paintSheet —— 空 detail → mark 全空 → 只显示「已答」态，不涂红 */
+    /* 10/17 B: not scored still goes through paintSheet as usual — empty detail → all mark empty → only "answered" state shown, no red shading */
     paintSheet();
-    /* 10/17：交卷后 Finish 按钮必须「明确已交卷」——此前只 disabled + opacity .5，
-       按钮仍是实心 teal、文案还是 "Finish section"，用户（她 18:3x 原话）会以为没交上。
-       改成灰底 + 文案 Submitted，与 button:disabled 的状态语义一致。 */
+    /* 10/17: after submission the Finish button must "clearly indicate submitted" — previously only disabled + opacity .5,
+       the button remained solid teal and still read "Finish section", so the user (her words at 18:3x) would think it hadn't submitted.
+       Changed to gray background with text Submitted, consistent with button:disabled semantics. */
     var sb = document.querySelector('#examRoot [data-submit]');
     if(sb){ sb.disabled = true; sb.textContent = 'Submitted'; sb.classList.add('is-done'); }
-    /* RV-BOTTOM-23：交卷瞬间补挂复盘态钩子（不重渲染，类随类挂）——
-       底栏 .ex-bar 与 .ex-split 打 rv-done：CSS 把 Exit 撑成整行压底、
-       Submitted/Pause 藏（手机 split 并一列），做题态（未交卷）零影响。 */
+    /* RV-BOTTOM-23: attach review-mode hooks at the moment of submission (no re-render, class-based) —
+       add rv-done to bottom bar .ex-bar and .ex-split: CSS stretches Exit into a full row pinned to the bottom,
+       hides Submitted/Pause (on mobile split stacks into one column); zero impact on the in-progress (unsubmitted) state. */
     (function(){
       var _b = document.querySelector('#examRoot .ex-bar');
       if(_b) _b.classList.add('rv-done');
       var _sp = document.getElementById('exSplit');
       if(_sp) _sp.classList.add('rv-done');
       if(EX.channel==='listening') mountListenResultLayout();
-      /* RV-TOP-24：交卷瞬间「Part 1 · Questions 1–13」横幅整藏（不重渲染，随类走） */
+      /* RV-TOP-24: hide the entire "Part 1 · Questions 1–13" banner at the moment of submission (no re-render, driven by class) */
       var _pb = document.getElementById('exPartBanner');
       if(_pb) _pb.style.display = 'none';
     })();
-    bankCommitTimer();                                /* C-3：交卷即结算专注计时（含 <30s 过滤） */
+    bankCommitTimer();                                /* C-3: finalize focus timer on submission (including <30s filtering) */
   }
 
   function exitExam(){
     removePauseMask();
     stopTimer();
-    stopFtMini();                                        /* 10/13：顶栏小徽章随之停 */
+    stopFtMini();                                        /* 10/13: top-bar small badge stops along with it */
     dgReset();
     hlReset();
     var au = document.getElementById('exAudio');
     if(au){ try{ au.pause(); }catch(e){} }
-    _audioBound = null;                                /* 音频元素随 innerHTML 一起没了，解绑记录 */
+    _audioBound = null;                                /* Audio element disappears with innerHTML; unbind bookkeeping */
     var _wasReadonly = !!(EX && EX.readonly);
     if(EX && !EX.submitted && !EX.readonly) saveDraft();
-    if(!_wasReadonly) bankCommitTimer();              /* C-3：未交卷退出也要结算（别只挂交卷上）；只读复盘不算专注 */
-  EX = null;                                        /* RV-AI-EXPLAIN-1：解析卡随 EX 一起清（innerHTML 清空即消失） */
+    if(!_wasReadonly) bankCommitTimer();              /* C-3: exiting before submission must also settle the timer (don't only hook submission); read-only replay does not count as focus */
+  EX = null;                                        /* RV-AI-EXPLAIN-1: explanation card cleared along with EX (disappears when innerHTML is emptied) */
     var host = document.getElementById('examRoot'); if(host){ host.hidden = true; host.innerHTML = ''; }
     var root = document.getElementById('bankRoot'); if(root) root.style.display = '';
-    /* 组卷缓存 _fullSet/_listenFullSet 已随「纯随机」口径删除（10/12）：每次 Start 现抽，无需重置 */
+    /* Set-assembly caches _fullSet/_listenFullSet were removed with the "pure random" convention (10/12): every Start draws fresh, nothing to reset */
     boot();
-    /* 只读复盘退出：本来就什么都没锁，不需要「解除 + 补刷新」那一套 */
-    if(!_wasReadonly) reportExamState(false, true);   /* 10/15 考试结束，可以刷新了 · 10/20 真正离开考场 → 执行待刷新 */
+    /* Exiting read-only replay: nothing was locked in the first place, no need for the "unlock + refresh" routine */
+    if(!_wasReadonly) reportExamState(false, true);   /* 10/15 exam ended, refresh allowed · 10/20 actually leaving the test room → execute the pending refresh */
   }
 
-  /* ===== 口语模考入口（10/11 第 8 项）=====
-     点「开始模考」= 软导航到 speaking.html，导航 await 完成后替它点一下隐藏的「MOCK」tab。
-     为什么能这么接：speaking.js 的 tab 点击是 ready() 里 addEventListener 绑的，而 softNavigate
-     await 了 runPageScript → ready() 已同步跑完、处理器就位，外部 .click() 才生效。
-     好处 = **口语页一行都不用改**（它的模考逻辑/题库全部原样复用）。
-     🔴 10/20 她 ⑨：口语模考退出后回的是「口语」tab（bank 里 BANK），而她预期回「口语模考」tab。
-     真正的出口在 js/mock.js 的 exitToBank()（退出/中断都走它）—— 已改成点隐藏的 MOCK tab。
-     这里只负责「进去」，hash 不写死（speaking.js 不读 hash 还原 tab），所以入口侧无需改。 */
+  /* ===== Speaking mock entry (10/11 item 8) =====
+     Clicking "Start mock" = soft-navigate to speaking.html, then after navigation awaits, click its hidden "MOCK" tab for it.
+     Why this works: speaking.js binds the tab click in ready() via addEventListener, and softNavigate
+     awaits runPageScript → ready() has already run synchronously and handlers are in place, so an external .click() takes effect.
+     Benefit = **not a single line needs changing on the speaking page** (all its mock logic/question bank reused as-is).
+     🔴 10/20 her ⑨: exiting a speaking mock returns to the "Speaking" tab (BANK in bank), but she expected to return to the "Speaking Mock" tab.
+     The real exit is exitToBank() in js/mock.js (both exit and abort go through it) — already changed to click the hidden MOCK tab.
+     This side only handles "getting in"; hash is not hardcoded (speaking.js doesn't read hash to restore tabs), so no entry-side change needed. */
   function spkStartMock(){
     var go = { id: 'speaking', file: 'speaking.html', href: 'speaking.html' };
     if(typeof softNavigate !== 'function'){ location.href = 'speaking.html'; return; }
@@ -5630,21 +5630,21 @@ window.__reportExamState = reportExamState;
       var mb = document.querySelector('#tabs [data-type="MOCK"]');
       if(mb) mb.click();
     }).catch(function(err){
-      /* 不写裸 catch：软导航内部虽有整页兜底，这里也留痕，避免异常被吞成「点了没反应」 */
+      /* No bare catch: soft navigation has its own full-page fallback, but leave a trace here too, so exceptions aren't swallowed into "clicked but nothing happened" */
       console.warn('[bank] 口语模考跳转失败，回退整页跳转', err);
       location.href = 'speaking.html';
     });
   }
 
-  /* ===== 事件委托 ===== */
+  /* ===== Event delegation ===== */
   if(!window.__BANK_DELEGATE){
     window.__BANK_DELEGATE = true;
 
-    /* BANK-ESC-DELEGATE-1（A1 11-01，B2 审计 P1）：
-       原来 showDonePick() 每打开一次弹层就 `document.addEventListener('keydown', window.__bdpEsc)`，
-       该监听只认「Escape + 自己弹层」，弹层移除后闭包仍挂在 document 上 → 开关 N 次就攒 N 个
-       永不回收的 keydown；软导航每进一次机经页再叠一轮（LISTEN-LEAK-1 同类病）。
-       改成一条常驻委托：只在弹层真的存在时响应，同一时刻只有它一个；关闭时不再 removeEventListener。 */
+    /* BANK-ESC-DELEGATE-1 (A1 11-01, B2 audit P1):
+       Previously showDonePick() did `document.addEventListener('keydown', window.__bdpEsc)` every time the dialog opened;
+       that listener only recognized "Escape + my own dialog", and after the dialog was removed the closure stayed on document → opening N times accumulated N
+       never-collected keydown listeners; every soft-navigation re-entry into the question-bank page added another round (same class of bug as LISTEN-LEAK-1).
+       Replaced with a single permanent delegation: responds only when a dialog actually exists, only one at any time; no removeEventListener on close. */
     document.addEventListener('keydown', function(e){
       if(e.key !== 'Escape') return;
       if(document.getElementById('bkDonePick')) closeDonePick();
@@ -5652,7 +5652,7 @@ window.__reportExamState = reportExamState;
 
     document.addEventListener('click', function(e){
       var t = e.target, el;
-      /* Highlight / Note：菜单项优先 */
+      /* Highlight / Note: menu item takes priority */
       if((el = t.closest && t.closest('#exCtx button'))){
         doHlAct(el.getAttribute('data-hact'));
         var cx = document.getElementById('exCtx'); if(cx) cx.classList.remove('on');
@@ -5661,41 +5661,41 @@ window.__reportExamState = reportExamState;
       if((el = t.closest && t.closest('#exNoteClose'))){ document.getElementById('exSplit').classList.remove('hasnotes'); setExSplit(_exSplitPct); return; }
       if((el = t.closest && t.closest('[data-ndel]'))){ delNote(el.getAttribute('data-ndel')); return; }
       if((el = t.closest && t.closest('#exArt .ex-nt, #exQCol .ex-nt'))){ focusNote(el.getAttribute('data-id')); return; }
-      /* 真机考 2026 新版：单击已高亮文字直接出 Remove Highlight（搜狐来源口径一致）。
-         仅在选区折叠（真单击）时触发 —— 拖选结束浏览器补发的 click 不走这里。 */
+      /* Real exam 2026 edition: single-clicking already-highlighted text brings up Remove Highlight directly (consistent with Sohu-sourced spec).
+         Only fires when the selection is collapsed (a true single click) — the click the browser emits after drag-selection doesn't go through here. */
       if((el = t.closest && t.closest('#exArt .ex-hl, #exQCol .ex-hl')) && window.getSelection().isCollapsed){
         openCtx(null, el, el.getBoundingClientRect());
         return;
       }
-      /* 一级：四科 */
+      /* Level 1: four sections */
       if((el = t.closest && t.closest('#mockTabs .pill-tab'))){
         var _mt = el.getAttribute('data-mtab');
         paintTab(_mt);
-        /* 10/11 第 7 项：写作 pane 的真题列表由 writing.js 提供（函数挂在 window 上）。
-           每次切进来重渲染一次 —— 刚练完一道题回来，✓/上次分数才会即时更新。
-           10/17 性能批：这两个脚本已改为按需加载（见 loadWritingScripts），所以这里
-           要先等它们到位再渲染；已加载过则直接进 then（缓存命中，无额外等待）。 */
+        /* 10/11 item 7: the writing pane's real-question list is provided by writing.js (function hung on window).
+           Re-render on every entry — only then do ✓/last score update immediately after finishing a question and coming back.
+           10/17 performance batch: these two scripts are now loaded on demand (see loadWritingScripts), so here
+           we must wait for them to be ready before rendering; if already loaded, go straight into then (cache hit, no extra wait). */
         if(_mt === 'writing'){
           loadWritingScripts().then(function(){
-            /* 🔴 WRT-PANE-SHELL-GAP-1（11-01）：软导航会把 <main> 整个换掉 —— 新的 #examPractice
-               是空容器，而 writing.js 因「已加载不重复 append」不会重跑 ready()，
-               壳就永远补不回来（点写作模考没反应、Exit 无绑定）。
-               这里在每次切进写作 tab 时顺手把壳补齐（幂等：壳在就只刷图标，壳不在才注入 + 重绑）。 */
+            /* 🔴 WRT-PANE-SHELL-GAP-1 (11-01): soft navigation replaces the whole <main> — the new #examPractice
+               is an empty container, and writing.js won't re-run ready() because "already loaded, no repeat append",
+               so the shell never comes back (clicking writing mock does nothing, Exit has no binding).
+               Here we top up the shell each time we enter the writing tab (idempotent: if the shell exists only refresh icons, if missing inject + rebind). */
             if(typeof window.wrtEnsurePane === 'function') window.wrtEnsurePane();
             if(typeof window.renderExamList === 'function') window.renderExamList();
-            /* 10-28 WRT-FULL-ENTRY-FIX（她 13:0x「组卷那个功能有时候有有时候没有」）：
-               入口卡（#writingFullEntry 里的 .full-card）只由 writing.js 的 ready() 填一次。
-               writing.js 载过一次后 _wrtLoadOnce 会因 window.renderExamList 已存在直接 return，
-               而软导航会把 <main> 整个换成新 DOM —— 新的 #writingFullEntry 是空容器，
-               于是第二次进写作 tab 组卷卡就没了（实测：首次 412 字符，往返后 0 字符）。
-               所以这里必须跟 renderExamList 一起补渲染入口卡，每次切进来都补（幂等：整块重写）。 */
+            /* 10-28 WRT-FULL-ENTRY-FIX (her 13:0x "the set-assembly feature sometimes shows, sometimes not"):
+               the entry card (.full-card inside #writingFullEntry) was filled only once by writing.js's ready().
+               Once writing.js has loaded, _wrtLoadOnce returns early because window.renderExamList already exists,
+               while soft navigation swaps <main> for new DOM — the new #writingFullEntry is empty,
+               so the second time you enter the writing tab the set-assembly card is gone (measured: 412 characters on first visit, 0 after a round trip).
+               So we must render the entry card alongside renderExamList here, on every entry (idempotent: rewrite the whole block). */
             if(typeof window.renderWritingFullEntry === 'function') window.renderWritingFullEntry();
-            renderMockTabCounts();     /* M-1：写作脚本刚到，此时才有篇数可填 */
+            renderMockTabCounts();     /* M-1: writing scripts have just arrived, only now is the passage count available to fill in */
           });
         }
         return;
       }
-      /* 二级：阅读的 Part 1 / 2 / 3 */
+      /* Level 2: reading Part 1 / 2 / 3 */
       if((el = t.closest && t.closest('#partTabs .pill-tab'))){
         var rt = document.getElementById('bankRoot');
         if(rt) rt.setAttribute('data-mock-part', el.getAttribute('data-part'));
@@ -5703,7 +5703,7 @@ window.__reportExamState = reportExamState;
         renderList('reading');
         return;
       }
-      /* 二级：听力的 Part 1 / 2 / 3 / 4（10/11 第 9 项） */
+      /* Level 2: listening Part 1 / 2 / 3 / 4 (10/11 item 9) */
       if((el = t.closest && t.closest('#listenPartTabs .pill-tab'))){
         document.querySelectorAll('#listenPartTabs .pill-tab').forEach(function(b){ b.classList.toggle('active', b === el); });
         renderListenList(el.getAttribute('data-lpart'));
@@ -5711,10 +5711,10 @@ window.__reportExamState = reportExamState;
       }
       if((el = t.closest && t.closest('[data-fullstart]'))){ openFullTest(); return; }
       if((el = t.closest && t.closest('[data-lfullstart]'))){ openFullListenTest(); return; }
-      /* 10/11 第 8 项：口语 pane「开始模考」→ 软导航到口语页并自动进其模考流程 */
+      /* 10/11 item 8: speaking pane "Start mock" → soft-navigate to speaking page and auto-enter its mock flow */
       if((el = t.closest && t.closest('[data-spkstart]'))){ spkStartMock(); return; }
-      /* 完整模考：Passage 1/2/3（阅读）或 Part 1–4（听力）切篇 —— 10/12 批A 已挪到底部切换器（paintPgSwitch） */
-      /* BANK-DONE-ROW-1 笔 2：做过篇目那两个按钮（在弹层里，事件委托统一收） */
+      /* Full mock: Passage 1/2/3 (reading) or Part 1–4 (listening) switching — 10/12 batch A moved this to the bottom switcher (paintPgSwitch) */
+      /* BANK-DONE-ROW-1 entry 2: the two buttons for passages already done (in the dialog, collected by event delegation) */
       if((el = t.closest && t.closest('[data-bdp]'))){
         var _act = el.getAttribute('data-bdp');
         var _ov = document.getElementById('bkDonePick');
@@ -5726,10 +5726,10 @@ window.__reportExamState = reportExamState;
         return;
       }
       if((el = t.closest && t.closest('.bank-item[data-unit]'))){
-        /* BANK-DONE-ROW-1 笔 2（她 11-01 16:1x 给截图提第三条）：
-           做过的篇目点它不再直接进做题页，先弹两个按钮 ——
-           「查看上次结果」= 只读复盘（上次逐题对错，不答题）/ 「再做一次」= 进做题页。
-           没做过（没有本地成绩记录）的篇目照旧一点就进，不弹。 */
+        /* BANK-DONE-ROW-1 entry 2 (her 11-01 16:1x third point on the screenshot):
+           clicking a passage already done no longer enters the question page directly; first show two buttons —
+           "View last result" = read-only replay (last time's per-question right/wrong, no answering) / "Do it again" = enter the question page.
+           Passages not done (no local score record) still enter on a single click, no dialog. */
         if(el.getAttribute('data-done') === '1'){
           showDonePick(el.getAttribute('data-unit'), el.getAttribute('data-ch'));
           return;
@@ -5737,21 +5737,21 @@ window.__reportExamState = reportExamState;
         openExam(el.getAttribute('data-unit'), el.getAttribute('data-ch'));
         return;
       }
-      /* EXAM-SCORE-COMPACT-1：fx-chip「All / Incorrect only」随成绩卡退役（无生产方，死分支删除） */
-      /* EXAM-SCORE-COMPACT-1：复盘顶栏两开关（Answers / Highlights） */
+      /* EXAM-SCORE-COMPACT-1: fx-chip "All / Incorrect only" retired with the score card (no producer, dead branch removed) */
+      /* EXAM-SCORE-COMPACT-1: two toggles in the review top bar (Answers / Highlights) */
       if((el = t.closest && t.closest('.ex-tg[data-rvtg]'))){
         toggleReview(el.getAttribute('data-rvtg'));
         return;
       }
-  /* RV-AI-EXPLAIN-1：解析卡 ✕ = 只收卡（不动作答/判分数据） */
+  /* RV-AI-EXPLAIN-1: explanation card ✕ = just collapse the card (no action on answers or scoring data) */
       if((el = t.closest && t.closest('[data-aiexpclose]'))){
         e.preventDefault(); closeAiExplain(); return;
       }
-  /* AI-EXPLAIN-BTN-1：解析卡「AI 讲解」= 按需调用（固定解析仍零请求） */
+  /* AI-EXPLAIN-BTN-1: explanation card "AI explanation" = on-demand call (fixed explanations still make zero requests) */
       if((el = t.closest && t.closest('[data-aiexpai]'))){
         e.preventDefault(); askAiExplain(); return;
       }
-  /* RV-AI-EXPLAIN-1：复盘态点作答控件/题号 → 右栏固定解析（仅复盘；做题态 EX.submitted 为 false 自然不触发） */
+  /* RV-AI-EXPLAIN-1: clicking an answer control / question number in review mode → fixed explanation in the right column (review only; in-progress EX.submitted false naturally doesn't trigger) */
       if(EX && EX.submitted && EX.result){
         var aiHit = aiExpTargetOf(t);
         if(aiHit){ openAiExplain(aiHit); }
@@ -5760,8 +5760,8 @@ window.__reportExamState = reportExamState;
       if(t.closest && t.closest('[data-submit]')){ submit(); return; }
       if(t.closest && t.closest('[data-sok]')){ closeSubmitConfirm(); doSubmit(); return; }
       if(t.closest && t.closest('[data-scancel]')){ closeSubmitConfirm(); return; }
-      /* 10/18 P1-4 / P2-2：交卷确认里的两个跳转 —— 「去看第一道未答」与点题号回看标记题。
-         都复用 goTo（Part 栏跳题同一套），关弹窗后直接定位到那道题。 */
+      /* 10/18 P1-4 / P2-2: the two jumps in the submission confirmation — "go to first unanswered" and clicking a question number to revisit a flagged question.
+         Both reuse goTo (same mechanism as Part-bar jumps), and after closing the dialog land directly on that question. */
       if((el = t.closest && t.closest('[data-sjump="first"]'))){
         var user0 = collect(), firstUn = 0;
         var order = allNums();
@@ -5778,37 +5778,37 @@ window.__reportExamState = reportExamState;
         if(mk) goTo(mk);
         return;
       }
-      /* 听力音频条（10/11 第 9 项）：播放/暂停、倍速、练习⇄考试模式、点进度条跳转 */
+      /* Listening audio bar (10/11 item 9): play/pause, playback rate, practice⇄exam mode, click progress bar to seek */
       if(t.closest && (t.closest('#exAudioBar [data-aplay]') || t.closest('#exAudioGate [data-aplay]'))){ audioToggle(); return; }
-      /* 10-23：遮罩里「先看题，音频后台下」跳过链 */
+      /* 10-23: skip-link chain in the overlay "look at the questions first, audio downloads in the background" */
       if(t.closest && t.closest('#exAudioGate [data-askip]')){ skipAudioGate(); return; }
-      /* Pause / Resume（10/13 她报「Pause 是个摆设」→ 实现：暂停音频+倒计时，按钮互文切换） */
-      /* W-EXTOP-1（10-25）：顶栏那颗 #exTopPauseBtn 与底栏是同一个开关，接在同一分支。 */
+      /* Pause / Resume (10/13 she reported "Pause is decorative" → implemented: pause audio + countdown, buttons switch text with each other) */
+      /* W-EXTOP-1 (10-25): #exTopPauseBtn in the top bar and the bottom bar are the same switch, wired to the same branch. */
       if(t.closest && t.closest('#exPauseMask')){ resumeExam(); return; }
       if(t.closest && t.closest('#exTopPauseBtn')){
         if(EX && EX.paused) resumeExam(); else pauseExam();
         return;
       }
-      /* 10/20：旧「点一下循环切倍速」按钮（data-arate）退役 —— 换成 #eaRate <select>，
-         事件走 input 委托（见 input 监听开头）。这里保留 closest 判据只为接住历史 DOM，
-         命中时把 select 弹出来，逻辑仍走 setRate。 */
+      /* 10/20: old "click to cycle playback rate" button (data-arate) retired — replaced by #eaRate <select>,
+         events go through input delegation (see start of input listener). The closest check is kept here only to catch historical DOM;
+         on a hit, pop open the select; logic still goes through setRate. */
       if((el = t.closest && t.closest('#examRoot [data-arate]'))){
         var selR = document.getElementById('eaRate');
         if(selR){ selR.focus(); }
         return;
       }
       if(t.closest && t.closest('#exAudioBar [data-amode]')){ audioToggleMode(); return; }
-      /* 10-24 7-3：复盘态「收起原文，回到盲听」—— 只作用于当前这一篇的复盘区。
-         ⚠️ 两个按钮必须成对切换：这一组是同一个开关的两面，
-           只藏自己不亮对面 = 收起后按钮全没了，她想看回来就没路了。 */
-      /* 10-25 7-4a：模式切换 —— 两个按钮是同一枚硬币的两面，点了立刻重挂面板 */
+      /* 10-24 7-3: review mode "collapse transcript, go back to blind listening" — affects only the current passage's review area.
+         ⚠️ The two buttons must toggle as a pair: they are two faces of the same switch,
+           hiding only yourself without lighting the other = after collapse all buttons are gone and she has no way to show it again. */
+      /* 10-25 7-4a: mode switch — the two buttons are two sides of the same coin, clicking re-mounts the panel immediately */
       if(t.closest && t.closest('[data-intmode]')){
         var mb = t.closest('[data-intmode]');
         setIntMode(mb.getAttribute('data-intmode'));
         return;
       }
-      /* 10-25 7-4a：三卡 —— 给当前句打档，然后自动跳下一句（一轮一句）。
-         走到最后一句就不再跳（停在末句，她可以自己回头点） */
+      /* 10-25 7-4a: three cards — assign a level to the current sentence, then auto-advance to the next (one sentence per round).
+         At the last sentence it stops advancing (stays on the final sentence, she can click back herself) */
       if(t.closest && t.closest('[data-mark]')){
         var mk = t.closest('[data-mark]');
         setMark(_mkIdx, mk.getAttribute('data-mark'));
@@ -5816,7 +5816,7 @@ window.__reportExamState = reportExamState;
         if(_mkIdx + 1 < nRows) playLine(_mkIdx + 1);
         return;
       }
-      /* 10-25 7-4b：打开精听报告（随时可看，不必等走完） */
+      /* 10-25 7-4b: open the intensive-listening report (viewable any time, no need to finish the run) */
       if(t.closest && t.closest('[data-mkreport]')){
         openMarkReport();
         return;
@@ -5830,7 +5830,7 @@ window.__reportExamState = reportExamState;
         }
         return;
       }
-      /* 10-24 7-3：盲听遮罩里的「点击显示原文」—— 揭开即记住（这个决定跨刷新） */
+      /* 10-24 7-3: "click to show transcript" in the blind-listening overlay — once revealed, remember it (this decision survives refresh) */
       if(t.closest && t.closest('[data-screveal]')){
         var host2 = document.getElementById('exListenIn');
         if(host2) host2.removeAttribute('data-blind');
@@ -5856,8 +5856,8 @@ window.__reportExamState = reportExamState;
         saveDraft(); paintSheet();
         return;
       }
-      /* Option 面板（☰）交互在 common.js（bank.html 与 writing.html 共用壳，全站委托） */
-      /* 逐题旗子（Mark，从底栏迁到题干右上）：写 EX.flagged + 题号条联动 */
+      /* Option panel (☰) interaction lives in common.js (bank.html and writing.html share the shell, site-wide delegation) */
+      /* Per-question flag (Mark, moved from bottom bar to top-right of the stem): writes EX.flagged + syncs the question-number row */
       if((el = t.closest && t.closest('.ex-flagq')) && EX && !EX.submitted){
         var qn = el.getAttribute('data-qn');
         EX.flagged[qn] = !EX.flagged[qn];
@@ -5865,31 +5865,31 @@ window.__reportExamState = reportExamState;
         paintSheet();
         return;
       }
-      /* 填空框三态：点框即进输入态（数字消失）。
-         ⚠️ input 未点态是 display:none —— 对不可见元素 focus() 静默失败，
-         必须先挂 editing 类让 input 显示出来，再 focus（10/12 T17 实测踩坑）。 */
+      /* Fill-in box three states: clicking the box enters input state (the number disappears).
+         ⚠️ The input is display:none when not clicked — focus() on an invisible element fails silently,
+         you must add the editing class to show the input first, then focus (lesson from real-device test 10/12 T17). */
       if((el = t.closest && t.closest('.ex-blankw')) && !(EX && EX.submitted)){
         el.classList.add('editing');
         var inp = el.querySelector('input');
         if(inp) inp.focus();
         return;
       }
-      /* W-EXTOP-1（10-25）：顶栏 ‹ › 已删（她「黑的左右箭头删了」）→ 这条点击分支整段退役。
-         跨 Part 翻题仍可走底部题号行（.ex-nav）与 Part 切换，不断路。 */
-      /* 题号行跳题（10/12 批A：.ex-sq 答题卡退役 → .ex-num 题号行） */
+      /* W-EXTOP-1 (10-25): top-bar ‹ › removed (her "delete the black left/right arrows") → this whole click branch retired.
+         Cross-Part navigation still works via the bottom question-number row (.ex-nav) and Part switching, no dead end. */
+      /* Question-number row jumps (10/12 batch A: .ex-sq answer sheet retired → .ex-num question-number row) */
       if((el = t.closest && t.closest('.ex-num[data-jump]')) && EX){
         var jn = el.getAttribute('data-jump');
         goTo(jn);
-        /* RV-FIX5-13（她 11-03 晚「我点了错题弹不出讲解」）：复盘态点答题卡题号 = 点错题（绿/红都是
-           复盘标记）——原来只跳题、讲解永远弹不出来（题号行在底栏，不在 #exQCol/#exArt 内，
-           aiExpTargetOf 直接判空）。现在跳完顺手把该题讲解打开（有答案键才开）。 */
+        /* RV-FIX5-13 (her 11-03 evening "I click a wrong question but no explanation pops up"): in review mode, clicking an answer-sheet question number = clicking a wrong question (green/red are both
+           review markers) — previously it only jumped to the question and the explanation never popped up (the number row is in the bottom bar, not inside #exQCol/#exArt,
+           so aiExpTargetOf judged it empty). Now after jumping we also open that question's explanation (only when an answer key exists). */
         if(EX.submitted && EX.result && EX.scored !== false){
           var jd = (EX.result.detail || []).filter(function(x){ return String(x.qn) === String(jn); })[0];
           if(jd && jd.right != null && String(jd.right).length) openAiExplain({ qn: String(jn), detail: jd });
         }
         return;
       }
-      /* Part 并排切换器（10/15：Part 1|2|3 全部并排，对标爱听写/IDP 真机考） */
+      /* Side-by-side Part switcher (10/15: Part 1|2|3 all side by side, matching iListening/IDP real exam) */
       if((el = t.closest && (t.closest('.ex-pt[data-pg]') || t.closest('.ex-pg[data-pg]'))) && EX && !el.disabled){
         var pi = Number(el.getAttribute('data-pg'));
         if(pi >= 1 && pi !== EX.curP){
@@ -5898,20 +5898,20 @@ window.__reportExamState = reportExamState;
         }
         return;
       }
-      /* 点菜单外 → 收起浮动工具条。
-         ⚠️ 但拖拽划词结束后浏览器仍可能补一个 click（落点是文章）→ 会把刚弹出的工具条立刻收掉。
-         判据：此刻若还有「文章内的活选区」，说明是刚划完 → 不收。 */
+      /* Click outside the menu → collapse the floating toolbar.
+         ⚠️ But after drag-to-select, the browser may still emit a click (landing on the passage) → it would immediately collapse the just-shown toolbar.
+         Criterion: if there is still an "active selection inside the passage" at this moment, it means selection just finished → don't collapse. */
       if(!t.closest || !t.closest('#exCtx')){
         var sel = window.getSelection();
         var art = artEl();
         var liveSel = !!(sel && !sel.isCollapsed && sel.anchorNode && art && art.contains(sel.anchorNode));
-        if(!liveSel){ closeCtx(); _hlCache = null; }   /* 左键点外面 = 新交互开始，旧选区缓存作废 */
+        if(!liveSel){ closeCtx(); _hlCache = null; }   /* Left-click outside = a new interaction begins, invalidate the cached old selection */
       }
     }, true);
 
     document.addEventListener('change', function(e){
       var t = e.target;
-      /* 字号（exTs）/对比度（exCt）已迁 common.js 统一处理（bank/writing 共用壳） */
+      /* Font size (exTs) / contrast (exCt) moved to common.js for unified handling (bank/writing share the shell) */
       if(!EX || EX.submitted) return;
       if(t.matches && (t.matches('input.ex-blank[data-q]') || t.matches('.ex-opts input') || t.matches('select[data-q]'))){
         saveDraft(); paintSheet();
@@ -5919,19 +5919,19 @@ window.__reportExamState = reportExamState;
     });
     document.addEventListener('input', function(e){
       var t = e.target;
-      /* 10/20：倍速 <select>（id=eaRate）—— 选了立刻生效，不必点别处 */
+      /* 10/20: playback rate <select> (id=eaRate) — takes effect immediately on selection, no need to click elsewhere */
       if(t.id === 'eaRate'){
         setRate(t.value);
         return;
       }
-      /* 10-24 7-3：单句遍数 <select>（id=eaRepeat）—— 复盘态专属，跨篇/跨场记忆。
-         ⚠️ 只在复盘态存在（audioBarHtml 里恒渲染、CSS 在考试/未交卷时藏），
-         与倍速可叠加；选 1 遍 = 关掉（等于原来的行为）。 */
+      /* 10-24 7-3: per-sentence repeat count <select> (id=eaRepeat) — review mode only, remembered across passages/sessions.
+         ⚠️ Exists only in review mode (always rendered in audioBarHtml, CSS hides it during the exam/before submission),
+         can stack with playback rate; choosing 1 repeat = off (equivalent to the original behavior). */
       if(t.id === 'eaRepeat'){
         setRepeat(parseInt(t.value, 10) || 1);
         return;
       }
-      /* 听力音量：滑杆拖动实时生效 + 记住（两模式都可用 —— 真机考只有音量可控） */
+      /* Listening volume: slider changes take effect in real time + remembered (available in both modes — the real exam only allows volume control) */
       if(t.matches && t.matches('#examRoot [data-avsl]')){
         _audioVol = Math.max(0, Math.min(1, parseFloat(t.value) || 0));
         _audioMuted = _audioVol === 0;
@@ -5942,7 +5942,7 @@ window.__reportExamState = reportExamState;
         try{ localStorage.setItem('hub_bank_vol', String(_audioVol)); }catch(e2){}
         return;
       }
-      /* 填空三态：有值 = filled（显示输入内容）；联动题号条 */
+      /* Fill-in three states: has value = filled (show the entered content); syncs the question-number row */
       if(t.matches && t.matches('.ex-blankw input')){
         var w = t.closest('.ex-blankw');
         if(w) w.classList.toggle('filled', !!t.value.trim());
@@ -5951,7 +5951,7 @@ window.__reportExamState = reportExamState;
       }
       if(EX && !EX.submitted && t.matches && t.matches('.ex-blank[data-q]')) paintSheet();
     });
-    /* 填空三态：聚焦进编辑态（数字消失），失焦退出 */
+    /* Fill-in three states: focus enters editing mode (number disappears), blur exits */
     document.addEventListener('focusin', function(e){
       var w = e.target.closest && e.target.closest('.ex-blankw');
       if(w) w.classList.add('editing');
@@ -5962,7 +5962,7 @@ window.__reportExamState = reportExamState;
     });
     document.addEventListener('change', function(e){
       var t = e.target;
-      /* 10/16 三修：段落匹配矩阵 radio（官方答题卡形态）→ 写 EX.user（判分/落库/草稿口径不变） */
+      /* 10/16 three fixes: paragraph-matching matrix radio (official answer-sheet shape) → writes EX.user (scoring/persistence/draft conventions unchanged) */
       if(t.matches && t.matches('#examRoot .ex-lomatrix input[type=radio][data-q]')){
         var _q = t.getAttribute('data-q'), _v = t.value;
         if(EX && !EX.submitted){
@@ -5972,7 +5972,7 @@ window.__reportExamState = reportExamState;
         }
         return;
       }
-      /* 10/14 段落信息匹配改表格行：select 选字母 → 写 EX.user（判分/落库/草稿口径不变） */
+      /* 10/14 matching information changed to table rows: select picks a letter → writes EX.user (scoring/persistence/draft conventions unchanged) */
       if(t.matches && t.matches('#examRoot .ex-lohsel[data-q]')){
         var _q = t.getAttribute('data-q'), _v = t.value;
         if(EX && !EX.submitted){
@@ -5983,7 +5983,7 @@ window.__reportExamState = reportExamState;
         return;
       }
       if(t.matches && t.matches('#examRoot [name="exTs"]')){
-        /* 文字大小：三档字号 → 挂 .ex-split（写作页壳共用）*/
+        /* Text size: three font-size levels → hung on .ex-split (shared with the writing-page shell) */
         var sp = document.getElementById('exSplit'); if(!sp) return;
         sp.classList.toggle('ts-large', t.value === 'large');
         sp.classList.toggle('ts-xl', t.value === 'xl');
@@ -5991,13 +5991,13 @@ window.__reportExamState = reportExamState;
         return;
       }
       if(t.matches && t.matches('#examRoot [name="exCt"]')){
-        /* 对比度：整屏反色（Option>Colour 三档）—— 类挂 #examRoot（含顶栏底栏）*/
+        /* Contrast: full-screen inversion (Option>Colour three levels) — class hung on #examRoot (including top and bottom bars) */
         var root = document.getElementById('examRoot'); if(!root) return;
         root.classList.toggle('ct-dark', t.value === 'dark');
         root.classList.toggle('ct-yellow', t.value === 'yellow');
         return;
       }
-      /* 多选限数（真机考：Choose TWO 就只能勾两个，选满其余变灰禁用） */
+      /* Multiple-choice selection cap (real exam: Choose TWO means only two can be checked, the rest gray out and disable once full) */
       if(t.matches && t.matches('#examRoot .ex-cbox .ex-check')){
         var box = t.closest('.ex-cbox');
         var need = Number(box.getAttribute('data-need') || 0);
@@ -6018,14 +6018,14 @@ window.__reportExamState = reportExamState;
       }
       if(EX && !EX.submitted && t.matches && t.matches('#examRoot .ex-opts input')) paintSheet();
     });
-    /* 下一题快捷键 = 双击 Tab（她 10/12 指定；连按两次跳下一题并直接进输入态）。
-       判定放宽到「考场可见」——焦点在 body（如刚点过被移除的按钮）时也要能跳。
-       10/13：双击窗口 600→800ms（她报「双击 Tab 没反应」——人类双击间隔常见 300-700ms，
-       600ms 对慢双击太紧；本地探针两条焦点路径均验过再放款）。 */
+    /* Next-question shortcut = double-tap Tab (specified by her 10/12; two quick taps jump to the next question and go straight into input state).
+         Criterion relaxed to "test room visible" — must also work when focus is on body (e.g. just clicked a removed button).
+         10/13: double-tap window 600→800ms (she reported "double-tap Tab does nothing" — human double-tap intervals are commonly 300–700ms,
+         600ms was too tight for slow double-taps; local probe verified both focus paths before loosening). */
     document.addEventListener('keydown', function(e){
-      /* 10/20：Part 行从 <button> 改成 <div role="button">（当前 Part 里要嵌题号 <button>，
-         <button> 不能嵌套 <button>，HTML 解析器会强行截断外层）→ 这里补 Enter/Space 激活，
-         把原生按钮自带的键盘能力还回来。嵌套里的题号按钮是 BUTTON，走原生激活，不重复处理。 */
+      /* 10/20: Part row changed from <button> to <div role="button"> (the current Part needs to contain question-number <button>s,
+         <button> cannot nest <button>, the HTML parser forcibly truncates the outer one) → add Enter/Space activation here,
+         giving back the keyboard capability native buttons had. Nested question-number buttons are BUTTON and use native activation, not handled twice. */
       if(e.key === 'Enter' || e.key === ' '){
         var zone0 = document.getElementById('examRoot');
         var pt = e.target && e.target.closest && e.target.closest('.ex-pt[data-pg]');
@@ -6035,8 +6035,8 @@ window.__reportExamState = reportExamState;
         }
         return;
       }
-      /* 10-25 7-4a：标记模式的三档快捷键 1 / 2 / 3。
-         ⚠️ 只在「标记模式 + 焦点不在输入控件里」时抢键 —— 否则填空题里打数字全被吃掉。 */
+      /* 10-25 7-4a: three shortcut keys 1 / 2 / 3 for marking mode.
+         ⚠️ Only grab keys in "marking mode + focus not in an input control" — otherwise typing digits into fill-in questions gets swallowed. */
       if(e.key === '1' || e.key === '2' || e.key === '3'){
         var tg = e.target, tn = tg && tg.tagName;
         if(tn === 'INPUT' || tn === 'TEXTAREA' || tn === 'SELECT') return;
@@ -6054,7 +6054,7 @@ window.__reportExamState = reportExamState;
       var zone = document.getElementById('examRoot');
       if(!zone || zone.hidden) return;
       if(!EX) return;
-      if(document.getElementById('exSubmitModal')) return;   /* 交卷确认弹层开着时 Tab 归弹层（按钮间切换） */
+      if(document.getElementById('exSubmitModal')) return;   /* While the submission confirmation dialog is open, Tab belongs to the dialog (switching between buttons) */
       e.preventDefault();
       var now = Date.now();
       if(now - (document.__lastBankTab || 0) < 800){
@@ -6066,16 +6066,16 @@ window.__reportExamState = reportExamState;
       }
     });
 
-    /* 配对题拖拽：pointerdown/move/up（鼠标 + 触屏同一套） */
+    /* Matching-question drag: pointerdown/move/up (same set for mouse + touch) */
     document.addEventListener('pointerdown', function(e){
       if(!EX || EX.submitted) return;
       var t = e.target, el, r;
       if((el = t.closest && t.closest('.ex-x'))){ dgClearEl(el.closest('.ex-drop')); return; }
       if((el = t.closest && t.closest('#examRoot .ex-chip'))){
-        /* 🔴 10/11 第 9 项修 bug：原先是 `if(el.classList.contains('used')) return;`
-           —— 把「用过」当成不可再用。但雅思匹配题同一个字母允许重复用
-           （123 组 matching 里 23 组答案字母重复，占 18.7%），禁用就会让这些题永远答不对。
-           `used` 现在只是视觉提示（虚线边框），不再挡操作。 */
+        /* 🔴 10/11 item 9 bug fix: it used to be `if(el.classList.contains('used')) return;`
+           — treating "used" as unavailable. But IELTS matching allows the same letter to be reused
+           (23 of 123 matching groups have repeated answer letters, 18.7%); disabling makes those questions impossible to answer correctly.
+           `used` is now only a visual hint (dashed border), no longer blocks interaction. */
         e.preventDefault();
         _dg = { el: el, from: 'pool', v: el.getAttribute('data-v'), moved: false };
         _dgStart.x = e.clientX; _dgStart.y = e.clientY;
@@ -6085,7 +6085,7 @@ window.__reportExamState = reportExamState;
         return;
       }
       if((el = t.closest && t.closest('#examRoot .ex-lohb'))){
-        /* 段落信息匹配气泡：拖 / 点选两路（与 .ex-chip 同一套 _dg 状态机） */
+        /* Matching-information bubble: both drag and click paths (same _dg state machine as .ex-chip) */
         e.preventDefault();
         _dg = { el: el, from: 'lohb', v: el.getAttribute('data-q'), moved: false };
         _dgStart.x = e.clientX; _dgStart.y = e.clientY;
@@ -6107,7 +6107,7 @@ window.__reportExamState = reportExamState;
         if(_sel){ dgPlace(el, _sel.getAttribute('data-v')); dgClearSel(); return; }
       }
       if((el = t.closest && t.closest('#examRoot .ex-pslot'))){
-        /* 段前槽：有选中气泡 = 放入（已占则替换，旧题号回气泡）；无选中且已占 = 点一下清除 */
+        /* Slot before a paragraph: with a selected bubble = drop it in (replace if occupied, old question number returns to the bubble); no selection and occupied = one click clears */
         e.preventDefault();
         if(_sel && _sel.classList.contains('ex-lohb')){ lohPlace(el, _sel.getAttribute('data-q')); dgClearSel(); return; }
         if(el.getAttribute('data-q')){ lohClear(el); return; }
@@ -6153,7 +6153,7 @@ window.__reportExamState = reportExamState;
       if(d.from === 'pool'){
         if(target && target.getAttribute('data-v') !== d.v) dgPlace(target, d.v);
       } else if(d.from === 'lohb'){
-        /* 段落信息匹配：拖气泡到槽位（槽已被占 = 替换，旧题号回收） */
+        /* Matching information: drag bubble to slot (slot occupied = replace, old question number recycled) */
         if(target && target.classList.contains('ex-pslot')) lohPlace(target, d.v);
       } else {
         var mine = d.el;
@@ -6164,10 +6164,10 @@ window.__reportExamState = reportExamState;
 
     document.addEventListener('pointercancel', function(){ dgReset(); });
 
-    /* Highlight / Note：① 点浮动工具条不清选区 ② 右键按下先缓存选区
-       ⚠️ ① 必须挂在 mousedown 上（TipTap / ProseMirror 的 bubble menu 标准做法）：
-          mousedown 的默认动作 = 折叠选区，preventDefault 就能保住选区，且不影响 click 触发；
-          而 pointerdown 上 preventDefault 有把后续 click 一并吃掉的风险（按钮会点不动）。 */
+    /* Highlight / Note: ① clicking the floating toolbar does not clear the selection ② right-button down caches the selection first
+       ⚠️ ① must be on mousedown (standard practice for TipTap / ProseMirror bubble menus):
+          mousedown's default action collapses the selection, preventDefault preserves it and doesn't affect click firing;
+          whereas preventDefault on pointerdown risks swallowing the subsequent click too (the button becomes unclickable). */
     document.addEventListener('mousedown', function(e){
       if(e.target && e.target.closest && e.target.closest('#exCtx')) e.preventDefault();
     }, true);
@@ -6179,15 +6179,15 @@ window.__reportExamState = reportExamState;
         try{ _hlCache = s.getRangeAt(0).cloneRange(); }catch(err){ _hlCache = null; }
       }
     }, true);
-    /* 选中即弹：松开鼠标若选区内是文章文字 → 在选区上方浮出工具条；
-       选区已没了（点了别处 / 右键 up）→ 收起。 */
+    /* Show on select: on mouseup, if the selection is passage text → float the toolbar above the selection;
+       selection gone (clicked elsewhere / right-button up) → collapse. */
     document.addEventListener('mouseup', function(e){
       var art = artEl(); if(!art) return;
-      if(e.target && e.target.closest && e.target.closest('#exCtx')) return;   /* 点工具条自己 → 别动 */
+      if(e.target && e.target.closest && e.target.closest('#exCtx')) return;   /* Clicking the toolbar itself → do nothing */
       var sel = window.getSelection();
       if(!sel || sel.isCollapsed){ closeCtx(); return; }
       if(!sel.anchorNode || !art.contains(sel.anchorNode)) return;
-      if(!sel.focusNode || !art.contains(sel.focusNode)) return;               /* 跨出文章的选区不接 */
+      if(!sel.focusNode || !art.contains(sel.focusNode)) return;               /* Selections extending outside the passage are ignored */
       try{
         var r = sel.getRangeAt(0).cloneRange();
         if(!hlSelectionIn(r,art)){closeCtx();return}
@@ -6195,12 +6195,12 @@ window.__reportExamState = reportExamState;
         openCtx(r, null, r.getBoundingClientRect());
       }catch(err){}
     });
-    /* selectionchange 只负责「持续缓存活选区」：
-       ⚠️ 两点血的教训（10/12 T13 真案）——
-       ① 右键 down 会把选区折叠 → 等 pointerdown 再抓偶发拿不到，这里活着就缓存，右键永远有得用；
-       ② selectionchange 是**异步派发**，右键「折叠 → contextmenu 开条」竞态里它会晚到，
-          若在这里收工具条，会把 contextmenu 刚开的条收掉（本地复现时序相反，极具迷惑性）。
-       收起职责归 mouseup（collapsed）/ click（点外面）/ scroll。 */
+    /* selectionchange is only responsible for "continuously caching the active selection":
+       ⚠️ two hard-won lessons (real case 10/12 T13) —
+       ① right-button down collapses the selection → trying to grab it at pointerdown is intermittently too late; caching it while alive here means right-click always has something to use;
+       ② selectionchange is **dispatched asynchronously**, so in the race "collapse → contextmenu opens bar" it arrives late,
+          and collapsing the toolbar here would close the bar contextmenu just opened (local reproduction showed the reverse timing, highly misleading).
+       Collapsing belongs to mouseup (collapsed) / click (outside) / scroll. */
     document.addEventListener('selectionchange', function(){
       var sel = window.getSelection();
       var art = artEl();
@@ -6238,16 +6238,16 @@ window.__reportExamState = reportExamState;
     });
   }
 
-  /* ===== 启动 ===== */
+  /* ===== Startup ===== */
   if(document.readyState !== 'loading') boot();
   else document.addEventListener('DOMContentLoaded', boot);
   window.addEventListener('hub:page-shown', function(){ setTimeout(boot, 0); });
 
-  /* 🔴 10-23 T-001：顶栏二级菜单「模考」落地分栏（?sub=reading|listening|writing|speaking）。
-     ⚠️ 必须在 boot() **之后**、且判 manifest 是否已就绪才行：
-        boot() 拿到 manifest 会调 paintTab() 重画，它会把 tab 打回页面属性上的值。
-        所以这里包一层：先按请求写 data-mock-tab，再在 manifest 就绪后再 paintTab 一次。
-     只读参数 → 调已有 paintTab，不重写任何切换逻辑。 */
+  /* 🔴 10-23 T-001: top-bar second-level menu "Mock" landing splits into sections (?sub=reading|listening|writing|speaking).
+     ⚠️ Must run **after** boot() and only once the manifest is known to be ready:
+        boot() gets the manifest and calls paintTab() to redraw, which resets the tab to the value on the page attribute.
+        So wrap it here: first write data-mock-tab per the request, then paintTab once more after the manifest is ready.
+     Read-only param → call the existing paintTab, don't rewrite any switching logic. */
   function tbApplySub(){
     var want = '';
     try{ want = (typeof tbSubPending === 'function') ? tbSubPending('bank') : ''; }catch(e){}
@@ -6255,8 +6255,8 @@ window.__reportExamState = reportExamState;
     if(['reading','listening'].indexOf(want) < 0) return;
     var root = document.getElementById('bankRoot'); if(!root) return;
     root.setAttribute('data-mock-tab', want);
-    /* 等 manifest：boot 是异步的，_manifest 到位后再画一次。最多等 8 秒（慢网），
-       超时就按当前请求先画（列表可能还是骨架，但 tab 位置是对的，不会卡死）。 */
+    /* Wait for manifest: boot is async, redraw once more once _manifest arrives. Wait at most 8 seconds (slow network),
+       on timeout draw with the current request anyway (list may still be skeleton, but the tab position is correct and nothing hangs). */
     var t0 = Date.now();
     (function wait(){
       var r2 = document.getElementById('bankRoot'); if(!r2) return;
@@ -6265,8 +6265,8 @@ window.__reportExamState = reportExamState;
       setTimeout(wait, 120);
     })();
   }
-  /* hub:page-shown 是软导航每次进页都会发的（见 common-shell.js），冷启动时 boot 自己跑。
-     两个入口都接上；tbApplySub 内部对「没有 sub」是空操作，重复调用安全。 */
+  /* hub:page-shown is emitted on every soft-navigation page entry (see common-shell.js); on cold start boot runs by itself.
+     Both entry points wired; tbApplySub is a no-op when there is no sub, so repeated calls are safe. */
   if(document.readyState !== 'loading') setTimeout(tbApplySub, 0);
   else document.addEventListener('DOMContentLoaded', function(){ setTimeout(tbApplySub, 0); });
   window.addEventListener('hub:page-shown', function(){ setTimeout(tbApplySub, 0); });

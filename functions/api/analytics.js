@@ -1,18 +1,18 @@
-/* 漏斗埋点上报：只收白名单事件，服务端按 UTC 日合并成一个 KV 键。
-   匿名访客 ID 和 event_id 仅用于去重，不存邮箱、不进 DATA、不写用户学习数据。 */
+/* Funnel event reporting: only whitelisted events are accepted, and the server merges them into one KV key per UTC day.
+   Anonymous visitor IDs and event_id are used only for deduplication; no email is stored, nothing enters DATA, and no user learning data is written. */
 import { corsHeaders, preflight } from './_cors.js';
 
 const CORS_OPTS = { headers: 'Content-Type' };
 const ALLOW = new Set([
   'home_view', 'exam_start', 'exam_submit', 'register_success', 'day_return',
-  /* ANA-01：付费漏斗与登录漏斗新增事件（服务端白名单是唯一准入判据） */
+  /* ANA-01: new events for the payment funnel and login funnel (the server-side whitelist is the sole admission criterion) */
   'pricing_view', 'pay_click', 'register_start', 'login_success',
 ]);
-const MAX_BATCH = 10;   // 批量上报单次上限（ANA-01）
+const MAX_BATCH = 10;   // Per-batch cap for a single report (ANA-01)
 const EID_RE = /^[0-9]{8}:[a-z_]+:[A-Za-z0-9-]+$/;
 
-/* 单条事件校验：合法 → { event, eid, visitor, day }；非法 → null（批量里跳过，不连累整批）。
-   visitor 允许逐条给，也允许整批共用 body.visitor。规则与单条上报完全一致。 */
+/* Single-event validation: valid → { event, eid, visitor, day }; invalid → null (skipped in a batch, without failing the whole batch).
+   visitor may be supplied per item or shared across the batch via body.visitor. Rules are exactly the same as for single-item reporting. */
 function normalizeItem(it, fallbackVisitor) {
   if (!it || typeof it !== 'object') return null;
   const event = String(it.event || '');
@@ -22,7 +22,7 @@ function normalizeItem(it, fallbackVisitor) {
   const eidEvent = eid.split(':')[1];
   if (!EID_RE.test(eid) || eidEvent !== event || !visitor) return null;
   const day = eid.slice(0, 8);
-  if (day !== dayKey(new Date())) return null;   // 与批量分支同口径：不接受伪造/历史日键
+  if (day !== dayKey(new Date())) return null;   // Same policy as the batch branch: do not accept forged or historical day keys
   return { event: event, eid: eid, visitor: visitor, day: day };
 }
 function dayKey(d){
@@ -32,8 +32,8 @@ function dayKey(d){
 function ttlSeconds(){
   const now = new Date();
   const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-  /* 键的保留期必须覆盖站长面板的读取窗口（admin.js 读近 7 天），留 1 天余量让当天键活过最后一次读取。
-     原实现只给「到当天结束 + 1 天」= 24~48 小时，第 3 天起的键已过期，面板后 5 天恒为 0。 */
+  /* The key's retention must cover the site owner's panel read window (admin.js reads the last 7 days), with 1 extra day so today's key survives the final read.
+     The original implementation only gave "until end of day + 1 day" = 24~48 hours, so keys from day 3 onward had already expired and the panel showed 0 for the last 5 days. */
   return Math.max(3600, Math.ceil((end - now.getTime()) / 1000) + 8 * 86400);
 }
 
@@ -47,7 +47,7 @@ export async function onRequest(context){
       headers: Object.assign({ 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store' }, cors)
     });
   };
-  /* ANA-04：轻量兜底——KV 异常/解析异常也返回 JSON，Cloudflare 不会吐 HTML 栈。 */
+  /* ANA-04: lightweight fallback — even on KV or parse errors, return JSON so Cloudflare does not emit an HTML stack trace. */
   try {
     if (request.method === 'OPTIONS') return preflight(request, env, CORS_OPTS);
     if (request.method !== 'POST') return json({ ok:false, error:'method' }, 405);
@@ -58,9 +58,9 @@ export async function onRequest(context){
 
     const opts = { expirationTtl: ttlSeconds() };
 
-    /* ── 批量上报（ANA-01）：body.events = [...最多 10 条] ──────────────
-       逐条复用单条的校验与去重；非法条目跳过不连累整批。
-       同一天键只读一次，整批累计完只写一次（跨天则每个天键各读/写一次）。 */
+    /* ── Batch reporting (ANA-01): body.events = [...up to 10 items] ──────────────
+       Reuse single-item validation and deduplication for each item; invalid items are skipped without failing the batch.
+       Each day key is read once and written once after the whole batch is accumulated (if the batch spans days, each day key is read/written once). */
     if (Array.isArray(body.events)) {
       const events = body.events;
       if (events.length > MAX_BATCH) return json({ ok:false, error:'too_many' }, 400);
@@ -70,8 +70,8 @@ export async function onRequest(context){
       for (const it of events) {
         const v = normalizeItem(it, fallbackVisitor);
         if (!v) { skipped++; continue; }
-        /* ANA-02：批量只接受当天 UTC 日键（容差 0）。匿名构造的历史日键会为过去每天新建 KV 键，
-           放大写配额并污染看板；单条兼容路径也用同一把闸（normalizeItem 与显式校验）。 */
+        /* ANA-02: batch reporting accepts only today's UTC day key (tolerance 0). Anonymously constructed historical day keys would create a KV key for every past day,
+           amplifying write quota and polluting the dashboard; the single-item compatibility path uses the same gate (normalizeItem plus explicit validation). */
         if (v.day !== dayKey(new Date())) { skipped++; continue; }
         accepted++;
         let g = groups.get(v.day);
@@ -84,7 +84,7 @@ export async function onRequest(context){
         let stat = {};
         try{ stat = JSON.parse(raw || '{}') || {}; }catch(e){ stat = {}; }
         if (!stat.days || typeof stat.days !== 'object' || Array.isArray(stat.days)) stat.days = {};
-        /* ANA-03：历史 KV 里 ids 可能是字符串/对象，直接 .length/.includes 会 500；守卫成数组。 */
+        /* ANA-03: in historical KV, ids may be a string or an object; calling .length/.includes directly would 500 — guard it into an array. */
         if (!Array.isArray(stat.ids)) stat.ids = [];
         let changed = false;
         for (const v of g.items) {
@@ -100,7 +100,7 @@ export async function onRequest(context){
       return json({ ok:true, accepted: accepted, skipped: skipped });
     }
 
-    /* ── 单条上报（兼容旧调用）：失败语义保持不变（bad_event / bad_params） ── */
+    /* ── Single-item reporting (legacy call compatibility): failure semantics unchanged (bad_event / bad_params) ── */
     const event = String(body.event || '');
     if (!ALLOW.has(event)) return json({ ok:false, error:'bad_event' }, 400);
     const eid = String(body.eid || '').slice(0, 160);

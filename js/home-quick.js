@@ -1,22 +1,22 @@
-/* ===== 首页「快速入口」渲染层 + 编辑面板（B-7a 5-1 / 5-2）=====
-   她 10-23 11:0x 选定版一（勾选式自定义）。
-   5-1 = 把 home.html 写死的三条 <a> 改成由这里渲染，视觉零变化（已上线）。
-   5-2 = 编辑面板 + 存取 + 权限过滤（本文件）。
+/* ===== Home "Quick Links" render layer + edit panel (B-7a 5-1 / 5-2) =====
+   She chose option 1 on 10-23 11:0x (checkbox-style customization).
+   5-1 = change the three hard-coded <a> in home.html to be rendered here, with zero visual change (already shipped).
+   5-2 = edit panel + storage + permission filtering (this file).
 
-   🔴 不碰 js/common.js 的 DEFAULT_FAV / DATA.settings.fav —— 侧栏「常用」、搜索、prefetch 全靠它。
-      本站「快速入口」是**另一份清单**，独立存 DATA.settings.homeQuick（唯一新增字段）。
-   🔴 不新增存储键（只在 settings 里加一个字段，云同步/导出导入自动跟着走）。
-   🔴 不引新图标库：三个默认项用 home.html 原来那三个 SVG，新增项从 js/common.js 的 ICON 里抄同一套。
-   🔴 面板配色全走 token。别用 --primary-800/900 —— 本站深色主题没定义这两档（踩过）。 */
+   🔴 Don't touch js/common.js's DEFAULT_FAV / DATA.settings.fav — the sidebar "Favorites", search, and prefetch all rely on it.
+      This site's "Quick Links" are a **separate list**, stored independently in DATA.settings.homeQuick (the only new field).
+   🔴 No new storage keys (just one more field in settings; cloud sync / export-import follow along automatically).
+   🔴 No new icon library: the three defaults use the original three SVGs from home.html, and added items copy the same set from ICON in js/common.js.
+   🔴 Panel colors all go through tokens. Don't use --primary-800/900 — the site's dark theme doesn't define those two steps (been burned by this). */
 (function(){
   'use strict';
 
-  var MAX = 6;   /* 侧轨高度有限 */
+  var MAX = 6;   /* The side rail has limited height */
 
   var ARROW = '<svg class="ar" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>';
 
-  /* 图标：计划/听写/回顾 三项照搬 home.html 原来那三个；
-     其余五项拿 js/common.js 里同名导航图标（结构形状一致，只是个别路径写法不同，视觉同族）。 */
+  /* Icons: the three for Plan / Dictation / Review are copied from the original three in home.html;
+     the other five use the same-named navigation icons in js/common.js (same structure and shape, only a few path spellings differ, visually the same family). */
   var ICO = {
     plans: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg>',
     corpus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 13a7.5 7.5 0 0 1 15 0v4a2.5 2.5 0 0 1-2.5 2.5h-1.5a2 2 0 0 1-2-2v-2.5a2 2 0 0 1 2-2h4.9"/><path d="M4.5 13v4a2.5 2.5 0 0 0 2.5 2.5h1.5a2 2 0 0 0 2-2v-2.5a2 2 0 0 0-2-2H5.6"/></svg>',
@@ -29,7 +29,7 @@
     settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>'
   };
 
-  /* 顺序 = 面板里「没选的」那一区的排列顺序；默认三条排最前 */
+  /* Order = the order of the "not selected" section in the panel; the default three come first */
   var QUICK_POOL = [
     { k:'plans',    t:'计划', d:'今日清单 · AI 排周',   href:'plans.html',    ico:'plans',    needLogin:false },
     { k:'corpus',   t:'听写', d:'长难句 · 错题 · 听写',   href:'corpus.html',   ico:'corpus',   needLogin:false },
@@ -42,20 +42,20 @@
     { k:'settings', t:'设置', d:'账号与同步',            href:'settings.html', ico:'settings', needLogin:false }
   ];
 
-  /* 默认三条 = 老用户沿用，不换页（顺序与 home.html 原来一致） */
+  /* The default three = carried over for existing users, no page changes (order matches home.html's original) */
   var QUICK_DEFAULT = ['plans','corpus','review'];
 
   var poolByK = {};
   QUICK_POOL.forEach(function(p){ poolByK[p.k] = p; });
 
-  /* ⚠️ DATA 是 js/data.js 顶层的 `let DATA` —— 顶层 let **不挂 window**，
-     所以这里必须用 typeof 判定而不是 window.DATA（写 window.DATA 会永远 undefined，
-     表现为「配置存了读不出来、刷新后回到三条」）。 */
+  /* ⚠️ DATA is the top-level `let DATA` in js/data.js — a top-level let **is not attached to window**,
+     so this must use a typeof check rather than window.DATA (using window.DATA is always undefined,
+     which shows up as "config saved but unreadable, back to three after refresh"). */
   function dataRef(){
     try{ return (typeof DATA !== 'undefined' && DATA) ? DATA : null; }catch(e){ return null; }
   }
 
-  /* 登录态判据与 js/common.js:178 同一套，不另造 */
+  /* Login-state check is the same as js/common.js:178; don't invent another one */
   function logged(){
     try{
       var d = dataRef();
@@ -64,7 +64,7 @@
     }catch(e){ return false; }
   }
 
-  /* 权限过滤：会员这类进不去的页不摆出来（未登录=进不去 vip.html 的付费区） */
+  /* Permission filtering: don't show pages members can't enter (not logged in = can't enter vip.html's paid area) */
   function visiblePool(){
     var lg = logged();
     return QUICK_POOL.filter(function(p){ return !p.needLogin || lg; });
@@ -75,7 +75,7 @@
     var d = dataRef();
     try{ raw = d && d.settings && d.settings.homeQuick; }catch(e){}
     if(!Array.isArray(raw) || !raw.length) return QUICK_DEFAULT.slice();
-    /* 清洗：只留还在池子里的 key、去重、截到上限（防手改数据把页面搞崩） */
+    /* Sanitize: keep only keys still in the pool, dedupe, truncate to the cap (so hand-edited data can't crash the page) */
     var pool = visiblePool().map(function(p){ return p.k; });
     var out = [];
     raw.forEach(function(k){
@@ -90,7 +90,7 @@
     if(!d) return false;
     d.settings = d.settings || {};
     d.settings.homeQuick = list.slice(0, MAX);
-    /* 打时间戳：换设备登录时云端合并才认得出这是最新值（与 saveSettings 同一口径） */
+    /* Stamp a timestamp: only then does cloud merge recognize this as the newest value when logging in on another device (same rule as saveSettings) */
     d.settings._fieldTs = d.settings._fieldTs || {};
     d.settings._fieldTs.homeQuick = Date.now();
     if(typeof hubSave === 'function') hubSave();
@@ -113,7 +113,7 @@
          + '</a>';
   }
 
-  /* 对外：renderQuick(list) —— 传 key 数组；不传就用已存的配置 */
+  /* Public API: renderQuick(list) — pass an array of keys; omit it to use the saved config */
   function renderQuick(list){
     var host = document.getElementById('rqList');
     if(!host) return;
@@ -121,9 +121,9 @@
     host.innerHTML = arr.map(itemHtml).join('');
   }
 
-  /* ===================== 编辑面板（5-2）===================== */
+  /* ===================== Edit panel (5-2) ===================== */
 
-  var draft = null;      /* 面板打开期间的草稿；关掉不保存就丢弃 */
+  var draft = null;      /* Draft while the panel is open; discarded on close without saving */
 
   function popEl(){ return document.getElementById('rqPop'); }
 
@@ -168,8 +168,8 @@
     pop.innerHTML = html;
     pop.hidden = false;
 
-    /* ⚠️ 用 **索引** 分辨两区：`.rq-pop-list:first-of-type` 靠不住 ——
-       .rq-pop-body 的第一个 div 是 .rq-pop-h2，所以那个选择器恒为空，已选区永远点不动（自测抓到）。 */
+    /* ⚠️ Use **indexes** to tell the two sections apart: `.rq-pop-list:first-of-type` is unreliable —
+       the first div in .rq-pop-body is .rq-pop-h2, so that selector is always empty and the selected section can never be clicked (caught in self-test). */
     var lists = pop.querySelectorAll('.rq-pop-list');
     if(lists[0]){
       lists[0].querySelectorAll('.rq-row').forEach(function(btn){
@@ -224,18 +224,18 @@
     el._t = setTimeout(function(){ el.classList.remove('on'); el.hidden = true; }, 1800);
   }
 
-  /* 面板挂在 body 直下 + position:fixed：父级 overflow 裁不掉它（本站顶栏「更多」面板踩过这个坑） */
+  /* Panel hangs directly under body + position:fixed: a parent's overflow can't clip it (the site's top-bar "More" panel already hit this pitfall) */
   function placePop(){
     var pop = popEl(), btn = document.getElementById('rqEdit');
     if(!pop || !btn || pop.hidden) return;
     var r = btn.getBoundingClientRect();
     var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
     var narrow = vw <= 640;
-    /* 手机按方案的「从右侧滑入占 88% 宽」给宽度（CSS 里的 300px 是桌面口径） */
+    /* On mobile, give the width per the spec's "slide in from the right, 88% wide" (the 300px in CSS is the desktop rule) */
     pop.style.width = narrow ? Math.round(vw * 0.88) + 'px' : '';
     var w = pop.offsetWidth || 300, h = pop.offsetHeight || 400;
     if(narrow){
-      /* 手机：从右侧滑入，占 88% 宽（方案要求复用小浮层范式，不造第三种定位） */
+      /* Mobile: slide in from the right, 88% wide (the spec requires reusing the small-float pattern, not inventing a third positioning scheme) */
       pop.style.left = Math.round((vw - w) / 2) + 'px';
       pop.style.top = Math.round(Math.max(12, (vh - h) / 2)) + 'px';
     }else{
@@ -265,7 +265,7 @@
     var pop = popEl();
     if(!pop) return;
     pop.hidden = true;
-    draft = null;                                  /* 不保存 */
+    draft = null;                                  /* Don't save */
     delete document.body.dataset.rqEdit;
     var btn = document.getElementById('rqEdit');
     if(btn) btn.setAttribute('aria-expanded', 'false');
@@ -275,7 +275,7 @@
 
   function boot(){
     var host = document.getElementById('rqList');
-    if(!host) return;                              /* 不是首页就什么也不做 */
+    if(!host) return;                              /* Do nothing if this isn't the home page */
     renderQuick();
 
     var edit = document.getElementById('rqEdit');
@@ -286,22 +286,22 @@
       });
     }
 
-    /* 🔴 HOME-QUICK-GUARD-1（10-29）：这四条原先是**裸绑**（无守卫、无 removeEventListener 对冲），
-       而 `boot()` 每次进首页都会跑（软导航重跑本文件即重跑 boot）→ document/window 上每进一次
-       首页就多一份，永不摘除。实测首页往返后 document:keydown / pointerdown 各 2 份。
-       当前没有可见缺陷（`popOpen()` 为假时处理器立刻 return，重复不产生重复动作），
-       但它是真泄漏，且与 LISTEN-LEAK-1 同族 —— 顺手补上。
-       ⚠️ 闸挂在 window 上而不是元素上：这四条绑的都是 document/window（长生命周期），
-          用 window 级标记才拦得住；处理器内部一律**现取** rqEdit/rqPanel，不缓存闭包
-          （软导航换 <main> 后旧节点已成孤儿，缓存着会操作死节点）。 */
+    /* 🔴 HOME-QUICK-GUARD-1 (10-29): these four were originally **bound naked** (no guard, no removeEventListener counterpart),
+       and `boot()` runs on every home-page entry (soft-navigation re-runs this file, which re-runs boot) → each entry added
+       one more copy on document/window, never removed. Measured after a home round-trip: 2 copies each of document:keydown / pointerdown.
+       There is no visible defect right now (the handler returns immediately when `popOpen()` is false, so duplicates don't duplicate actions),
+       but it is a real leak and in the same family as LISTEN-LEAK-1 — fixed while we were here.
+       ⚠️ The guard lives on window rather than on an element: all four are bound to document/window (long-lived),
+          so only a window-level flag can stop them; handlers always **fetch** rqEdit/rqPanel fresh instead of caching in the closure
+          (after soft navigation swaps <main>, the old nodes are orphaned; cached ones would operate on dead nodes). */
     if(!window.__rqDocBound){
       window.__rqDocBound = true;
-      /* Esc 关（不保存） */
+      /* Esc closes (without saving) */
       document.addEventListener('keydown', function(e){
         if(!popOpen()) return;
         if(e.key === 'Escape'){ e.preventDefault(); closePop(); }
       });
-      /* 点面板外关（不保存）；点面板内不关 */
+      /* Click outside the panel closes (without saving); clicking inside doesn't */
       document.addEventListener('pointerdown', function(e){
         if(!popOpen()) return;
         var pop = popEl();
@@ -313,7 +313,7 @@
       window.addEventListener('resize', placePop);
       window.addEventListener('hub:data-merged', function(){ renderQuick(); });
     }
-    renderQuick();   /* 登录态可能在 boot 之后才落定 → 再渲染一次（readList 会重新过滤） */
+    renderQuick();   /* Login state may settle after boot → render once more (readList re-filters) */
   }
 
   window.renderQuick = renderQuick;

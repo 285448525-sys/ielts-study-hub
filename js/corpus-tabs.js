@@ -1,43 +1,43 @@
 (function(){
   'use strict';
-  /* CORPUS-TABS-1（11-08，她「之前不是有一个句子的设计方案吗，直接落地吧」）：
-     把 design/CORPUS-TABS-1-句子页侧栏各页UI样子稿-2026-11-08.html 的左栏 5 tab
-     与「总览」页落进真页面，跟回顾/单词/写作/口语那 4 页同一套做法（已点头验收）。
-     · 不动 7 页共用的 js/hub-side-shell.js（动它要 7 页串号）；
-     · 既有 3 个真实视图 #lsView/#ebView/#dictView 与 #wordTabs 一个不删、ID 一个不改，
-       js/corpus.js 照常写它们；桌面 ≥861 隐藏 #wordTabs 是她 10-23 拍的版，不回退；
-     · 左栏 5 tab 用属性 data-cp-tab（不是共用脚本的 data-hub-sub，避开 syncActive/onClick 误伤）；
-       共用脚本 corpus 分支那 3 颗旧 sub 用页内 CSS #hubSubs{display:none!important} 收起；
-     · 新组件统一 .cp2- 前缀（避开 corpus.html 既有的 cp-search、kc、lsr、cc、eb 各类名）；
-     · 桌面左栏 5 tab + 手机顶部横排 5 tab（同写作 v823 口径，手机不推翻全站壳）。
-     5 tab 与既有视图的映射：
-       home   总览     = 新 pane #cpPaneHome（本笔，全真数据）；
-       long   长难句   → 转发 #wordTabs [data-sub=ls]（显示 #lsView）；
-       errors 错题本   → 转发 [data-sub=eb]（显示 #ebView）；
-       bank   句子库   → 转发 [data-sub=dict] + 显示 #cpBankSection、隐藏 #cpDictExercise；
-       dict   听写默写 → 转发 [data-sub=dict] + 显示 #cpDictExercise、隐藏 #cpBankSection。
-     ⚠️ 句子库独立成页（设计稿口径「句子库从原听写页里独立成页 / 材料归句子库」）：
-       corpus.html 里 #dictView 下原本「练法两张卡 + 句子库 section + #dictArea」挤在一页，
-       本笔只把那张「我的句子库」section（含 #corpusCount/#corpusList/#addPanel 等）拆成
-       #cpBankSection、其余两块包成 #cpDictExercise，由 show() 控制显隐；DOM 与 ID 一个没删，
-       js/corpus.js 的 renderList()/openAddPanel()/startWrite()/startDict() 全部照常工作。
-     ⚠️ 转发必须用 .click() 让 js/corpus.js:752 switchCorpusSub 整段副作用跑
-       （切 hidden + renderHistory/renderList），不能只改 hidden；转发后本文件只收起新 pane。
-     ⚠️ 时序：corpus.js ready 会读 #eb / ?sub= / tbSubPending('corpus') 深链并 setTimeout(0)
-       切分栏。本文件 boot() 遇既有直达参数（#eb / ?sub=）不强制切 home，让既有流程主导，
-       只挂 nav/observer 并同步高亮；MutationObserver 盯 3 个 view 的 hidden，任何 view 被
-       显示（#eb 深链 / 退出默写）就收起新 pane + 同步高亮，绝不两层叠加或空白。
-     真字段（设计稿头注释已核）：DATA.corpus[{id,en,cn}]、DATA.longSent[{id,sentence,result,ts}]、
-       DATA.errorbook[{id,known,date,...}]、DATA.dictationLogs[{sourceId,title,date,mistakes}]、
-       DATA.settings.corpusCfg{rate,repeat,intervalMs,showCn,batchSize}。
-     数字全部现场算真字段，稿内示意数字一个不用，算不出留空态、不编百分比；
-     近 7 天按天计数柱，没练的天留空不补零（Anki 口径，设计稿已核）。
-     软导航契约：本文件随每轮 window.eval 重跑，监听必须先 remove 再 add（bind()）。
-     // TODO: [待确认] 近 7 天练习次数按哪几类记录计数（本笔按拆解 ts + 默写日志 date +
-       错题 date 三类都算）；她若另有口径，改 byDay() 一处。
-     // TODO: [待确认] 设计稿「练习设置」5 项与「默写记录」在真页面沿用既有入口
-       （startWrite/startDict 弹出的 #dictArea 内设置与历史），本笔不另造第二套设置 UI；
-       长难句/错题/句子库/听写默写四页的进一步精致化留后续几笔（同批拆笔口径）。 */
+  /* CORPUS-TABS-1 (11-08; she said "wasn't there already a sentence design plan? just ship it"):
+     Land the left-column 5 tabs and the "Overview" page from
+     design/CORPUS-TABS-1-sentence-page-sidebar-pages-UI-mockup-2026-11-08.html into the real page, following the same approach as the 4 pages Review/Words/Writing/Speaking (approved and accepted).
+     · Do not touch js/hub-side-shell.js, shared by 7 pages (changing it would cross-wire all 7);
+     · The 3 existing real views #lsView/#ebView/#dictView and #wordTabs are all kept, none of their IDs changed;
+       js/corpus.js keeps writing to them as usual; hiding #wordTabs at desktop ≥861 is the layout she signed off on 10-23, do not revert;
+     · The left-column 5 tabs use the data-cp-tab attribute (not the shared script's data-hub-sub, avoiding syncActive/onClick collateral damage);
+       The 3 old subs in the shared script's corpus branch are collapsed with in-page CSS #hubSubs{display:none!important};
+     · New components all use the .cp2- prefix (avoiding corpus.html's existing cp-search, kc, lsr, cc, eb names);
+     · Desktop left-column 5 tabs + mobile top horizontal 5 tabs (same as writing v823; mobile does not overturn the site-wide shell).
+     5-tab mapping to existing views:
+       home   Overview = new pane #cpPaneHome (this change, all real data);
+       long   Long sentences → forward to #wordTabs [data-sub=ls] (shows #lsView);
+       errors Error book → forward to [data-sub=eb] (shows #ebView);
+       bank   Sentence bank → forward to [data-sub=dict] + show #cpBankSection, hide #cpDictExercise;
+       dict   Dictation & writing → forward to [data-sub=dict] + show #cpDictExercise, hide #cpBankSection.
+     ⚠️ Sentence bank is its own page (per the design: "sentence bank splits out from the old dictation page into its own page / materials belong to sentence bank"):
+       In corpus.html, #dictView originally crammed "two practice-method cards + sentence bank section + #dictArea" into one page;
+       this change only splits out the "My sentence bank" section (including #corpusCount/#corpusList/#addPanel, etc.) into
+       #cpBankSection, wrapping the other two blocks as #cpDictExercise, with visibility controlled by show(); no DOM or ID deleted,
+       and js/corpus.js's renderList()/openAddPanel()/startWrite()/startDict() all keep working as usual.
+     ⚠️ Forwarding must use .click() so the whole side-effect block of js/corpus.js:752 switchCorpusSub runs
+       (toggles hidden + renderHistory/renderList), not just flipping hidden; after forwarding this file only collapses the new pane.
+     ⚠️ Timing: corpus.js ready reads #eb / ?sub= / tbSubPending('corpus') deep links and setTimeout(0)
+       to switch sub-panes. When boot() sees an existing direct-entry parameter (#eb / ?sub=), it does not force home; the existing flow leads,
+       this file only attaches nav/observer and syncs highlighting; MutationObserver watches hidden on the 3 views, and whenever any view is
+       shown (#eb deep link / exiting dictation) it collapses the new pane + syncs highlighting, never stacking two layers or showing blank.
+     Real fields (verified against the design header comment): DATA.corpus[{id,en,cn}], DATA.longSent[{id,sentence,result,ts}],
+       DATA.errorbook[{id,known,date,...}], DATA.dictationLogs[{sourceId,title,date,mistakes}],
+       DATA.settings.corpusCfg{rate,repeat,intervalMs,showCn,batchSize}.
+     All numbers are computed live from real fields; no placeholder numbers from the mockup are used; when not computable, show an empty state and never invent percentages;
+     the last-7-days bars count per day, leaving days with no practice blank rather than zero-filling (Anki convention, verified against the design).
+     Soft-navigation contract: this file re-runs on every window.eval round, so listeners must be removed before being added (bind()).
+     // TODO: [to be confirmed] Which record types count toward the last-7-days practice count (this change counts all three: breakdown ts + dictation log date +
+       error-book date); if she has a different definition, change byDay() in one place.
+     // TODO: [to be confirmed] The design's 5 "practice settings" items and "dictation records" reuse the existing entry points on the real page
+       (settings and history inside #dictArea popped up by startWrite/startDict); this change does not build a second settings UI;
+       further refinement of the four pages Long sentences/Error book/Sentence bank/Dictation & writing is left to later changes (same batch-splitting approach). */
   var TABS=[
     {id:'home',nm:'总览',ic:'grid'},
     {id:'long',nm:'长难句',ic:'lines'},
@@ -135,7 +135,7 @@
     var m=$('cpMobileTabs');if(m)m.innerHTML=TABS.map(function(t){return '<button type="button" data-cp-tab="'+t.id+'">'+esc(t.nm)+'</button>'}).join('');
     syncActive();
   }
-  /* CORPUS-VIEWS-2（v834）：四个功能栏共用栏头，标题/提示照稿、统计现场算真字段 */
+  /* CORPUS-VIEWS-2 (v834): the four feature panes share one pane header; titles/hints follow the mockup, stats computed live from real fields */
   var VIEW_HEAD={
     long:{t:'长难句',h:'看不懂的句子贴进来，AI 拆开讲'},
     errors:{t:'错题本',h:'整段贴进来，AI 帮你收好、随时回看'},
@@ -169,7 +169,7 @@
   function valid(id){return TABS.some(function(t){return t.id===id})}
   function renderPane(id){if(id==='home')renderHome()}
   function hideNew(){var h=$('cpPaneHome');if(h)h.hidden=true}
-  /* 句子库 / 听写默写同在 #dictView：按 tab 显隐两块，DOM/ID 一个不删 */
+  /* Sentence bank / Dictation & writing both live in #dictView: the two blocks are shown/hidden by tab; no DOM/ID is deleted */
   function splitDictView(id){
     var b=$('cpBankSection'),e=$('cpDictExercise');
     if(!b||!e)return;
@@ -184,10 +184,10 @@
     }else{
       var sub=SUB_OF[id];
       var btn=document.querySelector('#wordTabs [data-sub="'+sub+'"]');
-      if(btn){try{btn.click()}catch(e){}}   /* 让 corpus.js:752 整段副作用跑 */
+      if(btn){try{btn.click()}catch(e){}}   /* Run the whole side-effect block at corpus.js:752 */
       hideNew();
       splitDictView(id);
-      /* 用户点原生 #wordTabs 到 dict 时，默认停「听写默写」 */
+      /* When the user clicks the native #wordTabs to dict, default to "Dictation & writing" */
       if(id==='bank'||id==='dict')window.__cpCur=id;
     }
     syncActive();syncBadges();renderPane(id);
@@ -214,7 +214,7 @@
   function observe(){
     if(window.__cpObs){try{window.__cpObs.disconnect()}catch(e){}}
     var obs=new MutationObserver(function(muts){
-      /* 任一既有 view 被显示（#eb 深链 / 用户点原生 tab / 退出默写）→ 收起新 pane + 同步高亮 */
+      /* Any existing view becomes visible (#eb deep link / user clicks a native tab / exiting dictation) → collapse the new pane + sync highlighting */
       var shown=null;
       for(var i=0;i<muts.length;i++){
         var el=muts[i].target,id=el&&el.id;
@@ -223,14 +223,14 @@
       if(shown){
         hideNew();
         var want=OBS_MAP[shown];
-        /* dictView 被原生切到时归到「听写默写」，除非当前本就是句子库 */
+        /* When dictView is switched to natively, map it to "Dictation & writing" unless the current tab is already Sentence bank */
         if(want==='dict'&&window.__cpCur==='bank')want='bank';
-        /* 原生 #wordTabs（手机可见）被点 → 同步两个子块的显隐，避免两块同时出现 */
+        /* Native #wordTabs (visible on mobile) clicked → sync the visibility of the two sub-blocks so both never appear at once */
         if(want==='bank'||want==='dict')splitDictView(want);
         if(window.__cpCur!==want){window.__cpCur=want;syncActive()}
         return;
       }
-      /* 3 个 view 全被收起（例如本文件刚把 home 显示）→ 不动 */
+      /* All 3 views are collapsed (e.g. this file just showed home) → do nothing */
     });
     VIEWS.forEach(function(v){var e=$(v);if(e)obs.observe(e,{attributes:true,attributeFilter:['hidden']})});
     window.__cpObs=obs;
@@ -251,9 +251,9 @@
     var h=hashId();
     if(h){show(h,{silent:true});return}
     if(hasDeep()){
-      /* v834：按深链算真正的栏（#eb / ?sub=eb -> 错题本，?sub=ls -> 长难句，
-         ?sub=dict -> 听写默写）；#eb 时 corpus.js 先切了 ebView、observer 后挂
-         收不到那次 hidden 变化，写死 long 会让左栏与共用栏头停在长难句。 */
+      /* v834: compute the actual pane from the deep link (#eb / ?sub=eb -> Error book, ?sub=ls -> Long sentences,
+         ?sub=dict -> Dictation & writing); with #eb, corpus.js switches to ebView before the observer is attached,
+         so it misses that hidden change; hard-coding long would leave the left column and shared pane header stuck on Long sentences. */
       var want='long';
       try{
         var q=new URLSearchParams(location.search),sub=q.get('sub');

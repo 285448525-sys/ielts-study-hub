@@ -1,34 +1,34 @@
 (function(){
   'use strict';
-  /* WRITING-HUB-4（11-16，按她点头的 design/UI-SURVEY-1115/写作-成品框架-1116.html 的任务组织落真页面）
-     把写作页收成四格「题库 / 模板 / 语料 / 记录」，默认题库，不做总览。
-     做法沿用单词页 / 回顾页已验证的那套：
-       · 不动 7 页共用的 js/hub-side-shell.js（动它要 7 页串号）；
-       · 既有真实模块一个不删、ID 一个不改（#writeTabs / #tplPanel / #bankPanel / #scorePanel /
-         #dictationPanel / #examPanel 及内部所有 id 全保留，js/writing.js 照常写它们）；
-       · 左栏 4 tab 用属性 data-wr-tab（不是共用脚本的 data-hub-sub，避开 syncActive/onClick 误伤）；
-         共用脚本 writing 分支那 3 颗旧 sub 用页内 CSS 收起（#hubSubs{display:none!important}）；
-       · 数字全部现场算真字段，稿子里的示意数字一个不用，算不出留空态、不编百分比。
-     4 tab 与既有面板的映射：
-       exam 题库 → 新列表 #wrQList，点击仍走 js/writing.js 的 openExam()；
-       tpl 模板 → 转发 #writeTabs [data-tab=tpl]（#tplPanel，保留填空/默写/AI评分）；
-       bank 语料 → 转发 [data-tab=bank]（#bankPanel，保留新增/AI导入/删除）；
-       records 记录 = 新 pane #wrPaneRecords，真数据汇总 + 可点回看。
-     分开粘贴评分的 #scorePanel 不再占侧栏，从记录页「粘贴评分」进入，原功能不删。
-     ⚠️ 与 js/writing.js 的 switchWriteTab 共存：它会在 ?sub= 深链、模板默写返回（:282/:1636）、
-       机考记录退出（:3507/:3514）时自行显示/隐藏旧面板。本文件用 MutationObserver 盯旧面板的
-       hidden：任何旧面板被显示，就把两个新 pane 收起并同步左栏高亮，保证任何时刻只有一套视图、
-       绝不两层叠加。转发用 .click()（display:none 的按钮仍可程序触发，与 hub-side-shell.js 同款）。
-     真字段：DATA.writingScores（result.overall / result.breakdown{TR,TA,CC,LR,GRA} /
-       result.grammar[] / result.brief / mode / type / date / topic / tplTitle）、DATA.writing、
-       DATA.writingPhrases、DATA.settings.targets（writing / overall）、wtMinWords()（大作文250/小作文150）。
-     AI 预估分不是官方成绩：官方只有四项标准与 40 题换算，没有任何「AI 篇级评分」口径
-       （调研见设计稿头注释），所以总览每处分数都标「AI 预估，不是官方成绩」。
-     band 目标分用水平标尺，不是完成度百分比环（0–9 是能力量表，无分母不可算完成度）。
-     软导航契约：本文件随每轮 window.eval 重跑，监听必须先 remove 再 add（bind()）。
-     // TODO: [待确认] 设计稿总览「距目标写作 6」目标分口径：优先 DATA.settings.targets.writing，
-       没填则回落 targets.overall，再没填按 6。若她另有口径，点头后改 target() 一处。
-     // TODO: [待确认] 分项 40 题答对数的统计口径另议。 */
+  /* WRITING-HUB-4 (11-16, implemented as a real page following the task organization in design/UI-SURVEY-1115/ (writing-finished-framework-1116.html) approved by her)
+     Consolidate the writing page into four panels: "Question bank / Templates / Phrases / Records", defaulting to question bank, with no overview.
+     Follow the approach already validated on the word and review pages:
+       · Do not touch js/hub-side-shell.js shared by all 7 pages (changing it would affect all 7 pages);
+       · Do not delete a single existing real module or change a single ID (#writeTabs / #tplPanel / #bankPanel / #scorePanel /
+         #dictationPanel / #examPanel and all inner IDs are retained; js/writing.js keeps writing to them as usual);
+       · The 4 tabs in the left column use the data-wr-tab attribute (not the shared script's data-hub-sub, to avoid syncActive/onClick interference);
+         the 3 old sub-items in the shared script's writing branch are hidden with page-local CSS (#hubSubs{display:none!important});
+       · All numbers are computed live from real fields; none of the illustrative numbers in the design draft are used. If a number cannot be computed, show an empty state; never invent a percentage.
+     Mapping of the 4 tabs to existing panels:
+       exam question bank → new list #wrQList, clicks still go through js/writing.js openExam();
+       tpl templates → forward to #writeTabs [data-tab=tpl] (#tplPanel, keep fill-in-the-blank/dictation/AI scoring);
+       bank phrases → forward to [data-tab=bank] (#bankPanel, keep add/AI import/delete);
+       records = new pane #wrPaneRecords, real data summary + clickable replay.
+     The #scorePanel for separately pasted scores no longer occupies the sidebar; it is reached from "Paste score" on the records page, and the original functionality is not deleted.
+     ⚠️ Coexistence with switchWriteTab in js/writing.js: it shows/hides old panels on its own for ?sub= deep links, returning from template dictation (:282/:1636),
+       and exiting an exam record (:3507/:3514). This file uses a MutationObserver to watch the hidden state of old panels:
+       whenever any old panel is shown, collapse both new panes and sync the left-column highlight, guaranteeing only one view set is visible at any time and
+       never two layers stacked. Forwarding uses .click() (buttons with display:none can still be triggered programmatically, same pattern as hub-side-shell.js).
+     Real fields: DATA.writingScores (result.overall / result.breakdown{TR,TA,CC,LR,GRA} /
+       result.grammar[] / result.brief / mode / type / date / topic / tplTitle), DATA.writing,
+       DATA.writingPhrases, DATA.settings.targets (writing / overall), wtMinWords() (Task 2 250 / Task 1 150).
+     AI estimated scores are not official results: officially there are only four criteria and the 40-question conversion, no "AI essay-level scoring" standard whatsoever
+       (research is in the design draft's header comment), so every score on the overview is labeled "AI estimate, not an official score".
+     The band target uses a horizontal scale, not a completion-percentage ring (0–9 is an ability scale; with no denominator, completion cannot be calculated).
+     Soft-navigation contract: this file is re-run on every window.eval round, so listeners must be removed before being added again (bind()).
+     // TODO: [to confirm] Target-score criteria for "Writing 6 to target" on the design overview: prefer DATA.settings.targets.writing,
+       fall back to targets.overall, then to 6. If she has different criteria, change target() in one place once approved.
+     // TODO: [to confirm] Counting criteria for the number of correct answers out of 40 in each criterion to be discussed separately. */
   var TABS=[
     {id:'exam',nm:'题库',ic:'exam'},
     {id:'tpl',nm:'模板',ic:'book'},
@@ -332,7 +332,7 @@
     }else{
       var want=PANEL_OF[id];
       var btn=document.querySelector('#writeTabs [data-tab="'+id+'"]');
-      if(btn){try{btn.click()}catch(e){}}   /* 让 switchWriteTab 跑 renderList/renderBank/renderScoreHist 等副作用 */
+      if(btn){try{btn.click()}catch(e){}}   /* Let switchWriteTab run side effects such as renderList/renderBank/renderScoreHist */
       LEGACY.forEach(function(pid){var p=$(pid);if(p)p.hidden=(pid!==want)});
       if(id==='tpl'){
         var lv=document.querySelector('#tplView [data-view="list"]');
@@ -342,7 +342,7 @@
       hideNew();
     }
     syncActive();syncBadges();renderPane(id);renderViewHeads();
-    /* 🔧 11-18：进真题模考 pane 时补画一次「完整写作模考」入口卡（boot 那次画的时候写作数据可能还没到位） */
+    /* 🔧 11-18: when entering the past-exam mock pane, redraw the "Full writing mock exam" entry card once (the data may not have been ready at the boot-time draw) */
     if(id==='exam'&&typeof window.ensureWritingFullEntry==='function'){try{window.ensureWritingFullEntry()}catch(e){}}
     try{var hm=document.querySelector('.hub-main');if(hm)hm.scrollTop=0;var main=document.querySelector('main.container');if(main)main.scrollTop=0}catch(e){}
     try{if(typeof window.hubResetPageScroll==='function')window.hubResetPageScroll();if(typeof window.hubFitPageScroll==='function')window.hubFitPageScroll()}catch(e){}

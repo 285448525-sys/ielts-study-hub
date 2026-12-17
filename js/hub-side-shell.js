@@ -1,13 +1,13 @@
 /* ==========================================================================
-   HUB-SIDE-SHELL-1 / 3（11-06 定版 · 11-07 推广到上栏除首页外全部页）
+   HUB-SIDE-SHELL-1 / 3 (finalized 11-06 · rolled out 11-07 to all pages in the top bar except home)
    --------------------------------------------------------------------------
-   左栏 = 小 tab 竖排自由切换 + 今天的待办。只加壳，不改原页面任何功能块：
-     · 壳 DOM/CSS 都在页面 HTML 里（软导航 swapPageStyles 随页换入换出，不注入 head）。
-     · 小 tab 点击转发给页面原有的分栏按钮 .click() → 切科/按需加载/计数/做题全走原逻辑。
-     · 今日待办读 DATA.plans 当天 items，勾选改 done + updatedAt + hubSave，与计划页同口径。
-     · review 无分栏条 → 两颗落到原 deepLink 的两个滚动目标；practice 无分栏 → 只留今日待办。
-   ⚠️ 软导航每轮 window.eval 本文件 → 监听必须先 remove 再 add；渲染全部幂等。
-   ⚠️ 没有可接分栏的页不加载本文件 → 自动不套壳（首页等）。
+   Left rail = vertical mini-tabs for free switching + today's to-dos. Only adds the shell; no functional block of the original page is changed:
+     · Shell DOM/CSS live in the page HTML (soft navigation's swapPageStyles swaps them in/out per page; nothing is injected into head).
+     · Mini-tab clicks are forwarded to the page's existing section buttons via .click() → subject switching / on-demand loading / counting / doing questions all use the original logic.
+     · Today's to-dos read DATA.plans' items for the current day; checking one updates done + updatedAt + hubSave, same rule as the plan page.
+     · review has no section bar → its two buttons land on the two scroll targets of the original deepLink; practice has no sections → keep only today's to-dos.
+   ⚠️ Soft navigation window.eval's this file every round → listeners must be removed before being added; all rendering is idempotent.
+   ⚠️ Pages with no section bar to attach to don't load this file → no shell automatically (home page, etc.).
    ========================================================================== */
 (function(){
   'use strict';
@@ -40,13 +40,13 @@
   }
   function $(id){ return document.getElementById(id); }
 
-  /* 按当前页 DOM 认身份（共用一份脚本，每次 eval 只在当前页跑）。
-     tabSel/tabAttr = 原分栏按钮选择器与取值属性；tabRoot = 观察用的容器 id；
-     stateAttr = 有些页把当前态写在根元素属性上（bank）；countSel = 篇数徽标；
-     review = 无分栏条走滚动；subs = 左栏小 tab 列表。 */
+  /* Identify by the current page's DOM (one shared script; each eval runs only on the current page).
+     tabSel/tabAttr = selector and value attribute of the original section buttons; tabRoot = container id used for observation;
+     stateAttr = some pages write the current state on a root element attribute (bank); countSel = passage-count badge;
+     review = no section bar, use scrolling; subs = list of mini-tabs in the left rail. */
   function getConfig(){
-    /* 11-16：一页只留一条导航 —— 原先板头/上栏那排 tab 收进左栏，左栏点击再转发给原按钮。
-       顺序有讲究：口语、机经都有 #tabs/#listView，必须排在通用判据前面。 */
+    /* 11-16: keep only one navigation per page — the old row of tabs in the board header/top bar moves into the left rail, and left-rail clicks are forwarded to the original buttons.
+       Order matters: Speaking and question recall both have #tabs/#listView, so they must come before the generic criteria. */
     if($('sptMobileTabs')) return {
       tabSel:'#sptMobileTabs [data-spt-tab]', tabAttr:'data-spt-tab', tabRoot:'sptMobileTabs',
       activeCls:'on',
@@ -81,7 +81,7 @@
       subs:[{id:'today',nm:'今天',ic:'book'},{id:'week',nm:'进度',ic:'cal'},{id:'route',nm:'路线',ic:'target'}]
     };
     if($('reviewMain')) return {
-      /* 回顾页左栏由 rv-tabs.js 的 #rvNav 负责（总览/趋势/记录），这里不再重复渲染一份。 */
+      /* The Review page's left rail is handled by #rvNav in rv-tabs.js (overview/trends/records); don't render a duplicate here. */
       review:true, tabSel:null, tabRoot:null, subs:[]
     };
     if($('vMall')) return { tabSel:null, tabRoot:null, subs:[] };
@@ -155,8 +155,8 @@
       return (p && Array.isArray(p.items)) ? p.items : [];
     }catch(e){ return []; }
   }
-  /* 任务副行：分钟数（item.min 优先，其次从文字里抠「N 分钟」）+ 科目。
-     左栏只在当前页跑，拿不到计划页的 planMinOf / moduleLabelOf，所以口径在这里自备一份。 */
+  /* Task sub-line: minutes (prefer item.min, otherwise extract "N minutes" from the text) + subject.
+     The left rail only runs on the current page and can't reach the plan page's planMinOf / moduleLabelOf, so it keeps its own copy of the rule here. */
   var MOD_LABEL = {listening:'听力', reading:'阅读', writing:'写作', speaking:'口语', mix:'综合'};
   function minOf(it){
     if(it && typeof it.min === 'number' && it.min) return Math.round(it.min);
@@ -207,7 +207,7 @@
   }
 
   function reviewGo(id){
-    /* 回顾页没有分栏按钮：落到 js/rvx-data.js deepLink 的两个目标，走原筛选控件的 change 事件。 */
+    /* The Review page has no section buttons: it falls through to the two targets of js/rvx-data.js deepLink via the original filter control's change event. */
     if(id === 'record'){
       var f = $('recordFilter');
       if(f){ f.value = 'all'; try{ f.dispatchEvent(new Event('change', {bubbles:true})); }catch(e){} }
@@ -225,7 +225,7 @@
       if(CFG.review) reviewGo(id);
       else if(CFG.tabSel){
         var btn = document.querySelector(CFG.tabSel + '[' + CFG.tabAttr + '="' + id + '"]');
-        if(btn) btn.click();          // 转发原分栏按钮：切 tab/按需加载/计数全走原逻辑
+        if(btn) btn.click();          // Forward to the original section button: tab switching / on-demand loading / counting all use the original logic
       }
       syncActive();
       return;
@@ -258,7 +258,7 @@
 
   function boot(){
     CFG = getConfig();
-    if(!CFG) return;                       // 没有可接的分栏 → 不套壳
+    if(!CFG) return;                       // No section bar to attach to → no shell
     renderSubs();
     renderToday();
     syncActive();

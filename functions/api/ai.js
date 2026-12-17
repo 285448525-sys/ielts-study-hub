@@ -1,57 +1,57 @@
 // Cloudflare Pages Function: /api/ai
-// 站内 AI 中转：浏览器 → 本站 Function → DeepSeek（OpenAI 兼容 /chat/completions）。
-// 存在的意义：访客不必自己申请 / 填写 API Key 就能用全站 AI 功能（口语对练、词库翻译、
-// 长难句拆解、写作批改、串题素材…）。Key 只存在服务端环境变量里，永远不下发到浏览器。
+// On-site AI relay: browser → this site's Function → DeepSeek (OpenAI-compatible /chat/completions).
+// Reason for existence: visitors can use all site-wide AI features (speaking practice, vocabulary translation,
+// long-sentence parsing, writing correction, topic-linking material, ...) without applying for or entering an API Key themselves. The Key lives only in server-side environment variables and is never sent down to the browser.
 //
-// 需要的环境变量（Cloudflare Pages → Settings → Environment variables，密钥建议设成 Secret）：
-//   AI_API_KEY           必填。DeepSeek 的 sk-xxxx（也可填任何 OpenAI 兼容服务的 Key）
-//   AI_BASE_URL          选填，默认 https://api.deepseek.com/v1；只接受 https 且非 localhost/内网地址，
-//                        防止误配把服务端密钥带到内网或明文 HTTP 上游
-//   AI_MODEL             选填，默认 deepseek-chat
-//   AI_TASK_SECRET       选填，会员重活任务接力牌 HMAC 密钥；不配时回退用 AI_API_KEY 派生，
-//                        换成独立 Secret 可做到轮换 API Key 不使在途任务牌失效
-//   AI_DAILY_LIMIT       选填，全站每日总调用上限，默认 3000
-//   AI_IP_LIMIT          选填，单 IP 每日上限，默认 1000（10/6 由 200 上调：这道闸在会员判断之前，
-//                          站长本人也受限；20 人规模下 200 不够）
-//   AI_USER_WEEKLY_LIMIT 选填，免费账号每周轻量 AI 兜底额度，默认 5。
-//                        11-15 最终口径：免费写作批改每月 3 篇；口语模考与高耗 AI 会员专属；
-//                        会员轻量 AI 不设次数，写作批改不设次数，重活逐项独立额度。
-//                        （原 AI_USER_DAILY_LIMIT=10 每日兜底口径已退役。）
-//   AI_FREE_MOCK_MONTHLY 已退役：口语模考不再给免费次数，整场模考仅会员可用。
-//   AI_FREE_WRITING_TOTAL 选填，免费写作批改次数/自然月，默认 3（配 0 回到会员专属）
-//   AI_RATE_PER_MIN      选填，单账号每分钟调用上限（防脚本刷量），默认 10；会员同样受限
-// 访问规则（她 10/1 拍板「必须登录才能用 AI」）：登录闸先于一切——未登录（无/无效 X-Session）
-// 一律 401 auth_required，即使 AI_API_KEY 未配也不给未登录用户探出任何信息。
-// 未配 AI_API_KEY 时（已登录用户）返回 501 { ok:false, error:'relay_not_configured' }。
-// 会员跳过免费轻量额度闸；重活按下面的 QUOTA_LIMITS 逐项独立计数，7 天卡按四分之一配额。
+// Required environment variables (Cloudflare Pages → Settings → Environment variables; secrets should be set as Secret):
+//   AI_API_KEY           Required. DeepSeek's sk-xxxx (or a Key from any OpenAI-compatible service).
+//   AI_BASE_URL          Optional, default https://api.deepseek.com/v1; only https and non-localhost/non-private-network addresses are accepted,
+//                        to prevent a misconfiguration from carrying the server secret to an internal network or a plaintext HTTP upstream.
+//   AI_MODEL             Optional, default deepseek-chat
+//   AI_TASK_SECRET       Optional, HMAC secret for the member heavy-task handoff token; if unset, falls back to deriving it from AI_API_KEY,
+//                        using a separate Secret instead lets you rotate the API Key without invalidating in-flight task tokens.
+//   AI_DAILY_LIMIT       Optional, site-wide daily call cap, default 3000
+//   AI_IP_LIMIT          Optional, per-IP daily cap, default 1000 (raised from 200 on 10/6: this gate runs before the member check,
+//                          even the site owner is subject to it; 200 was not enough at a 20-user scale)
+//   AI_USER_WEEKLY_LIMIT Optional, weekly lightweight-AI fallback quota for free accounts, default 5.
+//                        Final policy on 11-15: free writing correction is 3 pieces per month; speaking mock exams and high-cost AI are member-only;
+//                        members have no limit on lightweight AI or writing correction, and each heavy task has its own quota.
+//                        (The former AI_USER_DAILY_LIMIT=10 daily fallback policy is retired.)
+//   AI_FREE_MOCK_MONTHLY retired: no free attempts for speaking mock exams anymore; full mock exams are member-only.
+//   AI_FREE_WRITING_TOTAL Optional, free writing-correction attempts per calendar month, default 3 (set to 0 to make it member-only)
+//   AI_RATE_PER_MIN      Optional, per-account calls-per-minute cap (anti-script abuse), default 10; members are limited too
+// Access rules (approved by her on 10/1: "AI requires login"): the login gate comes before everything else — if not logged in (no/invalid X-Session)
+// always return 401 auth_required; even if AI_API_KEY is unset, do not leak any information to logged-out users.
+// When AI_API_KEY is unset (for logged-in users) return 501 { ok:false, error:'relay_not_configured' }.
+// Members skip the free lightweight-quota gate; heavy tasks are counted independently under QUOTA_LIMITS below, and 7-day cards count as one quarter of the quota.
 //
-// 为什么只透传白名单字段：请求体由浏览器提供，若整段转发上游，任何人都能借本站 Key
-// 调任意参数（甚至换 model 打贵模型）。因此只取 model/messages/temperature/max_tokens/
-// response_format，其余一律忽略。
+// Why only whitelisted fields are forwarded: the request body comes from the browser. If the whole thing were relayed upstream, anyone could use this site's Key
+// to call arbitrary parameters (or even switch model to an expensive one). Therefore only model/messages/temperature/max_tokens/
+// response_format are taken; everything else is ignored.
 //
-// 限流实现说明：计数落在 SYNC_KV，键按「天 + 10 个轮转桶」打散，避开 KV「同一 key 每秒 1 次写」
-// 的限制。当前流量（每日几十~几百次）完全够用；真到每天上万次请换 D1 / Durable Objects。
+// Rate-limit implementation note: counters live in SYNC_KV, spread across "day + 10 rotating buckets" keys to avoid KV's "one write per second per key
+// limit. Current traffic (tens to hundreds per day) is well within that; if it ever reaches tens of thousands a day, switch to D1 / Durable Objects.
 //
-// 计量键清单（admin 面板 /api/admin overview 聚合这些键）：
-//   aiq:<day>:<bucket>            全站今日总量（10 桶轮转，TTL 48h）
-//   aiqip:<ip>:<day>:<bucket>     单 IP 今日（TTL 48h）
-//   aiqa:<acct>:<day>:<bucket>    按账号今日（TTL 48h）—— 面板「今日 AI 次数」
-//   aiqw:<acct>:<YYYY-Www>        免费账号周兜底计数（TTL 10 天）
-//   aiqmo:<acct>:<YYYY-MM>        ⛔ 退役：旧免费模考月键，不再读写
-//   aiqmo:<acct>:<YYYY-MM>:writing 免费写作批改月额度（TTL 40 天）
-//   aiqv2:<acct>:<group>:<period> 会员重活周期额度（TTL 40 天）
-//   aiqtask:<acct>:<group>:<period>:<token> 会员重活任务接力牌（24 小时，最多 40 次成功调用）
-//   aiqt:<acct>:writing           ⛔ 10-25 W-FREE-2 起不再读写（旧的终身写作计数，已废，别再用）
-//   aiqm:<acct>:<day>:<HHMM>      分钟风控（TTL 2 分钟自愈）
-//   aiqwv:<acct>:<YYYY-Www>       ⛔ 10/20 深夜起**不再写入**（面板已改用 aistat: 累加近 7 天，
-//                                 全仓无读方）；存量旧键 TTL 到期自然消失，别再加回来。
-//   aiqmv:<acct>:<YYYY-MM>        面板「本月 AI 次数」（TTL 400 天，自然月 UTC，只写一次）
+// Metering key list (the admin panel /api/admin overview aggregates these keys):
+//   aiq:<day>:<bucket>            site-wide total for today (10 rotating buckets, TTL 48h)
+//   aiqip:<ip>:<day>:<bucket>     per-IP today (TTL 48h)
+//   aiqa:<acct>:<day>:<bucket>    per-account today (TTL 48h) — panel "AI calls today"
+//   aiqw:<acct>:<YYYY-Www>        weekly fallback counter for free accounts (TTL 10 days)
+//   aiqmo:<acct>:<YYYY-MM>        ⛔ retired: old free mock-exam month key, no longer read or written
+//   aiqmo:<acct>:<YYYY-MM>:writing free writing-correction monthly quota (TTL 40 days)
+//   aiqv2:<acct>:<group>:<period> member heavy-task period quota (TTL 40 days)
+//   aiqtask:<acct>:<group>:<period>:<token> member heavy-task handoff token (24 hours, at most 40 successful calls)
+//   aiqt:<acct>:writing           ⛔ no longer read or written since 10-25 W-FREE-2 (old lifetime writing counter, obsolete — do not use again)
+//   aiqm:<acct>:<day>:<HHMM>      per-minute abuse control (TTL 2 minutes, self-healing)
+//   aiqwv:<acct>:<YYYY-Www>       ⛔ **no longer written** late on 10/20 (the panel now uses aistat: to sum the last 7 days,
+//                                 there are no readers left in the repo); existing old keys will expire naturally via TTL — do not add them back.
+//   aiqmv:<acct>:<YYYY-MM>        panel "AI calls this month" (TTL 400 days, UTC calendar month, written only once)
 
-/* CORS（SEC-01 统一口径，见 _cors.js）：
-   同源（Origin 的 host == 请求 host）永远放行；跨域只放行 ALLOW_ORIGIN 白名单 / pages.dev 预览。
-   历史上本文件另有 AI_ALLOW_ORIGIN 专项配置：这里把它**并入**白名单，而不是丢弃
-   （既不放宽：异源仍需在白名单内；也不破坏已部署的显式配置）。
-   ⚠️ 浏览器请求会带 X-Session / X-Ai-Task，预检白名单必须放行；成功响应要暴露 X-Ai-Task。 */
+/* CORS (SEC-01 unified policy, see _cors.js):
+    Same-origin (Origin host == request host) is always allowed; cross-origin is allowed only for the ALLOW_ORIGIN whitelist / pages.dev previews.
+    Historically this file had a separate AI_ALLOW_ORIGIN setting: here it is **merged into** the whitelist rather than discarded
+    (this neither loosens things — cross-origin still has to be on the whitelist — nor breaks explicitly configured deployments).
+    ⚠️ Browser requests carry X-Session / X-Ai-Task, so the preflight whitelist must allow them; successful responses must expose X-Ai-Task. */
 import { readSession } from './auth.js';
 import { corsHeaders, preflight } from './_cors.js';
 
@@ -61,7 +61,7 @@ const AI_CORS_OPTS = {
   expose: 'X-Ai-Task',
 };
 
-/* 把 AI_ALLOW_ORIGIN（历史专用配置）并进通用白名单；不改 context.env。 */
+/* Merge AI_ALLOW_ORIGIN (the historical dedicated setting) into the general whitelist; do not modify context.env. */
 function corsEnv(env) {
   const ai = String((env && env.AI_ALLOW_ORIGIN) || '').trim();
   if (!ai) return env;
@@ -69,7 +69,7 @@ function corsEnv(env) {
   return Object.assign({}, env, { ALLOW_ORIGIN: merged });
 }
 
-/* 本请求的 CORS 头：request 由 onRequest 挂在 env.__request 上（env 是每请求副本，不跨请求共享）。 */
+/* CORS headers for this request: request is attached by onRequest to env.__request (env is a per-request copy, not shared across requests). */
 function corsFor(env) {
   const e = corsEnv(env);
   return corsHeaders(e && e.__request, e, AI_CORS_OPTS);
@@ -77,11 +77,11 @@ function corsFor(env) {
 
 const DEFAULT_BASE = 'https://api.deepseek.com/v1';
 const DEFAULT_MODEL = 'deepseek-chat';
-const MAX_INPUT_CHARS = 60000;      // messages 序列化后的字符上限，防超大请求拖爆上游
-const MAX_BODY_BYTES = 600000;      // 解析 JSON 前的请求体体积闸：只挡明显超大包；精确上限交给下方字符闸。
-                                    // 不能卡在 180000（字符上限 3 倍）：中文每字 3 字节，60000 字正文≈180000 字节，
-                                    // 加 JSON 结构开销必然超 180000，会把合法满额请求在解析前误判 413。
-const UPSTREAM_TIMEOUT_MS = 55000;  // Pages Function 上限 60s（免费版 CPU/墙钟），留 5s 余量
+const MAX_INPUT_CHARS = 60000;      // Character cap after messages are serialized, to keep oversized requests from blowing up the upstream
+const MAX_BODY_BYTES = 600000;      // Request-body size gate before JSON parsing: only blocks obviously oversized bodies; the precise cap is handled by the character gate below.
+                                    // It cannot be set to 180000 (3x the character cap): each Chinese character is 3 bytes, so a 60000-character body is ~180000 bytes,
+                                    // and adding JSON structure overhead necessarily exceeds 180000, which would misclassify legitimate full-size requests as 413 before parsing.
+const UPSTREAM_TIMEOUT_MS = 55000;  // Pages Function limit is 60s (free-tier CPU/wall clock), leaving a 5s margin
 const DAY_MS = 86400000;
 const PERMANENT_VIP_EXPIRE = 9999999999999;
 const QUOTA_TTL = 3456000;
@@ -140,8 +140,8 @@ const SERVICE_RULES = {
   mock_summary: { max: 4096 },
   speaking_chuan_plan: { max: 4096, quota: 'chuan' },
   speaking_chuan_final: { max: 4096, quota: 'chuan' },
-  /* 出问卷是整套素材的前置步骤，只验额度不扣次数：否则一次完整流程会吃掉 2 次，
-     与「整套素材生成每月 5 次」的口径不符。 */
+  /* Generating the questionnaire is a prerequisite for the whole material set, so it only checks the quota without consuming an attempt: otherwise one complete flow would use up 2 attempts,
+     which conflicts with the "5 full material sets per month" policy. */
   material_plan: { max: 8192, quota: 'material', gateOnly: true },
   material: { max: 8192, quota: 'material' },
   material_persona: { max: 4096, quota: 'material' },
@@ -166,19 +166,19 @@ function quotaTaskPrefixKey(acct, group, period, now) {
 
 function shortPlanQuota(vip, now) {
   if (!vip || !vip.expire || vip.expire >= PERMANENT_VIP_EXPIRE) return false;
-  /* fullUntil = 已付费的全额配额期结束点。过了这个点还没到期，说明只剩短卡尾巴 → 1/4。
-     老记录没有 fullUntil 时退回档位判断（30/90 天档仍按全额，不误伤最后一周）。 */
+  /* fullUntil = the end of the already-paid full-quota period. If it is still in the future past this point, only a short-card tail remains → 1/4.
+     Older records without fullUntil fall back to tier detection (30/90-day tiers still count as full amount, so the last week is not penalized). */
   const fullUntil = Number(vip.fullUntil || 0);
   if (fullUntil > 0) return (now || Date.now()) >= fullUntil;
   const planDays = vipTierDays(vip);
   if (planDays > 0) return planDays <= 7;
   if (vip.plan === 'week' || vip.plan === '7d') return true;
   if (vip.plan === 'month' || vip.plan === 'quarter' || vip.plan === 'permanent') return false;
-  /* 没有可靠档位信息时放行：宁可让老会员多用，也不把续费中的老用户误降成 1/4。 */
+  /* When reliable tier information is unavailable, let it through: better to let an old member use a bit more than to wrongly downgrade a renewing long-time user to 1/4. */
   return false;
 }
 
-/* 档位只记“买过的最大档”，不能拿总到期天数推：7 天卡续两次仍是 7 天档。 */
+/* Tier records only the "largest tier ever purchased"; do not infer it from total remaining days: buying a 7-day card twice still leaves a 7-day tier. */
 function vipTierDays(vip) {
   if (!vip || typeof vip !== 'object') return 0;
   const explicit = Number(vip.planDays || vip.grantedDays || 0);
@@ -225,13 +225,13 @@ function makeTaskToken() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 }
 
-/* 任务接力牌必须是服务端签发：格式 + HMAC 签名 + 账号/组/周期绑定三者缺一不可。
-   旧版只查格式，客户端丢掉旧牌就能自造新牌反复拿到 40 次「同任务」调用，绕开周期额度。 */
+/* Task handoff tokens must be server-issued: format + HMAC signature + account/group/period binding are all required.
+   Older versions only checked the format, so a client could discard the old token and forge a new one to repeatedly get 40 "same-task" calls, bypassing the period quota. */
 async function taskSigningKey(env) {
   const raw = String((env && env.AI_TASK_SECRET) || '');
   if (raw) return new TextEncoder().encode(raw);
-  /* 未配专属密钥时退化到 AI_API_KEY 派生（仍是服务端秘密，不回浏览器）；
-     两者都没有则签发/验证都失败，任务牌功能自动关闭，不影响普通额度。 */
+  /* When no dedicated secret is configured, fall back to deriving it from AI_API_KEY (still a server secret, never returned to the browser);
+     if neither exists, both signing and verification fail, the task-token feature turns itself off, and ordinary quotas are unaffected. */
   const fallback = String((env && env.AI_API_KEY) || '');
   if (!fallback) return null;
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ai-task|' + fallback));
@@ -295,25 +295,25 @@ function dayKey(d) {
   return d.getUTCFullYear() + p(d.getUTCMonth() + 1) + p(d.getUTCDate());
 }
 
-/* 自然月键（UTC）：写作批改与重活月额度按自然月清零，键里带月份故 TTL 只防残留。 */
+/* Calendar-month keys (UTC): writing-correction and heavy-task monthly quotas reset on a calendar-month basis; the month is in the key, so TTL only guards leftovers. */
 function monthKey(d) {
   const p = n => String(n).padStart(2, '0');
   return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1);
 }
 
-/* ISO 周键（UTC，周一起始）：「每周 5 次」兜底按自然周清零。标准 ISO 8601 周号算法。 */
+/* ISO week keys (UTC, Monday start): the "5 per week" fallback resets on a calendar week. Standard ISO 8601 week-number algorithm. */
 function isoWeekKey(d) {
   const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-  const dn = (t.getUTCDay() + 6) % 7;               // 周一=0 … 周日=6
-  t.setUTCDate(t.getUTCDate() - dn + 3);            // 移到本周四（ISO 周锚点）
+  const dn = (t.getUTCDay() + 6) % 7;               // Monday=0 … Sunday=6
+  t.setUTCDate(t.getUTCDate() - dn + 3);            // Move to Thursday of this week (the ISO week anchor)
   const ft = new Date(Date.UTC(t.getUTCFullYear(), 0, 4));
   const fdn = (ft.getUTCDay() + 6) % 7;
-  ft.setUTCDate(ft.getUTCDate() - fdn + 3);         // 1 月 4 日所在周的周四 = 第 1 周锚点
+  ft.setUTCDate(ft.getUTCDate() - fdn + 3);         // Thursday of the week containing January 4 = week 1 anchor
   const week = 1 + Math.round((t - ft) / (7 * 86400000));
   return t.getUTCFullYear() + '-W' + String(week).padStart(2, '0');
 }
 
-/* 计数键按 10 个桶轮转：同一秒内多次调用会散到不同 key，绕开 KV 写频率限制。 */
+/* Counter keys rotate across 10 buckets: multiple calls within the same second land on different keys, avoiding the KV write-frequency limit. */
 function bucketOf(d) { return Math.floor(d.getUTCMinutes() % 10); }
 
 async function bumpCount(kv, prefix, day, bucket) {
@@ -323,7 +323,7 @@ async function bumpCount(kv, prefix, day, bucket) {
     const cur = await kv.get(key);
     n = (cur ? parseInt(cur, 10) : 0) + 1;
     await kv.put(key, String(n), { expirationTtl: 172800 });
-  } catch (e) { /* 计数失败不影响主流程：宁可不限流，也不让 AI 用不了 */ }
+  } catch (e) { /* A counting failure does not affect the main flow: better to skip rate limiting than to make AI unusable */ }
   return n;
 }
 
@@ -340,8 +340,8 @@ async function sumBuckets(kv, prefix, day) {
 
 export async function onRequest(context) {
   const { request } = context;
-  /* env 是每请求副本（不就地污染 context.env）；把 request 挂上去，供 json()/corsFor()
-     在不改 20 多个 json() 调用点的前提下取到本次请求的 Origin/Host。 */
+  /* env is a per-request copy (do not pollute context.env in place); request is attached here so json()/corsFor() can get this request's Origin/Host
+     without changing more than 20 json() call sites. */
   const env = Object.assign({}, context.env);
   env.__request = request;
 
@@ -355,7 +355,7 @@ export async function onRequest(context) {
     return json({ ok: false, error: 'kv_not_bound', msg: '云端存储未绑定（SYNC_KV）' }, 503, env);
   }
 
-  /* 登录闸：未登录一律 401（先于 AI_API_KEY 检查——没配 Key 时也别给未登录用户探出任何信息） */
+  /* Login gate: logged-out requests always get 401 (checked before AI_API_KEY — do not leak anything to logged-out users even when no Key is configured) */
   const sess = await readSession(env.SYNC_KV, request);
   const acct = sess ? sess.acct : null;
   if (!acct) {
@@ -367,8 +367,8 @@ export async function onRequest(context) {
     return json({ ok: false, error: 'relay_not_configured', msg: '站内 AI 通道未配置（缺 AI_API_KEY）' }, 501, env);
   }
 
-  /* 先看声明长度：超大请求在 request.json() 解析前就拒绝，避免把内存/CPU 花在
-     必然会被 MAX_INPUT_CHARS 挡掉的请求体上。无 Content-Length 的分块请求仍由下方字符闸兜底。 */
+  /* Check the declared length first: reject oversized requests before request.json() parsing, so memory/CPU is not spent
+     on bodies that MAX_INPUT_CHARS would reject anyway. Chunked requests without Content-Length are still covered by the character gate below. */
   const declaredBytes = parseInt(request.headers.get('content-length') || '0', 10) || 0;
   if (declaredBytes > MAX_BODY_BYTES) {
     return json({ ok: false, error: '请求体过大（上限 ' + MAX_BODY_BYTES + ' 字节）' }, 413, env);
@@ -380,7 +380,7 @@ export async function onRequest(context) {
   if (!messages || !messages.length) {
     return json({ ok: false, error: '缺少 messages' }, 400, env);
   }
-  // 只保留 role/content 两个字段，且 content 必须是字符串或数组（多模态文本块）
+  // Keep only the role/content fields, and content must be a string or an array (multimodal text blocks)
   const clean = [];
   for (const m of messages) {
     if (!m || typeof m !== 'object') continue;
@@ -395,7 +395,7 @@ export async function onRequest(context) {
     return json({ ok: false, error: '输入过长（上限 ' + MAX_INPUT_CHARS + ' 字符）' }, 413, env);
   }
 
-  // service 先白名单 + 提示词指纹校正：防浏览器把重活改名成便宜功能绕开额度。
+  // service is whitelisted first and then corrected by a prompt fingerprint: prevents the browser from renaming a heavy task as a cheap feature to dodge the quota.
   const rawService = String((body && body.service) || '').trim();
   const resolved = normalizeService(rawService, clean);
   if (!resolved.valid) {
@@ -404,19 +404,19 @@ export async function onRequest(context) {
   const service = resolved.service;
   const rule = SERVICE_RULES[service];
 
-  /* ---- 配额：全站每日 + 单 IP 每日 ---- */
+  /* ---- Quotas: site-wide daily + per-IP daily ---- */
   const now = new Date();
   const day = dayKey(now);
   const bucket = bucketOf(now);
   const dailyLimit = parseInt((env && env.AI_DAILY_LIMIT) || '3000', 10) || 3000;
-  /* 10/6 12:25 她拍板「IP 上限现在就调高」：200 → 1000。
-     为什么必须调：这道闸写在**「算你是不是会员」之前** → **连永久会员（她自己）也照样被限**。
-     10/6 她就因为「我跑探针把 200 次吃满」而当天没法用 AI（探针和她共用同一个 IP）。
-     1000 的依据：20 个用户就算全在同一个网络、每人 50 次/天，也才 1000；
-     单 IP 一天 1000 次 ≈ 300 万 token ≈ ¥6-10，作为「防小号刷子」的兜底成本仍可接受
-     （真正拦住刷子的是「注册要手机号」+「账号级每周 5 次」，不是这道 IP 闸）。
-     ⚠️ 想在 Cloudflare 后台随时改：配环境变量 `AI_IP_LIMIT` 即可覆盖这里的默认值。
-     ⚠️ 改了上限**不等于**可以放开跑真调 AI 的探针 —— 探针的默认跳过闸（ALLOW_LIVE_AI）必须留着。 */
+  /* At 10/6 12:25 she decided to "raise the IP limit now": 200 → 1000.
+     Why it had to change: this gate is written **before "figure out whether you are a member"** → **even permanent members (including her) were still limited**.
+     On 10/6 she could not use AI for the rest of the day because "my probes used up all 200 calls" (the probes shared her IP).
+     Basis for 1000: even if all 20 users are on the same network at 50 calls/day each, that is only 1000;
+     1000 calls per IP per day ≈ 3 million tokens ≈ ¥6-10, which is still acceptable as a fallback cost against small-account abusers
+     (what actually stops abusers is "phone number required to register" + "5 free calls per account per week", not this IP gate).
+     ⚠️ You can change it any time in the Cloudflare dashboard by setting the environment variable `AI_IP_LIMIT`, which overrides this default.
+     ⚠️ Raising the limit **does not** mean it is OK to freely run live AI probes — the probe's default skip gate (ALLOW_LIVE_AI) must stay in place. */
   const ipLimit = parseInt((env && env.AI_IP_LIMIT) || '1000', 10) || 1000;
   const ip = (request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'unknown').split(',')[0].trim();
 
@@ -428,9 +428,9 @@ export async function onRequest(context) {
   if (usedIp >= ipLimit) {
     return json({ ok: false, error: 'ip_limit', msg: '今日调用次数已达上限' }, 429, env);
   }
-  /* 会员身份（10/1 晚框架先搭好）：vip:<acct>.expire 未过期 = 会员。
-     会员不受 AI_USER_DAILY_LIMIT 限制（权益口径先按豆包方案「会员无限 AI」实现，
-     她拍板改口径时只动这里）。vip 键只在服务端，绝不进 DATA 云同步（客户端可篡改）。 */
+  /* Member identity (framework first put in place on the evening of 10/1): vip:<acct>.expire not expired = member.
+     Members are exempt from AI_USER_DAILY_LIMIT (the benefit policy follows the Doubao plan of "unlimited AI for members" for now;
+     when she approves a policy change, only this spot needs to change). The vip key exists only on the server and never enters DATA cloud sync (the client could tamper with it). */
   let vipRecord = null;
   try {
     const v = JSON.parse((await env.SYNC_KV.get('vip:' + acct)) || 'null');
@@ -439,8 +439,8 @@ export async function onRequest(context) {
   const isVip = !!vipRecord;
   const vipQuota = { quarter: shortPlanQuota(vipRecord, now) };
 
-  /* 免费账号每周 5 次只套轻量 AI；写作批改单独按月 3 篇，重活一律会员专属。
-     diag 与 rebalance 继续免费且不计入周额度；会员轻量 AI 与写作批改均不限次。 */
+  /* The 5 free calls per week only apply to lightweight AI; writing correction is separately capped at 3 pieces per month, and heavy tasks are member-only.
+     diag and rebalance remain free and do not count toward the weekly quota; members have no limit on lightweight AI or writing correction. */
   const week = isoWeekKey(now);
   const weekLimit = parseInt((env && env.AI_USER_WEEKLY_LIMIT) != null ? env.AI_USER_WEEKLY_LIMIT : '5', 10) || 0;
   const freeWeeklyService = !isVip && !rule.quota && service !== 'writing_score'
@@ -453,9 +453,9 @@ export async function onRequest(context) {
     }
   }
 
-  /* ---- 分功能额度：免费写作每月 3 篇；会员重活每项独立计数 ----
-     会员重活以服务端签发的任务接力牌合并同一次任务内的多次模型调用；
-     任务牌不能伪造，且只在 2xx 成功后落库，失败不吃额度。 */
+  /* ---- Per-feature quotas: free writing correction 3 pieces/month; each member heavy task counted independently ----
+     Member heavy tasks use a server-signed handoff token to merge multiple model calls within one task;
+     the token cannot be forged, and is persisted only after a 2xx success, so failures do not consume quota. */
   const month = monthKey(now);
   const period = rule.quota ? QUOTA_LIMITS[rule.quota].period : null;
   const quotaPeriodKey = rule.quota ? quotaKey(acct, rule.quota, period, now) : null;
@@ -501,9 +501,9 @@ export async function onRequest(context) {
     return json({ ok: false, error: 'quota_limit', msg: quotaMessage(rule.quota, vipQuota) }, 429, env);
   }
 
-  /* 分钟级风控（防脚本刷量，豆包 10/1 方案采纳；会员同样受限——防的是盗刷站内 Key）：
-     AI_RATE_PER_MIN 默认 10 次/分钟（豆包建议 1 次/分钟，太紧会误伤连续对话，先放宽到 10，
-     待她拍板）。键按分钟分片 + TTL 2 分钟自愈。 */
+  /* Per-minute abuse control (anti-script abuse, adopted from the Doubao 10/1 plan; members are limited too — it guards against misuse of the site's Key):
+     AI_RATE_PER_MIN defaults to 10 calls/minute (Doubao suggested 1/minute, which is too tight and would hurt continuous conversation, so it was relaxed to 10,
+     pending her approval). Keys are sharded by minute and self-heal with a 2-minute TTL. */
   const ratePerMin = parseInt((env && env.AI_RATE_PER_MIN) || '10', 10) || 10;
   const p2 = n => String(n).padStart(2, '0');
   const minKey = 'aiqm:' + acct + ':' + day + ':' + p2(now.getUTCHours()) + p2(now.getUTCMinutes());
@@ -517,8 +517,8 @@ export async function onRequest(context) {
   const model = (env && env.AI_MODEL) || DEFAULT_MODEL;
   let maxTokens = parseInt(body && body.max_tokens, 10);
   if (!maxTokens || isNaN(maxTokens) || maxTokens <= 0) maxTokens = rule.max;
-  /* SS-DICT-LOCAL-1（11-04）：查词是微内容（一个词最多四个短字段），4096 的默认窗口纯浪费生成时间。
-     只对 service==='words' 且前端没显式传 max_tokens 时兜底 256；其它 service 一字不动。 */
+  /* SS-DICT-LOCAL-1 (11-04): dictionary lookup is micro-content (at most four short fields per word), so the default 4096 window is a pure waste of generation time.
+     Only when service==='words' and the frontend did not explicitly pass max_tokens does it fall back to 256; every other service is left untouched. */
   if (maxTokens > rule.max) maxTokens = rule.max;
   let temperature = Number(body && body.temperature);
   if (isNaN(temperature) || temperature < 0) temperature = 0.7;
@@ -530,13 +530,13 @@ export async function onRequest(context) {
     temperature,
     max_tokens: maxTokens,
     stream: false,
-    /* 12-14 换百炼：qwen3.x、deepseek-v4.x-flash 默认开思考模式，
-       reasoning_tokens 按输出计费，且常是正文的十几倍（实测一句话 18 token → 关掉后 2 token）。
-       批改/翻译/拆句这类任务不需要思考链，固定关掉。
-       ⚠️ 服务端写死，不接受浏览器传入——与上面「只透传白名单字段」同一条安全口径。 */
+    /* Switching to Bailian on 12-14: qwen3.x and deepseek-v4.x-flash enable thinking mode by default,
+       reasoning_tokens are billed as output and are often more than ten times the main text (measured: one sentence 18 tokens → 2 tokens after turning it off).
+       Tasks such as correction/translation/sentence splitting do not need a chain of thought, so it is hard-disabled.
+       ⚠️ Hard-coded on the server and not accepted from the browser — same security policy as "only whitelisted fields are forwarded" above. */
     enable_thinking: false,
   };
-  // 需要 strict JSON 输出的场景（词库导入 / 评分）由前端显式声明
+  // Scenarios that need strict JSON output (vocabulary import / scoring) are explicitly declared by the frontend
   if (body && body.json_mode === true) upstreamBody.response_format = { type: 'json_object' };
 
   let baseUrl;
@@ -577,30 +577,30 @@ export async function onRequest(context) {
     return json({ ok: false, error: 'upstream_' + upstream.status, msg: 'AI 服务暂时不可用，请稍后再试' }, (upstream.status === 429 ? 429 : 502), env);
   }
 
-  /* 只有真的拿到 2xx 才计额度：上游报错 / 超时 / Key 失效不该吃掉用户配额。
-     🔴 10/5 P0 修「计数全部丢写」（她报 admin 面板「今日 AI 次数」恒 0）：
-        原来下面四段计数全是「发射后不管」——bumpCount(...) 不 await、(async()=>{})() 不等待，
-        函数走到 return 就把响应发走，Workers **不保证响应返回后那些悬空异步写完成**，
-        结果 aiq / aiqa / aiqw / aiqmo / aiqm 五个键**一个都没写进去**。
-        实测后果（修复前）：面板今日 AI 恒 0、免费用户周额度/模考月额度/分钟风控**全部失效**
-        ——连发 13 次全 200（风控阈值 10 次/分），等于盗刷无闸、成本无上限。
-        修法：计数必须**在响应返回前落库**。
-        ⚠️ 10/5 二次修正：**这里必须 await，不能用 context.waitUntil()**。
-        闸门在 176-260 行是「先读 aiqw/aiqm 判超额 → 放行」，若计数拖到响应返回后才落库，
-        下一个请求读到的还是旧值 → 必然超发（首版 waitUntil 修法实测：周额度 5 次放行了 6 次、
-        分钟风控 10 次放到 12 次，探针段2/段3 各挂 2 条）。**「检查」与「计数」必须串成同一条
-        await 链，闸门才成立。** 代价是每次调用多等一个 KV 往返（与本函数已有的十几次 kv.get 同量级）。
-        ⚠️ 只改结构：阈值 / 键名 / TTL / service 名 / 免费-会员分层一律不动。 */
+  /* Only a real 2xx is counted against quota: upstream errors / timeouts / an invalid Key should not eat the user's quota.
+     🔴 10/5 P0 fix for "all counter writes lost" (she reported that the admin panel's "AI calls today" was always 0):
+        The four counter blocks below were all "fire and forget" — bumpCount(...) was not awaited and (async()=>{})() was not waited on,
+        so the function reached return and sent the response; Workers **do not guarantee that those dangling async writes finish after the response is returned**,
+        with the result that none of the five keys aiq / aiqa / aiqw / aiqmo / aiqm **were ever written**.
+        Measured consequence (before the fix): panel AI today always 0, and the free users' weekly quota / mock-exam monthly quota / per-minute abuse control **all failed**
+        — 13 consecutive calls all returned 200 (rate-limit threshold 10/min), i.e. unlimited abuse with no cost ceiling.
+        Fix: counters must be **persisted before the response is returned**.
+        ⚠️ 10/5 second correction: **await must be used here, not context.waitUntil()**.
+        The gate at lines 176-260 is "read aiqw/aiqm first to judge over-quota → let through"; if counters are persisted only after the response is returned,
+        the next request still reads the old value → guaranteed over-issuance (first waitUntil fix measured: weekly quota 5 allowed 6,
+        per-minute abuse control 10 allowed 12, with 2 probe failures in each of probe segments 2/3). **"Check" and "count" must be chained into the same
+        await chain, or the gate does not hold.** The cost is one extra KV round trip per call (same order as the dozen-plus kv.get calls already in this function).
+        ⚠️ Structure only: thresholds / key names / TTL / service names / free-member tiering are all left untouched. */
   await (async () => {
-    /* 各分支相互独立，统一塞 jobs 后一次 Promise.all 等完 —— 只多等一个 KV 往返，不串行叠加 */
+    /* The branches are independent; they are all pushed into jobs and awaited once with Promise.all — only one extra KV round trip, no serial stacking */
     const jobs = [
-      /* ① 三个「日 + 10 桶轮转」计数：全站总量 / 单 IP / 按账号（面板读的就是 aiqa:） */
+      /* ① Three "day + 10 rotating buckets" counters: site-wide total / per-IP / per-account (the panel reads aiqa:) */
       bumpCount(env.SYNC_KV, 'aiq', day, bucket),
       bumpCount(env.SYNC_KV, 'aiqip:' + ip, day, bucket),
-      bumpCount(env.SYNC_KV, 'aiqa:' + acct, day, bucket),   // 按账号计量（会员也计数：面板「今日 AI 次数」要看得到会员用量，只是会员不受额度闸限制）
+      bumpCount(env.SYNC_KV, 'aiqa:' + acct, day, bucket),   // Per-account metering (members are counted too: the panel's "AI calls today" needs to show member usage; they are just exempt from the quota gate)
     ];
 
-    /* 免费写作月额度 / 周兜底 / 会员重活周期额度与任务牌。 */
+    /* Free writing monthly quota / weekly fallback / member heavy-task period quota and handoff tokens. */
     if (isVip && rule.quota && !rule.gateOnly) {
       jobs.push((async () => {
         try {
@@ -637,15 +637,15 @@ export async function onRequest(context) {
       }
     }
 
-    /* ②b 🔴 10/6 11:22 补上「本月按账号」计数键 `aiqmv:`（TTL 400 天）
-       起因：10/5 P1 有人加了面板的「本周/本月」维度 —— **读侧写了、写侧漏了**：
-       `aiqwv:` / `aiqmv:` 这两个键全仓没有任何地方写入，只在 admin.js 里被读。
-       后果实测：面板「本周/本月 AI 调用」从 10/5 起冻结在那天的残值（她看到 197/197），
-       派生出的「真人本月有没有用过 AI」恒为 0 → 面板误报「真人本月一次 AI 都没用过」。
-       ⚠️ 本周（`aiqwv:`）**仍然不补**：面板改用已有 `aistat:` 日数据累加近 7 天（见 admin.js），
-          零新增写量。这里只补月键，**单次调用写量 +1（get 不计配额，只有 put 计）**。
-       ⚠️ 口径：**所有用户都写（含会员）**，与 `aiqa:` 今日计量一致 —— 面板要看到会员用量。
-       ⚠️ 免费豁免的 service（diag/rebalance）也照写：它们同样在花 DeepSeek 的钱。 */
+    /* ②b 🔴 10/6 11:22 added the "per-account this month" counter key `aiqmv:` (TTL 400 days)
+        Cause: on 10/5 P1 someone added the panel's "week/month" dimension — **the read side was written, the write side was missed**:
+        neither `aiqwv:` nor `aiqmv:` was ever written anywhere in the repo; they were only read in admin.js.
+        Measured consequence: the panel's "AI calls this week/month" froze at that day's leftover value from 10/5 (she saw 197/197),
+        and the derived "whether real users have used AI this month" was always 0 → the panel falsely reported "real users have not used AI once this month".
+        ⚠️ This week (`aiqwv:`) is **still not restored**: the panel instead sums the last 7 days from existing `aistat:` daily data (see admin.js),
+           with zero added writes. Only the month key is added here, **+1 write per call (get does not count against quota; only put does)**.
+        ⚠️ Policy: **all users are written, including members**, consistent with `aiqa:` daily metering — the panel needs to see member usage.
+        ⚠️ Services exempt from free quotas (diag/rebalance) are written too: they also spend DeepSeek money. */
     jobs.push((async () => {
       try {
         const mk = 'aiqmv:' + acct + ':' + month;
@@ -654,7 +654,7 @@ export async function onRequest(context) {
       } catch (e) {}
     })());
 
-    /* ③ 分钟风控计数（TTL 2 分钟自愈；写失败不影响主流程，与 bumpCount 同口径） */
+    /* ③ Per-minute abuse-control counter (TTL 2 minutes, self-healing; a write failure does not affect the main flow, same policy as bumpCount) */
     jobs.push((async () => {
       try {
         const curMin = parseInt((await env.SYNC_KV.get(minKey)) || '0', 10) || 0;
@@ -662,30 +662,30 @@ export async function onRequest(context) {
       } catch (e) {}
     })());
 
-    /* ④ 🔴 10/20 深夜删掉「面板长周期聚合」这两个写（P0 零成本省写量）——
-       原来是 10/5 加的两个长 TTL 键，如今两个都不该再写：
-         · aiqwv:<acct>:<YYYY-Www> —— **全仓没有任何读方**。admin.js:333-446 已明文改成
-           「本周调用 = 最近 7 个自然日的 aistat: 日数据累加」，并且注释写着「替代从不写入
-           的 aiqwv:，零新增写量」。这里还在写 = 纯浪费 1 次写。
-         · aiqmv:<acct>:<YYYY-MM> —— **上面 ②b 已经写过一次**（同一个键、同一个 cur+1、
-           同一个 TTL 34560000），这一段是同一次调用里的第二次写，值完全一样。
-           删掉不改变任何读方的结果（admin.js:338 / :664 读到的仍是 ②b 写的那份）。
-       ⚠️ 只删统计键，**一个闸门键都没动**：aiqw（周兜底）/ aiqmo（模考月）/ aiqm（分钟风控）
-          / aiqip（IP）/ aiq / aiqa 全部原样，所以免费额度与风控行为零变化。
-       ⚠️ 单次调用写量 8~11 → 6~9（免费用户含 aiqw/aiqmo/aiqt 的 3 个条件写）。
-       ⚠️ 存量 aiqwv: 旧键不清理，TTL 400 天自然过期，无人读不影响任何东西。 */
-    /* ⑤ 面板统计合并写（10/5 14:42 P0 修 KV 配额事故）——
-       🔴 事故原委：Cloudflare 免费版 **KV 每天只有 1000 次写**（不是 1000MB，与单键体积无关）。
-          我今天为 P3 面板加了 5 个统计键（aiday/aidayu/aitok/aitoku/aitoks），
-          **把单次 AI 调用的写量从 5 翻到 10**，再连跑 8 轮探针 ≈2900 次写 → 配额爆 →
-          **她的云同步直接挂掉**（报 "KV put() limit exceeded for the day"）。
+    /* ④ 🔴 Late on 10/20 removed the two writes for "panel long-period aggregation" (P0 zero-cost write reduction) —
+       They were the two long-TTL keys added on 10/5, and now neither should be written:
+         · aiqwv:<acct>:<YYYY-Www> — **there are no readers anywhere in the repo**. admin.js:333-446 was explicitly changed to
+           "this week's calls = sum of the last 7 calendar days' aistat: daily data", and its comment says it "replaces the never-written
+           aiqwv:, with zero added writes". Still writing it here = a pure waste of 1 write.
+         · aiqmv:<acct>:<YYYY-MM> — **already written once in ②b above** (same key, same cur+1,
+           same TTL 34560000); this block is the second write within the same call, with an identical value.
+           Removing it does not change any reader's result (admin.js:338 / :664 still reads the copy written by ②b).
+       ⚠️ Only statistics keys are deleted; **not a single gate key was touched**: aiqw (weekly fallback) / aiqmo (mock-exam month) / aiqm (per-minute abuse control)
+          / aiqip (IP) / aiq / aiqa are all unchanged, so free quotas and abuse-control behavior are exactly the same.
+       ⚠️ Writes per call drop from 8~11 → 6~9 (free users include 3 conditional writes for aiqw/aiqmo/aiqt).
+       ⚠️ Existing old aiqwv: keys are not cleaned up; they expire naturally after 400 days, and since no one reads them they affect nothing. */
+    /* ⑤ Merged panel-statistics writes (10/5 14:42 P0 fix for the KV quota incident) —
+       🔴 What happened: Cloudflare's free tier allows **only 1000 writes per day to KV** (not 1000MB; per-key size is irrelevant).
+           That day I added 5 statistics keys for the P3 panel (aiday/aidayu/aitok/aitoku/aitoks),
+           **doubling writes per AI call from 5 to 10**, then ran 8 more rounds of probes ≈2900 writes → quota blown →
+           **her cloud sync went down outright** (reporting "KV put() limit exceeded for the day").
 
-       ✅ 修法（方案 A：5 个键合并成 1 个）：把当天要记的统计**打包进一个 JSON 值**，
-          一次 get + 一次 put 写完 → **单次调用写量 10 → 6**（省 40%），功能一项不减。
-          键名 aistat:<YYYYMMDD>，值形如 {"n":次数,"pt":promptTok,"ct":completionTok,"svc":{"mock_q":3,...}}
-          ⚠️ service 键白名单化后再进 JSON，避免任意字符串膨胀（外层键名已省掉，但值里仍要防）。
-          ⚠️ 读改写非原子（KV 无 incr），极端并发下可能少计 1~2 次 —— 只影响面板统计粒度，
-             **绝不影响任何额度闸门**（闸门走的是 ①②③ 那几个独立键，逻辑一个字没动）。 */
+       ✅ Fix (plan A: merge 5 keys into 1): pack the statistics for the day **into one JSON value**,
+          one get + one put completes it → **writes per call 10 → 6** (40% saved), with no feature removed.
+          Key name aistat:<YYYYMMDD>, value shaped like {"n":calls,"pt":promptTok,"ct":completionTok,"svc":{"mock_q":3,...}}
+          ⚠️ Whitelist service keys before putting them into the JSON to avoid arbitrary string bloat (the outer key name is already saved, but the value still needs guarding).
+          ⚠️ Read-modify-write is not atomic (KV has no incr); under extreme concurrency it may undercount by 1~2 — this only affects panel statistics granularity,
+             **it never affects any quota gate** (gates use the independent keys in ①②③; that logic was not changed at all). */
     jobs.push((async () => {
       try {
         const sKey = 'aistat:' + day;
@@ -706,11 +706,11 @@ export async function onRequest(context) {
         st.pt = (st.pt || 0) + pt;
         st.ct = (st.ct || 0) + ct;
         st.svc[svc] = (st.svc[svc] || 0) + 1;
-        /* 10/6 12:45 她要求「配单价好看到底花了多少」。两件配套（**同一个键多两个字段，0 额外写**）：
-           ① m = 上游响应里的真实模型名 —— 官方文档已把 `deepseek-chat` 下线换成 flash / v4-pro，
-              而 Cloudflare 后台的 `AI_MODEL` 我读不到，**只能靠响应里这个字段确认她实际用的哪个**；
-           ② pch = 缓存命中的输入 token。官方 flash「缓存命中」输入价只有未命中的 1/50（$0.003 vs $0.15），
-              本站 system prompt 长且固定，官方说这种情况命中率常 >80% → 不区分缓存，**成本会高估好几倍**。 */
+        /* At 10/6 12:45 she asked to "configure unit prices so we can see how much has actually been spent". Two supporting changes (**two more fields on the same key, 0 extra writes**):
+           ① m = the real model name from the upstream response — the official docs have retired `deepseek-chat` in favor of flash / v4-pro,
+               and I cannot read `AI_MODEL` in the Cloudflare dashboard, so **this field in the response is the only way to confirm which one she actually used**;
+           ② pch = input tokens that hit the cache. The official flash "cache hit" input price is only 1/50 of a miss ($0.003 vs $0.15),
+               and this site's system prompt is long and fixed; officially that pattern often yields >80% hits → without distinguishing cache hits, **cost would be overestimated by several times**. */
         try {
           const uj = JSON.parse(text);
           if (uj && uj.model) st.m = String(uj.model).slice(0, 40);
@@ -725,7 +725,7 @@ export async function onRequest(context) {
     await Promise.all(jobs);
   })();
 
-  // 直接透传上游响应体（前端现有解析逻辑 choices[0].message.content 不用改）
+  // Relay the upstream response body directly (the frontend's existing choices[0].message.content parsing needs no change)
   return new Response(text, {
     status: 200,
     headers: Object.assign({

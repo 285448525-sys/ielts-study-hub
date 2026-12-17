@@ -1,23 +1,23 @@
-// Cloudflare Pages Function: /api/health —— 给外部可用性探测用的最小健康端点（OBS-01）
+// Cloudflare Pages Function: /api/health — minimal health endpoint for external availability probes (OBS-01)
 //
-// 用途：UptimeRobot / 自建探针定时 GET，判断「站还活着 + KV 还能读」。
-// 🔴 只回 ok 与 KV 可达性：**不暴露任何内部错误细节、版本、密钥、用户量**。
-//    （故障细节走 Cloudflare Workers Logs；这里泄露细节等于给攻击者情报。）
+// Purpose: UptimeRobot / self-hosted probes periodically GET it to check "the site is alive + KV is still readable".
+// 🔴 Returns only ok and KV reachability: **never exposes any internal error details, versions, keys, or user counts**.
+//    (failure details go to Cloudflare Workers Logs; leaking details here gives attackers intelligence.)
 //
-// 返回：
-//   200 { ok:true, kv:true, ts }      —— 正常
-//   503 { ok:false, kv:false, ts }    —— KV 读失败（配额/绑定问题，需要人看）
-// 加 ?deep=1 做一次「写→读→删」自检（每次消耗 2 次 KV 写，默认关闭，探测别开）。
-// 🔴 KV-02：生产环境彻底禁用 deep 写自检；仅非生产 + env.HEALTH_KEY 匹配 X-Health-Key 才允许，
-//   否则返回 403（仅只读探测仍可用），避免匿名请求打爆免费 KV 的 1000 写/天。
-//   生产判定：请求带 CF-RAY（CF Pages 正式环境），或 env.ENVIRONMENT / env.CF_ENV / env.NODE_ENV 含 production/prod。
+// Returns:
+//   200 { ok:true, kv:true, ts }      — normal
+//   503 { ok:false, kv:false, ts }    — KV read failed (quota/binding issue, needs human attention)
+// Adding ?deep=1 runs a "write→read→delete" self-check (costs 2 KV writes each time; off by default, don't enable it in probes).
+// 🔴 KV-02: the deep write self-check is completely disabled in production; allowed only when non-production + env.HEALTH_KEY matches X-Health-Key,
+//   otherwise returns 403 (read-only probes still work), preventing anonymous requests from exhausting the free KV's 1000 writes/day.
+//   Production detection: the request has CF-RAY (CF Pages production environment), or env.ENVIRONMENT / env.CF_ENV / env.NODE_ENV contains production/prod.
 import { corsHeaders } from './_cors.js';
 
 export async function onRequest(context) {
   const { request, env } = context;
   const ts = Date.now();
-  /* CF Workers/Pages 正式环境固定带 CF-RAY；本地 wrangler dev 无此头。
-     它是生产判定的可靠信号，env 里没显式设 ENVIRONMENT 时也能禁用生产 deep 写。 */
+  /* CF Workers/Pages production always includes CF-RAY; local wrangler dev doesn't have this header.
+     It's a reliable production signal, disabling production deep writes even when ENVIRONMENT isn't explicitly set in env. */
   const isProd = !!(context && context.request && context.request.headers.get('CF-RAY'))
     || /(^|[^a-z])(production|prod)([^a-z]|$)/.test(
       [env && env.ENVIRONMENT, env && env.CF_ENV, env && env.NODE_ENV].filter(Boolean).join(' ').toLowerCase());
@@ -40,7 +40,7 @@ export async function onRequest(context) {
 
   let kvOk = false;
   try {
-    /* 读一个几乎必然不存在的键：能返回 null 就说明 KV 可用（不消耗写配额） */
+    /* Read a key that almost certainly doesn't exist: returning null proves KV is usable (no write quota consumed) */
     await kv.get('health:probe');
     kvOk = true;
   } catch (e) {
@@ -53,8 +53,8 @@ export async function onRequest(context) {
     if (url.searchParams.get('deep') === '1') {
       const keyCfg = String((env && env.HEALTH_KEY) || '');
       const keyGot = String(request.headers.get('X-Health-Key') || '');
-      /* 🔴 KV-02：生产环境一律拒绝 deep；非生产也必须提供正确的 HEALTH_KEY，否则 403。
-         这条路径之外只有上面的只读 kv.get，匿名探测永远不会触发 KV 写。 */
+      /* 🔴 KV-02: production always rejects deep; non-production must also provide the correct HEALTH_KEY, otherwise 403.
+         Outside this path only the read-only kv.get above runs; anonymous probes never trigger a KV write. */
       if (isProd || !keyCfg || keyGot !== keyCfg) {
         return new Response(JSON.stringify({ ok:false, error:'forbidden' }), {
           status:403, headers: jsonHeaders

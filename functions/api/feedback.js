@@ -1,48 +1,48 @@
-// Cloudflare Pages Function: /api/feedback —— 用户意见反馈（她 10/2 拍板：更多抽屉 + 设置页双入口）
+// Cloudflare Pages Function: /api/feedback — user feedback (she approved on 10/2: dual entry points in the More drawer + settings page)
 //
-// 定位：**单向只写服务端**的数据。绝不进 DATA、绝不进云同步 blob
-//    （口径同 vip:<acct>：DATA 在客户端可改，且整份上云会撑爆 blob）。
-//    前端只负责收集 + 提交，看/管理一律走 /api/admin（X-Admin-Key 鉴权）。
+// Positioning: data that is **write-only to the server**. Never enters DATA, never enters the cloud sync blob
+//    (same rationale as vip:<acct>: DATA is client-modifiable, and syncing it all to the cloud would blow up the blob).
+//    The frontend only collects + submits; viewing/managing all goes through /api/admin (X-Admin-Key auth).
 //
-// KV 键（SYNC_KV，与 user/sess/inv/vip/ai* 前缀完全隔离）：
-//   fb:<id>      反馈正文 JSON（含 ts/acct/anon/page/text/contact/imgs 张数/env/read）
-//   fbimg:<id>   该条全部图片的 JSON 数组（[{"mime","b64"}]）—— 一次写完，
-//                不一张一写（KV 写入配额 precious；且 admin 列表只读 fb: 不碰图片体）
-//   fbr:<ip>:<YYYYMMDD>:<0-9>  限频计数（10 分钟桶 × 10 轮转 = 一天一个循环键，同 ai.js 口径）
-//   fbseq        自增序号（给 id 用；KV 无原子自增，读-改-写，她的量级无并发风险）
+// KV keys (SYNC_KV, fully isolated from the user/sess/inv/vip/ai* prefixes):
+//   fb:<id>      feedback body JSON (contains ts/acct/anon/page/text/contact/imgs count/env/read)
+//   fbimg:<id>   JSON array of all images for this feedback ([{"mime","b64"}]) — written in one go,
+//                not one write per image (KV write quota is precious; and the admin list only reads fb: and doesn't touch image bodies)
+//   fbr:<ip>:<YYYYMMDD>:<0-9>  rate-limit counter (10-minute buckets × 10 rotation = one cycling key per day, same convention as ai.js)
+//   fbseq        auto-increment sequence (for ids; KV has no atomic increment, read-modify-write, at her scale there's no concurrency risk)
 //
-// 硬校验链（任一不过即拒收，绝不「宽容收下」）：
-//   1. SYNC_KV 未绑定            → 503
-//   2. 同 IP 当日 ≥5 条           → 429
-//   3. text 空或 >1000 字         → 400
-//   4. 图片 >3 张 / mime 不在白名单 / 解码后 >150KB / base64 >200KB → 413
-//   5. 全站 fbseq >5000           → 503（防刷爆 KV）
+// Hard validation chain (reject on any failure, never "accept leniently"):
+//   1. SYNC_KV not bound            → 503
+//   2. Same IP ≥5 submissions today → 429
+//   3. text empty or >1000 chars   → 400
+//   4. >3 images / mime not whitelisted / decoded >150KB / base64 >200KB → 413
+//   5. Site-wide fbseq >5000        → 503 (prevent KV flooding)
 //
-// ⚠️ 图片存 KV 的账（她已认可）：单张前端压到 ≤120KB、一条 ≤3 张 → 一条约 380KB。
-//    免费版 KV 存储 1GB，1000 写/天；一条反馈只写 2 次（图片 1 + 正文 1），
-//    就算收 100 条带图反馈也才 ~30MB / 3%。若日后要收紧，只动下面 MAX_IMG_KB / MAX_IMGS 常量。
+// ⚠️ The KV storage math for images (she has approved): frontend compresses each image to ≤120KB, ≤3 per feedback → about 380KB per feedback.
+//    Free-tier KV storage is 1GB, 1000 writes/day; each feedback only writes twice (1 images + 1 body),
+//    even 100 feedbacks with images is only ~30MB / 3%. If tighter limits are needed later, only change the MAX_IMG_KB / MAX_IMGS constants below.
 //
-// 登录态**可选**：带 X-Session 且有效 → 记 acct；没带/失效也能提交（给 anon 短 id 便于辨识同一人）。
-// 绝不因「没登录」拒绝——反馈是低频善意的入口，把门关死只会让人转去微信。
+// Login state is **optional**: a valid X-Session → record acct; missing/invalid can still submit (a short anon id makes the same person recognizable).
+// Never reject for "not logged in" — feedback is a low-frequency goodwill channel; shutting the door only drives people to WeChat.
 
 import { readSession } from './auth.js';
 import { corsHeaders, preflight } from './_cors.js';
 
-const MAX_TEXT = 1000;          // 文字上限（她要能写清楚问题，但不许当留言板）
-const MAX_IMGS = 3;             // 最多 3 张图
-const MAX_IMG_KB = 150;         // 单张解码后上限（前端压到 120，留余量）
-const MAX_B64_CHARS = 200 * 1024;   // base64 串长度上限（防超长串打爆 CPU，≈150KB 二进制）
-const MAX_TOTAL_KB = 420;       // 一条反馈图片总体积上限（KV 单值 25MB，这里远低于）
-const DAILY_LIMIT = 5;          // 同 IP 每日条数（她 10/2 认可的建议值）
-const TOTAL_LIMIT = 5000;       // 全站总量保护：超了直接拒收，提示转微信
-const IMG_MIME = ['image/jpeg', 'image/png'];   // 前端一律转 JPEG；PNG 白名单留着（1x1 探针/特殊图）
+const MAX_TEXT = 1000;          // Text limit (she needs to describe the problem clearly, but it's not a message board)
+const MAX_IMGS = 3;             // At most 3 images
+const MAX_IMG_KB = 150;         // Per-image decoded size cap (frontend compresses to 120, leaving margin)
+const MAX_B64_CHARS = 200 * 1024;   // Base64 string length cap (prevent huge strings from blowing up CPU, ≈150KB binary)
+const MAX_TOTAL_KB = 420;       // Total image size cap per feedback (KV single value is 25MB; this is far below)
+const DAILY_LIMIT = 5;          // Submissions per IP per day (suggested value she approved on 10/2)
+const TOTAL_LIMIT = 5000;       // Site-wide total protection: reject outright when exceeded, tell users to go to WeChat
+const IMG_MIME = ['image/jpeg', 'image/png'];   // Frontend always converts to JPEG; PNG stays whitelisted (1x1 probes / special images)
 
 function dayKeyUTC(d) {
   const p = n => String(n).padStart(2, '0');
   return d.getUTCFullYear() + p(d.getUTCMonth() + 1) + p(d.getUTCDate());
 }
 
-/* 10 分钟桶（0-9）——同 ai.js bucketOf 口径：一天 10 个桶轮转，sumBuckets 把当天全加起来 */
+/* 10-minute bucket (0-9) — same convention as ai.js bucketOf: 10 buckets rotate through the day, sumBuckets adds them all up for the day */
 function bucketOf(d) { return Math.floor(d.getUTCMinutes() % 10); }
 
 async function sumBuckets(kv, prefix, day) {
@@ -54,7 +54,7 @@ async function sumBuckets(kv, prefix, day) {
   return n;
 }
 
-/* base64 → 近似字节数（KV/Worker 里 atob 开销大，用长度估算即可，误差不影响限额判断） */
+/* base64 → approximate byte count (atob is expensive in KV/Worker; estimating from length is enough, the error doesn't affect limit checks) */
 function approxBytes(b64) { return Math.floor(b64.length * 3 / 4); }
 
 function clientIp(request) {
@@ -62,7 +62,7 @@ function clientIp(request) {
     .split(',')[0].trim();
 }
 
-/* 匿名短 id：同一人的多条反馈可辨识（不含任何身份信息，纯随机） */
+/* Short anonymous id: lets multiple feedbacks from the same person be recognized (contains no identity info, purely random) */
 function anonId() {
   const b = new Uint8Array(4);
   crypto.getRandomValues(b);
@@ -79,7 +79,7 @@ function randId() {
   return s;
 }
 
-/* env 只留 6 个白名单键，其余**丢弃**（防前端顺手把学习数据塞进来外传） */
+/* Keep only 6 whitelisted keys in env; **drop** the rest (prevents the frontend from casually stuffing study data in to exfiltrate it) */
 function pickEnv(raw) {
   const e = (raw && typeof raw === 'object') ? raw : {};
   const out = {};
@@ -103,8 +103,8 @@ export async function onRequest(context) {
     }, corsHeaders(request, env)),
   });
   if (request.method === 'OPTIONS') return preflight(request, env);
-  /* 探活：GET —— 只报「KV 绑没绑」+ 当前限额，绝不写任何键
-     （红线：生产 /api/sync 绝不用 curl 发 PUT，这里同源同纪律；探活必须放在 POST 拦截之前，否则不可达） */
+  /* Health probe: GET — only reports "whether KV is bound" + current limits, never writes any key
+     (red line: never send PUT to production /api/sync with curl; same discipline applies here; the probe must come before the POST block, otherwise it's unreachable) */
   if (request.method === 'GET') {
     return json({ ok: true, bound: !!(env && env.SYNC_KV), limits: { maxText: MAX_TEXT, maxImgs: MAX_IMGS, daily: DAILY_LIMIT } });
   }
@@ -116,7 +116,7 @@ export async function onRequest(context) {
   try { body = await request.json(); } catch (e) {}
   if (!body || typeof body !== 'object') return json({ ok: false, error: 'bad_body', msg: '请求格式不对' }, 400);
 
-  /* ---- 2. 限频（先判，廉价且挡住刷子） ---- */
+  /* ---- 2. Rate limit (check first, cheap and blocks bots) ---- */
   const now = new Date();
   const day = dayKeyUTC(now);
   const ip = clientIp(request);
@@ -124,12 +124,12 @@ export async function onRequest(context) {
     return json({ ok: false, error: 'daily_limit', msg: '今天已经提交过 ' + DAILY_LIMIT + ' 条了，明天再来吧（急事可在弹层底部点「等不及回复？加站长微信」直接找我）' }, 429);
   }
 
-  /* ---- 3. 文字 ---- */
+  /* ---- 3. Text ---- */
   const text = String(body.text == null ? '' : body.text).trim();
   if (!text) return json({ ok: false, error: 'empty_text', msg: '请写一下遇到的问题' }, 400);
   if (text.length > MAX_TEXT) return json({ ok: false, error: 'text_too_long', msg: '文字太长了，请精简到 ' + MAX_TEXT + ' 字以内' }, 400);
 
-  /* ---- 4. 图片 ---- */
+  /* ---- 4. Images ---- */
   const imgsIn = Array.isArray(body.imgs) ? body.imgs : [];
   if (imgsIn.length > MAX_IMGS) return json({ ok: false, error: 'too_many_imgs', msg: '最多 ' + MAX_IMGS + ' 张截图' }, 413);
   const imgs = [];
@@ -147,18 +147,18 @@ export async function onRequest(context) {
   }
   if (totalBytes > MAX_TOTAL_KB * 1024) return json({ ok: false, error: 'total_too_big', msg: '图片加起来太大了，减一张试试' }, 413);
 
-  /* ---- 5. 总量保护 ---- */
+  /* ---- 5. Total volume protection ---- */
   let seq = parseInt((await kv.get('fbseq')) || '0', 10) || 0;
   if (seq >= TOTAL_LIMIT) {
     return json({ ok: false, error: 'full', msg: '反馈箱暂时满了，请点弹层底部的「等不及回复？加站长微信」直接告诉我' }, 503);
   }
 
-  /* ---- 登录态（可选） ---- */
+  /* ---- Login state (optional) ---- */
   let acct = null;
   const sess = await readSession(kv, request);
   if (sess) acct = String(sess.acct).slice(0, 90);
 
-  /* ---- 落库 ---- */
+  /* ---- Persist ---- */
   const id = String(seq + 1) + '-' + randId();
   const page = String(body.page == null ? '' : body.page).slice(0, 60);
   const contact = String(body.contact == null ? '' : body.contact).trim().slice(0, 60);
@@ -174,12 +174,12 @@ export async function onRequest(context) {
     env: pickEnv(body.env),
     read: 0,
   };
-  /* 图片先写：正文里只存张数，admin 列表不碰图片体；正文写成功才算这条成立 */
-  const FEEDBACK_TTL = 180 * 86400;       // 反馈正文/图片保留 180 天，避免附件无限占 KV
+  /* Write images first: the body only stores the image count, the admin list doesn't touch image bodies; the feedback only counts once the body write succeeds */
+  const FEEDBACK_TTL = 180 * 86400;       // Feedback body/images kept for 180 days, so attachments don't occupy KV indefinitely
   if (imgs.length) await kv.put('fbimg:' + id, JSON.stringify(imgs), { expirationTtl: FEEDBACK_TTL });
   await kv.put('fb:' + id, JSON.stringify(rec), { expirationTtl: FEEDBACK_TTL });
   await kv.put('fbseq', String(seq + 1));
-  /* 限频计数：当前桶 +1（不是「当天总数」——那会指数膨胀；桶值单调递增，sumBuckets 才能正确累加） */
+  /* Rate-limit counter: current bucket +1 (not "daily total" — that would grow exponentially; bucket values increase monotonically so sumBuckets can accumulate correctly) */
   const bKey = 'fbr:' + ip + ':' + day + ':' + bucketOf(now);
   const cur = parseInt((await kv.get(bKey)) || '0', 10) || 0;
   await kv.put(bKey, String(cur + 1), { expirationTtl: 172800 });

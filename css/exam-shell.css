@@ -1,4 +1,4 @@
-/* EXAM-SHELL-1118：三科共用上下栏；题目、音频与作答逻辑保持原样。 */
+/* EXAM-SHELL-1118: top and bottom bars shared by all three subjects; questions, audio and answer logic are left as-is. */
 #examRoot .ex-top, #examPractice .ex-top {
   display: flex; align-items: center; gap: 12px; padding: 3px 14px;
   background: #f7f2f1; border-bottom: 1px solid #e5dddd; flex: none;
@@ -57,8 +57,8 @@
   position: absolute; inset: 0; z-index: 95; display: none; overflow: auto; background: #fff;
 }
 #examPanel > .ex-option.on { display: block; }
-/* 配色切换必须当场反映在设置面板本身，而不是只改背后的卷面。
-   面板挂在 #examPanel 下，与 #examPractice 是兄弟层，因此单独同步主题类。 */
+/* Color-scheme switching must be reflected on the settings panel itself immediately, not only on the exam paper behind it.
+   The panel hangs under #examPanel and is a sibling of #examPractice, so the theme class is synced separately. */
 #examPanel.ct-dark > .ex-option { background: #161616; }
 #examPanel.ct-dark > .ex-option h3,
 #examPanel.ct-dark > .ex-option .ex-oprow { color: #e8eaed; }
@@ -79,13 +79,13 @@
 #examPanel.ct-yellow > .ex-option .ex-oprow:has(input:checked) { background: #3a3216; color: #ffd400; }
 #examPanel.ct-yellow > .ex-option .ex-opx { background: #2c2a1c; color: #f0e3a8; }
 #examPanel.ct-yellow > .ex-option .ex-opback button { background: #26241a; border-color: #4a4526; color: #f0e3a8; }
-/* 听力单篇把音频控制并进顶栏，因此音频条承担同一层外壳的高度与底色。 */
+/* Single-passage listening folds the audio controls into the top bar, so the audio strip carries the same shell height and background color. */
 #examRoot .ex-audio {
   height: 40px; min-height: 40px; padding: 3px 12px; box-sizing: border-box;
   background: #f7f2f1; border-bottom: 1px solid #e5dddd;
 }
 
-/* 写作：题目说明独立成单行，正文尽可能留给题目与输入。 */
+/* Writing: the prompt instructions get their own single line, leaving as much of the body as possible for the question and the input. */
 #examPractice { background: #fff; }
 #examPractice .exam-body {
   flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 0 28px;
@@ -96,10 +96,10 @@
   gap: 16px; min-height: 36px; height: 36px;
 }
 #examPractice .task-band .exam-part {
-  /* 🔴 11-27 修：卷面默认是「白纸黑字」，背景在此文件里写死 #fff/#f8f8f8，
-     但字色此前走站点 token var(--ink)——深色站点下 --ink 翻成近白，白底上直接看不见。
-     卷面有自己的配色档（ct-dark/ct-yellow，特异性更高仍可覆盖），默认档必须钉死深色，
-     不随站点主题翻转。值取站点浅色档 --ink 原值，浅色站观感一字不变。 */
+  /* 🔴 11-27 fix: the exam paper defaults to "black text on white paper", with the background hard-coded to #fff/#f8f8f8 in this file,
+     but the text color previously came from the site token var(--ink) — in a dark site --ink flips to near-white, invisible on a white background.
+     The paper has its own palettes (ct-dark/ct-yellow, still overridable thanks to higher specificity), and the default palette must be pinned to dark text,
+     not flipped along with the site theme. The value is the original light-palette --ink from the site, so the light site looks exactly the same. */
   margin: 0; font-size: 17px; font-weight: 400; color: #24272c; line-height: 1.25; flex: none;
 }
 #examPractice .task-band .exam-instr { margin: 0; font-size: 12.5px; color: #4d5258; line-height: 1.4; }
@@ -145,8 +145,8 @@
 #examPractice.ct-dark .exam-body, #examPractice.ct-dark .exam-q,
 #examPractice.ct-yellow .exam-body, #examPractice.ct-yellow .exam-q { background: #161616; }
 #examPractice.ct-dark .task-band, #examPractice.ct-yellow .task-band { background: #202020; border-color: #5a5f66; }
-/* 🔴 11-27 配套：默认档字色已钉死深色（见 .task-band .exam-part 注释），但 ct-dark/ct-yellow 的
-   task-band 底是深色，必须用更高特异性把 Task 标题与指令翻回亮色，否则深色底上又变成近黑看不见。 */
+/* 🔴 11-27 companion fix: the default palette's text color is pinned to dark (see the .task-band .exam-part comment), but the
+   task-band background in ct-dark/ct-yellow is dark, so a higher-specificity rule must flip the Task title and instructions back to a bright color, otherwise they turn near-black on a dark background and become invisible. */
 #examPractice.ct-dark .task-band .exam-part, #examPractice.ct-dark .task-band .exam-instr { color: #e8eaed; }
 #examPractice.ct-yellow .task-band .exam-part, #examPractice.ct-yellow .task-band .exam-instr { color: #f0e3a8; }
 

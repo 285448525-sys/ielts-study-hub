@@ -1,10 +1,10 @@
-// Cloudflare Pages Functions 共享模块（下划线开头 → 不参与路由）
-// 管理员鉴权（PAY-01 订单管理复用 admin.js 同一套口径）。
+// Cloudflare Pages Functions shared module (leading underscore → not routed)
+// Admin authentication (PAY-01 order management reuses the same rules as admin.js).
 //
-// 口径与 functions/api/admin.js 完全一致，不许另造：
-//   ① 登录态且 role:<acct> === 'root'  → 系统管理员（站长）
-//   ② 否则带 X-Admin-Key 且等于 env.ADMIN_KEY → 管理员
-// 选 ① 优先是因为站长本人在手机上不随身带 ADMIN_KEY。
+// Rules are exactly the same as functions/api/admin.js; do not invent another set:
+//   ① logged in and role:<acct> === 'root'  → system admin (site owner)
+//   ② otherwise has X-Admin-Key equal to env.ADMIN_KEY → admin
+// ① is preferred because the site owner doesn't carry ADMIN_KEY on their phone.
 import { readSession } from './auth.js';
 
 function secretEqual(a, b) {
@@ -16,7 +16,7 @@ function secretEqual(a, b) {
   return diff === 0;
 }
 
-/* 返回 { ok:true, via:'root'|'key', acct } 或 { ok:false, status, error, msg } */
+/* Returns { ok:true, via:'root'|'key', acct } or { ok:false, status, error, msg } */
 export async function checkAdmin(request, env) {
   const kv = env && env.SYNC_KV;
   let sess = null;

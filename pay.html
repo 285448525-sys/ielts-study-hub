@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<script>/* 10/4 10:20 加 js 类：只有 JS 可用时 .rv 才隐藏（无 JS / 脚本失败 → 内容默认可见） */
+<script>/* 10/4 10:20 add the js class: .rv is only hidden when JS is available (no JS / script failure → content visible by default) */
 (function(){try{document.documentElement.className+=' js';}catch(e){}})();
 </script>
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'" />
-<!-- frame-ancestors 只由 HTTP 响应头下发（CF Pages 根目录 _headers）：按 CSP 规范它写在 meta 里会被浏览器忽略 -->
+<!-- frame-ancestors is only delivered via HTTP response headers (CF Pages root _headers): per the CSP spec, writing it in meta is ignored by browsers -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
@@ -20,8 +20,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=7">
 <link rel="manifest" href="/manifest.json" />
 <meta name="theme-color" content="#3a9a93" />
-<!-- 10-24 B-6 小步3：主题必须最先跑（放在渲染前，否则深色用户会先看到一帧浅色再跳深）。
-     键与取值口径同 js/common.js 的 applyTheme（localStorage.theme）。 -->
+<!-- 10-24 B-6 step 3: the theme must run first (before render, otherwise dark-mode users see a flash of light before it switches).
+     Key and value conventions are the same as applyTheme in js/common.js (localStorage.theme). -->
 <script>
 (function(){
   try{
@@ -47,8 +47,8 @@
   <script defer src="js/common-cloud.js?v=20261215c"></script>
   <script defer src="js/common-shell.js?v=20261129b"></script>
   <script defer src="js/common-pwa.js?v=20261129b"></script>
-  <!-- 🔴 P2-PAY-NEW：本页两处 data-wx-open（次按钮 + 页脚联系站长）依赖 P-1 弹卡委托，
-       漏了 feedback.js → 点了不弹卡、而且**不报错**（静默失效）。 -->
+  <!-- 🔴 P2-PAY-NEW: this page has two data-wx-open spots (secondary button + footer "contact site owner") that rely on P-1's card-popup delegation;
+       if feedback.js is missing → tapping doesn't pop the card, and **no error is raised** (silent failure). -->
   <script defer src="js/feedback.js?v=20261111b"></script>
   <script defer src="js/analytics.js?v=20261215a"></script>
   <script src="js/pricing.js?v=20261116a" defer></script>
@@ -59,47 +59,47 @@
 <link rel="canonical" href="https://yasihub.com/pay" />
 <meta name="robots" content="noindex" />
 <style>
-/* P2 付费页 B 定版（11-12 她点头「按所有方案的推荐来做」）：订单与付款拆两栏，
-   收掉三步圆点与土黄警示框的视觉重量，功能节点与动态价格一个不丢。
-   颜色一律走站点 token，深浅两档自动跟随，不写死任何色值。 */
+/* P2 payment page, final B version (11-12 she nodded: "do it as recommended for all options"): order and payment split into two columns,
+   reducing the visual weight of the three-step dots and the mustard-yellow warning box, without losing any functional step or dynamic price.
+   All colors use site tokens, automatically following light/dark themes, no hard-coded color values. */
 .pay-wrap{max-width:860px;margin:0 auto}
 .pay-cols{display:grid;grid-template-columns:270px minmax(0,1fr);gap:18px;align-items:start}
 .pay-cols > .pay-card{margin-bottom:0}
 .pay-order,.pay-paysec{padding:24px 22px}
-/* 左栏订单：价格放大，档名退到次级 */
+/* Left column, order: price enlarged, plan name demoted to secondary */
 .pay-order .pay-summary{border-left:0;background:var(--primary-50);border-radius:10px;padding:14px 16px;margin-top:8px}
 .pay-order .pay-name{font-size:15px;font-weight:700;color:var(--ink-2)}
 .pay-order .pay-price{font-size:40px;font-weight:800;letter-spacing:-.02em;color:var(--ink);margin-top:4px}
 .pay-order .pay-note{font-size:12.5px;line-height:1.75}
-/* 右栏付款：两张真实收款码收小，都留着 */
+/* Right column, payment: both real payment QR codes kept but made smaller */
 .pay-wrap .pay-qrrow{gap:14px;margin:6px 0 12px}
 .pay-wrap .pay-qr,.pay-wrap .pay-qr img{width:108px}
 .pay-wrap .pay-qr{height:108px}
-/* 微信自动扫码：二维码在本机生成，尺寸与收款码对齐；等待/失效文案在框内居中 */
+/* WeChat auto-scan: the QR code is generated locally, size aligned with the payment codes; waiting/expired text centered in the box */
 .pay-native-qr{display:flex;align-items:center;justify-content:center;width:196px;height:196px;background:#fff;color:var(--su-muted);font-size:12px;line-height:1.6;text-align:center;padding:10px}
 .pay-native-qr svg,.pay-native-qr img{display:block;width:196px;height:196px;background:#fff}
 .su-pay-qr-tabs-mini{display:flex;gap:10px;justify-content:center}
 .su-pay-qr-tabs-mini img{display:block;width:132px;height:132px;object-fit:contain;background:#fff}
 @media(max-width:720px){.pay-native-qr,.pay-native-qr svg,.pay-native-qr img{width:180px;height:180px}.su-pay-qr-tabs-mini img{width:120px;height:120px}}
-/* 未登录提示收成中性浅底，去登录按钮照留 */
+/* Not-logged-in notice toned down to a neutral light background; the log-in button is kept */
 .pay-wrap .pay-loginhint{background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2);padding:10px 14px;border-radius:10px;font-size:12.5px;line-height:1.6;margin-bottom:12px}
 .pay-wrap .pay-loginhint b{color:var(--ink);margin-right:4px}
 .pay-wrap .pay-loginhint span{color:var(--muted)}
 [data-theme="dark"] .pay-wrap .pay-loginhint{background:var(--surface-2);border-color:var(--line);color:var(--ink-2)}
 [data-theme="dark"] .pay-wrap .pay-loginhint b{color:var(--ink)}
 [data-theme="dark"] .pay-wrap .pay-loginhint span{color:var(--muted)}
-/* 手机两栏回单列 */
+/* Mobile: two columns collapse to a single column */
 @media(max-width:760px){
   .pay-cols{grid-template-columns:1fr;gap:14px}
   .pay-order,.pay-paysec{padding:18px 16px}
 }
-/* PAY-01 A 档：套餐选择 / 订单卡片 / 备注输入 / 我的订单。
-   颜色一律走 --su-* token，深浅两档自动跟随，不写死色值。 */
-/* hidden 属性必须压过 .pay-backs / .su-card 等作者 display（否则 [hidden] 会被盖掉） */
+/* PAY-01 tier A: plan selection / order card / note input / my orders.
+   All colors use --su-* tokens, automatically following light/dark themes, no hard-coded color values. */
+/* The hidden attribute must beat author displays like .pay-backs / .su-card (otherwise [hidden] gets overridden) */
 #loginHint[hidden],#loggedNote[hidden],#orderBox[hidden],#noteRow[hidden],
 #cancelOrderBtn[hidden],#notYetBtn[hidden],#refreshOrderBtn[hidden],
 #createBtn[hidden],#doneBtn[hidden],#ordersCard[hidden],#payMsg[hidden]{display:none !important}
-/* 主按钮置灰：shell-unify 的 .su-pay .pay-primary 会压掉 pay.css 的 [disabled] 底色，这里补一条更具体的 */
+/* Primary button disabled state: shell-unify's .su-pay .pay-primary overrides pay.css's [disabled] background, so add a more specific rule here */
 .su-pay .pay-primary[disabled]{background:var(--su-line-2);color:var(--su-muted);cursor:not-allowed;opacity:.75}
 .pay-planpick{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
 .pay-planpick button{
@@ -108,7 +108,7 @@
 }
 .pay-planpick button.on{border-color:var(--su-teal);background:var(--su-card-2);color:var(--su-teal);box-shadow:0 1px 0 rgba(0,0,0,.03)}
 .pay-planpick button:disabled{opacity:.5;cursor:not-allowed}
-/* 订单卡：订单号 / 应转金额 / 状态一律展示服务端返回值 */
+/* Order card: order number / amount due / status always display server-returned values */
 .pay-orderbox{border:1px solid var(--su-line);border-radius:10px;padding:12px 14px;background:var(--su-card-2)}
 .pay-obox-row{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--su-ink-2);margin-top:8px}
 .pay-obox-row:first-child{margin-top:0}
@@ -124,7 +124,7 @@
 .pay-statepill.st-canceled{background:var(--su-card-2);color:var(--su-muted)}
 [data-theme="dark"] .pay-statepill.st-paid{color:#21310B}
 .pay-planhint{margin-top:10px;font-size:11px;line-height:1.6;color:var(--su-muted)}
-/* 付款备注输入 */
+/* Payment note input */
 .pay-noterow{margin-top:16px}
 .pay-noterow label{display:block;font-size:11px;font-weight:700;color:var(--su-ink-2);margin-bottom:6px}
 .pay-noterow input{
@@ -133,14 +133,14 @@
 }
 .pay-noterow input:focus{outline:2px solid var(--su-teal);outline-offset:-1px;border-color:var(--su-teal)}
 .pay-notehelp{margin-top:6px;font-size:11px;line-height:1.6;color:var(--su-muted)}
-/* 页内消息（错误 / 成功提示） */
+/* In-page messages (error / success notices) */
 .pay-msg{margin:0 0 14px;padding:10px 12px;border-radius:9px;font-size:12.5px;line-height:1.7;background:var(--su-card-2);color:var(--su-ink-2)}
 .pay-msg.bad{background:#fff0e0;color:#8a4b0a}
 .pay-msg.good{background:var(--su-warm-soft);color:var(--su-teal)}
 [data-theme="dark"] .pay-msg.bad{background:#3a2a1a;color:#ffd6a8}
 .pay-msg[hidden]{display:none}
 .pay-flowhint{margin:0 0 12px;font-size:11.5px;line-height:1.6;color:var(--su-muted)}
-/* 我的订单 */
+/* My orders */
 .pay-orders{margin-top:16px}
 .pay-orders-list{display:grid;gap:9px;margin-top:12px}
 .pay-orow{display:flex;align-items:center;gap:12px;padding:12px 13px;border:1px solid var(--su-line);border-radius:10px;background:var(--su-card)}
@@ -150,7 +150,7 @@
 .pay-orow-acts{display:flex;gap:8px;flex:none}
 .pay-orow-acts .pay-backs{min-height:34px;padding:0 11px;font-size:12px}
 .pay-oempty{padding:8px 0;font-size:12px;color:var(--su-muted)}
-/* 手机：订单行按钮换行右对齐，避免挤到价格 */
+/* Mobile: order-row buttons wrap and align right so they don't crowd the price */
 @media(max-width:560px){
   .pay-orow{flex-wrap:wrap}
   .pay-orow-acts{width:100%;justify-content:flex-end}
@@ -227,12 +227,12 @@
           <div class="pay-loginhint" id="loginHint" hidden>
             <b>先登录再付款</b> <span>会员跟账号走，匿名订单站长对不上号。登录后回会员页再点一次「立即开通」，就能回到这里继续。</span>
             <div class="pay-lh-acts"><a class="pay-lh-btn" id="loginGo" href="login.html?from=pay">去登录 / 注册</a></div>
-            <!-- PAY-LOGIN-PLAN：未登录入口保留 ?plan=（URL 编码），并用 sessionStorage 兜底原样回传。 -->
+            <!-- PAY-LOGIN-PLAN: the logged-out entry keeps ?plan= (URL-encoded) and falls back to sessionStorage to pass it through unchanged. -->
 <script>
 (function(){
   var KEY = 'hub_pay_return_plan';
   function currentPlan(){
-    /* 已选档位优先（payChoosePlan 会同步写进 URL），其次 URL 原值，最后 sessionStorage 缓存 */
+    /* Selected plan takes priority (payChoosePlan writes it into the URL synchronously), then the raw URL value, and finally the sessionStorage cache */
     var v = '';
     try{ v = new URLSearchParams(location.search).get('plan') || ''; }catch(e){}
     if(!v) try{ v = sessionStorage.getItem(KEY) || ''; }catch(e){}
@@ -252,10 +252,10 @@
   }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply);
   else apply();
-  /* pay.js 选档调用 history.replaceState 不触发事件：在微任务与短延时各补一次，确保登录链接跟上当前档位。 */
+  /* pay.js's plan selection calls history.replaceState, which fires no event: refresh once in a microtask and once after a short delay to keep the login link in sync with the current plan. */
   try{ queueMicrotask(apply); }catch(e){}
   try{ setTimeout(apply, 0); }catch(e){}
-  /* 点击时再取一次当前 URL：用户先选档位、后因登录过期出现登录入口时也能带上最新 ?plan=。 */
+  /* Read the current URL again on click: even if the user picks a plan first and the login entry appears later due to an expired session, the latest ?plan= is still carried. */
   document.addEventListener('click', function(e){
     try{
       if(e.target && e.target.closest && e.target.closest('#loginGo')) apply();

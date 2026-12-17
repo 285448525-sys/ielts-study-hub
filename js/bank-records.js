@@ -1,6 +1,6 @@
-/* BANK-V2（11-16）：机经「记录 / 错题 / 统计」三页。
-   只读 DATA.mockRecords 与 bank/manifest.json，不碰判分、不写学习记录。
-   错题页本轮只出「即将上线」罩衫，等后续单独做。 */
+/* BANK-V2 (11-16): the three mock exam "records / wrong answers / stats" pages.
+   Only reads DATA.mockRecords and bank/manifest.json; does not touch grading or write study records.
+   For this round the wrong-answer page only shows a "coming soon" cover; it will be built separately later. */
 (function () {
   if (window.__bankRecords) {
     try { window.__bankRecords.mount(); } catch (e) {}
@@ -389,9 +389,9 @@
     if ((el = t.closest('[data-bk2rrange]'))) { S.rrange = el.getAttribute('data-bk2rrange'); S.open = null; renderRec(); return; }
     if (t.closest('[data-bk2more]')) { S.extra = !S.extra; renderRec(); return; }
     if ((el = t.closest('[data-bk2sess]'))) {
-      /* SESS-ROW-REVIEW-1（11-18 她报）：会话行点进去要直接进「上次做完提交的画面」，不是展开下拉。
-         单篇会话（granularity !== whole）→ 调 bank.js 的只读复盘入口，进完整复盘视图。
-         整卷会话没有现成的复盘重进入口（openFullTest 是重做开考、不是复盘），暂保留下拉，不硬造。 */
+      /* SESS-ROW-REVIEW-1 (reported 11-18 by her): clicking a session row should go directly to "the screen after the last submission", not expand a dropdown.
+         A single-item session (granularity !== whole) → call bank.js's read-only review entry and enter the full review view.
+         A whole-test session has no ready-made review re-entry entry (openFullTest restarts the exam, it is not a review), so the dropdown is kept for now rather than fabricating one. */
       var gran = el.getAttribute('data-bk2gran');
       var uid = el.getAttribute('data-bk2uid');
       var ch = el.getAttribute('data-bk2ch');

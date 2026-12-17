@@ -16,15 +16,15 @@
 <script defer src="js/common-shell.js?v=20261129b"></script>
 <script defer src="js/common-pwa.js?v=20261129b"></script>
 <style>
-/* 10/13 合规页（豆包整改意见第一项）：样式全部页内自持，不动 common.css */
+/* 10/13 compliance page (first item of the Doubao rectification feedback): all styles are self-contained in the page, common.css untouched */
 .legal-wrap{max-width:680px;margin:0 auto;padding:28px 18px 60px}
-/* P2-REDESIGN-1 长文页 B 定版（11-12，她对 design/全按推荐-最终效果一览_2026-11-12.html
-   点头「按照那个所有方案的推荐来做」）：行宽收窄 760→680、把页头 h1 与 lead 找回来、
-   小标题找回层级、关键句高亮、要点进浅青引用块。只改排版，正文一个字不动。
-   原 PAGEHEAD-SLIM-1（11-04 删大标题与 lead 长段、五锚点顶头）已被本版推翻、决定作废；
-   页头从 1px 隐藏盒改回常规流内标题。五个锚点仍是功能、一个不少、href 一字未改。
-   颜色一律走站点 token，深浅两档跟着主题走（样子稿私有 --pk6/--pk50/--mut/--line
-   分别对应 --primary-600/--primary-50/--muted/--line）。 */
+/* P2-REDESIGN-1 long-form page final B (11-12, she approved design/全按推荐-最终效果一览_2026-11-12.html ("all recommendations, final preview")
+   with "go with the recommended option for everything"): line width narrowed 760→680, page-head h1 and lead restored,
+   subheadings get their hierarchy back, key sentences highlighted, bullets in light-teal quote blocks. Typography only, not one character of body copy changed.
+   The earlier PAGEHEAD-SLIM-1 (11-04, big title and lead paragraph deleted, five anchors at the top) is overturned by this version and voided;
+   the page head goes from a 1px hidden box back to a normal in-flow heading. The five anchors are still functional, all present, hrefs unchanged by a character.
+   Colors all go through site tokens and both variants follow the theme (the mockup's private --pk6/--pk50/--mut/--line
+   map to --primary-600/--primary-50/--muted/--line respectively). */
 .legal-wrap .legal-head{position:static;width:auto;height:auto;padding:0;margin:0 0 6px;
   overflow:visible;clip-path:none;white-space:normal;border:0;background:none;border-radius:0;box-shadow:none}
 .legal-head h1{font-size:24px;font-weight:800;letter-spacing:-.01em;margin:0 0 6px;color:var(--ink)}
@@ -32,7 +32,7 @@
 .legal-toc{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 26px}
 .legal-toc a{font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px;background:var(--surface-2);color:var(--ink);text-decoration:none;border:1px solid var(--line)}
 .legal-toc a:hover{border-color:var(--primary);color:var(--primary)}
-/* B 版：每节一条细分隔线托住小标题，正文行距放宽到 1.95，读长文不挤 */
+/* B version: a thin divider per section supports the subheading, body line-height opened up to 1.95 so long text doesn't feel cramped */
 .legal-sec{padding:24px 0 6px;border-top:1px solid var(--line);margin:20px 0 36px;scroll-margin-top:20px}
 .legal-sec h2{font-size:19px;font-weight:800;color:var(--ink);margin:0 0 12px;padding-left:11px;border-left:3px solid var(--primary)}
 .legal-sec h3{font-size:15px;font-weight:700;color:var(--ink);margin:22px 0 8px;padding-bottom:8px;border-bottom:1px dashed var(--line)}
@@ -40,23 +40,23 @@
 .legal-sec ul,.legal-sec ol{padding-left:20px;margin:0 0 12px}
 .legal-sec li{margin:0 0 6px}
 .legal-sec b{color:var(--ink)}
-/* B 版：列表里的关键句点出品色，正文里的加粗仍用常规色（与样子稿只作用于列表项一致） */
+/* B version: key sentences in list items get the brand color, bold in body copy keeps the regular color (matching the mockup, which only targets list items) */
 .legal-sec li b{color:var(--primary-600)}
-/* B 版：要点进浅青引用块，去边框、圆角收小；深色档由 --primary-50 自动跟随 */
+/* B version: bullets go into a light-teal quote block, border removed, radius tightened; the dark variant follows automatically via --primary-50 */
 .legal-sec .box{background:var(--primary-50);border:0;border-radius:10px;padding:14px 18px;margin:14px 0}
-/* 🔴 10-24 18:4x 深色修复：原 `var(--primary-900)` 在深色档没被重新定义，
-   仍是浅色档的 #1a4542（近墨绿），落在 --primary-50 深色档（rgba(92,179,171,.14)）上
-   实测对比度只有 **1.81:1** —— 「我们不收集：姓名、身份证号…」整段几乎读不出来。
-   换成 `--primary-text`：**浅色档它与 --primary-900 解析值完全相同（实测 rgb(26,69,66)）**，
-   逐像素不变；深色档它是 #7ccac2，跟着主题走。这本来就是它存在的目的（见 common.css:59 注释）。 */
+/* 🔴 10-24 18:4x dark-mode fix: the original `var(--primary-900)` was never redefined in the dark variant,
+   so it stayed at the light variant's #1a4542 (near ink-green), and on the dark --primary-50 (rgba(92,179,171,.14))
+   measured contrast was only **1.81:1** — the whole "We don't collect: name, ID number…" block was nearly unreadable.
+   Switched to `--primary-text`: **in the light variant it resolves to exactly the same value as --primary-900 (measured rgb(26,69,66))**,
+   pixel-for-pixel unchanged; in the dark variant it is #7ccac2 and follows the theme. That is exactly why it exists (see the comment at common.css:59). */
 .legal-sec .box p{margin:0;font-size:13.5px;color:var(--primary-text)}
 .legal-sec .warn{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.28);border-radius:12px;padding:14px 16px;margin:14px 0}
 .legal-sec .warn p{margin:0;font-size:13.5px;color:var(--warn-ink)}
 .legal-foot{margin-top:40px;padding-top:20px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);line-height:1.8}
-/* BACK-BTN-PAGES-1（10-31）：.legal-foot a 特异度 (0,1,1) 会压过 .site-back (0,1,0)，
-   把统一基类的颜色/字重冲掉 → 收窄成 :not(.site-back)，普通正文链接照旧，返回钮走基类。 */
+/* BACK-BTN-PAGES-1 (10-31): .legal-foot a specificity (0,1,1) would beat .site-back (0,1,0)
+   and wipe out the unified base class's color/font-weight → narrowed to :not(.site-back); regular body links unchanged, the back button goes through the base class. */
 .legal-foot a:not(.site-back){color:var(--primary);font-weight:600;text-decoration:none}
-/* 页脚这行：返回钮（实体）+「进入学习」（前进入口，保持原文字链）+ 两者基线对齐 */
+/* Footer row: back button (solid) + "Start studying" (forward entry, keeps its original text link) + both baseline-aligned */
 .legal-foot-act{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:10px}
 .legal-foot-go{font-size:13px}
 @media (max-width:560px){
@@ -65,12 +65,12 @@
 }
 </style>
 </head>
-<!-- FE-FIX-1（10-27 她 19:2x「把整个网站的 UI 设计统一」）：本页是全站唯一漏了顶栏壳的页面 ——
-     body 上缺 data-shell="top"，于是 main.container 被老的 288px 侧栏一直挤成 945 宽
-     （其余 20 页都是 1160）。A1 表① 把它列为「确认偏离」。
-     ⚠️ 只补壳属性：`#mainNav` 容器本就在这里（下面第二行），属全站换顶栏第 5 批的漏项。
-     正文 .legal-wrap 的窄栏阅读口径保留（条款页故意窄栏，与 help / announce 同类；
-     P2 长文页 B 定版后由 760 收窄到 680，属排版微调，仍不改壳属性）。 -->
+<!-- FE-FIX-1 (10-27, she at 19:2x: "unify the UI design across the whole site"): this was the only page on the site missing the top-bar shell —
+     body lacked data-shell="top", so main.container was squeezed to 945 wide by the old 288px sidebar
+     (the other 20 pages are all 1160). A1 table ① lists it as a "confirmed deviation".
+     ⚠️ Only the shell attribute is added: the `#mainNav` container was already here (second line below), it was just missed by batch 5 of the site-wide top-bar swap.
+     The narrow-column reading width of the body .legal-wrap is kept (terms pages are deliberately narrow-column, same as help / announce;
+     after the P2 long-form page final B it went from 760 to 680, which is a typography tweak and still doesn't change shell attributes). -->
 <body data-shell="top">
 <div id="bootLoader" class="hub-loader show" aria-hidden="true"><div class="ui-loader" role="status" aria-label="Loading"><span class="ui-loader-dot"></span><span class="ui-loader-dot m2"></span><span class="ui-loader-dot m3"></span><span class="ui-loader-shadow"></span><span class="ui-loader-shadow m2"></span><span class="ui-loader-shadow m3"></span></div></div>
 <nav class="top-nav" id="mainNav"><div class="top-nav-inner"></div></nav>
@@ -91,7 +91,7 @@
     <a href="#contact">五、联系我们</a>
   </div>
 
-  <!-- ============ 一、隐私政策 ============ -->
+  <!-- ============ 1. Privacy policy ============ -->
   <section class="legal-sec" id="privacy">
     <h2>一、隐私政策</h2>
 
@@ -139,7 +139,7 @@
     <p>我们<b>不会</b>将你的学习数据用于向第三方投放广告，不会出售或出租给任何第三方。</p>
   </section>
 
-  <!-- ============ 二、用户协议 ============ -->
+  <!-- ============ 2. User agreement ============ -->
   <section class="legal-sec" id="terms">
     <h2>二、用户协议</h2>
 
@@ -174,7 +174,7 @@
     </ul>
   </section>
 
-  <!-- ============ 三、AI 内容免责 ============ -->
+  <!-- ============ 3. AI content disclaimer ============ -->
   <section class="legal-sec" id="ai">
     <h2>三、AI 内容免责声明</h2>
     <p>站内 AI 功能（口语陪练、写作批改、长难句拆解、备考诊断、计划生成）由大语言模型驱动。请注意：</p>
@@ -186,7 +186,7 @@
     </ul>
   </section>
 
-  <!-- ============ 四、你的权利 ============ -->
+  <!-- ============ 4. Your rights ============ -->
   <section class="legal-sec" id="rights">
     <h2>四、你的权利</h2>
     <ul>
@@ -197,7 +197,7 @@
     </ul>
   </section>
 
-  <!-- ============ 五、联系我们 ============ -->
+  <!-- ============ 5. Contact us ============ -->
   <section class="legal-sec" id="contact">
     <h2>五、联系我们</h2>
     <p>如对本政策、你的数据或账号有任何疑问，请通过站内「许愿站」联系我们，通常当天回复。</p>
@@ -205,9 +205,9 @@
 
   <div class="legal-foot">
     <p>本页面内容更新于 2026 年 12 月 15 日，如有重大变更我们会修改本日期并在站内提示。</p>
-    <!-- BACK-BTN-PAGES-1（10-31）：页脚这颗「返回产品介绍页」按规范稿接入统一基类 .site-back
-         （规范稿的 14 处盘点里明确写着「法律说明回产品介绍」，属普通返回）。
-         「进入学习」不动：它是往前走的入口，不是返回，规范稿明确「不混进普通返回」。 -->
+    <!-- BACK-BTN-PAGES-1 (10-31): this footer "Back to product intro" button is wired to the unified .site-back base class per the spec
+         (the spec's 14-location inventory explicitly says "legal notices → back to product intro", i.e. a normal back).
+         "Start studying" is untouched: it is a forward entry, not a back action, and the spec says "don't mix it into normal back". -->
     <p class="legal-foot-act">
       <a class="site-back" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg><span class="site-back-txt">返回产品介绍页</span></a>
       <a class="legal-foot-go" href="home.html">进入学习</a>

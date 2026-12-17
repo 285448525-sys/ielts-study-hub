@@ -1,20 +1,20 @@
-/* R-4 后半（10-24）：三类成绩合一列 —— 只读渲染，不碰数据层。
-   施工书 §三 第四批：「整卷 / 分项 / 口语模考三种记录合成一列按日期排，每条前加小标签」，
-   「⚠️ 三种记录各自的删除与编辑仍走现有函数，别为合并去动数据层的删除逻辑」。
+/* R-4 second half (10-24): three kinds of scores merged into one column — read-only rendering, the data layer is untouched.
+   Construction plan §3 batch 4: "merge the whole-paper / section / speaking-mock records into one column sorted by date, with a small label before each entry",
+   "⚠️ each of the three record types keeps its delete and edit through the existing functions; don't touch the data-layer delete logic for the merge".
 
-   数据源（全部只读，不改一个字段）：
-     · 整卷    = DATA.scores        （render() / deleteScore() 在 scores.js）
-     · 分项    = DATA.mockRecords   （renderMockList() 在 scores.js）
-     · 口语模考 = DATA.mockRecords   （MockHistory.render() 在 mock-history.js）
+   Data sources (all read-only, not a single field changed):
+     · whole paper = DATA.scores        (render() / deleteScore() in scores.js)
+     · section     = DATA.mockRecords   (renderMockList() in scores.js)
+     · speaking mock = DATA.mockRecords   (MockHistory.render() in mock-history.js)
 
-   🔴 本文件只做「展示层」：
-     · 读三个源 → 归一成同一种行 → 按日期排 → 渲染进 #recAll
-     · 每条行的「详情 / 删除」按钮**转发到原函数**（点删除走的是 deleteScore /
-       MockHistory 自己的删除流程，本文件不另写一套删除）
-     · 不改 DATA 的任何字段、不调 hubSave
+   🔴 This file does only the "display layer":
+     · read the three sources → normalize into the same kind of row → sort by date → render into #recAll
+     · each row's "details / delete" buttons **forward to the original functions** (clicking delete goes through deleteScore /
+       MockHistory's own deletion flow; this file does not write another deletion implementation)
+     · no DATA field is changed, hubSave is not called
 
-   ⚠️ 三个原列表（#scoreList / #mkList / #mockHistoryList）一个都没删 —— 它们仍是
-      各自模块的渲染目标，探针与软导航重跑都依赖它们。桌面默认折叠成「只看某一类」。 */
+   ⚠️ None of the three original lists (#scoreList / #mkList / #mockHistoryList) was deleted — they remain
+      the render targets of their respective modules; probes and soft-navigation re-runs both depend on them. Desktop defaults to collapsed "view one kind only". */
 (function () {
   const KINDS = {
     whole:    { label: '整卷',     cls: 'rk-whole' },
@@ -29,14 +29,14 @@
     : String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-  /* 整卷：四科 + 总分。任一项缺失或非数字 → 返回 null（展示层显示「—」而非 NaN）。 */
+  /* Whole paper: four subjects + total. Any item missing or non-numeric → return null (the display layer shows "—" instead of NaN). */
   function overall(l, r, w, s) {
     const vals = [l, r, w, s];
     if (!vals.every(v => v != null && Number.isFinite(Number(v)))) return null;
     return Math.round((vals.reduce((a, v) => a + Number(v), 0) / 4) * 2) / 2;
   }
 
-  /* ---- 读三个源，归一成行 ---- */
+  /* ---- Read the three sources, normalize into rows ---- */
   function collect() {
     const out = [];
     const scores = (typeof DATA !== 'undefined' && Array.isArray(DATA.scores)) ? DATA.scores : [];
@@ -55,7 +55,7 @@
 
     const recs = (typeof DATA !== 'undefined' && Array.isArray(DATA.mockRecords)) ? DATA.mockRecords : [];
     recs.forEach(r => {
-      /* 分项：有 parts 且不是口语整卷模考 */
+      /* Section: has parts and is not a full-paper speaking mock exam */
       if (Array.isArray(r.parts) && !(r.kind === 'speaking')) {
         const cfg = (typeof MOCK_TYPES !== 'undefined' && MOCK_TYPES[r.type]) || null;
         const hasScore = r.parts.some(p => typeof p.score === 'number');
@@ -73,11 +73,11 @@
         }
         out.push({
           kind: 'part',
-          /* 🔵 EXAM-E2（10-26）：这里原先只写 kind:'part' —— 于是 **整卷记录也被标成"分项"**，
-             `data-kind` 永远不是 whole，「看上次结果/重新做一遍」按整卷选行时一条都命中不到（首跑实锤）。
-             现在把原始粒度带出来（gran），渲染层据此决定要不要挂两个按钮；
-             kind 保持 'part' 不动 —— 它同时被筛选 chip 与删除转发复用（whole 走 #scoreList），
-             改它会连带影响删除路径，超出本批范围。 */
+          /* 🔵 EXAM-E2 (10-26): this originally wrote only kind:'part' — so **whole-paper records were also tagged "section"**,
+             `data-kind` was never whole, and "view last result / do it again" selecting rows by whole paper matched nothing at all (confirmed in the first run).
+             Now the original granularity is carried out (gran), and the rendering layer decides from it whether to attach the two buttons;
+             kind stays 'part' unchanged — it is reused by both the filter chips and delete forwarding (whole goes through #scoreList),
+             changing it would also affect the delete path, which is beyond this batch's scope. */
           gran: r.granularity || 'part',
           src: r.src || '',
           type: r.type || '',
@@ -92,7 +92,7 @@
         });
         return;
       }
-      /* 口语整卷模考：kind==='speaking' 或旧记录（无 parts 但有 p1） */
+      /* Full-paper speaking mock exam: kind==='speaking' or legacy records (no parts but has p1) */
       if (r.kind === 'speaking' || (!Array.isArray(r.parts) && r.p1)) {
         out.push({
           kind: 'speaking',
@@ -106,34 +106,34 @@
       }
     });
 
-    /* 按日期排（同日的按 id 倒序，保证稳定） */
+    /* Sort by date (same-day entries by id descending, for stability) */
     out.sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))
       || String(b.id || '').localeCompare(String(a.id || '')));
     return out;
   }
 
-  /* ---- 收起态（RV-RECALL-COL-1，10-27）----
-     默认只渲染前 5 条 + 「展开全部 N 条」按钮；展开态渲染全量。
-     · 筛选 chip 变化 → 强制回收起态（在 chip 回调里设 _recOpen=false 再 render）
-     · ?rec= 命中收起态被藏的行 → 自动进入展开态（render 里检查）
-     · 零持久化（刷新回收起 = 她要的「默认收起」） */
+  /* ---- Collapsed state (RV-RECALL-COL-1, 10-27) ----
+     By default render only the first 5 rows + an "expand all N" button; expanded state renders everything.
+     · filter chip change → force back to collapsed (set _recOpen=false in the chip callback, then render)
+     · ?rec= hits a row hidden by the collapsed state → automatically enter the expanded state (checked in render)
+     · zero persistence (collapse again on refresh = the "collapsed by default" she wanted) */
   let _recOpen = false;
 
-  /* ---- 渲染 ---- */
+  /* ---- Render ---- */
   function render() {
     const box = document.getElementById('recAll');
     if (!box) return;
-    /* RV-REBUILD-FULL-1：可见列表由 rvx-data.js 统一按最近三次/全部渲染；
-       本模块只保留 collect() 数据归一与既有跳转能力，避免两套记录互相覆盖。 */
+    /* RV-REBUILD-FULL-1: the visible list is rendered uniformly by rvx-data.js as latest three / all;
+       this module keeps only collect() data normalization and the existing jump capability, avoiding two sets of records overwriting each other. */
     if (document.getElementById('reviewMain')) return;
     const all = collect();
     const list = all.filter(x => ACTIVE[x.kind]);
     const cnt = document.getElementById('recAllCount');
     if (cnt) cnt.textContent = list.length ? ('共 ' + list.length + ' 条') : '';
 
-    /* 🔴 RV-PAGE-REDESIGN-1（10-29 笔 B）：这一节现在是全页**唯一**的成绩记录列表
-       （rvx 骨架里那份重复的「全部记录」已删），原来挂在它上面的三个计数
-       （整卷 N / 分项 N / 口语模考 N）搬到这里，一个数字都没丢。 */
+    /* 🔴 RV-PAGE-REDESIGN-1 (10-29 note B): this section is now the **only** score-record list on the whole page
+       (the duplicated "all records" in the rvx skeleton has been deleted), and the three counts originally attached to it
+       (whole paper N / section N / speaking mock N) moved here, not a single number lost. */
     try {
       const chips = document.getElementById('recAllChips');
       if (chips) {
@@ -157,25 +157,25 @@
       return;
     }
 
-    /* ?rec= 命中收起态被藏的行 → 自动展开 */
+    /* ?rec= hits a row hidden by the collapsed state → auto-expand */
     try {
       var _rid = '';
       try{ _rid = new URLSearchParams(location.search).get('rec') || ''; }catch(e){}
       if (_rid) {
         var _idx = list.findIndex(function(x){ return String(x.id) === String(_rid); });
-        if (_idx >= 0 && _idx > 4) _recOpen = true;  // 命中行在前 5 里也不用展开
+        if (_idx >= 0 && _idx > 4) _recOpen = true;  // no need to expand even if the hit row is among the first 5
       }
     } catch(e) {}
 
-    /* 少于 5 条时不用按钮（全渲染） */
+    /* no button when there are fewer than 5 entries (render all) */
     var truncated = list.length > 5 && !_recOpen;
     var showList = truncated ? list.slice(0, 5) : list;
 
     box.innerHTML = showList.map(x => {
       const k = KINDS[x.kind] || KINDS.whole;
-      /* EXAM-E2P（10-26）：补 data-rec-id —— 「看上次结果」要能按 id 定位到这一行。
-         data-id 原来就有（删除/详情转发用它），两者同一个值，但语义分开：
-         data-id 是"操作目标"，data-rec-id 是"定位锚点"（E-2 接 ?rec= 时只认它）。 */
+      /* EXAM-E2P (10-26): add data-rec-id — "view last result" must be able to locate this row by id.
+         data-id already existed (used by delete/details forwarding); both have the same value, but the semantics are separate:
+         data-id is the "operation target", data-rec-id is the "locating anchor" (E-2 only honors it when handling ?rec=). */
       return '<div class="rec-row rk-' + x.kind + '" data-id="' + esc(x.id) + '" data-rec-id="' + esc(x.id) + '" data-kind="' + x.kind + '"'
         + (x.gran ? ' data-gran="' + esc(x.gran) + '"' : '') + '>'
         + '<span class="rec-d">' + esc(x.date) + '</span>'
@@ -187,7 +187,7 @@
         + '</div>';
     }).join('');
 
-    /* RV-RECALL-COL-1：展开/收起按钮 */
+    /* RV-RECALL-COL-1: expand/collapse button */
     if (truncated || (_recOpen && list.length > 5)) {
       var btnLabel = _recOpen ? '收起' : ('展开全部 ' + list.length + ' 条');
       var btn = document.createElement('button');
@@ -202,10 +202,10 @@
       box.appendChild(btn);
     }
 
-    /* EXAM-E2P（10-26）：?rec=<id> 定位 —— 渲染后按 data-rec-id 找到行、滚到中间、轻高亮 2 秒。
-       · 找不到（记录被删 / 老书签 / 参数乱写）→ **不报错、不滚动**，页面照常（这条是硬要求）
-       · 高亮是临时的，2 秒后自己淡掉，不许永久改变这条行的样子
-       · 只在一次页面生命里跑一次（window 标记），软导航重跑不会反复滚来滚去 */
+    /* EXAM-E2P (10-26): ?rec=<id> locating — after rendering, find the row by data-rec-id, scroll it to the middle, and lightly highlight for 2 seconds.
+       · not found (record deleted / old bookmark / garbage parameter) → **no error, no scroll**, the page proceeds normally (this is a hard requirement)
+       · the highlight is temporary and fades out by itself after 2 seconds; the row's appearance must not be permanently changed
+       · runs only once per page life (window flag); soft-navigation re-runs won't scroll back and forth repeatedly */
     try{
       if(!window.__recFocusDone){
         window.__recFocusDone = true;
@@ -223,19 +223,19 @@
       }
     }catch(e){}
 
-    /* ===== EXAM-E2（10-26）：整卷记录行上加两个按钮 =====
-       🔴 挂这里而不是挂 scores.js 的 #mkList：RV-CLEAN-1 把 #tab-breakdown 整块藏了，
-          整卷/分项记录列表（#scoreList / #mkList）现在**看不见也点不到** ——
-          「全部记录」#recAll 才是这一页唯一可见的记录入口（RV-CLEAN-1b 专门把它搬出来就是为这个）。
-       · 只给**整卷 + src:bank**（单篇走原有「再做一次」那条路，不重复给）
-       · 看上次结果 → review.html?rec=<id>（本页自己就是回顾页，用软导航同页重跑脚本读 ?rec=）
-       · 重新做一遍 → window.__hubOpenFullTestFromIds(ids)（E-2P 暴露的入口，与点 Start 同一条路径）
-       · 老记录没 ids → 按钮**照样显示**，点了先 confirm 说明降级；不藏按钮、不静默随机（B 明令）
-       幂等：每次 render 重建 DOM，绑定前用元素标记挡重复。 */
+    /* ===== EXAM-E2 (10-26): add two buttons on full-paper record rows =====
+       🔴 Attached here rather than to scores.js's #mkList: RV-CLEAN-1 hid the whole #tab-breakdown block,
+          so the full-paper/section record lists (#scoreList / #mkList) are now **invisible and unclickable** —
+          "all records" #recAll is the only visible record entry on this page (RV-CLEAN-1b moved it out specifically for this).
+       · only for **full paper + src:bank** (single passages go through the existing "do it again" path, no duplicate here)
+       · view last result → review.html?rec=<id> (this page is itself the review page; soft navigation re-runs the script on the same page to read ?rec=)
+       · do it again → window.__hubOpenFullTestFromIds(ids) (the entry exposed by E-2P, the same path as clicking Start)
+       · legacy records without ids → the buttons **still show**; clicking first confirms to explain the degradation; don't hide the buttons, don't silently randomize (B's explicit order)
+       Idempotent: the DOM is rebuilt on every render; an element marker blocks duplicate binding before binding. */
     box.querySelectorAll('.rec-row[data-gran="whole"]').forEach(function(rowEl){
       const rid = rowEl.dataset.recId || '';
       if(rowEl.querySelector('.rec-redo')) return;
-      /* 直接用 collect 时带出来的字段，别去 DATA 里二次比对（同 id 可能被筛选/覆盖） */
+      /* use the fields carried out by collect directly; don't re-compare against DATA (the same id may have been filtered/overwritten) */
       const item = list.find(function(x){ return x && String(x.id) === rid; });
       if(!item || item.src !== 'bank') return;
       const hasIds = Array.isArray(item.ids) && item.ids.length === 3;
@@ -272,14 +272,14 @@
       });
     });
 
-    /* 🔴 删除转发：**触发原来那个按钮的点击**，让 scores.js / mock-history.js 里
-       现成的删除逻辑原样跑（含 confirm、墓碑、hubSave、重渲染）。
-       本文件不另写一套删除 —— 施工书红线「别为合并去动数据层的删除逻辑」。
-       做法 = 按 kind 在原列表里找到对应按钮再 .click()：
-         · whole    → #scoreList  button[data-del="<id>"]        （deleteScore）
-         · part     → #mkList     button[data-del="<id>"]        （renderMockList 里的删除）
-         · speaking → #mockHistoryList .mock-hist-del[data-id]   （MockHistory 里的删除）
-       找不到就静默返回（比如那条记录在原列表的筛选范围外）。 */
+    /* 🔴 Delete forwarding: **trigger a click on the original button**, letting the ready-made deletion logic in scores.js / mock-history.js
+       run as-is (including confirm, tombstone, hubSave, re-render).
+       This file does not write another deletion implementation — construction-plan red line "don't touch the data-layer deletion logic for the merge".
+       Approach = find the corresponding button in the original list by kind, then .click():
+         · whole    → #scoreList  button[data-del="<id>"]        (deleteScore)
+         · part     → #mkList     button[data-del="<id>"]        (deletion in renderMockList)
+         · speaking → #mockHistoryList .mock-hist-del[data-id]   (deletion in MockHistory)
+       If not found, return silently (e.g. the record is outside the original list's filter range). */
     box.querySelectorAll('.rec-del').forEach(b => b.addEventListener('click', () => {
       const row = b.closest('.rec-row');
       if (!row) return;
@@ -292,15 +292,15 @@
       setTimeout(render, 80);
     }));
 
-    /* 详情：不复制详情内容（避免两套真相各说各话），而是把用户送到原来那个列表，
-       并顺手展开对应的折叠块。 */
+    /* Details: don't copy the detail content (to avoid two sets of truth each saying its own thing), but send the user to the original list,
+       and expand the corresponding collapsed block along the way. */
     box.querySelectorAll('.rec-det').forEach(b => b.addEventListener('click', () => {
       const row = b.closest('.rec-row');
       if (!row) return;
       const kind = row.dataset.kind;
-      /* whole → 整卷本来就在 #scoreList（桌面折叠块里）
-         part  → 分项在 #mkList（在「分项模考」区）
-         speaking → 口语模考在 #mockHistoryList（在「口语」区） */
+      /* whole → the whole paper is already in #scoreList (inside the desktop collapsed block)
+         part  → sections are in #mkList (in the "section mock exam" area)
+         speaking → speaking mocks are in #mockHistoryList (in the "speaking" area) */
       const target = kind === 'part' ? '#mkList' : (kind === 'speaking' ? '#mockHistoryList' : '#scoreList');
       const el = document.querySelector(target);
       if (!el) return;
@@ -310,7 +310,7 @@
     }));
   }
 
-  /* ---- 筛选 chip ---- */
+  /* ---- Filter chips ---- */
   function initChips() {
     const wrap = document.getElementById('recAllChips');
     if (!wrap) return;
@@ -318,7 +318,7 @@
       const k = b.dataset.k;
       ACTIVE[k] = !ACTIVE[k];
       b.classList.toggle('active', ACTIVE[k]);
-      _recOpen = false;  // RV-RECALL-COL-1：筛选变化回到收起态
+      _recOpen = false;  // RV-RECALL-COL-1: filter changes return to the collapsed state
       render();
     }));
   }
@@ -334,7 +334,7 @@
   else if (document.readyState !== 'loading') boot();
   else document.addEventListener('DOMContentLoaded', boot);
 
-  /* 数据变化时重画（软导航重跑本文件也会走到这里） */
+  /* redraw when data changes (a soft-navigation re-run of this file also lands here) */
   document.addEventListener('hub:data-merged', () => setTimeout(render, 50));
 
   window.RecAll = { render, collect };

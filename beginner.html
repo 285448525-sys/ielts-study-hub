@@ -15,24 +15,24 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="description" content="第一次考雅思？3 分钟看懂：考什么、怎么报名、机考和纸笔有什么不一样、当天带什么、要考几分、准备多久。" />
 <style>
-/* 新手入门页（10/10 批⑥）—— 只用 common.css 的 token，不引入新色相 */
+/* Beginner page (10/10 batch ⑥) — only uses common.css tokens, no new hues introduced */
 .bn{max-width:760px;margin:0 auto;padding:8px 0 60px}
-/* PAGEHEAD-SLIM-1 第 7 笔（11-04，她点头定版第 5 节新手页那行「删眉题、大标题、长介绍；正文顶头」）：
-   整块 .bn-hero（眉题「新手必读」+ h2「第一次考雅思？…」+ 后面那整段长介绍）收掉，第一节正文顶上第一屏。
-   🔴 只藏不删：h2 是本页唯一的标题级元素（本页没有 h1），节点与文字仍留在无障碍树 ——
-      用 clip-path 不用 display:none / visibility:hidden，后两者都会把它从无障碍树里摘掉。
-      走 position:absolute 是为了退出文档流，不留那 194px（桌面）/ 239~266px（窄档）的占位。
-   🔴 这一条不只是「藏」：原样式在两边各写了一次 —— 本页内 .bn-hero 给了 padding 26/0/22 +
-      下分隔线 + margin-bottom 8，css/p/beginner.css:59 又给了 padding 26/28 + 白底 + 边框 +
-      圆角 + 阴影（还有 @media 里一条 padding 22/20）。所以必须把这些视觉属性逐项显式归零，
-      否则 1px 盒里还留着一小块白底带边框的「幽灵卡片」。本页 <style> 在 beginner.css 之后、
-      同特异度，能盖住那两处。
-   🔴 本块里没有任何功能节点：本页没有业务 js，眉头里也没有按钮或 id，纯装饰。 */
-/* 🔴 选择器必须带 .bn-page：css/p/beginner.css:145 / :189 / :223 另有一套 `.bn-page .bn-hero`
-      （特异度 0,2,0 比单类高一级，里面同样给了 padding 26/28、白底、边框、圆角、阴影，
-      @media ≤640 里还有 padding 22/20）—— 只写 `.bn-hero` 会被它压住，盒子收不成 1px，
-      白底带边框的「幽灵卡片」还留在页面上（第一版就是这么错的，实测 58×54 白底可见）。
-      本页 <style> 排在 beginner.css 之后，同特异度下后来者胜，所以对齐到 .bn-page .bn-hero 即可。 */
+/* PAGEHEAD-SLIM-1 item 7 (11-04, she approved the final version of section 5, beginner page: "delete the eyebrow, big heading, long intro; body text starts at the top"):
+   The entire .bn-hero (eyebrow "Must-read for beginners" + h2 "First time taking IELTS?…" + the whole long intro after it) is collapsed, and section 1 body text starts on the first screen.
+   🔴 Hide only, do not delete: the h2 is the only heading-level element on this page (there is no h1); the node and text remain in the accessibility tree —
+      use clip-path, not display:none / visibility:hidden, since the latter two remove it from the accessibility tree.
+      position:absolute is used to take it out of document flow so it does not reserve that 194px (desktop) / 239–266px (narrow) space.
+   🔴 This is not just "hiding": the original styles were written twice — in this page .bn-hero had padding 26/0/22 +
+      bottom divider + margin-bottom 8, and css/p/beginner.css:59 added padding 26/28 + white background + border +
+      rounded corners + shadow (plus a padding 22/20 rule in @media). So each of these visual properties must be explicitly zeroed,
+      otherwise a small "ghost card" with white background and a border remains in the 1px box.
+      This page's <style> comes after beginner.css at the same specificity, so it can override both places.
+   🔴 There are no functional nodes in this block: this page has no business js, and there are no buttons or ids in the header — purely decorative. */
+/* 🔴 The selector must include .bn-page: css/p/beginner.css:145 / :189 / :223 have another set of `.bn-page .bn-hero`
+     (specificity 0,2,0, one level higher than a single class; it likewise gives padding 26/28, white background, border, rounded corners, shadow,
+     and padding 22/20 in @media ≤640) — writing only `.bn-hero` would be overridden, the box would not shrink to 1px,
+     and a white "ghost card" with a border would remain on the page (that is exactly what the first version did, with a visible 58×54 white area).
+     This page's <style> is after beginner.css, so at equal specificity the later rule wins — matching .bn-page .bn-hero is enough. */
 .bn-page .bn-hero{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;
   clip-path:inset(50%);white-space:nowrap;border:0;background:none;border-radius:0;box-shadow:none}
 .bn-kicker{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--primary-text);background:var(--primary-50);border-radius:999px;padding:5px 12px;margin-bottom:14px}
@@ -59,7 +59,7 @@
 .bn-can li,.bn-cannot li{position:relative;padding-left:24px;margin-bottom:10px;list-style:none;color:var(--ink-2)}
 .bn-can li::before{content:"✓";position:absolute;left:2px;top:0;color:var(--primary-500);font-weight:800}
 .bn-cannot li::before{content:"—";position:absolute;left:2px;top:0;color:var(--n-500);font-weight:800}
-/* 第 7 节列表不再加点和勾，正文直接左对齐 */
+/* Section 7 list no longer gets dots and checkmarks; body text is left-aligned directly */
 .bn-can li::before,.bn-cannot li::before{display:none}
 .bn-page .bn-can li,.bn-page .bn-cannot li{padding-left:0}
 .bn-cannot{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:4px}
@@ -77,32 +77,32 @@
   .bn-sec{padding:22px 0}
 }
 </style>
-<!-- ===== 内容来源（她 10/13 要求「去看 B站/抖音/小红书高流量怎么做，搬到这来」，铁律：≥2 独立来源才下结论）=====
-     ① 官方实锤（第一权威）：雅思官方中文站公告「中国大陆 9/1 起停纸笔全机考、UKVI 7/1 起；
-        机考 3-5 天出分、考前 3 日截止报名、机考与纸笔内容/题型/难度/评分一致」
+<!-- ===== Content sources (she asked on 10/13: "go see how high-traffic posts on Bilibili/Douyin/Xiaohongshu do it and bring that here"; iron rule: ≥2 independent sources before drawing a conclusion)=====
+     ① Official confirmation (highest authority): IELTS official Chinese site announcement "Mainland China switches from 9/1 to fully computer-based, UKVI from 7/1;
+        computer-delivered results in 3-5 days, registration closes 3 days before the test, computer-based and paper-based are consistent in content/question types/difficulty/scoring"
         https://chinaielts.org/press-office/IELTS-Chinese-Mainland-Exam-Registration-2026-7-9
-        （光明日报/广州日报/今日头条等多方转载交叉一致）
-     ② 机考实操与当天流程（多来源交叉）：jiaoyubao《第一次雅思机考的人，这些规则不知道会吃大亏》
-        （边听边打/2 分钟检查/账号密码纸/到场时间/试音/复制粘贴原文/Settings 调字号）、
-        中国教育报道《雅思机考首考不慌》（45 分钟前到/证件+无标签水/右键高亮/10 分钟提醒）、
-        新航道《雅思机考要注意什么》、川外培训《第一次参加雅思机考应该注意什么》
-     ③ 高流量新手内容共性（B站/小红书类「第一次考雅思」高赞结构）：报名别选错 A/G 类 + 认准官网 +
-        口语预约要抢 + 机考改变点 + 当天带什么，是本页 1/3/4 三节的选题依据
-     ④ 原有「考什么/几分/多久/本站边界」四节为 10/10 批⑥内容，保留精简（机考句已扩为独立第 3 节） -->
+        (cross-checked and consistent across multiple republications by Guangming Daily/Guangzhou Daily/Toutiao etc.)
+     ② Computer-based test practice and test-day process (multiple cross-checked sources): jiaoyubao "First time taking the IELTS computer-based test: not knowing these rules will cost you dearly"
+        (type while listening / 2-minute check / account-password slip / arrival time / sound check / copy-paste passage / adjust font size in Settings),
+        China Education Report "Don't panic at your first IELTS computer-based test" (arrive 45 minutes early / ID + unlabelled water / right-click highlight / 10-minute reminder),
+        New Channel "What to pay attention to in the IELTS computer-based test", SISU training "What to watch out for when taking the IELTS computer-based test for the first time"
+     ③ Common traits of high-traffic beginner content (highly liked "first IELTS test" structures on Bilibili/Xiaohongshu): don't pick the wrong A/G module + use the official site +
+        speaking appointment slots need grabbing + what computer-based changes + what to bring on test day — the basis for the topics of sections 1/3/4 on this page
+     ④ The original four sections "what's tested / what score / how long / this site's limits" are 10/10 batch ⑥ content, kept in condensed form (the computer-based sentence expanded into its own section 3) -->
 </head>
 <body data-shell="top">
 <div id="bootLoader" class="hub-loader show" aria-hidden="true"><div class="ui-loader" role="status" aria-label="Loading"><span class="ui-loader-dot"></span><span class="ui-loader-dot m2"></span><span class="ui-loader-dot m3"></span><span class="ui-loader-shadow"></span><span class="ui-loader-shadow m2"></span><span class="ui-loader-shadow m3"></span></div></div>
 <nav class="top-nav" id="mainNav"><div class="top-nav-inner"></div></nav>
 
 <main class="container">
-  <!-- ═══ KIMI-P4-4（10-26）· 入门页按 Kimi 样子稿 1:1 重排 ═══
-       结构原文 design/kimi-visual-upgrade-2026-10-25/_KB-beginner_结构原文.html（前缀 bn-）
-       精确样式 design/kimi-visual-upgrade-2026-10-25/_KB-beginner_精确样式.css（已追加到 css/p/beginner.css）
-       验收基线 design/kimi-visual-upgrade-2026-10-25/_KB-beginner_验收基线.json（20 元素）
-       🔴 施工书 §一 明写：**七节原文一字不动**，章节导航桌面侧栏 / 手机折叠。
-          文案逐字照抄，只换结构与样式。
-       🔴 页面主标题沿用稿子的 <h2>（稿子画的不是 h1）—— 1:1 基线按选择器比对，
-          改成 h1 会直接判「缺失」。若将来要恢复 h1 语义，需同时改基线，属另一条活。 -->
+  <!-- ═══ KIMI-P4-4 (10-26) · Beginner page rearranged 1:1 to the Kimi mockup ═══
+       Structure source design/kimi-visual-upgrade-2026-10-25/_KB-beginner_结构原文.html ("structure source"; prefix bn-)
+       Exact styles design/kimi-visual-upgrade-2026-10-25/_KB-beginner_精确样式.css ("exact styles") (appended to css/p/beginner.css)
+       Acceptance baseline design/kimi-visual-upgrade-2026-10-25/_KB-beginner_验收基线.json ("acceptance baseline") (20 elements)
+       🔴 The construction doc §1 explicitly states: **the seven sections' original text is not changed by a single word**, section navigation is a desktop sidebar / mobile collapse.
+          Copy is transcribed word for word; only structure and styles change.
+       🔴 The page's main title keeps the mockup's <h2> (the mockup draws an h2, not an h1) — the 1:1 baseline compares by selector,
+          changing it to h1 would be judged "missing". If h1 semantics are to be restored later, the baseline must be changed too — that is a separate task. -->
 <main class="bn-page">
 <nav class="bn-nav" aria-label="本页章节导航"><div class="bn-nav-label">本页 · 7 节</div><a href="#bn-1"><span>01</span>报名前，两件事先别搞错</a><a href="#bn-2"><span>02</span>雅思到底考什么</a><a href="#bn-3"><span>03</span>现在全是机考，这改变了几个关键点</a><a href="#bn-4"><span>04</span>考试当天：带什么、几点到</a><a href="#bn-5"><span>05</span>要考几分才算够</a><a href="#bn-6"><span>06</span>大概要准备多久</a><a href="#bn-7"><span>07</span>这个站能帮你什么，帮不了什么</a></nav>
 <article class="bn-content">
@@ -120,7 +120,7 @@
 </main>
 
 <script>
-  /* 自收启动遮罩：不依赖 common.js 的时机（同组页做法，防「一直转圈」） */
+  /* Self-dismissing startup overlay: does not depend on common.js timing (same approach as sibling pages, to prevent an endless spinner) */
   (function(){
     function fin(){
       var el=document.getElementById('bootLoader');

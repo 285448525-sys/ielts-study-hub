@@ -1,7 +1,7 @@
-/* CORPUS-MAIN-1（11-16）：句子页三格导航。
-   拆解 / 错题 / 练习 → 转发既有 #wordTabs [data-sub=ls|eb|dict]，
-   让 js/corpus.js 原本的 switchCorpusSub 整段副作用照常跑；本文件只负责
-   侧栏与手机顶部三格的高亮、深链和滚动复位，不重写任何业务逻辑。 */
+/* CORPUS-MAIN-1 (11-16): three-slot navigation on the Sentences page.
+   Breakdown / Mistakes / Practice → forward to the existing #wordTabs [data-sub=ls|eb|dict],
+   so the whole side-effect chain of js/corpus.js's switchCorpusSub runs as before; this file only handles
+   highlighting, deep links, and scroll reset for the sidebar and the mobile top three slots; no business logic is rewritten. */
 (function(){
   'use strict';
 
@@ -92,7 +92,7 @@
     var want = wantFromLocation();
     if(want) show(want, {silent:true});
     else sync();
-    /* corpus.js 的 ?sub= 深链在 setTimeout(0) 里切，晚一步再对一次高亮。 */
+    /* corpus.js switches the ?sub= deep link inside setTimeout(0), so re-check the highlight one tick later. */
     setTimeout(sync, 30);
     window.__cpMain = {show:show, sync:sync, cur:function(){ return current; }};
   }

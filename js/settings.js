@@ -1,19 +1,19 @@
-// 10-23 T-002 步5：applyFontScale / applyReduceMotion 定义在 js/common.js（每页都要能用），
-// 这里只负责表单回填与落库后的即时应用。
-// 11-19：settings.js 依赖 common-shell.js 暴露的全局 $。从 me.html 桌面端 location.replace 过来时，
-// 若 saveSettings 在 common-shell 就绪前被触发，会出现「$ is not defined」→ 保存静默失败。
-// 这里补同签名兜底，不改变已有行为；common-shell 后续赋值同实现。
+// 10-23 T-002 step 5: applyFontScale / applyReduceMotion are defined in js/common.js (must be usable on every page),
+// This file only handles form prefill and immediate application after persistence.
+// 11-19: settings.js depends on the global $ exposed by common-shell.js. When arriving from the me.html desktop view via location.replace,
+// if saveSettings fires before common-shell is ready, "$ is not defined" occurs → the save fails silently.
+// Add a same-signature fallback here; existing behavior is unchanged; common-shell later assigns the same implementation.
 if (typeof window.$ !== 'function') {
   window.$ = function (s) { return document.querySelector(s); };
 }
 
-/* ═══ SET-2b（10-27）· 偏好类开关的防抖保存 ═══
-   她 10:0x 报「三档切换会卡住」：每次点击同步 hubSave() = 全量 JSON.stringify(DATA) +
-   localStorage.setItem，她真实 DATA 几千条单词/记录（1~3MB）序列化 50~150ms，主线程上就是一顿。
-   → 深色三档 / 正文字号三档这几个**纯偏好开关**改走 500ms 防抖；主题立即应用（不等落盘）。
-   🔴 只换偏好类开关的保存调用。**表单保存路径（saveSettings / 改密 / 目标等）的 hubSave()
-      一个都不许动** —— 那些是显式保存动作，必须即时落盘。
-   🔴 js/data.js 是 A 的领地，hubSave 本体一行不动。 */
+/* ═══ SET-2b (10-27) · debounced saving for preference toggles ═══
+   she reported at 10:0x that "switching the three-way control stalls": every click synchronously calls hubSave() = full JSON.stringify(DATA) +
+   localStorage.setItem; her real DATA has thousands of words/records (1~3MB), serialization takes 50~150ms — a visible hitch on the main thread.
+   → the **pure preference toggles** (dark-mode three-way / body-font-size three-way) now use a 500ms debounce; the theme is applied immediately (without waiting for persistence).
+   🔴 Only change the save calls for preference toggles. **Do not touch a single hubSave() on the form-save paths
+      (saveSettings / password change / targets, etc.)** — those are explicit save actions and must persist immediately.
+   🔴 js/data.js is A's territory; do not change a single line of hubSave itself. */
 var _setSaveTimer = null;
 function setSaveSoon(){
   clearTimeout(_setSaveTimer);
@@ -22,8 +22,8 @@ function setSaveSoon(){
     if(typeof hubSave === 'function') hubSave();
   }, 500);
 }
-/* 兜底：500ms 防抖窗口内关页，冲刷一次落盘，不丢偏好。
-   🔴 页内已有 beforeunload 监听就复用（先查），别绑两份。 */
+/* Fallback: if the page is closed within the 500ms debounce window, flush once to persist so preferences aren't lost.
+   🔴 Reuse an existing beforeunload listener on the page if there is one (check first); don't bind two. */
 (function bindSetSaveFlush(){
   if(window.__setSaveFlushBound) return;
   window.__setSaveFlushBound = true;
@@ -32,8 +32,8 @@ function setSaveSoon(){
   });
 })();
 
-/* SET-TARGET-1（11-17）：四科「当前分」只读展示最近一次四科齐全的成绩；
-   没有完整记录就显示「—」。只读 DATA.scores，不写任何字段。 */
+/* SET-TARGET-1 (11-17): the "current score" for the four sections only displays the most recent result in which all four sections are complete;
+   if there's no complete record, show "—". Reads DATA.scores only; writes no fields. */
 function latestFullScore(){
   if(typeof DATA === 'undefined' || !DATA || !Array.isArray(DATA.scores)) return null;
   var keys = ['listening','reading','writing','speaking'];
@@ -63,17 +63,17 @@ function paintCurrentScores(){
   });
 }
 
-// 把当前 DATA.settings 回填到设置页表单（登录合并云端数据后调用，确保「目标分数/每日目标」等可见恢复）
+// Prefill the settings form from the current DATA.settings (called after login merges cloud data, to ensure "target score / daily goal" etc. visibly restore)
 function populateSettingsForm(){
   const s = DATA.settings || {};
   if($('#sName')) $('#sName').value = s.name || '';
   if($('#sExam')) $('#sExam').value = s.examDate || '';
-  /* 10/2（她拍板）：「距考试 N 天」徽章整删（顶得布局很丑）——settingsCountdown 相关渲染退役；考试倒计时首页/冲刺卡仍有 */
+  /* 10/2 (she approved): the "N days until exam" badge was removed entirely (it made the layout ugly) — settingsCountdown rendering is retired; the exam countdown still exists on the home page / sprint card */
   if($('#sGoal')) $('#sGoal').value = s.dailyGoalHours || '';
-  /* SET-2（10-26）：主题回填改成 **三档 seg**（月亮开关与「跟随系统」checkbox 已删）。
-     口径：直接按 DATA.settings.theme 点亮一档 —— auto 就高亮「跟随系统」，
-     **不再**按当前屏幕深浅去点亮月亮（那是旧语义，两套状态会打架）。
-     这里用 window.__set2PaintTheme（绑定段里注册），拿不到就退化成内联实现。 */
+  /* SET-2 (10-26): theme prefill changed to a **three-way seg** (the moon toggle and "follow system" checkbox were deleted).
+     Rule: light up one segment directly from DATA.settings.theme — for auto, highlight "follow system",
+     **no longer** light up the moon based on the current screen's light/dark mode (that was the old semantic; the two states would conflict).
+     Use window.__set2PaintTheme (registered in the binding section here); fall back to an inline implementation if unavailable. */
   try{
     var _themeVal = (s.theme === 'dark' || s.theme === 'auto') ? s.theme : 'light';
     if(typeof window.__set2PaintTheme === 'function'){ window.__set2PaintTheme(); }
@@ -87,9 +87,9 @@ function populateSettingsForm(){
     }
   }catch(e){}
 
-  /* KIMI-THEME-1（10-26）：主题外观三选一回填（独立 localStorage 键，不进 DATA.settings ——
-     同步白名单归 A 管，外观偏好本机优先，避免动共享层）。
-     缺省 ink（青墨学术）＝她的默认；A 还没落地变量前，这一行点了不换颜色但也不报错。 */
+  /* KIMI-THEME-1 (10-26): prefill for the three-choice theme appearance (separate localStorage key, not in DATA.settings —
+     the sync whitelist belongs to A; appearance preferences are local-first to avoid touching the shared layer).
+     Default ink (cyan-ink academic) = her default; before A lands the variables, clicking here doesn't change colors but doesn't error either. */
   try{
     var _scheme = localStorage.getItem('hub_theme_scheme') || 'ink';
     if (_scheme !== 'ink' && _scheme !== 'cool' && _scheme !== 'warm') _scheme = 'ink';
@@ -110,31 +110,31 @@ function populateSettingsForm(){
   if($('#sPron')) $('#sPron').value = (s.pronunciationScore != null ? s.pronunciationScore : '');
   if($('#sFlu')) $('#sFlu').value = (s.fluencyScore != null ? s.fluencyScore : '');
   paintCurrentScores();
-  /* F-4（10-25）：#sChime / #sReduceMotion 两个控件已删掉（settings.html 里实测 0 处）→ 回填这两行是纯空转，清掉。字段 chimeOnDone / reduceMotion 一律保留（同步白名单里，数据不丢）。 */
-  // 10-23 T-002 步5：正文字号（缺省 md=标准）与减少动效（缺省关）回填
+  /* F-4 (10-25): the #sChime / #sReduceMotion controls were deleted (verified 0 occurrences in settings.html) → these two prefill lines were pure no-ops, cleared. The fields chimeOnDone / reduceMotion are always retained (in the sync whitelist, no data loss). */
+  // 10-23 T-002 step 5: prefill body font size (default md=standard) and reduced motion (default off)
   const _font = (s.fontScale === 'sm' || s.fontScale === 'lg') ? s.fontScale : 'md';
   if(typeof applyFontScale === 'function') applyFontScale(_font);
-  /* 10/3 22:55：#sAcct 登录表单已删（她拍板「未登录不裸填账号密码，改成引导去 login.html」），
-     预填逻辑一并移除。 */
+  /* 10/3 22:55: the #sAcct login form was deleted (she approved: "don't show a bare account/password form when logged out; instead guide the user to login.html"),
+     prefill logic removed along with it. */
 }
 
 ready(() => {
   populateSettingsForm();
   renderSyncState();
 
-  /* ===== SET-AV-POP-FIX-1（10/29）：头像弹层跟随头像按钮定位 =====
-     她 16:1x 报「点了一下头像，结果出来是这样的」（弹层错成整条宽铺开、掉在账号卡下方）。
-     🔴 根因：#avatarCard 是 .set-topbar 的兄弟节点、本身 0 宽无定位，而 .av-pop 是
-        `position:absolute; left:0; right:0` → 左右参照物变成**整条 .set-topbar**（1132px），
-        于是弹层被拉成整条宽、而不是贴着头像。
-     🔴 不碰共享层：js/av-picker.js 归 A1，这里只在页面层给弹层坐标。
-     ✅ 用法：打开后（av-picker 的 avOpen 把 card.hidden 置 false）下一帧按按钮实测位置算 fixed 坐标；
-        窗口缩放/滚动都重算，越界时夹在视口内。窄屏仍走 CSS 的居中卡片形态（≤640 那段不动）。 */
+  /* ===== SET-AV-POP-FIX-1 (10/29): position the avatar popover relative to the avatar button =====
+     she reported at 16:1x "I clicked the avatar and this is what came up" (the popover wrongly stretched to full width and dropped below the account card).
+     🔴 Root cause: #avatarCard is a sibling of .set-topbar, has 0 width and no positioning, while .av-pop is
+        `position:absolute; left:0; right:0` → the left/right reference became the **entire .set-topbar** (1132px),
+        so the popover was stretched to full width instead of hugging the avatar.
+     🔴 Don't touch the shared layer: js/av-picker.js belongs to A1; here we only set the popover coordinates at the page level.
+     ✅ Approach: after opening (av-picker's avOpen sets card.hidden to false), compute fixed coordinates from the button's measured position on the next frame;
+        recompute on window resize/scroll, and clamp within the viewport when out of bounds. Narrow screens still use the CSS centered-card form (the ≤640 section is untouched). */
   (function bindAvatarPopPos(){
     var btn  = document.getElementById('acctAvatarBtn');
     var card = document.getElementById('avatarCard');
     if(!btn || !card) return;
-    if(btn.__avPopPosBound) return;   /* 元素级幂等：软导航换节点后要重新绑 */
+    if(btn.__avPopPosBound) return;   /* Element-level idempotency: rebind after soft navigation replaces the nodes */
     btn.__avPopPosBound = true;
 
     function place(){
@@ -143,7 +143,7 @@ ready(() => {
       if(!pop) return;
       var r = btn.getBoundingClientRect();
       var W = Math.min(360, window.innerWidth - 32);
-      /* 左边缘对齐头像左边（-8 = 让圆按钮的视觉中心对到弹层内边距），越界夹回视口 */
+      /* Align the left edge with the left side of the avatar (-8 = align the round button's visual center with the popover's inner padding); clamp back into the viewport when out of bounds */
       var left = Math.max(12, Math.min(r.left - 8, window.innerWidth - W - 12));
       pop.style.position = 'fixed';
       pop.style.left = left + 'px';
@@ -154,11 +154,11 @@ ready(() => {
       pop.style.maxHeight = Math.max(220, window.innerHeight - r.bottom - 24) + 'px';
       pop.style.overflowY = 'auto';
     }
-    /* 两帧：第一帧让 av-picker 的 avOpen 跑完（它会把 card.hidden 置 false），第二帧量 */
+    /* Two frames: the first lets av-picker's avOpen finish (it sets card.hidden to false); the second measures */
     btn.addEventListener('click', function(){
       requestAnimationFrame(function(){ requestAnimationFrame(place); });
     });
-    /* 关闭时把内联坐标清掉，别把 fixed 残留在下次（下次打开会重算，但清干净更稳） */
+    /* Clear the inline coordinates on close so fixed values don't linger into next time (the next open recomputes anyway, but cleaning up is safer) */
     ['avPopClose','avPopDone'].forEach(function(id){
       var el = document.getElementById(id);
       if(el && !el.__avPopResetBound){
@@ -172,9 +172,9 @@ ready(() => {
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
 
-    /* 点外部关闭：验收口径要求「Esc / 点外部 / 完成键都能关」。
-       Esc(av-picker.js:220) 与完成键/关闭键已有；点外部原来没有，补在页面层。
-       ⚠️ 用 mousedown 且判 closest，避免拖选头像时误关（avatar 网格里按下再抬起算内部）。 */
+    /* Close on outside click: the acceptance criteria require "Esc / outside click / Done button all close it".
+       Esc (av-picker.js:220) and the Done/Close buttons already existed; outside click didn't — added at the page level.
+       ⚠️ Use mousedown and check closest to avoid closing accidentally while drag-selecting an avatar (press and release inside the avatar grid counts as inside). */
     if(!document.__setAvPopOutsideBound){
       document.__setAvPopOutsideBound = true;
       document.addEventListener('mousedown', function(e){
@@ -188,28 +188,28 @@ ready(() => {
     }
   })();
 
-  // 10/1 晚 · 自动保存（她拍板删「保存全部设置」条）：任一设置项 change → 600ms 防抖 → saveSettings
-  // 主题开关有自己的即时 handler，不走这条防抖通道
-  const AUTO_SAVE_IDS = ['sName','sExam','sGoal','tOverall','tListening','tReading','tWriting','tSpeaking','sPron','sFlu'];   /* F-4：sChime 已删（S-1），留着它只是空转 */
+  // Evening of 10/1 · auto-save (she approved removing the "Save all settings" bar): any setting change → 600ms debounce → saveSettings
+  // The theme toggle has its own immediate handler; it doesn't go through this debounce channel
+  const AUTO_SAVE_IDS = ['sName','sExam','sGoal','tOverall','tListening','tReading','tWriting','tSpeaking','sPron','sFlu'];   /* F-4: sChime was deleted (S-1); keeping it is just a no-op */
   let _autoSaveTimer = null;
   const autoSave = () => { clearTimeout(_autoSaveTimer); _autoSaveTimer = setTimeout(saveSettings, 600); };
-  /* 🔴 10/4 16:50：原来**只绑 change**。change 只在「值改变且失焦」时触发 ——
-     她 16:40 报「设置页改了个寂寞、点不动」，探针 `_tmp_inp` 实锤：逐字输入后
-     `DATA.settings.targets` 仍是 no-DATA（没失焦 → change 没跑 → **填的东西没存**）。
-     表现就是「我明明填了/点了，一刷新就没」，很容易被当成「点不动」。
-     修：**input（每次按键）+ change（失焦）都绑**，防抖 600ms 不变，输入过程本身就有可见反馈。 */
+  /* 🔴 10/4 16:50: originally **only change was bound**. change only fires when "the value changed and lost focus" —
+     she reported at 16:40 "nothing happens on the settings page, it won't respond", and the `_tmp_inp` probe confirmed it: after typing character by character,
+     `DATA.settings.targets` was still no-DATA (no blur → change never fired → **what was typed wasn't saved**).
+     The symptom was "I clearly filled it in / clicked, but it's gone after a refresh", easily mistaken for "the button doesn't respond".
+     Fix: **bind both input (every keystroke) and change (blur)**; the 600ms debounce is unchanged, and typing itself now gives visible feedback. */
   AUTO_SAVE_IDS.forEach(id => {
     const el = document.getElementById(id); if(!el) return;
     el.addEventListener('input', autoSave);
     el.addEventListener('change', autoSave);
   });
-  /* KIMI-THEME-1（10-26）：主题外观三选一。
-     🔴 写入三样：localStorage 键 hub_theme_scheme（本机外观偏好，不进 DATA.settings ——
-        同步白名单归 A 管，不动共享层）+ documentElement.dataset.scheme（A 的 CSS 按 [data-scheme] 写变量）。
-     ⚠️ 不动 #sThemeToggle / #sThemeAuto 一行 —— 深浅（light/dark/auto）与三套外观是两组正交的东西。
-     🔴 SET-RE-BRK-1（10/28）：幂等标记必须打**元素上**，原来是 window.__wmSchemeBound ——
-        软导航换 <main> 后按钮是全新节点、但 window 上的标记还在 → 永不重绑 →
-        她点「主题外观」只有 av-picker 那条全局劫持在跑（下面 bindThemeSeg 同口径修过，这里漏了）。 */
+  /* KIMI-THEME-1 (10-26): three-choice theme appearance.
+     🔴 Writes three things: the localStorage key hub_theme_scheme (local appearance preference, not in DATA.settings —
+        the sync whitelist belongs to A; don't touch the shared layer) + documentElement.dataset.scheme (A's CSS writes variables keyed on [data-scheme]).
+     ⚠️ Don't touch a single line of #sThemeToggle / #sThemeAuto — light/dark/auto and the three appearances are two orthogonal sets.
+     🔴 SET-RE-BRK-1 (10/28): the idempotency marker must be on **the element**; it used to be window.__wmSchemeBound —
+        after soft navigation replaces <main>, the buttons are brand-new nodes but the marker on window remains → never rebound →
+        when she clicked "theme appearance" only the av-picker global hijack was running (bindThemeSeg below was fixed the same way; this spot was missed). */
   (function bindSchemeSeg(){
     var _schemeTabs = document.querySelectorAll('.set-scheme-tab[data-scheme]');
     if(!_schemeTabs.length) return;
@@ -229,19 +229,19 @@ ready(() => {
         try{ if(typeof toast === 'function') toast('主题外观已切换'); }catch(e){}
       });
     });
-    /* 进页面就应用一次（本机存过才应用，缺省 ink 不写属性 —— 与「老用户零感知」一致） */
+    /* Apply once on page entry (only apply if stored locally; for the default ink don't write the attribute — consistent with "zero impact for existing users") */
     var _saved = localStorage.getItem('hub_theme_scheme');
     if(_saved === 'cool' || _saved === 'warm'){
       document.documentElement.setAttribute('data-scheme', _saved);
     }
   })();
 
-  /* ═══ SET-1（10-26）· 身份卡「点用户名就地改名」 ═══
-     稿子 design/_样子稿-设置页合并账号-2026-10-26.html：点 .me-name → 变输入框 + 保存/取消；
-     Enter 保存、Esc 取消。**保存仍走原来那条路**（#sName 的 input/change → 600ms 防抖 → saveSettings），
-     所以这里不新造保存逻辑：切到输入态时把当前值灌进 #sName，改完派发 input，
-     再借 AUTO_SAVE_IDS 里已绑的通道落库（零新逻辑）。
-     🔴 幂等标记打元素上（软导航换 <main> 后元素是新的，window 级标记会挡住重绑）。 */
+  /* ═══ SET-1 (10-26) · identity card "click the username to rename in place" ═══
+     mockup design/_mockup-settings-merged-account-2026-10-26.html: click .me-name → turns into an input + Save/Cancel;
+     Enter saves, Esc cancels. **Saving still uses the original path** (#sName input/change → 600ms debounce → saveSettings),
+     so no new save logic here: when switching to input mode, feed the current value into #sName, dispatch input after editing,
+     and rely on the channel already bound in AUTO_SAVE_IDS to persist (zero new logic).
+     🔴 Put the idempotency marker on the element (after soft navigation replaces <main> the elements are new; a window-level marker would block rebinding). */
   (function bindInlineRename(){
     var row = $('#nameRow'), edit = $('#editRow'), txt = $('#nameTxt');
     var inp = $('#sName'), saveBtn = $('#nameSave'), cancelBtn = $('#nameCancel');
@@ -263,9 +263,9 @@ ready(() => {
       var v = String(inp.value || '').trim();
       if(v.length > 24) v = v.slice(0, 24);
       inp.value = v;
-      /* 走既有保存路径：直接调 saveSettings()（与 AUTO_SAVE_IDS 那套防抖落到同一个函数），
-         然后把输入框失焦 —— 防抖那支只在 input/change 时才跑，这里显式调更稳，
-         也不会因为只派发事件而漏掉 _fieldTs 打戳（云端合并靠它判谁新）。 */
+      /* Use the existing save path: call saveSettings() directly (the same function the AUTO_SAVE_IDS debounce lands on),
+         then blur the input — the debounce branch only runs on input/change, so calling it explicitly is more reliable,
+         and it avoids missing the _fieldTs timestamp just because we only dispatched an event (cloud merge uses it to decide which side is newer). */
       try{
         if(typeof saveSettings === 'function') saveSettings();
       }catch(e){}
@@ -287,11 +287,11 @@ ready(() => {
     });
   })();
 
-  /* ═══ SET-2（10-26 · 她 18:2x）· 深色模式三档滑块 ═══
-     原「月亮开关（#sThemeToggle）+ 跟随系统（#sThemeAuto）」两处绑定**整块退役** —— 两个元素已在 HTML 里删掉。
-     现在一个三档 seg 表达同一件事：日间=light / 夜间=dark / 跟随系统=auto。
-     值仍写 DATA.settings.theme（applyTheme 的 auto 分支与 TH-SYS 监听一行没动）。
-     🔴 幂等标记打**元素上**（__set2Bound）——软导航换 <main> 后元素是新的，window 级标记会挡住重绑。 */
+  /* ═══ SET-2 (10-26 · her 18:2x) · dark-mode three-way slider ═══
+     The two old bindings "moon toggle (#sThemeToggle) + follow system (#sThemeAuto)" were **retired as a block** — both elements were deleted from the HTML.
+     Now a single three-way seg expresses the same thing: day=light / night=dark / follow system=auto.
+     The value is still written to DATA.settings.theme (the auto branch of applyTheme and the TH-SYS listener are untouched).
+     🔴 Put the idempotency marker on **the element** (__set2Bound) — after soft navigation replaces <main> the elements are new; a window-level marker would block rebinding. */
   (function bindThemeSeg(){
     var tabs = document.querySelectorAll(".set-theme-tab[data-theme-val]");
     if(!tabs.length) return;
@@ -315,19 +315,19 @@ ready(() => {
       if(v !== "light" && v !== "dark" && v !== "auto") return;
       DATA.settings.theme = v;
       applyTheme();
-      setSaveSoon();   /* SET-2b：全量落盘走 500ms 防抖，主题本身已即时应用 */
+      setSaveSoon();   /* SET-2b: full persistence goes through a 500ms debounce; the theme itself is already applied immediately */
       if(DATA.settings.syncCode) scheduleCloudUpload();
       paint();
       try{ if(typeof toast === "function"){
         toast(v === "auto" ? "已改为跟随系统" : (v === "dark" ? "已切到夜间" : "已切到日间"));
       } }catch(e){}
     });
-    paint();                       /* 首屏按 DATA.settings.theme 点亮（auto 高亮「跟随系统」，不再看屏幕深浅） */
-    window.__set2PaintTheme = paint;  /* 云端合并/其它入口改了 theme 后可重刷 */
+    paint();                       /* On first paint, light up according to DATA.settings.theme (auto highlights "follow system"; no longer checks screen light/dark) */
+    window.__set2PaintTheme = paint;  /* Can repaint after cloud merge or other entry points change theme */
   })();
-  /* SET-FONT-1（10-27）：正文字号三档没有绑定——HTML 里三个 .av-tab[data-font] 按钮点了没反应。
-     跟上面 bindThemeSeg 同口径：点击 → 即时 applyFontScale → 500ms 防抖落盘。
-     幂等标记打元素上（软导航换壳后重绑不撞车）。 */
+  /* SET-FONT-1 (10-27): the body-font-size three-way control had no binding — clicking the three .av-tab[data-font] buttons in the HTML did nothing.
+     Same approach as bindThemeSeg above: click → immediately applyFontScale → persist on a 500ms debounce.
+     Put the idempotency marker on the element (rebinding after soft navigation swaps the shell won't collide). */
   (function bindFontSizeSeg(){
     var tabs = document.querySelectorAll('.set-font-tabs [data-font]');
     if(!tabs.length) return;
@@ -350,12 +350,12 @@ ready(() => {
       var v = b.getAttribute('data-font');
       if(v !== 'sm' && v !== 'md' && v !== 'lg') return;
       DATA.settings.fontScale = v;
-      /* SET-RE-BRK-1（10/28）：settings.html 内联那份额外绑定已退役，它原先负责写的
-         _fieldTs.fontScale（云端合并的「哪个字段更新」依据）挪到这里，语义一字不动。 */
+      /* SET-RE-BRK-1 (10/28): the extra inline binding in settings.html is retired; the
+         _fieldTs.fontScale it used to write (the basis for "which field is newer" during cloud merge) moved here, semantics unchanged. */
       DATA.settings._fieldTs = DATA.settings._fieldTs || {};
       DATA.settings._fieldTs.fontScale = Date.now();
       if(typeof applyFontScale === 'function') applyFontScale(v);
-      setSaveSoon();   /* 防抖落盘，字号本身已即时应用 */
+      setSaveSoon();   /* Debounced persistence; the font size itself is already applied immediately */
       if(DATA.settings.syncCode && typeof scheduleCloudUpload === 'function') scheduleCloudUpload();
       paint();
       try{ if(typeof toast === 'function') toast(v === 'lg' ? '字号已调大' : (v === 'sm' ? '字号已调小' : '字号已恢复标准')); }catch(e){}
@@ -363,20 +363,20 @@ ready(() => {
     paint();
   })();
 
-  /* 🔴 S-2（10-25）：下面四行裸绑定**整块删除** —— 她 00:4x「叫你把数据备份页删掉啊」。
-     原写法是 $('#exportBtn').addEventListener(...) 等四行，**没有判空**：
-     $ = document.querySelector（js/common-shell.js:7），取不到就返回 null →
-     删了 HTML 后第 76 行立刻抛 TypeError: Cannot read properties of null，
-     **后面 27 处 $('#...') 绑定全部不执行**（保存/回填/字号/主题全废）。
-     这不是理论风险 = #resetBtn 那次事故的翻版（settings.html 原有注释记录）。
-     ⇒ 四个 id 全没了，绑了也没意义 → 直接删，不是加判空。
-     ⚠️ exportData / importData / resetData 三个**函数本体保留不删**（在下面），
-        将来想恢复只差补 HTML。 */
+  /* 🔴 S-2 (10-25): the four raw bindings below were **deleted as a block** — she said at 00:4x "I told you to delete the data backup page".
+     They used to be four lines like $('#exportBtn').addEventListener(...), **with no null check**:
+     $ = document.querySelector (js/common-shell.js:7) returns null when the element isn't found →
+     once the HTML was deleted, line 76 immediately threw TypeError: Cannot read properties of null,
+     and **all 27 subsequent $('#...') bindings stopped running** (save/prefill/font size/theme all broken).
+     This isn't a theoretical risk — it's a repeat of the #resetBtn incident (recorded in the original settings.html comments).
+     ⇒ All four ids are gone, so binding them would be pointless → delete outright rather than add null checks.
+     ⚠️ Keep the three **function bodies** exportData / importData / resetData (below);
+        restoring later only requires adding the HTML back. */
 
-  /* 10/3 22:55：登录 / 设密码的表单与按钮已整块删除（她拍板「未登录就显示未登录 + 一个按钮
-     引导去专门的登录页」）。authLogin / authRegister / authFinishRegister 函数本身在
-     common.js 一字未动，login.html 继续用 —— 这里只是设置页不再调它们。
-     被删的绑定：#syncLoginBtn click / #sPass keydown(Enter) / #syncRegisterBtn click。 */
+  /* 10/3 22:55: the login / password-change forms and buttons were deleted as a block (she approved: "when logged out, show 'not logged in' + one button
+     guiding to a dedicated login page"). The authLogin / authRegister / authFinishRegister functions themselves are untouched in
+     common.js and continue to be used by login.html — the settings page simply no longer calls them.
+     Deleted bindings: #syncLoginBtn click / #sPass keydown(Enter) / #syncRegisterBtn click. */
   $('#syncChangeBtn').addEventListener('click', () => {
     const f = $('#syncChangeForm');
     if(f) f.style.display = (f.style.display === 'none' || !f.style.display) ? '' : 'none';
@@ -394,13 +394,13 @@ ready(() => {
     await authLogout();
     renderAuthUI();
   });
-  // 检查同步状态 / 立即同步到云端 两按钮已删（她 10/1 晚拍板：自动同步足够，syncDiagnose 函数保留备用）
+  // The "check sync status / sync to cloud now" buttons were deleted (she approved on the evening of 10/1: auto-sync is enough; the syncDiagnose function is kept as backup)
   renderAuthUI();
-  /* ACCT-01：绑定「注销账号」入口与二次确认弹层（元素级幂等，软导航重跑本文件不叠加） */
+  /* ACCT-01: bind the "delete account" entry and the second-confirmation popover (element-level idempotency; rerunning this file on soft navigation doesn't stack bindings) */
   bindDeleteAccount();
 
-  // 云端合并完成后回填表单：登录/其他设备同步后，让「目标分数/每日目标」等立即可见。
-  // 若用户正在表单里输入（焦点在某设置输入框），则不覆盖，避免打断输入。
+  // Prefill the form after cloud merge completes: after login/other-device sync, make "target score / daily goal" etc. immediately visible.
+  // If the user is typing in the form (focus is in a settings input), don't overwrite, to avoid interrupting input.
   document.addEventListener('hub:data-merged', () => {
     const a = document.activeElement;
     if(a && a.tagName === 'INPUT' && /^[ts]/.test(a.id || '')) return;
@@ -409,9 +409,9 @@ ready(() => {
 });
 
 function saveSettings(){
-  // 只给「真的变了」的字段赋值+打 _fieldTs 时间戳。
-  // ⚠️ 旧写法无差别全字段盖 now：新设备上只改个主题/随便存一次，全 0 的 targets（默认值=未填）
-  // 也被打上最新时间戳 → 登录合并时「本机较新」压过云端真值 → 目标分换设备同步丢失（之之 9/6 反馈，S2/S5 复现）。
+  // Only assign and stamp _fieldTs on fields that "actually changed".
+  // ⚠️ The old code stamped now on every field indiscriminately: on a new device, just changing the theme or saving once would mark all-zero targets (default = not filled in)
+  // with the latest timestamp too → on login merge "local is newer" overrides the true cloud value → target scores are lost when syncing across devices (reported by Zhizhi on 9/6, reproduced in S2/S5).
   const now = Date.now();
   DATA.settings._fieldTs = DATA.settings._fieldTs || {};
   const _set = (f, v) => {
@@ -422,15 +422,15 @@ function saveSettings(){
   };
   _set('name', $('#sName').value.trim());
   _set('examDate', $('#sExam').value);
-  // 一律清空历史多场日程数组：examDate 是唯一有效来源。旧逻辑仅在有值时清，
-  // 会漏掉「用户清空日期」——残留的 examDates 会让 nextExamDate() 回退显示已废弃的旧档期（倒计时复活）
+  // Always clear the legacy multi-session schedule array: examDate is the single source of truth. The old logic only cleared it when it had a value,
+  // which missed the "user cleared the date" case — leftover examDates would make nextExamDate() fall back to showing a deprecated old schedule (countdown resurrected)
   _set('examDates', []);
   _set('dailyGoalHours', parseFloat($('#sGoal').value) || 0);
-  /* SET-2（10-26）：主题**不再从控件读**。
-     旧写法读 #sThemeAuto / #sThemeToggle 的 checked —— 两个元素已删，恒 null →
-     表达式恒走 'light' 分支，等于「随便动一下别的设置就把她的夜间/跟随系统打回日间」。
-     现在：theme 由三档 seg 的点击直接写进 DATA.settings.theme（bindThemeSeg），
-     这里只做「值合法化兜底」，不覆盖她的选择。 */
+  /* SET-2 (10-26): theme is **no longer read from controls**.
+     The old code read the checked state of #sThemeAuto / #sThemeToggle — both elements were deleted, so it was always null →
+     the expression always took the 'light' branch, effectively "touching any other setting reset her night/follow-system back to day".
+     Now: theme is written directly into DATA.settings.theme by the three-way seg click (bindThemeSeg);
+     this spot only does a "value validation fallback" and doesn't override her choice. */
   (function(){
     var _t = DATA.settings.theme;
     if(_t !== 'dark' && _t !== 'auto') _t = 'light';
@@ -443,74 +443,74 @@ function saveSettings(){
     writing: parseFloat($('#tWriting').value) || 0,
     speaking: parseFloat($('#tSpeaking').value) || 0,
   });
-  // syncCode（云端账号）只由登录流程写入，不再随「保存设置」表单乱写——密码体系下账号=登录态的一部分
-  // 自动同步默认开启；退出登录/注销会关掉它，保存设置不得静默恢复（否则用户已登出仍反复提示同步）。
+  // syncCode (cloud account) is only written by the login flow, no longer written casually by the "save settings" form — under the password system the account is part of the login state
+  // Auto-sync is on by default; logout/account deletion turns it off, and saving settings must not silently re-enable it (otherwise a logged-out user keeps getting sync prompts).
   if(DATA.settings.autoSync == null) _set('autoSync', true);
-  // 9/20 恢复：固定发音分 / 流利度分（0–9）由用户自填，空=不计入总分。字段一直在云同步列表里（换设备会带回）。
-  // ⚠️ 三条铁律：① 输入框缺失时**绝不写 null**（会静默清掉已存值）；② 空串 → null（不填=不计入）；
-  // ③ 0 是合法值必须落库（禁用 `parseFloat(x)||null`——会把 0 吞成没填）。
+  // Restored on 9/20: fixed pronunciation score / fluency score (0–9) are user-entered; empty = excluded from the total. The fields have always been in the cloud sync list (they come back on a new device).
+  // ⚠️ Three iron rules: ① when an input is missing, **never write null** (it would silently clear the stored value); ② empty string → null (not filled = not counted);
+  // ③ 0 is a valid value and must be persisted (don't use `parseFloat(x)||null` — it would swallow 0 as "not filled").
   const _band = (sel) => {
-    const el = $(sel); if(!el) return undefined;          // 框不在：不动原值
+    const el = $(sel); if(!el) return undefined;          // Input absent: leave the original value untouched
     const v = String(el.value).trim(); if(v === '') return null;
     const x = parseFloat(v); return isNaN(x) ? null : x;
   };
   const _pron = _band('#sPron'); if(_pron !== undefined) _set('pronunciationScore', _pron);
   const _flu = _band('#sFlu');   if(_flu  !== undefined) _set('fluencyScore', _flu);
-  /* F-4（10-25）：这里原来还有 3 行 `if($('#sChime'/'#sAdhd'/'#sReduceMotion')) _set(...)`，
-     三个控件都已分别被 S-1 / S-1b 删掉（settings.html 实测 0 处）→ 纯空转，已清。
-     ⚠️ 字段 chimeOnDone / reduceMotion **一律保留**在 common-sync.js 的
-     SYNC_SETTINGS_FIELDS 白名单里，数据一条不丢。
-     ⚠️ 历史教训留档：这几行原先是**裸读**（$('#sChime').checked），元素一没就抛 TypeError
-     中断整个 saveSettings →「设置保存了但后面几项没落库」；S-1 当时先改成判空，本批才彻底清。 */
+  /* F-4 (10-25): there used to be 3 more lines here: `if($('#sChime'/'#sAdhd'/'#sReduceMotion')) _set(...)`,
+     all three controls were deleted by S-1 / S-1b respectively (verified 0 occurrences in settings.html) → pure no-ops, cleared.
+     ⚠️ The fields chimeOnDone / reduceMotion are **always retained** in common-sync.js's
+     SYNC_SETTINGS_FIELDS whitelist; not a single record is lost.
+     ⚠️ Historical lesson kept on record: these lines used to be **bare reads** ($('#sChime').checked); as soon as the element was gone they threw a TypeError
+     that aborted the whole saveSettings → "settings saved but the later items weren't persisted"; S-1 first added null checks, and this batch removed them entirely. */
   hubSave(); applyTheme();
-  if(DATA.settings.syncCode) scheduleCloudUpload();   // 已登录则立即同步（含发音分等）到云端
-  toast(DATA.settings.syncCode ? '设置已保存（已同步云端）' : '设置已保存');   // 未登录不谎报「已同步」
+  if(DATA.settings.syncCode) scheduleCloudUpload();   // If logged in, sync immediately (including pronunciation score etc.) to the cloud
+  toast(DATA.settings.syncCode ? '设置已保存（已同步云端）' : '设置已保存'); // If logged out, don't falsely report "synced"
 }
 
-/* ===== design/80 安装到桌面（四态渲染，只放设置页） =====
-   10/1 晚整卡已删（她拍板）：renderPwaCard/bindPwaCard 连同 #pwaCard 一起退役，
-   安装入口保留在首页底部轻量条「📦 安装到桌面」。 */
+/* ===== design/80 Install to desktop (four-state rendering, settings page only) =====
+   The whole card was deleted on the evening of 10/1 (she approved): renderPwaCard/bindPwaCard retired together with #pwaCard,
+   the install entry remains in the lightweight bar at the bottom of the home page: "📦 Install to desktop". */
 
-/* AI Key 设置模块已下线（她 10/1 拍板：商业化后 AI 一律走站内通道，用户不接触 Key）。
-   saveRelay/testAIConnection/setAiStatus/setAiLoading 已删；存量 DATA.settings.relayToken
-   字段保留原地（callRelay 的 auto 逻辑继续认它，本机已存 Key 的设备零迁移）。 */
+/* The AI Key settings module was taken offline (she approved on 10/1: after monetization all AI goes through the in-site channel; users don't touch Keys).
+   saveRelay/testAIConnection/setAiStatus/setAiLoading were deleted; the existing DATA.settings.relayToken
+   field stays in place (callRelay's auto logic still recognizes it, so devices with a stored Key need no migration). */
 
-/* 讯飞语音配置已移除（录音 / 转写功能已下线，发音分改由设置里的固定分提供） */
+/* Xunfei speech configuration removed (recording / transcription features taken offline; the pronunciation score is now provided by the fixed score in settings) */
 
 
-/* ===== 10/1 账号 + 密码 认证UI（10/21 起账号只认邮箱） =====
-   服务端 /api/auth（email_register/login/change/email_reset/logout），session token 由 common.js 管理。
-   10/3 22:55：未登录态不再裸填表单 —— 改成「未登录 + 说明 + 一个去 login.html 的引导键」
-   （DOM #syncLoginForm 整块删除，换成 #syncGuestBox；改密/退出仍留本页）。
-   10/21：手机号/用户名通道前后端全删，登录注册只在 login.html 完成，本页只管改密与退出。
-   恢复码机制已整套下线（她 10/1 拍板）。*/
+/* ===== 10/1 account + password auth UI (from 10/21, accounts are email-only) =====
+   Server-side /api/auth (email_register/login/change/email_reset/logout); the session token is managed by common.js.
+   10/3 22:55: the logged-out state no longer shows a bare form — changed to "not logged in + explanation + one button guiding to login.html"
+   (the whole #syncLoginForm DOM block was deleted and replaced with #syncGuestBox; password change/logout stay on this page).
+   10/21: the phone/username channel was removed from both frontend and backend; login and registration happen only in login.html, this page only handles password change and logout.
+   The recovery-code mechanism was taken offline entirely (she approved on 10/1).*/
 function renderAuthUI(){
   const loggedIn = !!(DATA.settings.syncCode && typeof authToken === 'function' && authToken());
-  const ub = $('#syncUserBox'), gb = $('#syncGuestBox');   // ← #syncLoginForm 已删
+  const ub = $('#syncUserBox'), gb = $('#syncGuestBox');   // ← #syncLoginForm deleted
   if(ub) ub.style.display = loggedIn ? '' : 'none';
   if(gb) gb.hidden = loggedIn;
   const el = $('#syncUserAcct');
-  /* 10/5 她 14:29：「用户名不是显示已登录这个是账号吗？用户名可以用我填写的用户名」
-     → 顶栏大字改显示昵称（settings.name，即「个人设置」里填的 Camille）；
-       没填昵称时才退回账号（syncCode），避免顶部空白。 */
+  /* 10/5, her 14:29: "Isn't the username shown as 'logged in' actually the account? The username can use the one I filled in"
+     → the large text in the top bar now shows the nickname (settings.name, i.e. Camille entered in "personal settings");
+       only fall back to the account (syncCode) when no nickname is set, to avoid a blank top bar. */
   if(el) el.textContent = loggedIn ? ((DATA.settings.name || '').trim() || (DATA.settings.syncCode || '')) : '未登录';
   const st = $('#syncState');
   if(st && !loggedIn) st.textContent = '数据只存在这台设备';
-  /* SET-1（10-26）：身份卡上的用户名 span 也一起刷（就地改名那套的显示位）。
-     口径与上面 syncUserAcct 完全一致：有昵称显示昵称，否则退回账号，未登录显示「未登录」。 */
+  /* SET-1 (10-26): also refresh the username span on the identity card (the display slot for the rename-in-place flow).
+     Rule is exactly the same as syncUserAcct above: show the nickname if present, otherwise fall back to the account; when logged out show "not logged in". */
   const nt = $('#nameTxt');
   if(nt) nt.textContent = loggedIn ? ((DATA.settings.name || '').trim() || (DATA.settings.syncCode || '')) : '未登录';
-  /* ACCT-01：登录态变化时同步「注销账号」入口的可用状态 */
+  /* ACCT-01: sync the availability of the "delete account" entry when login state changes */
   paintDeleteAcctEntry();
 }
 
-/* ═══ ACCT-01（12-15）· 账号自助注销 ═══
-   后端 functions/api/auth.js 的 delete_account：登录态 + 二次验证（当前密码或 6 位邮箱验证码）。
-   界面分两层：
-     · settings.html「危险操作 · 注销账号」卡（#deleteAcctCard）—— 说明会删哪些数据；
-     · 二次确认弹层（#deleteAcctPop）—— 必须先选「密码 / 邮箱验证码」并填写，确认键才可用。
-   🔴 绝不自动调用删除：只有用户主动点「确认注销」且验证字段合法时才 POST。
-   🔴 幂等标记打元素上（软导航会 window.eval 重跑本文件，换的是新节点；window 级标记会挡住重绑）。 */
+/* ═══ ACCT-01 (12-15) · self-service account deletion ═══
+   Backend functions/api/auth.js delete_account: requires a login session + second-factor verification (current password or a 6-digit email code).
+   The UI has two layers:
+     · the settings.html "Danger zone · Delete account" card (#deleteAcctCard) — explains which data will be deleted;
+     · the second-confirmation popover (#deleteAcctPop) — the Confirm button is enabled only after choosing "password / email code" and filling it in.
+   🔴 Never call delete automatically: only POST when the user actively clicks "Confirm deletion" and the verification field is valid.
+   🔴 Put the idempotency marker on the element (soft navigation re-runs this file via window.eval with new nodes; a window-level marker would block rebinding). */
 function acctDeleteLoggedIn(){
   return !!(DATA && DATA.settings && DATA.settings.syncCode &&
     typeof authToken === 'function' && authToken());
@@ -583,7 +583,7 @@ function bindDeleteAccount(){
     refreshGo();
     back.hidden = false;
     pop.hidden = false;
-    /* 默认聚焦「取消」—— 误触 Enter 不会直接注销 */
+    /* Focus "Cancel" by default — an accidental Enter won't delete the account */
     try{ if(cancel && cancel.focus) cancel.focus(); }catch(e){}
   }
   function close(){
@@ -625,21 +625,21 @@ function bindDeleteAccount(){
     });
   }
   function finishDeleted(j){
-    /* 1) 先让本地登录态失效：任何云同步轮询/上传立即无 token 可用 */
+    /* 1) First invalidate the local login state: any cloud sync poll/upload immediately has no token to use */
     try{ if(typeof setAuthToken === 'function') setAuthToken(''); }catch(e){}
     try{ if(typeof vipFlagClear === 'function') vipFlagClear(); }catch(e){}
-    /* 2) 只清「账号标识 / 登录态」这类显示字段，**绝不强行清本机学习数据**。
-          后端已删云端；本机 sessions/words/scores 等是用户自己的记录，误删不可恢复。
-          如需连本机一起清空，由用户自行清除本浏览器中本站的数据（页面不再代替用户删除）。 */
+    /* 2) Only clear display fields such as "account identity / login state"; **never force-clear local study data**.
+          The backend has already deleted the cloud copy; local sessions/words/scores etc. are the user's own records and accidental deletion is unrecoverable.
+          If the user wants local data cleared too, they should clear this site's data in the browser themselves (the page no longer deletes on their behalf). */
     try{
       DATA.settings = DATA.settings || {};
-      /* ACCT-02：必须连 relayToken（AI Key）一起清空 —— hubSave 会调 saveCredsMirror，
-         把 syncCode / relayToken 原样写回 localStorage 主 blob 与隔离凭证键；
-         只清 syncCode 会让 Key 跟着主 blob 留在本机，注销后仍可被 callRelay 读走。 */
+      /* ACCT-02: must clear relayToken (AI Key) as well — hubSave calls saveCredsMirror,
+         which writes syncCode / relayToken verbatim back into the localStorage main blob and the isolated credential key;
+         clearing only syncCode leaves the Key on the machine inside the main blob, where callRelay can still read it after deletion. */
       DATA.settings.syncCode = '';
       DATA.settings.relayToken = '';
       DATA.settings.autoSync = false;
-      /* 身份字段的云端合并时间戳一并作废，避免下次合并又把这些字段判成「本机较新」带回来 */
+      /* Invalidate the cloud merge timestamps for identity fields too, so the next merge doesn't judge them "locally newer" and bring them back */
       try{
         if(DATA.settings._fieldTs){
           delete DATA.settings._fieldTs.syncCode;
@@ -647,9 +647,9 @@ function bindDeleteAccount(){
         }
       }catch(e){}
     }catch(e){}
-    /* 3) 落盘：只把账号字段写回，学习数据一条不少 */
+    /* 3) Persist: write back only the account fields; not a single study record is lost */
     try{ if(typeof hubSave === 'function') hubSave(); }catch(e){}
-    /* 4) 再删一次 token / 凭证镜像兜底（setAuthToken 缺失或 hubSave 抛错时也不留账号态） */
+    /* 4) Delete the token / credential mirror once more as a fallback (so no account state remains even if setAuthToken is missing or hubSave throws) */
     try{
       if(typeof AUTH_TOKEN_KEY === 'string') localStorage.removeItem(AUTH_TOKEN_KEY);
       else localStorage.removeItem('hub_auth_token');
@@ -660,7 +660,7 @@ function bindDeleteAccount(){
     try{ if(typeof renderSyncState === 'function') renderSyncState(); }catch(e){}
     try{
       if(typeof toast === 'function'){
-        /* 后端成功 msg 会提示「本地数据也请一并清除」，但本页刻意保留本机学习记录 → 用自己的口径，避免自相矛盾 */
+        /* The backend's success message says "please clear local data too", but this page deliberately keeps local study records → use our own wording to avoid self-contradiction */
         toast((j && Number(j.failed) > 0)
           ? ((j && j.msg) || '账号已注销，但部分历史记录清理失败，可稍后重试')
           : '账号已注销，已退出登录；本机学习记录仍保留');
@@ -670,8 +670,8 @@ function bindDeleteAccount(){
   }
   function doDelete(){
     if(busy) return;
-    /* 🔴 token 用 localStorage.hub_auth_token，按接口口径走 X-Session 头（不把 token 塞进 body）。
-       authApiPost 不带 X-Session，这里单独 POST；错误对象形态与 authApiPost 保持一致（message/code/status）。 */
+    /* 🔴 The token uses localStorage.hub_auth_token and goes in the X-Session header per the API contract (don't put the token in the body).
+       authApiPost doesn't send X-Session, so this uses a separate POST; keep the error object shape consistent with authApiPost (message/code/status). */
     const token = (function(){ try{ return localStorage.getItem('hub_auth_token') || ''; }catch(e){ return ''; } })();
     const payload = { action: 'delete_account' };
     if(mode === 'password'){
@@ -702,7 +702,7 @@ function bindDeleteAccount(){
       });
     }).then(function(j){
       busy = false;
-      /* 成功：立刻收起弹层，再清本地账号态并回首页（不自动调用，本函数只由确认键触发） */
+      /* On success: immediately close the popover, then clear the local account state and return to the home page (not called automatically; this function is only triggered by the Confirm button) */
       back.hidden = true;
       pop.hidden = true;
       finishDeleted(j);
@@ -738,7 +738,7 @@ function bindDeleteAccount(){
     code.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); doDelete(); } });
   }
 
-  /* Esc = 取消。全局只绑一次；具体关闭动作指向当前页面的 close（软导航重绑时更新）。 */
+  /* Esc = cancel. Bound globally only once; the concrete close action points to the current page's close (updated on soft navigation rebind). */
   window.__acctDeleteClose = close;
   if(!window.__acctDeleteEscBound){
     window.__acctDeleteEscBound = true;
@@ -758,7 +758,7 @@ function exportData(){
   a.href = url;
   a.download = 'ielts_hub_backup_' + todayKey() + '.json';
   a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 3000);   // 下载启动后回收 blob URL
+  setTimeout(() => URL.revokeObjectURL(url), 3000);   // Revoke the blob URL once the download has started
   toast('已导出备份');
 }
 
@@ -766,30 +766,30 @@ function importData(file){
   const r = new FileReader();
   r.onload = () => { try{
     const obj = JSON.parse(r.result);
-    // Bug14：校验根对象，缺失数组字段用默认值补齐，避免导入后字段丢失/崩溃
+    // Bug14: validate the root object and fill missing array fields with defaults, to avoid lost fields/crashes after import
     if(!obj || typeof obj !== 'object' || Array.isArray(obj)){ toast('文件格式错误（根必须是对象）'); return; }
-    // 智能合并导入（v20260823w）：只把「本地没有的内容」补进来，本地已有的（更新/更多）绝不覆盖。
-    //   - 数组字段：备份中本地不存在的元素才追加（有 id 的按 id 去重，无 id 的按序列化去重）
-    //   - settings：本地已非空的值优先，备份只补本地为空的字段
-    //   - 其他顶层字段：本地有则用本地，本地无才取备份
-    //   - 口语 speaking：走 mergeSpeakingKeepAnswers（官方题基准 + 回填答案，不新增非官方题）
+    // Smart merge import (v20260823w): only add "content the local copy doesn't have"; never overwrite what's already local (newer/more).
+    //   - Array fields: append only elements from the backup that don't exist locally (dedupe by id when present, by serialization when no id)
+    //   - settings: locally non-empty values win; the backup only fills fields that are empty locally
+    //   - Other top-level fields: use the local value if present; take the backup only when absent locally
+    //   - Speaking: goes through mergeSpeakingKeepAnswers (official questions as the base + backfilled answers; no non-official questions added)
     const ARRAY_FIELDS = ['sessions','notes','meds','words','plans','corpus','scores','errorbook',
       'energy','checkins','writing','writingScores','speakingStories','mockRecords','longSent','dictationSources','dictationLogs'];
     const result = {};
-    // 1) 顶层标量/对象字段：本地优先，本地无才取备份
+    // 1) Top-level scalar/object fields: local first; take the backup only when absent locally
     for(const k of Object.keys(DATA)){
-      if(ARRAY_FIELDS.includes(k)) continue;          // 数组单独处理
-      if(k === 'settings') continue;                  // settings 单独处理
+      if(ARRAY_FIELDS.includes(k)) continue;          // Handle arrays separately
+      if(k === 'settings') continue;                  // Handle settings separately
       result[k] = (DATA[k] !== undefined && DATA[k] !== null && !(Array.isArray(DATA[k]) && DATA[k].length === 0))
         ? DATA[k] : (obj[k] !== undefined ? obj[k] : DATA[k]);
     }
-    // 2) 数组字段：本地为基准，补入备份中本地没有的元素
+    // 2) Array fields: use the local copy as the base, adding elements from the backup that aren't local
     for(const f of ARRAY_FIELDS){
       const localArr = Array.isArray(DATA[f]) ? DATA[f] : [];
       const bakArr = Array.isArray(obj[f]) ? obj[f] : [];
       const merged = localArr.slice();
       if(bakArr.length){
-        // 去重键：有 id 字段用 id，否则用序列化
+        // Dedupe key: use id if there's an id field, otherwise use serialization
         const seen = new Set(localArr.map(it => (it && it.id != null) ? String(it.id) : JSON.stringify(it)));
         for(const it of bakArr){
           const key = (it && it.id != null) ? String(it.id) : JSON.stringify(it);
@@ -798,10 +798,10 @@ function importData(file){
       }
       result[f] = merged;
     }
-    // 3) settings：本地已非空优先，备份只补缺
+    // 3) settings: locally non-empty wins; the backup only fills gaps
     result.settings = Object.assign({}, obj.settings || {}, DATA.settings || {});
     DATA = result;
-    // 4) 口语：官方题基准 + 回填答案（本地 + 备份双向），不新增非官方题
+    // 4) Speaking: official questions as the base + backfilled answers (both directions, local and backup); no non-official questions added
     if(typeof mergeSpeakingKeepAnswers === 'function'){
       DATA.speaking = mergeSpeakingKeepAnswers(DATA.speaking);
       DATA.speakingVersion = SPEAKING_BANK_VERSION;
@@ -821,34 +821,34 @@ function importData(file){
 
 function resetData(){
   if(confirm('⚠️ 确定清空所有数据？此操作不可恢复，请先导出备份。')){
-    // Bug13：初始化全部顶层数组，避免清空后字段丢失导致页面报错
+    // Bug13: initialize all top-level arrays, to avoid missing fields after clearing that cause page errors
     const settings = DATA.settings;
     DATA = {
       sessions:[], notes:[], meds:[], words:[], plans:[], corpus:[], scores:[],
       errorbook:[], energy:[], checkins:[], speaking:[], speakingStories:[],
       writing:[], writingScores:[], mockRecords:[],
       settings,
-      // 墓碑必须保留：① data.js 写作模板迁移靠 deletedIds 识别「用户手动删过的模板」，丢了会把已删模板全部复活；
-      // ② 多设备合并时靠墓碑过滤已删内容
+      // Tombstones must be kept: ① data.js's writing-template migration relies on deletedIds to identify "templates manually deleted by the user"; losing them would resurrect every deleted template;
+      // ② multi-device merge relies on tombstones to filter out deleted content
       deletedIds: DATA.deletedIds || [],
       deletedWrongKeys: DATA.deletedWrongKeys || []
     };
-    clearActive();   // 清计时恢复锚点：sessions 已空，timer.js 的「已结算」防护拦不住，会按本地锚点把旧计时复活
+    clearActive();   // Clear the timer resume anchor: with sessions empty, timer.js's "already settled" guard can't stop it, and it would resurrect the old timer from the local anchor
     hubSave();
     toast('已清空数据');
-    // 已登录：必须抢在 30s 自动 cloudDownload 轮询之前，把「空数据+墓碑」强制推上云端（不等 60s 防抖），
-    // 否则本机清空后云端仍是旧数据，下次拉取会被整份合并回来——清空等于白清。
+    // When logged in: must beat the 30s automatic cloudDownload poll and force-push the "empty data + tombstones" to the cloud (without waiting for the 60s debounce),
+    // otherwise the cloud still has old data after the local clear, and the next pull merges it all back — the clear would be pointless.
     const reload = () => setTimeout(() => location.reload(), 500);
     if(settings.syncCode && typeof cloudUpload === 'function'){
-      // ⭐ 9/30 noLock：清数据是「刻意要用空数据覆盖云端」，必须跳过乐观锁。
-      //     不跳的话会因为 baseTs 陈旧而拿到 409 → 自动 cloudDownload 合并 → 刚清空的数据被云端整份复活。
-      /* 🔴 SYNC-FIX-1：这条是「显式清空」，必须越过官方内容就绪闸（allowMissingOfficial）。
-         理由：清空的语义就是要把云端也清成空；若被闸挡住，云端旧数据会在下次 30s 轮询整份合并
-         回来，她刚清空的记录原地复活（数据丢失级的反向事故）。 */
+      // ⭐ 9/30 noLock: clearing data "deliberately overwrites the cloud with empty data", so the optimistic lock must be skipped.
+      //     Without skipping, a stale baseTs yields a 409 → automatic cloudDownload merge → the just-cleared data is resurrected wholesale from the cloud.
+      /* 🔴 SYNC-FIX-1: this is an "explicit clear" and must bypass the official-content-ready gate (allowMissingOfficial).
+         Reason: clearing means making the cloud empty too; if the gate blocks it, old cloud data will be merged back in full on the next 30s poll,
+         and the records she just cleared would resurrect in place (a reverse incident on the scale of data loss). */
       Promise.resolve(cloudUpload(false, true, { noLock: true, allowMissingOfficial: true })).then(ok => {
         if(ok === false){
-          // 上传失败（断网等）：本地已清但云端仍是旧数据。记补传标记，下次启动 initCloudSync 强制补传，
-          // 避免云端旧数据抢先合并回来复活。
+          // Upload failed (network down, etc.): local is cleared but cloud still has old data. Record a retry-upload flag so the next initCloudSync at startup force-uploads,
+          // to avoid old cloud data merging back first and resurrecting.
           try{ localStorage.setItem('hub_reset_pending', '1'); }catch(e){}
           toast('本地已清空，但云端同步失败，已记待补传');
         }

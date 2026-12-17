@@ -3,8 +3,8 @@ import { grantPlan, planOf } from '../_vip.js';
 import { recordOrderEvent } from '../_stats.js';
 import { verifyNotify, decryptResource } from '../_wechat.js';
 
-/* /api/wechat/notify —— 微信支付 API v3 回调（Native 扫码支付成功通知）。
-   无用户 session；鉴权只靠微信签名 + 商户 API v3 密钥。只接受 POST，Cache-Control: no-store。 */
+/* /api/wechat/notify — WeChat Pay API v3 callback (Native QR payment success notification).
+   No user session; auth relies only on the WeChat signature + merchant API v3 key. Accepts POST only, Cache-Control: no-store. */
 
 const RESPONSE_OK = { code: 'SUCCESS', message: '成功' };
 
@@ -18,7 +18,7 @@ function wxJson(obj, status) {
 export async function onRequest(context) {
   try { return await handle(context); }
   catch (e) {
-    /* 系统错误必须回 5xx，让微信重试；不把错误原文（可能含密钥相关细节）回给调用方。 */
+    /* System errors must return 5xx so WeChat retries; don't return the raw error text (may contain key-related details) to the caller. */
     return wxJson({ code: 'FAIL', message: '系统错误' }, 500);
   }
 }
@@ -39,7 +39,7 @@ async function handle(context) {
   let payload;
   try { payload = JSON.parse(rawBody); } catch (e) { return wxJson({ code: 'FAIL', message: '报文格式错误' }, 400); }
   if (payload.event_type !== 'TRANSACTION.SUCCESS') {
-    /* 非支付成功事件：确认收到即可，不发放会员。 */
+    /* Non-payment-success events: just acknowledge receipt, do not grant membership. */
     return wxJson(RESPONSE_OK);
   }
 
@@ -58,7 +58,7 @@ async function handle(context) {
     if (await kv.get(lockKey)) return wxJson({ code: 'FAIL', message: '订单正在处理' }, 409);
     await kv.put(lockKey, '1', { expirationTtl: 60 });
     locked = true;
-  } catch (e) { /* 锁写失败不挡路：仍靠 status + vip.granted 幂等兜底 */ }
+  } catch (e) { /* A failure to acquire the lock should not block the way: idempotent fallback still relies on status + vip.granted */ }
 
   let acctLockKey = '';
   let acctLocked = false;

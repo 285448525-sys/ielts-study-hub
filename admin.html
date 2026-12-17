@@ -7,11 +7,11 @@
 <title>站长面板 · 雅思备考站</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
 <script>
-/* ===== B-NEW-DARK3b：尽早决定主题，防闪白 =====
-   必须放在 <style> 之前、head 里同步执行 —— 放 body 末尾会先白后黑闪一下。
-   取值口径与站点一致：读 DATA.settings.theme（在 localStorage 的 ielts_study_hub_v1 里），
-   'auto' 才读系统偏好。**不接 common.js**（会带进一堆依赖和副作用，后台自用不值得）。
-   ⚠️ 读不到 key 就按 light 走（后台不该因为前台还没初始化就变深）。 */
+/* ===== B-NEW-DARK3b: decide the theme as early as possible to prevent a white flash =====
+   Must run synchronously in head, before <style> — putting it at the end of body gives a white-then-black flash.
+   Value resolution matches the site: read DATA.settings.theme (inside localStorage ielts_study_hub_v1),
+   only 'auto' reads the system preference. **Does not pull in common.js** (it drags in a pile of dependencies and side effects; not worth it for an internal admin page).
+   ⚠️ If the key can't be read, go with light (the admin page shouldn't go dark just because the front end hasn't initialized yet). */
 (function(){
   var t = 'light';
   try{
@@ -27,28 +27,28 @@
 </script>
 <style>
 :root{
-  /* 颜色：只有 teal 一个强调色（按钮/链接/图表线），其余全是中性灰 + 三个状态色 */
+  /* Colors: teal is the only accent color (buttons/links/chart lines); everything else is neutral gray + three status colors */
   --teal:#5cb3ab; --teal-d:#2f867f; --teal-50:#eef7f6; --teal-bd:#cfe8e5;
   --ink:#141a1c; --ink2:#5b6570; --ink3:#8b949e;
   --line:#e6eaec; --line2:#dfe4e6; --bg:#f5f7f8; --surface:#fbfcfc;
   --warn:#8a6318; --warn-bg:#fdf6e7; --warn-bd:#f0e0bd;
   --bad:#b3352a; --bad-bg:#fdf0ee; --ok:#2e8b57; --ok-bg:#f3faf5;
-  /* B-NEW-DARK3b（10-25）：补「面板次级底 + 三个状态描边」两档。
-     这两个位置原来全是写死的 #fff / 浅灰 / #cfd8dc / #e8c4bf，深色下一个变量都翻不过来。 */
-  --surface-2:#f2f5f6;          /* 表头 / 斑马 / 内嵌面板的次级底 */
-  --panel:#fff;                 /* 原来写死 #fff 的那批（顶栏 / 卡片 / 输入框 / 按钮）——
-                                   浅色必须仍是纯白，不能拿 --surface 顶（那是 #fbfcfc，会整体变灰一档） */
+  /* B-NEW-DARK3b (10-25): add two tiers for "secondary panel background + three status outlines".
+     Both spots were previously all hardcoded #fff / light gray / #cfd8dc / #e8c4bf, and in dark mode not one variable could flip them. */
+  --surface-2:#f2f5f6;          /* Secondary background for table headers / zebra rows / embedded panels */
+  --panel:#fff;                 /* The batch that used to hardcode #fff (top bar / cards / inputs / buttons) —
+                                   in light mode these must still be pure white; don't cover them with --surface (that's #fbfcfc, which would gray the whole thing down one notch) */
   --bad-bd:#e8c4bf; --ok-bd:#cfe8d6;
   --r:10px;
 }
 
-/* ===== B-NEW-DARK3b：深色档 =====
-   只重定义上面这些变量，页面其余 100+ 处 var(--xxx) 一处都不用改。
-   🔴 状态色（warn/bad/ok）在深色下**必须提亮**：照搬浅色的深黄/深红压深底 = 看不见，
-      这是深色改造最常翻车的地方，三档都换成了亮一版的同色相。 */
+/* ===== B-NEW-DARK3b: dark tier =====
+   Only these variables above are redefined; the other 100+ var(--xxx) sites on the page need no changes at all.
+   🔴 Status colors (warn/bad/ok) **must be brightened** in dark mode: copying the light-mode deep yellow/deep red onto a dark background = invisible,
+      which is where dark-mode retrofits fail most often; all three tiers were swapped to a brighter version of the same hue. */
 [data-theme="dark"]{
   --teal:#5cb3ab; --teal-d:#7ccac2; --teal-50:#12211f; --teal-bd:#1f3a37;
---ink:#e8eaec; --ink2:#a3aab2; --ink3:#848c95;  /* 深色下面板底上的次级字，#7a828b 差一档到 AA，提亮到 5.1:1 */
+--ink:#e8eaec; --ink2:#a3aab2; --ink3:#848c95;  /* Secondary text on panel backgrounds in dark mode: #7a828b fell one notch short of AA, brightened to 5.1:1 */
   --line:#2a2e33; --line2:#33383e; --bg:#0e1012; --surface:#181b1e;
   --surface-2:#1f2327;
   --panel:#181b1e;
@@ -60,26 +60,26 @@
 body{
   margin:0;min-height:100vh;color:var(--ink);background:var(--bg);
   font:14.5px/1.65 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-  font-variant-numeric:tabular-nums;   /* 后台里的数字一律等宽，扫列才不会跳 */
+  font-variant-numeric:tabular-nums;   /* Numbers in the admin page always use tabular figures so scanning a column doesn't jitter */
 }
-/* ---- 顶栏 ---- */
+/* ---- Top bar ---- */
 .top{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--line);
   padding:11px 24px;display:flex;justify-content:space-between;align-items:center;gap:16px}
 .top b{color:var(--ink);font-size:15.5px;letter-spacing:-.2px}
 .top .sub{display:block;font-size:12px;color:var(--ink3);margin-top:1px;letter-spacing:0;font-variant-numeric:tabular-nums}
 .wrap{max-width:1200px;margin:0 auto;padding:18px 24px 64px}
-/* ---- 卡片：1px 描边，不用投影（浅色界面里投影只会让页面显脏） ---- */
+/* ---- Cards: 1px outline, no shadow (in a light UI a shadow only makes the page look dirty) ---- */
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;margin-bottom:14px}
 .card h2{margin:0;font-size:15.5px;color:var(--ink);letter-spacing:-.2px}
 .card .desc{margin:4px 0 12px;font-size:12.5px;color:var(--ink3);line-height:1.65}
 .card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .card-head .r{display:flex;gap:8px;align-items:center;flex:none}
-/* ---- 账号门 ---- */
+/* ---- Account gate ---- */
 #gate{max-width:400px;margin:14vh auto 0;text-align:center;padding:26px 26px 22px}
 #gate h2{font-size:17px;margin:0 0 4px}
 #gate .desc{margin:4px 0 16px}
 #gate input{width:100%;height:44px;border:1px solid var(--line2);border-radius:9px;padding:0 13px;font-size:15px;outline:none;margin-top:14px;
-  background:var(--surface);color:var(--ink)}   /* B-NEW-DARK3b：原来没设底色 → 深色下是浏览器默认白框 */
+  background:var(--surface);color:var(--ink)}   /* B-NEW-DARK3b: no background was set before → in dark mode it was the browser's default white box */
 #gate input:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-50)}
 #gate .btn{margin-top:12px;width:100%;height:42px}
 #gate .tip{font-size:12px;color:var(--ink3);margin-top:14px;line-height:1.7}
@@ -87,7 +87,7 @@ body{
 #gateRecover summary{cursor:pointer;color:var(--ink3);font-size:12.5px}
 #gateRecover .tip{text-align:left}
 .err{color:var(--bad);font-size:12.5px;margin-top:8px;min-height:16px}
-/* ---- 控件 ---- */
+/* ---- Controls ---- */
 .btn{height:34px;padding:0 14px;border:1px solid var(--teal);border-radius:8px;background:var(--teal);
   color:#fff;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:background .12s,border-color .12s}
 .btn:hover{background:var(--teal-d);border-color:var(--teal-d)}
@@ -101,7 +101,7 @@ body{
 input.small,select.small{height:34px;border:1px solid var(--line2);border-radius:8px;padding:0 10px;
   font-size:13px;outline:none;font-family:inherit;background:var(--panel);color:var(--ink)}
 input.small:focus,select.small:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-50)}
-/* 10/21 角色管理：学生名单要能一行一个，加一个同款小号多行输入框 */
+/* 10/21 role management: the student roster needs one entry per line, so add a matching small textarea */
 textarea.small{border:1px solid var(--line2);border-radius:8px;padding:7px 10px;font-size:13px;
   outline:none;font-family:inherit;background:var(--panel);color:var(--ink);resize:vertical;line-height:1.55}
 textarea.small:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-50)}
@@ -109,11 +109,11 @@ textarea.small:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-50
 .hidden{display:none!important}
 .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 
-/* ===== S-2e（10-24）：搜索框统一规格（admin 版） =====
-   admin.html 是整页自带样式、**不加载全站 css/common.css**，所以拿不到 .ui-field-search。
-   这里按同一份规格就地定义一份，token 名与值对齐全站：36px 高 / 圆角 10 / 1px 边 /
-   --surface 底 / 放大镜 16px / 清空 ✕ 有值才出现 / 焦点 边框 teal + 3px teal-50 外环。
-   ⚠️ 改这里必须与 css/common.css:2705 起的 .ui-field-search 保持同一套数值，别各走一路。 */
+/* ===== S-2e (10-24): unified search-box spec (admin version) =====
+   admin.html carries its own page-wide styles and **does not load the site-wide css/common.css**, so it can't get .ui-field-search.
+   So the same spec is defined locally here, with token names and values aligned to the site: 36px tall / radius 10 / 1px border /
+   --surface background / 16px magnifier / clear ✕ only when there's a value / focus: teal border + 3px teal-50 outer ring.
+   ⚠️ Any change here must keep the same set of values as .ui-field-search starting at css/common.css:2705 — don't let the two drift apart. */
 .adm-search{display:flex}
 .adm-search .ui-field-search{
   position:relative;display:flex;align-items:center;width:240px;height:36px;
@@ -145,7 +145,7 @@ textarea.small:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-50
   .adm-search .ui-field-search{width:100%;height:44px}
   .adm-search{flex:1 1 100%}
 }
-/* ---- 页签：轻量下划线式，不当主角 ---- */
+/* ---- Tabs: lightweight underline style, not the star of the show ---- */
 .tabs{display:flex;gap:2px;margin:0 0 16px;border-bottom:1px solid var(--line)}
 .tab{height:38px;padding:0 14px;border:0;border-bottom:2px solid transparent;background:none;color:var(--ink3);
   font-size:13.5px;font-weight:600;cursor:pointer;font-family:inherit;margin-bottom:-1px}
@@ -154,7 +154,7 @@ textarea.small:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-50
 .tab .dot{display:inline-block;min-width:17px;height:17px;line-height:17px;padding:0 4px;margin-left:5px;
   border-radius:99px;background:var(--teal);color:#fff;font-size:11px;font-weight:700;vertical-align:1px}
 .tab .dot.zero{background:var(--line2);color:var(--ink3)}
-/* ---- 提示条：只留一条（多条就折叠进「要你处理」） ---- */
+/* ---- Alert strip: only one (if there are several, they fold into "needs your attention") ---- */
 .alert{display:flex;align-items:center;gap:9px;padding:9px 13px;border-radius:8px;font-size:13px;
   background:var(--warn-bg);border:1px solid var(--warn-bd);color:var(--warn);margin-bottom:14px}
 .alert:empty{display:none}
@@ -176,7 +176,7 @@ textarea.small:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-50
 .stale-bar.fail .stale-spin{display:none}
 .stale-bar .stale-at{margin-left:auto;opacity:.8;font-size:11.5px;white-space:nowrap}
 @keyframes staleRot{to{transform:rotate(360deg)}}
-/* ---- 六个主指标 ---- */
+/* ---- Six primary metrics ---- */
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 .kpi{border:1px solid var(--line);border-radius:9px;padding:11px 12px 10px;background:var(--surface);position:relative}
 .kpi .lb{font-size:11.5px;color:var(--ink3);white-space:nowrap;letter-spacing:.01em}
@@ -184,14 +184,14 @@ textarea.small:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-50
 .kpi .v em{font-style:normal;font-size:11.5px;font-weight:600;color:var(--ink3);margin-left:2px;letter-spacing:0}
 .kpi .d{font-size:11.5px;color:var(--ink3)}
 .kpi .d.up{color:var(--ok)} .kpi .d.down{color:var(--bad)}
-/* ---- PAY-01 / ANA-01：订单与经营看板 ---- */
+/* ---- PAY-01 / ANA-01: orders and business dashboard ---- */
 .tag.warn{background:var(--warn-bg);color:var(--warn)}
 .tag.mut{background:var(--surface-2);color:var(--ink2)}
 .tag.info{background:var(--teal-50);color:var(--teal-d)}
 .tag.bad{background:var(--bad-bg);color:var(--bad)}
 .ord-id{font-family:ui-monospace,Consolas,monospace;font-size:12px;font-weight:600;letter-spacing:.2px;word-break:break-all}
 .ord-when{display:block;color:var(--ink3);font-size:11.5px;margin-top:1px}
-/* 看板：五个漏斗步 + 近 7 天明细，数字全走服务端 */
+/* Dashboard: five funnel steps + last-7-days detail; every number comes from the server */
 .dashkpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .funnel{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:12px}
 .fstep{border:1px solid var(--line);border-radius:9px;padding:10px 11px 9px;background:var(--surface);position:relative;overflow:hidden}
@@ -208,12 +208,12 @@ textarea.small:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-50
   .dashkpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .funnel{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-/* ---- 降级指标：一行小字，一个数都不少 ---- */
+/* ---- Demoted metrics: one line of small text, not a single number dropped ---- */
 .morebar{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;margin-top:10px;padding:8px 12px;
   border:1px dashed var(--line2);border-radius:8px;font-size:12.5px;color:var(--ink3)}
 .morebar .it b{color:var(--ink);font-weight:600;margin-left:4px}
 .morebar .sep{flex:1}
-/* ---- 趋势 + 待办 两栏 ---- */
+/* ---- Two columns: trends + to-dos ---- */
 .ovgrid{display:grid;grid-template-columns:1.6fr 1fr;gap:12px;margin-top:14px}
 .panel{border:1px solid var(--line);border-radius:9px;padding:13px 14px;background:var(--panel);min-width:0}
 .panel .ph{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
@@ -222,7 +222,7 @@ textarea.small:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-50
 .radio-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ink3);margin-bottom:8px}
 .radio-row label{display:flex;align-items:center;gap:4px;cursor:pointer}
 .radio-row input{accent-color:var(--teal-d)}
-/* 待办列表 */
+/* To-do list */
 .todo{list-style:none;margin:0;padding:0}
 .todo li{display:flex;gap:9px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.55}
 .todo li:last-of-type{border-bottom:0}
@@ -236,7 +236,7 @@ textarea.small:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-50
   font-size:12px;color:var(--ink3)}
 .todo-foot b{color:var(--ink)}
 .todo-foot .mini{margin-left:auto}
-/* ---- 表格：数字右对齐 + 等宽 ---- */
+/* ---- Tables: numbers right-aligned + tabular figures ---- */
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th{text-align:left;color:var(--ink3);font-weight:600;font-size:11.5px;padding:7px 9px;
@@ -246,7 +246,7 @@ tr:last-child td{border-bottom:0}
 th.num,td.num{text-align:right}
 table td:last-child,table th:last-child{text-align:right}
 code.inv{font-family:ui-monospace,Consolas,monospace;font-size:14px;font-weight:700;letter-spacing:1.2px;color:var(--ink)}
-/* ---- 标签 ---- */
+/* ---- Tags ---- */
 .tag{display:inline-block;padding:1px 7px;border-radius:20px;font-size:11.5px;font-weight:600;line-height:1.6;white-space:nowrap}
 .tag.ok{background:var(--ok-bg);color:var(--ok)}
 .tag.full{background:var(--bad-bg);color:var(--bad)}
@@ -259,16 +259,16 @@ button.mini{font-size:11.5px;padding:2px 8px;border-radius:6px;border:1px solid 
 button.mini:hover{border-color:var(--teal);color:var(--teal-d)}
 button.mini.danger{color:var(--bad);border-color:var(--bad-bd)}
 button.mini.danger:hover{background:var(--bad-bg);border-color:var(--bad)}
-/* ---- 表单：标签在上，一行一个字段组 ---- */
+/* ---- Forms: label above, one field group per row ---- */
 .form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px 14px;align-items:end;margin-bottom:14px}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .field label{font-size:11.5px;color:var(--ink3)}
 .field input,.field select{width:100%}
 .form .submit{display:flex;align-items:center;gap:8px}
-/* ---- 空状态 ---- */
+/* ---- Empty state ---- */
 .empty{text-align:center;padding:26px 16px;color:var(--ink3);font-size:13px}
 .empty b{display:block;color:var(--ink2);font-size:13.5px;margin-bottom:4px;font-weight:600}
-/* ---- 反馈列表 ---- */
+/* ---- Feedback list ---- */
 .fb-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px;padding:12px 14px;margin-bottom:9px;
   border:1px solid var(--line);border-radius:9px;background:var(--panel);cursor:pointer}
 .fb-row:hover{background:var(--surface-2);border-color:var(--line2)}
@@ -291,7 +291,7 @@ button.mini.danger:hover{background:var(--bad-bg);border-color:var(--bad)}
 .fb-shots img.big{position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100%;
   object-fit:contain;z-index:99;cursor:zoom-out;border-radius:0;background:rgba(15,20,22,.9)}
 .fb-acts{display:flex;gap:8px;margin-top:11px;align-items:center}
-/* ---- 移动端：重排而不是缩小 ---- */
+/* ---- Mobile: reflow rather than shrink ---- */
 @media (max-width:1000px){
   .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
   .ovgrid{grid-template-columns:1fr}
@@ -310,11 +310,11 @@ button.mini.danger:hover{background:var(--bad-bg);border-color:var(--bad)}
   .fb-shots img{max-width:100%}
 }
 
-/* ===== B-NEW-DARK3b：趋势图的 6 个配色位改由 class 控制 =====
-   🔴 为什么必须改 class：这 6 处原来是 createElementNS 建 SVG 时把颜色**写死在 presentation
-      attribute** 里的，而 SVG 的 presentation attribute **不支持 var()** —— 直接写
-      stroke="var(--line)" 浏览器不认（属性值不解析 var，等于没设）。所以只能改 class + CSS。
-   浅色值 = 改动前逐字不变（零回归）；深色值 = 提亮一档，避免亮白网格线刺眼、深灰刻度看不清。 */
+/* ===== B-NEW-DARK3b: the trend chart's 6 color slots are now controlled by class =====
+   🔴 Why class is mandatory: these 6 spots used to have their colors **hardcoded in the presentation
+      attribute** when createElementNS built the SVG, and SVG presentation attributes **don't support var()** — writing
+      stroke="var(--line)" directly isn't understood by the browser (attribute values don't resolve var, so it's as good as unset). Hence class + CSS.
+   Light values = byte-identical to before the change (zero regression); dark values = one notch brighter, so bright white grid lines don't glare and dark gray ticks stay legible. */
 .adm-grid{stroke:#e8ebed}
 .adm-axis-text{fill:#8b949e}
 .adm-area{fill:rgba(92,179,171,.14)}
@@ -327,10 +327,10 @@ button.mini.danger:hover{background:var(--bad-bg);border-color:var(--bad)}
 [data-theme="dark"] .adm-line{stroke:#7ccac2}
 [data-theme="dark"] .adm-dot{fill:#7ccac2}
 
-/* ===== 11-14 第三批：权限配置页组件（样子稿 ADMIN-PERM-3 1:1 还原）=====
-   矩阵 .mx / 开关 .sw / 底部动作条 .savebar / 确认浮层 .dlg / 轻提示 .toast。
-   色值全部走本页已有变量；样子稿独有的 --teal-deep / --on / --mask / 两个阴影
-   在这里就地补两档（浅色 = 样子稿原值，深色 = 提亮一档，同 admin 深色口径）。 */
+/* ===== 11-14 third batch: permission config page components (1:1 reproduction of mockup ADMIN-PERM-3) =====
+   Matrix .mx / toggle .sw / bottom action bar .savebar / confirm overlay .dlg / toast .toast.
+   All color values come from variables already on this page; the mockup-only --teal-deep / --on / --mask / two shadows
+   are added here in both tiers (light = the mockup's original values, dark = one notch brighter, same dark-mode convention as admin). */
 :root{
   --teal-deep:#2c7873; --on:#ffffff;
   --mask:rgba(10,14,16,.42);
@@ -338,7 +338,7 @@ button.mini.danger:hover{background:var(--bad-bg);border-color:var(--bad)}
   --sh-toast:0 8px 24px rgba(0,0,0,.18);
 }
 [data-theme="dark"]{ --teal-deep:#6bc0b8; --on:#101a1a; }
-/* 权限矩阵：三列勾选，分组只做一行细分隔，系统管理员列整列锁死。 */
+/* Permission matrix: three checkbox columns; groups get only a thin one-row divider; the system-admin column is locked as a whole. */
 .mx{width:100%;border-collapse:collapse;font-size:13px}
 .mx th{padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface-2);font-size:12px;color:var(--ink2);white-space:nowrap}
 .mx th.rl{text-align:left}
@@ -354,7 +354,7 @@ button.mini.danger:hover{background:var(--bad-bg);border-color:var(--bad)}
 .mx tr.rootrow td,.mx th.rootcol{background:var(--surface-2)}
 .mx tr.rootrow td.pn{color:var(--ink2)}
 .mx tbody tr:not(.grp):hover td.pn{color:var(--teal-deep)}
-/* 开关：36×20，开即主青。 */
+/* Toggle: 36×20, on = primary teal. */
 .sw{position:relative;display:inline-block;width:36px;height:20px;vertical-align:middle}
 .sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:2}
 .sw .track{position:absolute;inset:0;border-radius:20px;background:var(--line2);border:1px solid var(--line);transition:background .16s,border-color .16s}
@@ -364,24 +364,24 @@ button.mini.danger:hover{background:var(--bad-bg);border-color:var(--bad)}
 .sw input:disabled{cursor:default}
 .sw input:disabled+.track{opacity:.55}
 .sw input:focus-visible+.track{outline:2px solid var(--teal-d);outline-offset:2px}
-/* 底部动作条：只显示改了几处 + 保存 / 恢复。主按钮用 --teal-deep（样子稿口径）。 */
+/* Bottom action bar: shows only how many spots changed + Save / Restore. The primary button uses --teal-deep (per the mockup spec). */
 .savebar{display:flex;align-items:center;gap:12px;padding:13px 16px;border-top:1px solid var(--line);background:var(--surface-2);border-radius:0 0 var(--r) var(--r)}
 .savebar .cnt{flex:1;font-size:12.5px;color:var(--ink2)}
 .savebar .cnt b{color:var(--teal-d);font-size:15px}
 .savebar .btn{background:var(--teal-deep);border-color:var(--teal-deep);color:var(--on)}
 .savebar .btn:hover{background:var(--teal-d);border-color:var(--teal-d)}
 .savebar .btn:disabled{opacity:.5;cursor:default}
-/* 折叠：低频项（绑学生名单）收深一层，默认收起。 */
+/* Collapse: the low-frequency item (bind student roster) nests one level deeper, collapsed by default. */
 details.more{border-top:1px solid var(--line)}
 details.more>summary{list-style:none;cursor:pointer;padding:12px 16px;font-size:12.5px;color:var(--teal-d);font-weight:600;display:flex;align-items:center;gap:8px}
 details.more>summary::-webkit-details-marker{display:none}
 details.more>summary .arw{transition:transform .16s ease-out;display:inline-block}
 details.more[open]>summary .arw{transform:rotate(90deg)}
 details.more .body{padding:0 16px 8px}
-/* 角色表标签：管理员青 / 系统管理员红（样子稿口径）。 */
+/* Role table tags: admin teal / system admin red (per the mockup spec). */
 .tag.teacher{color:var(--teal-d);background:var(--teal-50);border:1px solid var(--teal-bd)}
 .tag.root{color:var(--bad);background:var(--bad-bg);border:1px solid var(--bad-bd)}
-/* 确认浮层 + 轻提示。 */
+/* Confirm overlay + toast. */
 .mask{position:fixed;inset:0;background:var(--mask);display:grid;place-items:center;z-index:50}
 .dlg{width:min(380px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
 .dlg p{font-size:13.5px;color:var(--ink2);line-height:1.7;margin:0 0 18px}
@@ -391,7 +391,7 @@ details.more .body{padding:0 16px 8px}
 .dlg .acts .btn:hover{background:var(--teal-d);border-color:var(--teal-d)}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:var(--bg);
   font-size:13px;padding:10px 18px;border-radius:9px;z-index:60;box-shadow:var(--sh-toast)}
-/* 预览（11-14 第四批）：三档身份快切 + 入口 chips + 按钮 ops，划线/灰底 = 该档看不到。 */
+/* Preview (11-14 fourth batch): quick switch across three identity tiers + entry-point chips + button ops; strikethrough/gray background = not visible to that tier. */
 .roleseg{display:inline-flex;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
 .roleseg button{border:0;background:none;color:var(--ink2);font-size:12.5px;padding:7px 15px;cursor:pointer;font-family:inherit}
 .roleseg button+button{border-left:1px solid var(--line2)}
@@ -402,7 +402,7 @@ details.more .body{padding:0 16px 8px}
 .ops{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 16px}
 .op{font-size:12.5px;padding:7px 13px;border-radius:8px;border:1px solid var(--teal);background:var(--teal-deep);color:var(--on)}
 .op.dis{background:var(--surface-2);border-color:var(--line2);color:var(--ink3)}
-/* 手机档矩阵：权限名收窄、三列开关并排仍在。 */
+/* Mobile-tier matrix: permission names narrowed, but the three toggle columns still sit side by side. */
 @media (max-width:720px){
   .mx th.rc{width:58px;font-size:11px;padding:8px 4px}
   .mx td{padding:8px 6px}
@@ -412,7 +412,7 @@ details.more .body{padding:0 16px 8px}
 </head>
 <body>
 
-<!-- 账号门 -->
+<!-- Account gate -->
 <div id="gate" class="card">
   <h2>站长面板</h2>
   <p class="desc" id="gateDesc">正在验证站长账号…</p>
@@ -426,7 +426,7 @@ details.more .body{padding:0 16px 8px}
   </details>
 </div>
 
-<!-- 面板主体 -->
+<!-- Panel body -->
 <div id="panel" class="wrap hidden">
   <div class="top">
     <div><b>站长面板</b><span class="sub" id="dayTag"></span></div>
@@ -436,9 +436,9 @@ details.more .body{padding:0 16px 8px}
     </div>
   </div>
 
-  <!-- 页签（10/2 反馈批：反馈独立一页，不与数据卡混排；10/5 P3 加审计页） -->
-  <!-- 10/6 11:12 她报「每次刚进去全部是 '-'，观感不好」→ 改成 stale-while-revalidate：
-       先进场立刻渲染上次的结果（标「正在更新，以下是上次的数据」），拿到新的再覆盖。 -->
+  <!-- Tabs (10/2 feedback batch: feedback gets its own page, not mixed in with the data cards; 10/5 P3 added the audit page) -->
+  <!-- 10/6 11:12 she reported "every time I just get in, everything is '-' — it looks bad" → changed to stale-while-revalidate:
+       render the previous result immediately on entry (labeled "updating, below is the previous data"), then overwrite once fresh data arrives. -->
   <div id="staleBar" class="stale-bar" hidden>
     <span class="stale-spin" aria-hidden="true"></span>
     <span id="staleTxt">正在更新，以下是上次的数据…</span>
@@ -455,15 +455,15 @@ details.more .body{padding:0 16px 8px}
   </div>
 
   <div id="pgData">
-  <!-- 总览：三段式 —— 状态（6 个主指标）→ 趋势（主图）→ 待办（要你处理） -->
-  <!-- 10/20 深夜改版依据：一屏最多 4~6 个主指标（AdminLTE/WolfPixel/UXMagic 三源一致）；
-       其余指标降级成一行小字，一个数不删；提示条只留一条（zachswebdesigns「永不叠 >1 条」）。 -->
+  <!-- Overview: three sections — status (6 primary metrics) → trends (main chart) → to-dos (needs your attention) -->
+  <!-- Basis for the 10/20 late-night redesign: at most 4~6 primary metrics per screen (AdminLTE/WolfPixel/UXMagic all agree);
+       the rest are demoted to one line of small text with no number dropped; only one alert strip (zachswebdesigns: "never stack more than 1"). -->
   <div class="card">
     <div class="card-head">
       <h2>总览</h2>
       <span class="muted">实时聚合自云端 KV（UTC 日为 AI 计量口径）</span>
     </div>
-    <!-- 一条提示条；所有细节都进右边「要你处理」 -->
+    <!-- One alert strip; every detail goes into "needs your attention" on the right -->
     <div id="stFlags" class="alert"></div>
     <div class="kpis">
       <div class="kpi">
@@ -497,7 +497,7 @@ details.more .body{padding:0 16px 8px}
         <div class="d" id="stInvSub">—</div>
       </div>
     </div>
-    <!-- 降级指标：一行小字，需要核对时看这里 -->
+    <!-- Demoted metrics: one line of small text; look here when you need to verify -->
     <div class="morebar">
       <span class="it">注册用户<b id="stUsers">-</b></span>
       <span class="it">活跃登录（30 天）<b id="stSess">-</b></span>
@@ -524,7 +524,7 @@ details.more .body{padding:0 16px 8px}
         <div class="price-bar" id="priceBar"></div>
         <div id="trendChart"></div>
         <p class="muted" id="trendEmpty" style="margin:6px 0 0">还没有用量数据 —— 10/5 之前调用未被计数，历史无数据。</p>
-        <!-- 低频操作收在图下面，不占首屏注意力 -->
+        <!-- Low-frequency actions tucked below the chart so they don't take up first-screen attention -->
         <div class="toolbar" style="margin:10px 0 0">
           <button class="btn ghost small" id="usageBtn" type="button">显示今日用量</button>
           <button class="btn ghost small" id="csvBtn" type="button">导出用户 CSV</button>
@@ -543,7 +543,7 @@ details.more .body{padding:0 16px 8px}
     </div>
   </div>
 
-  <!-- 邀请码 -->
+  <!-- Invite codes -->
   <div class="card">
     <h2>邀请码</h2>
     <p class="desc">注册已自由开放（不填码也能注册，吃免费额度）；邀请码 = <b>内测会员码</b>——用它注册的账号自动开会员（天数下面自定，0 = 只当普通码不送会员）</p>
@@ -574,18 +574,18 @@ details.more .body{padding:0 16px 8px}
     </div>
   </div>
 
-  <!-- 用户 -->
+  <!-- Users -->
   <div class="card">
     <h2>注册用户</h2>
     <p class="desc">账号 + 注册时间 + AI 调用次数（今日 / 本周 / 本月）+ 会员状态（点击账号可复制）。
       <b>判定</b>列区分真人 / 探针：真人 = 有云端同步数据或 AI 用量；探针 = AI 写测试时注册的一次性账号（只登录、没碰业务）。可点「改」手动推翻。</p>
     <div class="toolbar">
-      <!-- S-2e（10-24）：这个搜索框原来带内联 style="width:150px" 的裸 input，既没图标也没容器。
-           现在接入统一规格（36px / 圆角 10 / 放大镜 / 清空 ✕），内联 width 已删掉，
-           宽度交给容器 .adm-search（240px，够显示账号又不占满工具栏）。
-           ⚠️ admin.html 是整页自带样式、不加载全站 common.css —— 所以 .ui-field-search* 这套
-           在 admin.html 的 <style> 里按同样的规格（同样的 token）就地定义了一份，值逐项对齐。
-           ⚠️ id 保留：773 行的取值、1192 行的 input 监听零改动。 -->
+      <!-- S-2e (10-24): this search box used to be a bare input with inline style="width:150px", with no icon and no container.
+           It now uses the unified spec (36px / radius 10 / magnifier / clear ✕); the inline width is gone,
+           and width comes from the .adm-search container (240px — enough to show an account without filling the toolbar).
+           ⚠️ admin.html carries its own page-wide styles and doesn't load the site-wide common.css — so .ui-field-search* is
+           defined locally in admin.html's <style> with the same spec (same tokens), values aligned item by item.
+           ⚠️ The id is kept: the read at line 773 and the input listener at line 1192 are untouched. -->
       <div class="adm-search">
         <label class="ui-field-search" for="userQ">
           <svg class="ui-field-search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
@@ -614,13 +614,13 @@ details.more .body{padding:0 16px 8px}
     <p class="muted" id="userEmpty" style="margin-top:8px">还没有注册用户。</p>
   </div>
 
-  <!-- 会员管理 -->
+  <!-- Membership management -->
   <div class="card">
     <h2>会员管理</h2>
     <p class="desc">收到转账后在这里手动开通；会员状态只存服务端（用户改本地数据无效）；续费自动从现到期日顺延</p>
     <div class="toolbar">
       <label class="muted">账号</label>
-      <input class="small" id="vipAcct" placeholder="注册邮箱" style="width:240px" maxlength="60" />   <!-- 10/16：原 maxlength=20 邮箱根本输不完 + placeholder 没提邮箱；10/21 她拍板「面板也改了吧」→ 只认邮箱，存量手机号/用户名老账号不再支持在这里发会员 -->
+      <input class="small" id="vipAcct" placeholder="注册邮箱" style="width:240px" maxlength="60" />   <!-- 10/16: the original maxlength=20 couldn't fit an email at all + the placeholder didn't mention email; 10/21 she approved "let's change the panel too" → email only; existing phone-number/username legacy accounts are no longer supported for granting membership here -->
       <label class="muted">天数</label>
       <input class="small" id="vipDays" type="number" min="1" max="3650" value="30" style="width:76px" />
       <button class="btn ghost small" data-vdays="30" type="button">月(30)</button>
@@ -641,13 +641,13 @@ details.more .body{padding:0 16px 8px}
     <p class="muted" id="vipEmpty" style="margin-top:8px">还没有会员。开通过程全自动，无需到 CF 后台。</p>
   </div>
 
-  <!-- 角色管理卡 11-14 第三批整体迁入「权限配置」页（#pgPerm），数据页不再有它 -->
+  <!-- The role management card moved wholesale into the "Permission config" page (#pgPerm) in the 11-14 third batch; the data page no longer has it -->
 
   <p class="muted" style="text-align:center">会员状态以服务端 vip:&lt;账号&gt; 键为准 · 已接入 AI 额度闸（会员不受免费额度限制）· AI 用量统计自 10/5 修复计数丢失后开始累计（此前未计费，历史无数据）</p>
   </div><!-- /pgData -->
 
-  <!-- 订单（PAY-01 · A 档）：人工收款的订单管理。数据走 /api/order 的 admin_* 动作，
-       与上面「会员管理」手填开通并存 —— 有订单号才能对账，确认到账时后端幂等开会员。 -->
+  <!-- Orders (PAY-01 · tier A): order management for manual payment collection. Data goes through the admin_* actions of /api/order,
+       coexisting with the hand-filled grants in "Membership management" above — you need an order number to reconcile, and confirming payment grants membership idempotently on the backend. -->
   <div id="pgOrders" class="hidden">
     <div class="card">
       <div class="card-head">
@@ -681,8 +681,8 @@ details.more .body{padding:0 16px 8px}
     </div>
   </div><!-- /pgOrders -->
 
-  <!-- 经营看板（ANA-01）：只读服务端订单事件 orderev:<UTC日> 与订单状态，
-       前端不做任何推算；接口没上线时明说，不编数字。 -->
+  <!-- Business dashboard (ANA-01): read-only over the server's order events orderev:<UTC day> and order status;
+       the front end does no derivation at all; if the endpoint isn't live, say so plainly instead of inventing numbers. -->
   <div id="pgDash" class="hidden">
     <div class="card">
       <div class="card-head">
@@ -716,10 +716,10 @@ details.more .body{padding:0 16px 8px}
     </div>
   </div><!-- /pgDash -->
 
-  <!-- 权限配置（11-14 第三批「两页接规矩」，样子稿 ADMIN-PERM-3 1:1）：
-       上块 = 角色管理（原 #roleCard 整体迁入，id 与接线零变化）；
-       下块 = 权限矩阵（14 权限点 × 三列，root 列锁死），读写走 permcfg 配置键，
-              坏了/空了服务端整份回落 PERM_DEFAULTS。 -->
+  <!-- Permission config (11-14 third batch "two pages hooked up to the rules", 1:1 mockup ADMIN-PERM-3):
+       upper block = role management (the old #roleCard moved in wholesale, ids and wiring unchanged);
+       lower block = permission matrix (14 permission points × three columns, root column locked); reads and writes go through the permcfg config key,
+              and if it's broken/empty the server falls back to PERM_DEFAULTS wholesale. -->
   <div id="pgPerm" class="hidden">
     <div class="card" id="roleCard">
       <h2>角色管理</h2>
@@ -779,8 +779,8 @@ details.more .body{padding:0 16px 8px}
       </div>
     </div>
 
-    <!-- 预览（11-14 第四批）：按身份演入口与按钮，只演界面状态、不真授权。
-         数据从矩阵当前生效口径推导（含未保存的编辑态），翻开关立刻联动。 -->
+    <!-- Preview (11-14 fourth batch): acts out entry points and buttons per identity; it only shows UI state, it doesn't really authorize.
+         Data is derived from the matrix's currently effective rules (including unsaved edits), so flipping a toggle updates it immediately. -->
     <div class="card" style="padding:0;overflow:hidden">
       <div style="padding:16px 18px 0"><h2>预览</h2>
         <p class="desc">模拟三档身份各自看到的入口与按钮——只是演示，不真授权。<span class="muted">划线灰底 = 这档看不到。</span></p>
@@ -791,7 +791,7 @@ details.more .body{padding:0 16px 8px}
     </div>
   </div><!-- /pgPerm -->
 
-  <!-- 操作审计（10/5 P3；11-14 第三批加权限变更标签） -->
+  <!-- Operation audit (10/5 P3; 11-14 third batch added permission-change tags) -->
   <div id="pgAudit" class="hidden">
     <div class="card">
       <h2>操作审计</h2>
@@ -811,7 +811,7 @@ details.more .body{padding:0 16px 8px}
     </div>
   </div>
 
-  <!-- 意见反馈（10/2） -->
+  <!-- Feedback (10/2) -->
   <div id="pgFb" class="hidden">
     <div class="card">
       <h2>意见反馈</h2>
@@ -833,22 +833,22 @@ details.more .body{padding:0 16px 8px}
   var KEY = 'hub_admin_key';
   var CACHE_KEY = 'hub_admin_ov_cache_v1';
   var CACHE_VER = 1;
-  /* ⚠️⚠️ **模块级 `var` 必须在 `if(key){ enter(); }` 之前赋值**（10/6 一次修掉两处同类事故）：
-       进面板那一刻 enter()→load()→render() 就会读到它们。写在后面的话此刻是 undefined。
-       · CACHE_VER 曾让 cacheRead() 恒返回 null（症状：二次进入还是空的，首访却正常）
-       · _fbOpen 曾让 renderFb() 抛 `Cannot read properties of undefined`（每次进面板控制台都在报错，
-         只因数字在它之前已渲染、看着「没事」—— 这类静默异常最容易被当成正常）
-     规则：模块级状态一律放 IIFE 最开头，别放在用到它的函数之后。 */
+  /* ⚠️⚠️ **Module-level `var`s must be assigned before `if(key){ enter(); }`** (10/6, fixed two incidents of the same kind at once):
+       the moment you enter the panel, enter()→load()→render() reads them. Declared later, they're undefined at that point.
+       · CACHE_VER once made cacheRead() always return null (symptom: the second visit was still empty while the first visit looked fine)
+       · _fbOpen once made renderFb() throw `Cannot read properties of undefined` (the console errored on every panel entry,
+         only because the numbers had already rendered before it, so it looked "fine" — these silent exceptions are the easiest to mistake for normal)
+     Rule: module-level state always goes at the very top of the IIFE, never after the functions that use it. */
   var DATA = null;
   var _fbOnlyUnread = false;
-  var _fbOpen = {};        /* id → true（当前展开了哪几条） */
-  var _fbImgs = {};        /* id → 图片数组（懒加载后缓存） */
-  var _fbLoading = {};     /* id → true（请求中，防连点） */
-  /* PAY-01 / ANA-01：页签懒加载状态与订单动作在途标记 */
-  var _ordLoaded = false;  /* 订单页签拉成功过才置真；失败允许切回来重试 */
+  var _fbOpen = {};        /* id → true (which entries are currently expanded) */
+  var _fbImgs = {};        /* id → array of images (cached after lazy loading) */
+  var _fbLoading = {};     /* id → true (request in flight, prevents double clicks) */
+  /* PAY-01 / ANA-01: tab lazy-load state and in-flight order action markers */
+  var _ordLoaded = false;  /* Set true only after the orders tab has loaded successfully; on failure you can switch back and retry */
   var _ordLoading = false;
-  var _ordOrders = [];     /* 当前列表（服务端原样，不推算） */
-  var _ordBusy = {};       /* 'action:id' → true（防同一单连点） */
+  var _ordOrders = [];     /* Current list (exactly as the server sent it, no derivation) */
+  var _ordBusy = {};       /* 'action:id' → true (prevents double-clicking the same order) */
   var _dashLoaded = false;
   var _dashLoading = false;
   var $ = function(id){ return document.getElementById(id); };
@@ -929,10 +929,10 @@ details.more .body{padding:0 16px 8px}
       + ' ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
   }
 
-  /* ── PAY-01 · A 档：订单管理 ─────────────────────────────────────────────────
-     接口在 /api/order（order.js），不是 /api/admin；鉴权口径与 admin 完全一致
-     （root session 的 X-Session 或 X-Admin-Key），所以这里带上同样的两个头。
-     服务端返回 publicOrder 全字段；前端只展示，不推算金额/状态。 */
+  /* ── PAY-01 · tier A: order management ───────────────────────────────────────
+     Endpoint is /api/order (order.js), not /api/admin; auth rules are identical to admin
+     (root session's X-Session or X-Admin-Key), so the same two headers are sent here.
+     The server returns all publicOrder fields; the front end only displays, it never derives amounts/status. */
   var _ordTotal = 0;
   var ORD_STATUS = {
     pending:   { t: '待付款', c: 'warn' },
@@ -960,7 +960,7 @@ details.more .body{padding:0 16px 8px}
       cb({ status:0, j:{ msg:'网络异常' }, ok:false });
     });
   }
-  /* 身份失效与 overview 同口径：回账号门，不让页面停在一堆红字上 */
+  /* Identity expiry handled the same way as overview: back to the account gate; don't leave the page sitting on a pile of red text */
   function adminAuthFail(r){
     if(!(r.status === 401 || r.status === 403)) return false;
     try{ sessionStorage.removeItem(KEY); }catch(e){}
@@ -977,7 +977,7 @@ details.more .body{padding:0 16px 8px}
   }
   function ordPlanCell(o){
     var nm = o.planName || o.plan || '—';
-    /* 档位名已含天数（如「30 天卡」）就不再重复一行，避免「30 天卡 / 30 天」 */
+    /* If the plan name already includes the days (e.g. "30-day card"), don't repeat it on another line — avoids "30-day card / 30 days" */
     var dup = o.days && String(nm).indexOf(String(o.days)) >= 0;
     return esc(nm) + ((o.days && !dup) ? '<span class="ord-when">' + o.days + ' 天</span>' : '');
   }
@@ -1064,7 +1064,7 @@ details.more .body{padding:0 16px 8px}
         alert(label + '失败：' + ((r.j && (r.j.msg || r.j.error)) || ('HTTP ' + r.status)));
         return;
       }
-      /* 订单状态/金额变了 → 看板事件与待办数字已作废，下次切过去重拉，不拿旧数糊弄 */
+      /* Order status/amount changed → the dashboard events and to-do numbers are now stale; refetch next time the tab is opened instead of fobbing off old numbers */
       _dashLoaded = false;
       alert((r.j.msg || (label + '完成'))
         + (r.j.order ? ('\n\n订单 ' + r.j.order.id + ' · ' + ordStatusText(r.j.order.status)) : ''));
@@ -1075,13 +1075,13 @@ details.more .body{padding:0 16px 8px}
   if($('ordStatus')) $('ordStatus').addEventListener('change', ordLoad);
   if($('ordRefresh')) $('ordRefresh').addEventListener('click', ordLoad);
 
-  /* ── ANA-01：经营看板 ────────────────────────────────────────────────────────
-     契约：POST /api/order {action:'dashboard'}（order.js 管理员动作）
+  /* ── ANA-01: business dashboard ──────────────────────────────────────────────
+     Contract: POST /api/order {action:'dashboard'} (an order.js admin action)
        → { ok:true, events:[{day,created,submitted,paid,refunded,canceled,amount,plans}],
            pending:{submitted,pending}, revenue, msg }
-     数字一律来自服务端（_stats.js 的 orderev:<UTC日> + 订单状态）；后端没上线时只提示，不推算。
-     「浏览」不在订单事件契约里，若服务端带了 view/views/browse/pricing_view 任一字段就显示，
-     没带就显示「—」并说明来源缺失。 */
+     All numbers come from the server (_stats.js's orderev:<UTC day> + order status); if the backend isn't live, only show a notice, never derive.
+     "Views" isn't in the order-event contract; if the server includes any of view/views/browse/pricing_view, show it,
+     otherwise show "—" and state that the source is missing. */
   function dashBrowse(e){
     var keys = ['view','views','browse','browse_view','pricing_view','pricingView'];
     for(var i=0;i<keys.length;i++){ if(e && e[keys[i]] != null) return Number(e[keys[i]]) || 0; }
@@ -1109,14 +1109,14 @@ details.more .body{padding:0 16px 8px}
     var pend = (d && d.pending) || {};
     var nSub = parseInt(pend.submitted, 10) || 0;
     var nPend = parseInt(pend.pending, 10) || 0;
-    /* revenue 由服务端算（近 7 天 events.amount 合计）；只有后端没带这个字段时才用
-       同一份服务端 events 求和兜底，仍不在前端凭空造数。 */
+    /* revenue is computed server-side (sum of the last 7 days of events.amount); only when the backend omits that field do we
+       fall back to summing the same server events — still never fabricating numbers on the front end. */
     var revenue = (d && d.revenue != null) ? Number(d.revenue) : sum.amount;
 
     $('dashMeta').textContent = ev.length
       ? (ev.length + ' 天 · UTC 日 · 更新 ' + fmtClock(Date.now()))
       : ('更新 ' + fmtClock(Date.now()));
-    /* 5 个主指标：全来自服务端 */
+    /* 5 primary metrics: all from the server */
     $('dashKpis').innerHTML =
       dashKpi('已收金额（近 7 天）', '¥' + Number(revenue || 0).toFixed(2), '确认到账累计，未扣退款')
       + dashKpi('确认到账', sum.paid + ' 笔', '会员已按订单发放')
@@ -1124,7 +1124,7 @@ details.more .body{padding:0 16px 8px}
       + dashKpi('待付款', nPend + ' 单', '下单后还没标记转账')
       + dashKpi('退款登记', sum.refunded + ' 笔', '只留痕，不自动扣时长');
 
-    /* 漏斗：浏览 → 下单 → 标记已转 → 确认到账 → 退款 */
+    /* Funnel: view → order placed → marked as transferred → payment confirmed → refunded */
     var steps = [
       { lb:'浏览', v: views == null ? null : views, sub: views == null ? '服务端未提供' : '客户端上报' },
       { lb:'下单', v: sum.created, sub:'创建订单' },
@@ -1144,7 +1144,7 @@ details.more .body{padding:0 16px 8px}
         + '</div>';
     }).join('');
 
-    /* 近 7 天明细：逐日摊开，便于核对漏斗与金额 */
+    /* Last-7-days detail: laid out day by day, making the funnel and amounts easy to reconcile */
     var tb = $('dashBody'); tb.innerHTML = '';
     $('dashEmpty').style.display = ev.length ? 'none' : '';
     ev.forEach(function(e){
@@ -1161,7 +1161,7 @@ details.more .body{padding:0 16px 8px}
       tb.appendChild(tr);
     });
 
-    /* 待处理订单：只展示服务端 dashboard 的 pending 计数，明细去订单页核对 */
+    /* Pending orders: show only the server dashboard's pending count; go to the orders page to reconcile details */
     $('dashPendTxt').innerHTML = '待确认 <b>' + nSub + '</b> 单（用户已标记转账） · 待付款 <b>' + nPend + '</b> 单';
     $('dashOrdMeta').textContent = (nSub + nPend) > 0 ? '点下面按钮直接筛到对应状态' : '当前没有待处理订单';
   }
@@ -1171,7 +1171,7 @@ details.more .body{padding:0 16px 8px}
     var btn = $('dashRefresh'); if(btn) btn.disabled = true;
     $('dashErr').textContent = '';
     $('dashMeta').textContent = '加载中…';
-    /* ANA-01：dashboard 与订单管理同在 /api/order（同一个管理员鉴权口） */
+    /* ANA-01: dashboard and order management both live on /api/order (the same admin auth entry point) */
     orderApi('dashboard', { days: 7 }, function(r){
       _dashLoading = false;
       if(btn) btn.disabled = false;
@@ -1198,7 +1198,7 @@ details.more .body{padding:0 16px 8px}
   }
   if($('dashRefresh')) $('dashRefresh').addEventListener('click', dashLoad);
 
-  /* 订单/看板动作统一走事件委托（表格是渲染出来的，不能逐行绑） */
+  /* Order/dashboard actions all go through event delegation (the table is rendered, so you can't bind per row) */
   document.addEventListener('click', function(e){
     var t = e.target;
     if(!t || !t.closest) return;
@@ -1248,14 +1248,14 @@ details.more .body{padding:0 16px 8px}
 
 
   /* ── 10/6 11:12 stale-while-revalidate ──────────────────────────────────────
-     她原话：「每次刚进去全部是没有数据的，也没有加载动画…观感特别不好，就是好几秒没有任何数据可以看」。
-     做法（业界通用）：
-       ① 进面板先读 localStorage 里**上次成功拿到的 overview**，立刻渲染 —— 页面永远不空；
-       ② 顶部挂一条「正在更新，以下是上次的数据 · 时间戳」，带转圈动画；
-       ③ 新的拿到 → 覆盖渲染 + 存缓存 + 提示条消失；
-       ④ 更新失败 → **不清空已有数据**，提示条转成橙色「更新失败，仍是上次的数据」。
-     ⚠️ 只在**过了密钥门禁之后**才读/写缓存（缓存里不放 KEY），所以不降低任何安全等级。
-     ⚠️ 缓存结构 {v:1, ts, payload}；v 变了直接丢弃（字段改名后不该拿旧结构硬渲染）。 */
+     Her exact words: "every time I just get in there's no data at all, and no loading animation… it looks really bad, several seconds with nothing to look at".
+     Approach (industry standard):
+       ① on entering the panel, first read **the last successfully fetched overview** from localStorage and render it immediately — the page is never empty;
+       ② pin a strip at the top saying "updating, below is the previous data · timestamp", with a spinner;
+       ③ fresh data arrives → re-render + save to cache + dismiss the strip;
+       ④ update fails → **don't clear the existing data**; the strip turns orange: "update failed, still showing the previous data".
+     ⚠️ The cache is only read/written **after passing the key gate** (no KEY in the cache), so no security level is lowered.
+     ⚠️ Cache shape {v:1, ts, payload}; if v changes, discard it outright (after a field rename we shouldn't force-render the old shape). */
   function cacheRead(){
     try{
       var raw = localStorage.getItem(CACHE_KEY);
@@ -1267,15 +1267,15 @@ details.more .body{padding:0 16px 8px}
   }
   function cacheWrite(payload){
     try{ localStorage.setItem(CACHE_KEY, JSON.stringify({ v: CACHE_VER, ts: Date.now(), payload: payload })); }
-    catch(e){ /* 配额满/隐私模式：缓存失败不影响主流程，静默 */ }
+    catch(e){ /* Quota full / private mode: a cache failure doesn't affect the main flow — fail silently */ }
   }
   function fmtClock(ts){
     var d = new Date(ts);
     return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
   }
-  /* ⚠️ 10/6 11:55 修「文案说谎」：原来「无缓存」与「有缓存」两种情况**文案完全一样**
-     （都写「以下是上次的数据」），她看不到数据却以为有 → 骗人的。
-     现在分开说：没缓存就说「正在获取」，有缓存才说「以下是上次的数据」并给时间戳。 */
+  /* ⚠️ 10/6 11:55 fix for "the copy was lying": previously the "no cache" and "has cache" cases had **exactly the same copy**
+     (both said "below is the previous data"), so she saw no data but thought there was → deceptive.
+     Now they're separate: with no cache say "fetching"; only with a cache say "below is the previous data" and give a timestamp. */
   function showStale(state, atTs){
     var bar = $('staleBar'); if(!bar) return;
     if(!state){ bar.hidden = true; return; }
@@ -1289,20 +1289,20 @@ details.more .body{padding:0 16px 8px}
 
   function load(){
     $('refreshBtn').disabled = true;
-    /* ① 先渲染上次的数据（没有缓存才空着，但那样至少不显示半截） */
+    /* ① Render the previous data first (blank only when there's no cache, but at least that doesn't show half a page) */
     var cached = cacheRead();
     if(cached){
       DATA = cached.payload;
       render();
       showStale('updating', cached.ts);
     }else{
-      showStale('updating', 0);   // 第一次打开：如实说「正在获取」，别谎称有旧数据
+      showStale('updating', 0);   // First open: honestly say "fetching", don't pretend there's old data
     }
     api('overview', {}, function(r){
       $('refreshBtn').disabled = false;
-      /* ④ 失败：有缓存就保留旧数据（只把提示条转橙），没缓存才走原来的错误提示 */
+      /* ④ Failure: keep the old data if there's a cache (just turn the strip orange); only go to the original error message when there's no cache */
       if(!r.ok){
-        if(r.status === 401 || r.status === 403){ /* 身份失效：回账号门 */
+        if(r.status === 401 || r.status === 403){ /* Identity expired: back to the account gate */
           try{ sessionStorage.removeItem(KEY); }catch(e){}
           if(r.status === 401){
             session = '';
@@ -1316,13 +1316,13 @@ details.more .body{padding:0 16px 8px}
         alert('加载失败：' + ((r.j && r.j.msg) || ('HTTP ' + r.status)));
         return;
       }
-      /* ③ 拿到新的：覆盖 + 存缓存 + 收提示条 */
+      /* ③ Fresh data received: overwrite + save to cache + dismiss the strip */
       DATA = r.j;
       cacheWrite(r.j);
       render();
       showStale(null, 0);
       if(!r.ok){
-        if(r.status === 401 || r.status === 403){ /* 身份失效：回账号门 */
+        if(r.status === 401 || r.status === 403){ /* Identity expired: back to the account gate */
           try{ sessionStorage.removeItem(KEY); }catch(e){}
           if(r.status === 401){
             session = '';
@@ -1362,23 +1362,23 @@ details.more .body{padding:0 16px 8px}
     $('fnSubmit').textContent = funnel.exam_submit != null ? funnel.exam_submit : '-';
     $('fnReturn').textContent = funnel.day_return != null ? funnel.day_return : '-';
     $('fnRegister').textContent = funnel.register_success != null ? funnel.register_success : '-';
-    /* 10/5 P3：真人/探针分列 + 成本卡（单价未配时显示「未配置单价」不瞎算） */
+    /* 10/5 P3: real-user/probe split into separate columns + cost card (when the unit price isn't configured, show "unit price not configured" instead of guessing) */
     $('stReal').textContent = DATA.nReal != null ? DATA.nReal : '-';
     $('stProbe').textContent = DATA.nProbe != null ? DATA.nProbe : '-';
     var costM = DATA.priceOk ? ('¥' + (Number(DATA.costMonthReal || 0)).toFixed(2)) : '未配单价';
-    // 「本月成本」用全站口径（含探针）比用 costMonthReal 更贴近她「我花了多少钱」的问题
+    // "Cost this month" uses the whole-site figure (including probes) because that answers her "how much did I spend" question better than costMonthReal
     if (DATA.priceOk && DATA.costMonth != null) costM = '¥' + Number(DATA.costMonth).toFixed(2);
     $('stCostMonth').textContent = costM;
-    /* 10/20 深夜：主指标第二行小字（副标题）——让数字带上「所以呢」 */
+    /* 10/20 late night: small second line under the primary metrics (subtitle) — so the numbers carry a "so what" */
     $('stRealSub').textContent = '待观察 ' + (DATA.nIdle || 0) + ' 个';
     var perReal = (DATA.nReal || 0) > 0 ? (Number(DATA.costMonthReal || 0) / DATA.nReal).toFixed(2) : null;
     $('stCostSub').textContent = perReal ? ('真人 ¥' + perReal + '/人') : '还没有真人';
     $('stAiReal').textContent = DATA.aiMonthReal != null ? DATA.aiMonthReal : '-';
     $('stAiRealSub').textContent = '全站 ' + (DATA.aiMonth || 0);
     $('stAiSub').textContent = '本周 ' + (DATA.aiWeek || 0) + ' 次';
-    /* ── 10/20 深夜改版：一条提示条 + 「要你处理」列表（原来三条色块竖着叠） ──
-       规则依据：zachswebdesigns「永不叠超过一条 alert strip；有多条就折叠进专门区域」。
-       所有条目内容不变，只是从「三条横幅」搬到右边列表，顶部只留一行汇总。 */
+    /* ── 10/20 late-night redesign: one alert strip + a "needs your attention" list (it used to be three colored blocks stacked vertically) ──
+       Rule source: zachswebdesigns "never stack more than one alert strip; if there are several, fold them into a dedicated area".
+       All item content is unchanged; they just moved from "three banners" to the list on the right, leaving a single summary line at the top. */
     (function(){
       var strip = $('stFlags'), todo = $('todoList');
       if(!todo) return;
@@ -1441,7 +1441,7 @@ details.more .body{padding:0 16px 8px}
     var vipMap = {};
     vips.forEach(function(v){ if((v.daysLeft||0) > 0) vipMap[v.acct] = v; });
 
-    /* 邀请码表 */
+    /* Invite code table */
     var tb = $('invBody'); tb.innerHTML = '';
     var invs = DATA.invites || [];
     $('invEmpty').style.display = invs.length ? 'none' : '';
@@ -1461,7 +1461,7 @@ details.more .body{padding:0 16px 8px}
       tb.appendChild(tr);
     });
 
-    /* 用户表（含会员列 + AI 三维度 + 真人/探针判定 + 本月成本） */
+    /* User table (with membership column + three AI dimensions + real-user/probe verdict + cost this month) */
     var ub = $('userBody'); ub.innerHTML = '';
     var users = (DATA.users || []).slice();
     var uWeek = DATA.usageWeek || {};
@@ -1469,7 +1469,7 @@ details.more .body{padding:0 16px 8px}
     var tokBy = DATA.tokByAcct || {};
     var priceOk = !!DATA.priceOk;
     $('userEmpty').style.display = users.length ? 'none' : '';
-    /* 排序：真人 → 待观察 → 探针；同档按本月 AI 用量降序（活跃的排前面） */
+    /* Sort: real user → needs observation → probe; within a tier, descending by this month's AI usage (active ones first) */
     var order = { real: 0, idle: 1, probe: 2 };
     users.sort(function(a, b){
       var d = (order[a.verdict] != null ? order[a.verdict] : 1) - (order[b.verdict] != null ? order[b.verdict] : 1);
@@ -1477,8 +1477,8 @@ details.more .body{padding:0 16px 8px}
       return (uMonth[b.acct] || 0) - (uMonth[a.acct] || 0);
     });
     var onlyReal = $('onlyReal') && $('onlyReal').checked;
-    /* 10/6 11:35 她说「清理探针」和「开通会员」都是常用操作 → 75 行 9 列的表必须能筛能搜。
-       搜索 + 筛选 + 表头排序（_userSort = {key, dir}），全在客户端做，数据量根本不需要后端分页。 */
+    /* 10/6 11:35 she said "clean up probes" and "grant membership" are both common actions → the 75-row, 9-column table has to be filterable and searchable.
+       Search + filter + header sort (_userSort = {key, dir}), all client-side; at this data volume backend pagination is completely unnecessary. */
     var q = (($('userQ') && $('userQ').value) || '').trim().toLowerCase();
     var flt = ($('userFilter') && $('userFilter').value) || 'all';
     if (q) users = users.filter(function(u){ return String(u.acct || '').toLowerCase().indexOf(q) >= 0; });
@@ -1498,7 +1498,7 @@ details.more .body{padding:0 16px 8px}
         if (sk === 'acct'){ va = a.acct; vb = b.acct; return va < vb ? -dir : (va > vb ? dir : 0); }
         if (sk === 'created'){ va = a.created || 0; vb = b.created || 0; return (va - vb) * dir; }
         if (sk === 'aiToday'){
-          if (!DATA.usageLoaded) return 0;   // 没加载明细时按这一列排序没意义
+          if (!DATA.usageLoaded) return 0;   // Sorting by this column is meaningless when the details haven't been loaded
           va = (DATA.usage || {})[a.acct] || 0; vb = (DATA.usage || {})[b.acct] || 0; return (va - vb) * dir;
         }
         if (sk === 'aiMonth'){ va = uMonth[a.acct] || 0; vb = uMonth[b.acct] || 0; return (va - vb) * dir; }
@@ -1518,7 +1518,7 @@ details.more .body{padding:0 16px 8px}
       var vipCell = v
         ? '<span class="tag ok">' + (v.permanent ? '永久' : (v.daysLeft + ' 天')) + '</span>'
         : '<span class="muted">—</span>';
-      /* 判定标签 + 依据（依据让判定可解释，不是一个光秃秃的结论） */
+      /* Verdict tag + rationale (the rationale makes the verdict explainable rather than a bare conclusion) */
       var sigTxt = (u.sig || []).map(function(s){
         return (s === 'sync' ? '有云端数据' : s === 'ai' ? '有AI用量' : s === 'invite' ? '邀请码' : s);
       }).join('·');
@@ -1539,12 +1539,12 @@ details.more .body{padding:0 16px 8px}
         + '<td>' + (uMonth[u.acct] || 0) + '</td>'
         + '<td>' + costCell + '</td>'
         + '<td>' + vipCell + '</td>'
-        /* 行内快捷开通：她 10/50 说「开通会员/发码」是常用操作，不该每次跳到下面那张大表单 */
+        /* Inline quick grant: she said on 10/50 that "grant membership / issue code" are common actions and shouldn't require jumping to the big form below every time */
         + '<td style="white-space:nowrap"><button class="mini" data-vipquick="' + esc(u.acct) + '" type="button">开通</button></td>';
       ub.appendChild(tr);
     });
 
-    /* 会员表 */
+    /* Membership table */
     var vb = $('vipBody'); vb.innerHTML = '';
     $('vipEmpty').style.display = vips.length ? 'none' : '';
     vips.forEach(function(v){
@@ -1562,7 +1562,7 @@ details.more .body{padding:0 16px 8px}
     renderFb();
   }
 
-  /* ---------- 角色管理（10/21 三级权限：普通用户 / 管理员 / 系统管理员）---------- */
+  /* ---------- Role management (10/21 three-tier permissions: regular user / admin / system admin) ---------- */
   var ROLE_LABEL = { teacher: '管理员（机构教师）', root: '系统管理员' };
   function renderRoles(){
     var body = $('roleBody');
@@ -1637,12 +1637,12 @@ details.more .body{padding:0 16px 8px}
     });
   });
 
-  /* ---------- 权限矩阵（11-14 第三批「两页接规矩」，样子稿 ADMIN-PERM-3 1:1）----------
-     14 权限点 × 三列开关；root 列锁死（服务端结构性拒绝配置 root）。
-     读写走 admin.js 新口 perm_get / perm_set → KV 键 permcfg；
-     服务端坏了/空了整份回落 PERM_DEFAULTS（roles.js），前端只如实显示 source。
-     ⚠️ 默认矩阵（DEF）以 perm_get 回包的 defaults 为准（服务端唯一权威），前端不硬编码第二份。
-     ⚠️ 页面模块级状态统一放前面（本文件铁律）：这四个 var 在 enter() 之前就位。 */
+  /* ---------- Permission matrix (11-14 third batch "two pages hooked up to the rules", 1:1 mockup ADMIN-PERM-3) ----------
+     14 permission points × three toggle columns; the root column is locked (the server structurally refuses to configure root).
+     Reads and writes go through the new admin.js endpoints perm_get / perm_set → KV key permcfg;
+     if the server is broken/empty, fall back to PERM_DEFAULTS (roles.js) wholesale; the front end only reports source truthfully.
+     ⚠️ The default matrix (DEF) is whatever defaults perm_get returns (the server is the single authority); the front end doesn't hardcode a second copy.
+     ⚠️ Page module-level state goes up front (an iron rule of this file): these four vars are in place before enter(). */
   var PERM_GROUPS = [
     { g:'数据', pts:[['overview','查看总览'],['probe_clean','清理探针']] },
     { g:'发码', pts:[['invite_mint','生成邀请码'],['invite_revoke','撤销邀请码']] },
@@ -1652,11 +1652,11 @@ details.more .body{padding:0 16px 8px}
     { g:'反馈', pts:[['fb_get','读取反馈'],['fb_read','标记已读'],['judge_set','判定标记'],['fb_del','删除反馈']] }
   ];
   var PERM_ROLE_NM = { user:'普通用户', teacher:'机构教师', root:'系统管理员' };
-  var _mxLoaded = false;        /* 配置读取成功过才置真；失败允许切回来重试 */
-  var _mxDEF = null;            /* 服务端回的默认矩阵（恢复默认用，形状 {user,teacher,root}） */
-  var _mxCUR = null;            /* 当前编辑态 {user,teacher}（root 不存，恒为全量） */
-  var _mxBASE = null;           /* 当前页面上「已保存/已生效」基准 {user,teacher}，只跟未保存改动比 */
-  var _mxHasCfg = false;        /* KV 里有没有配置：区分「没保存过」与「配置坏了回落默认」 */
+  var _mxLoaded = false;        /* Set true only after the config has been read successfully; on failure you can switch back and retry */
+  var _mxDEF = null;            /* Default matrix returned by the server (used by Restore defaults; shape {user,teacher,root}) */
+  var _mxCUR = null;            /* Current edit state {user,teacher} (root isn't stored, it's always full) */
+  var _mxBASE = null;           /* The "saved/effective" baseline on the current page {user,teacher}; only unsaved edits are compared against it */
+  var _mxHasCfg = false;        /* Whether a config exists in KV: distinguishes "never saved" from "config is broken, fell back to defaults" */
 
   function mxVal(role, id){ if(role === 'root') return true; return !!(_mxCUR && _mxCUR[role] && _mxCUR[role][id]); }
   function mxBase(role, id){ return !!(_mxBASE && _mxBASE[role] && _mxBASE[role][id]); }
@@ -1688,17 +1688,17 @@ details.more .body{padding:0 16px 8px}
     var n = mxChanged();
     $('permCnt').innerHTML = '已改 <b>' + n + '</b> 处';
     $('permSave').disabled = (n === 0);
-    if (typeof renderPreview === 'function') renderPreview();   /* 第四批：预览跟矩阵实时联动 */
+    if (typeof renderPreview === 'function') renderPreview();   /* Fourth batch: the preview is live-linked to the matrix */
   }
   function permLoad(){
     api('perm_get', {}, function(r){
       if(!r.ok || !r.j || !r.j.ok || !r.j.defaults){
-        /* 失败不算「已加载」：切到别的页签再回来会自动重试，不必整页刷新 */
+        /* Failure doesn't count as "loaded": switching to another tab and back retries automatically, no full page reload needed */
         $('permCnt').textContent = '配置读取失败，稍后重试';
         return;
       }
       _mxDEF = { user: r.j.defaults.user, teacher: r.j.defaults.teacher, root: r.j.defaults.root };
-      /* 编辑态 = 当前生效矩阵（配置生效就用配置；没配置/坏了回落默认 —— source 如实标注） */
+      /* Edit state = the currently effective matrix (use the config when it's live; when absent/broken fall back to defaults — label source truthfully) */
       var src = (r.j.source === 'config' && r.j.cfg) ? r.j.cfg : r.j.defaults;
       _mxBASE = { user: Object.assign({}, src.user), teacher: Object.assign({}, src.teacher) };
       _mxCUR = { user: Object.assign({}, src.user), teacher: Object.assign({}, src.teacher) };
@@ -1722,11 +1722,11 @@ details.more .body{padding:0 16px 8px}
   });
   if($('permReset')) $('permReset').addEventListener('click', function(){
     if(!_mxDEF) return;
-    /* 「恢复默认」永远回服务端默认表；已保存配置不覆盖这个基准 */
+    /* "Restore defaults" always goes back to the server's default table; a saved config doesn't overwrite this baseline */
     _mxCUR = { user: Object.assign({}, _mxDEF.user), teacher: Object.assign({}, _mxDEF.teacher) };
     renderMx();
   });
-  /* 保存：先确认影响范围（逐条列出改了什么），服务端写 permcfg + 留痕。 */
+  /* Save: confirm the scope first (list each change), then the server writes permcfg + leaves an audit trail. */
   function mxToast(msg){
     var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
     document.body.appendChild(t);
@@ -1758,8 +1758,8 @@ details.more .body{padding:0 16px 8px}
           alert('保存失败：' + ((r.j && r.j.msg) || ('HTTP ' + r.status)));
           return;
         }
-        /* 服务端已写入：只把「未保存改动」基准推进到刚存的那份；
-           恢复默认仍指向服务端默认表，留痕在 audit_list 里 */
+        /* The server has written it: only advance the "unsaved changes" baseline to the copy just saved;
+           Restore defaults still points at the server's default table, and the trail lives in audit_list */
         _mxBASE = { user: Object.assign({}, r.j.cfg.user), teacher: Object.assign({}, r.j.cfg.teacher) };
         _mxHasCfg = true;
         renderMx();
@@ -1768,22 +1768,22 @@ details.more .body{padding:0 16px 8px}
     });
   });
 
-  /* ---------- 预览（11-14 第四批，样子稿 ADMIN-PERM-3 预览页 1:1）----------
-     与样子稿的差异只有一处：样子稿的 PREV 可见性是硬编码演示表，这里改成**从矩阵推导**——
-     每个入口/按钮挂一个权限点，该档矩阵为开才亮。翻开关（还没保存）预览立刻跟着变，
-     保存后自然一致 —— 预览是「当前规矩的镜子」，不是又一张写死的表。
-     入口/按钮清单 = 前台/面板真实存在的样子，零凭空发明：
-       nav   = 全站侧栏入口（学生数据 = teacher.html，站长面板 = admin.html）
-       ops   = 各界面真实按钮，按权限点归组。 */
+  /* ---------- Preview (11-14 fourth batch, 1:1 with the ADMIN-PERM-3 mockup's preview page) ----------
+     There's exactly one difference from the mockup: the mockup's PREV visibility is a hardcoded demo table, whereas here it's **derived from the matrix** —
+     each entry point/button carries a permission point and only lights up when that tier's matrix has it on. Flip a toggle (not yet saved) and the preview follows immediately;
+     after saving they naturally agree — the preview is "a mirror of the current rules", not yet another hardcoded table.
+     The entry point/button list = what actually exists in the front end/panel, zero invention:
+       nav   = site-wide sidebar entries (student data = teacher.html, site-owner panel = admin.html)
+       ops   = real buttons on each screen, grouped by permission point. */
   var _prevRole = 'teacher';
-  /* 入口清单：nm = 显示名，need = 需要的权限点（null = 人人可见） */
+  /* Entry point list: nm = display name, need = required permission point (null = visible to everyone) */
   var PREV_NAV = [
     { nm: '首页', need: null }, { nm: '机经', need: null }, { nm: '口语', need: null },
     { nm: '写作', need: null }, { nm: '计划', need: null }, { nm: '回顾', need: null },
-    { nm: '学生数据', need: 'bind_view' },      /* teacher.html 入口：有角色才看得到（bind 名单或教师身份） */
-    { nm: '站长面板', need: 'panel_root' }      /* admin.html 入口：仅 root */
+    { nm: '学生数据', need: 'bind_view' },      /* teacher.html entry: only visible with a role (bind roster or teacher identity) */
+    { nm: '站长面板', need: 'panel_root' }      /* admin.html entry: root only */
   ];
-  /* 按钮清单：need 是权限点数组（任一为开即亮，与入口显隐第五批的判定口径一致） */
+  /* Button list: need is an array of permission points (any one enabled lights it up, matching the fifth-batch entry-visibility rule) */
   var PREV_OPS = [
     { nm: '开始练习', need: null }, { nm: '录入成绩', need: null },
     { nm: '查看学生数据', need: 'bind_view' },
@@ -1795,8 +1795,8 @@ details.more .body{padding:0 16px 8px}
     { nm: '删除反馈', need: 'fb_del' }
   ];
   function prevHas(role, pt) {
-    /* 特判两个非矩阵点：bind_view = 有 bind 名单/教师身份（第五批前恒等 teacher/root 可见）；
-       panel_root = root 专属。其余直接查矩阵当前编辑态（含未保存改动）。 */
+    /* Two special cases outside the matrix: bind_view = has a bind roster/teacher identity (before the fifth batch it was always visible to teacher/root);
+       panel_root = root only. Everything else queries the matrix's current edit state directly (including unsaved edits). */
     if (pt === 'panel_root') return role === 'root';
     if (pt === 'bind_view') return role === 'teacher' || role === 'root';
     return mxVal(role, pt);
@@ -1822,7 +1822,7 @@ details.more .body{padding:0 16px 8px}
     renderPreview();
   });
 
-  /* ---------- 页签（10/2；10/5 P3 加审计页；11-14 第三批加权限配置页）---------- */
+  /* ---------- Tabs (10/2; 10/5 P3 added the audit page; 11-14 third batch added the permission config page) ---------- */
   function switchTab(name){
     $('pgData').classList.toggle('hidden', name !== 'data');
     $('pgOrders').classList.toggle('hidden', name !== 'orders');
@@ -1833,16 +1833,16 @@ details.more .body{padding:0 16px 8px}
     Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'), function(b){
       b.classList.toggle('on', b.getAttribute('data-tab') === name);
     });
-    /* 审计页的数据在 overview 里已带（audits 字段），切过去直接渲染，不用额外请求 */
+    /* The audit page's data already comes in overview (the audits field), so switching to it renders directly with no extra request */
     if (name === 'audit' && DATA) renderAudits(DATA.audits);
-    /* 权限配置页第一次切进去才拉配置（懒加载，不拖累面板首屏） */
+    /* The permission config page fetches its config only the first time you switch into it (lazy load, so it doesn't weigh down the panel's first screen) */
     if (name === 'perm' && !_mxLoaded) permLoad();
-    /* 订单 / 看板同样懒加载：首访拉一次，失败不置「已加载」，切回来自动重试 */
+    /* Orders / dashboard are lazy-loaded too: fetched once on first visit; a failure doesn't mark them "loaded", so switching back retries automatically */
     if (name === 'orders' && !_ordLoaded) ordLoad();
     if (name === 'dash' && !_dashLoaded) dashLoad();
   }
 
-  /* ---------- 操作审计（10/5 P3）---------- */
+  /* ---------- Operation audit (10/5 P3) ---------- */
   var AUDIT_LABEL = {
     vip_grant: '开通会员', vip_renew: '续费会员', vip_set_permanent: '设为永久会员',
     vip_revoke: '撤销会员', invite_mint: '生成邀请码', invite_revoke: '作废邀请码',
@@ -1852,7 +1852,7 @@ details.more .body{padding:0 16px 8px}
   };
   function auditDetailText(d) {
     d = d || {};
-    /* 角色类动作：说清「给了什么角色 / 原来是什么 / 绑了几个人」 */
+    /* Role actions: spell out "which role was granted / what it was before / how many people are bound" */
     if (d.role !== undefined) {
       return d.acct + ' · ' + (ROLE_LABEL[d.role] || '普通用户')
         + (d.prev ? ('（原 ' + (ROLE_LABEL[d.prev] || d.prev) + '）') : '');
@@ -1870,7 +1870,7 @@ details.more .body{padding:0 16px 8px}
       return t.join(' · ');
     }
     if ('code' in d) return d.code + ' · 限 ' + d.max + ' 次' + (d.vipDays ? ' · 送 ' + d.vipDays + ' 天会员' : ' · 不送会员');
-    /* 权限变更（11-14 第三批）：diffs 是 "role.权限点=on/off" 逗号串，直接摊开给人看 */
+    /* Permission changes (11-14 third batch): diffs is a comma-separated string of "role.permissionPoint=on/off"; just lay it out for people to read */
     if (d.diffs !== undefined && d.n !== undefined) {
       return '改 ' + d.n + ' 处' + (d.n ? ('：' + String(d.diffs).split(',').join('、')) : '（与默认一致）');
     }
@@ -1913,17 +1913,17 @@ details.more .body{padding:0 16px 8px}
     a2.click();
   });
 
-  /* ---------- 用量趋势图（10/5 P3）----------
-     用内联 SVG 画，不用 canvas：① 缩放不糊 ② 可直接 hover <title> 看数值 ③ 零依赖。
-     ⚠️ 用 JS innerHTML 拼图标节点在部分浏览器不渲染 —— 本项目已踩过（记忆铁律），
-        故这里用 document.createElementNS 逐节点建，不用字符串拼。 */
+  /* ---------- Usage trend chart (10/5 P3) ----------
+     Drawn with inline SVG, not canvas: ① no blur when zoomed ② hover <title> shows the values directly ③ zero dependencies.
+     ⚠️ Building icon nodes via JS innerHTML doesn't render in some browsers — this project has already been burned by that (memory iron rule),
+         so nodes are created one by one with document.createElementNS instead of string concatenation. */
   var trendMetric = 'calls';
-  /* 单价状态：说清「成本为什么是 0」+ 一个就地设置入口（省得她去 Cloudflare 后台） */
+  /* Unit-price status: explain "why the cost is 0" + an inline setting entry (saves her from going into the Cloudflare dashboard) */
   function renderPriceBar(){
     var bar = $('priceBar'); if(!bar) return;
-    /* 10/6 12:45：改成用**内置官方价**（不再显示「算不出来」），并把「实际用的模型」显示出来 ——
-       她 Cloudflare 后台配的 AI_MODEL 我读不到，只有上游响应里的 model 字段能作证。
-       缓存命中的输入价只有未命中的 2%，本站 prompt 长且固定、命中率高，所以单列出来。 */
+    /* 10/6 12:45: switched to the **built-in official prices** (no more "can't compute") and surfaced "the model actually used" —
+       I can't read the AI_MODEL she configured in the Cloudflare dashboard; only the model field in the upstream response can attest to it.
+       Cache-hit input pricing is only 2% of miss pricing; this site's prompts are long and fixed with a high hit rate, so it's broken out separately. */
     var mdl = DATA.todayModel || '';
     var mdlTxt = mdl ? ('　·　<b>实际用的模型：' + esc(mdl) + '</b>') : '';
     var hitTxt = '';
@@ -1980,7 +1980,7 @@ details.more .body{padding:0 16px 8px}
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', height: H, role: 'img',
       'aria-label': '近 ' + data.length + ' 天用量趋势，合计 ' + sumV });
 
-    /* y 轴网格 + 刻度（4 条） */
+    /* Y-axis grid + ticks (4 lines) */
     for (var g = 0; g <= 4; g++) {
       var y = padT + ih - (ih * g / 4);
       svg.appendChild(el('line', { x1: padL, y1: y, x2: W - padR, y2: y, 'class': 'adm-grid', 'stroke-width': 1 }));
@@ -1988,7 +1988,7 @@ details.more .body{padding:0 16px 8px}
       svg.appendChild(el('text', { x: padL - 7, y: y + 3.5, 'text-anchor': 'end', 'font-size': 10, 'class': 'adm-axis-text' },
         isCost ? ('¥' + lv.toFixed(3)) : (lv >= 1000 ? (Math.round(lv / 100) / 10) + 'k' : String(Math.round(lv * 10) / 10))));
     }
-    /* 折线 + 面积（单点也能画：x 居中，不除以 0） */
+    /* Line + area (a single point still draws: x centered, no division by zero) */
     var step = data.length > 1 ? (iw / (data.length - 1)) : 0;
     var pts = data.map(function(t, i){
       var x = data.length > 1 ? (padL + step * i) : (padL + iw / 2);
@@ -2000,7 +2000,7 @@ details.more .body{padding:0 16px 8px}
     var area = line + ' L' + pts[pts.length - 1].x.toFixed(1) + ' ' + (padT + ih) + ' L' + pts[0].x.toFixed(1) + ' ' + (padT + ih) + ' Z';
     svg.appendChild(el('path', { d: area, 'class': 'adm-area' }));
     svg.appendChild(el('path', { d: line, fill: 'none', 'class': 'adm-line', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-    /* 点 + hover 提示（<title> 浏览器原生 tooltip，不引第三方库） */
+    /* Points + hover hints (native browser tooltip via <title>, no third-party library) */
     pts.forEach(function(p){
       var c = el('circle', { cx: p.x, cy: p.y, r: 3, 'class': 'adm-dot' });
       c.appendChild(el('title', {}, p.t.day.slice(4, 6) + '-' + p.t.day.slice(6, 8) + '　'
@@ -2008,7 +2008,7 @@ details.more .body{padding:0 16px 8px}
         + (isCost ? (' / ¥' + p.t.cost.toFixed(4)) : '')));
       svg.appendChild(c);
     });
-    /* x 轴标签：最多 6 个，太多会挤 */
+    /* X-axis labels: at most 6, more gets cramped */
     var every = Math.max(1, Math.ceil(data.length / 6));
     pts.forEach(function(p, i){
       if (i % every !== 0 && i !== pts.length - 1) return;
@@ -2021,9 +2021,9 @@ details.more .body{padding:0 16px 8px}
     r.addEventListener('change', function(){ trendMetric = r.value; renderTrend(); });
   });
 
-  /* ---------- 导出 CSV（10/5 P3 她要能把数据拿走）----------
-     ⚠️ CSV 注入防护：任何以 = + - @ 开头的单元格值会被 Excel 当公式执行 → 统一前置单引号。
-        账号名是用户可控的（注册时就能填），不做防护等于给面板开一个公式注入口。 */
+  /* ---------- Export CSV (10/5 P3 — she needs to be able to take the data away) ----------
+     ⚠️ CSV injection protection: any cell value starting with = + - @ gets executed as a formula by Excel → prefix a single quote uniformly.
+         Account names are user-controlled (fillable at signup); without protection that's a formula-injection hole in the panel. */
   function csvCell(v) {
     var s = String(v == null ? '' : v);
     if (/^[=+\-@]/.test(s)) s = "'" + s;
@@ -2031,7 +2031,7 @@ details.more .body{padding:0 16px 8px}
     return s;
   }
   function downloadText(filename, mime, text) {
-    var blob = new Blob(['﻿' + text], { type: mime + ';charset=utf-8' });   // ﻿ = BOM，Excel 认中文
+    var blob = new Blob(['﻿' + text], { type: mime + ';charset=utf-8' });   // ﻿ = BOM, so Excel recognizes Chinese
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = filename;
@@ -2080,10 +2080,10 @@ details.more .body{padding:0 16px 8px}
     downloadText('分功能用量_' + (DATA.day || '') + '.csv', 'text/csv', lines.join('\n'));
   });
 
-  /* ---------- 真人/探针：只看真人开关 + 手动改判（10/5 P3）---------- */
+  /* ---------- Real user/probe: show-real-users-only toggle + manual reclassification (10/5 P3) ---------- */
   $('onlyReal').addEventListener('change', render);
   $('priceSetBtn').addEventListener('click', priceEdit);
-  /* 「今日用量」按需加载：点一次多等几秒换那一列明细，不拖累整页打开 */
+  /* "Today's usage" loads on demand: one click costs a few extra seconds for that column's detail, so the whole page doesn't drag */
   $('usageBtn').addEventListener('click', function(){
     var b = this; b.disabled = true; b.textContent = '正在算今日用量…';
     api('overview', { withUsage: 1 }, function(r){
@@ -2095,13 +2095,13 @@ details.more .body{padding:0 16px 8px}
       b.textContent = '已加载今日用量';
     });
   });
-  /* 10/6 11:35 新增交互：搜索 / 筛选 / 表头排序 / 行内开通 / 一键清探针 */
+  /* 10/6 11:35 new interactions: search / filter / header sort / inline grant / one-click probe cleanup */
   $('userQ').addEventListener('input', render);
-  /* S-2e（10-24）：清空 ✕ 的绑定。
-     ⚠️ 这里必须自己绑一份 —— admin.html 是整页自带脚本、**不加载 common.js**，
-        拿不到全站那个 initSearchClear()（它挂在 common-pwa.js 的 ready 链里）。
-     行为与全站一致：有值显示 ✕、无值隐藏；点 ✕ → 清空 + **派发 input 事件**
-     （不派发的话 render() 收不到，表格会停在筛选后的样子）+ 焦点回输入框。 */
+  /* S-2e (10-24): the binding for the clear ✕.
+     ⚠️ It has to be bound separately here — admin.html carries its own page-wide script and **doesn't load common.js**,
+         so it can't get the site-wide initSearchClear() (it's hung off the ready chain in common-pwa.js).
+     Behavior matches the site: show ✕ when there's a value, hide it when empty; clicking ✕ → clear + **dispatch an input event**
+     (without dispatching, render() never hears about it and the table stays stuck showing the filtered result) + focus back to the input. */
   (function bindAdmSearchClear(){
     var inp = $('userQ');
     var btn = document.querySelector('.adm-search .ui-field-clear');
@@ -2127,10 +2127,10 @@ details.more .body{padding:0 16px 8px}
       render();
     });
   });
-  /* 一键清理探针：先 dryRun 看清单，再让她输确认词才真删（真删不可逆） */
+  /* One-click probe cleanup: dryRun first to see the list, then require her to type a confirmation word before actually deleting (deletion is irreversible) */
   $('probeCleanBtn').addEventListener('click', function(){
     var btn = this; btn.disabled = true;
-    btn.textContent = '正在查找…';       // 10/6 她报「点了没反应」—— 原来要等十几秒才弹框，视觉上像坏了
+    btn.textContent = '正在查找…';       // 10/6 she reported "clicking does nothing" — it used to take a dozen-plus seconds before the dialog appeared, which looked broken
     api('probe_clean', {}, function(r){
       btn.disabled = false; btn.textContent = '清理';
       if(!r.ok || !r.j || !r.j.ok){ alert('查询失败：' + ((r.j && r.j.msg) || ('HTTP ' + r.status))); return; }
@@ -2142,11 +2142,11 @@ details.more .body{padding:0 16px 8px}
     var rest = Math.max(0, n - willDel);
     var list = all.slice(0, willDel).join('、');
     if(list.length > 300) list = list.slice(0, 300) + ' …';
-    /* 10/6 11:22 她原话：「为什么我删除探针账号还要填什么东西啊？就不能直接删掉吗？
-       我根本都不知道填什么。」→ 去掉「手打 DELETE_PROBES」那道门槛，
-       **只保留一次确认**（清单直接摊在确认框里，她看一眼点确定就行）。
-       10/11：一次只删 lim 个（删一个探针要动 5 个键 + 扫 6 个前缀，攒多了会烧穿 KV 写配额），
-       并把「还剩几个」明说在确认框里，避免她以为点一次就清完了。 */
+    /* 10/6 11:22 her exact words: "why do I have to fill in something to delete probe accounts? Can't I just delete them?
+       I have no idea what to fill in." → removed the "type DELETE_PROBES by hand" gate,
+       **keeping only a single confirmation** (the list is laid out right in the confirm box; she glances at it and clicks OK).
+       10/11: only delete lim at a time (deleting one probe touches 5 keys + scans 6 prefixes; doing too many at once burns through the KV write quota),
+       and state "how many are left" in the confirm box so she doesn't think one click cleans them all up. */
     var msg = '本次将删除最早注册的 ' + willDel + ' 个探针账号（含它们的 AI 计数）：\n\n' + list
       + '\n\n⚠️ 删除不可恢复。你手动标成「真人」的账号不会被删。'
       + (rest ? ('\n\n还剩 ' + rest + ' 个 —— 一次最多删 ' + lim + ' 个（省 KV 写配额），清完再点一次「清理」接着删。') : '')
@@ -2164,7 +2164,7 @@ details.more .body{padding:0 16px 8px}
     });
     });
   });
-  /* 行内快捷开通会员：复用下面那张大表单的 vip_grant 接口，只是入口在用户表每一行 */
+  /* Inline quick membership grant: reuses the vip_grant endpoint of the big form below; the entry point is just each row of the user table */
   document.addEventListener('click', function(e){
     var t = e.target.closest ? e.target.closest('[data-vipquick]') : null;
     if(!t) return;
@@ -2198,8 +2198,8 @@ details.more .body{padding:0 16px 8px}
     b.addEventListener('click', function(){ switchTab(b.getAttribute('data-tab')); });
   });
 
-  /* ---------- 意见反馈（10/2）---------- */
-  var _userSort = null;   /* {key, dir} 表头排序；null = 默认（真人→待观察→探针，同档按本月用量降序） */
+  /* ---------- Feedback (10/2) ---------- */
+  var _userSort = null;   /* {key, dir} header sort; null = default (real user → needs observation → probe, within a tier descending by this month's usage) */
 
   function esc(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
@@ -2207,9 +2207,9 @@ details.more .body{padding:0 16px 8px}
     });
   }
 
-  /* VIP-SEMI-1（10-25）：识别 vip.html 半自助提交的会员订单反馈。
-     格式约定（js/vip.js 构造）：首行「会员订单 ¥69（30 天卡）」、次行「账号：xxx」。
-     金额→天数映射按档位（7/30/90），对不上任何档位就不给快捷键（保守兜底，仍可手填）。 */
+  /* VIP-SEMI-1 (10-25): recognizes the membership-order feedback that vip.html submits semi-manually.
+     Format convention (built by js/vip.js): first line "Membership Order ¥69 (30-day card)", second line "Account: xxx".
+     Amount→days mapping is per plan tier (7/30/90); if it doesn't match any tier, no shortcut is offered (conservative fallback, manual entry still possible). */
   function isVipOrder(v){ return !!(v && typeof v.text === 'string' && v.text.indexOf('会员订单') === 0); }
   function vipOrderInfo(v){
     var txt = (v && v.text) || '';
@@ -2220,8 +2220,8 @@ details.more .body{padding:0 16px 8px}
       if(a) acct = a[1];
     }
     var price = m ? parseInt(m[1], 10) : 0;
-    /* 档位价对天数：与 js/pricing.js VIP_PLANS 同源的地方只有价格本身，
-       这里按金额映射天数（19→7 / 69→30 / 129→90）；改价时这里三个数字要跟着核。 */
+    /* Plan price vs days: the only thing shared with js/pricing.js VIP_PLANS is the price itself;
+       here amounts map to days (19→7 / 69→30 / 129→90); when prices change, these three numbers must be re-checked. */
     var days = price === 19 ? 7 : (price === 69 ? 30 : (price === 129 ? 90 : 0));
     return { acct: acct, days: days, price: price };
   }
@@ -2247,7 +2247,7 @@ details.more .body{padding:0 16px 8px}
       return;
     }
     shown.forEach(function(v){
-      /* 展开的详情插在列表行之后（重新渲染时按 _fbOpen 复原） */
+      /* Expanded detail is inserted after the list row (restored from _fbOpen on re-render) */
       if (_fbOpen[v.id]) box.appendChild(fbDetailEl(v));
       var row = document.createElement('div');
       row.className = 'fb-row' + (v.read ? ' read' : ' unread');
@@ -2276,8 +2276,8 @@ details.more .body{padding:0 16px 8px}
       + '<div class="fb-env">' + esc(v.page || '（未记录页面）') + (envTxt ? (' · ' + esc(envTxt)) : '') + (env.ua ? (' · ' + esc(env.ua)) : '') + '</div>'
       + '<div class="fb-shots" id="fbShots_' + v.id + '">' + (_fbImgs[v.id] ? '' : '<span class="muted">' + (_fbLoading[v.id] ? '正在读图片…' : (v.imgs ? '点「重新读取」加载截图' : '')) + '</span>') + '</div>'
       + '<div class="fb-acts">'
-      /* VIP-SEMI-1（10-25）：标题含「会员订单」= vip.html 半自助提交的开通请求
-         → 行内加「去开会员」：解析账号与金额预填下面的发放表单（只预填不提交，她点最后一下） */
+      /* VIP-SEMI-1 (10-25): a title containing "Membership Order" = a grant request submitted semi-manually via vip.html
+         → add an inline "go grant membership": parse the account and amount to prefill the grant form below (prefill only, no submit — she clicks the last step) */
       + (isVipOrder(v) ? ('<button class="btn small" data-fbgrant="' + v.id + '" type="button">去开会员</button>') : '')
       + '<button class="btn ghost small" data-fbreload="' + v.id + '" type="button">重新读取</button>'
       + '<button class="btn ghost small" data-fbread="' + v.id + '" type="button">' + (v.read ? '标为未读' : '标记已读') + '</button>'
@@ -2309,11 +2309,11 @@ details.more .body{padding:0 16px 8px}
       _fbLoading[id] = false;
       if (r.ok && r.j && r.j.imgs) _fbImgs[id] = r.j.imgs;
       else alert('读取失败：' + ((r.j && r.j.msg) || ('HTTP ' + r.status)));
-      load();   /* 重渲染（详情区复原 + 图已缓存） */
+      load();   /* Re-render (detail area restored + images already cached) */
     });
   }
 
-  /* 反馈相关点击（列表行/详情按钮/大图）——独立挂载，不动既有委托块 */
+  /* Feedback-related clicks (list rows / detail buttons / full-size image) — mounted separately so the existing delegation block isn't touched */
   document.addEventListener('click', function(e){
     var t = e.target;
     if (!t || !t.getAttribute) return;
@@ -2328,7 +2328,7 @@ details.more .body{padding:0 16px 8px}
     }
     var reloadId = t.getAttribute('data-fbreload');
     if (reloadId){ _fbImgs[reloadId] = null; fbLoadImgs(reloadId); return; }
-    /* VIP-SEMI-1：去开会员——预填发放表单（账号+天数+备注），只填不提交 */
+    /* VIP-SEMI-1: go grant membership — prefill the grant form (account + days + note), fill only, no submit */
     var gid = t.getAttribute('data-fbgrant');
     if (gid){
       var gv = ((DATA && DATA.feedbacks) || []).filter(function(x){ return x.id === gid; })[0];
@@ -2383,7 +2383,7 @@ details.more .body{padding:0 16px 8px}
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 3000);
   });
 
-  /* 事件委托：复制 / 作废 / 点账号复制 */
+  /* Event delegation: copy / void / click the account to copy */
   document.addEventListener('click', function(e){
     var t = e.target;
     var copy = t.getAttribute && t.getAttribute('data-copy');
@@ -2406,7 +2406,7 @@ details.more .body{padding:0 16px 8px}
       });
       return;
     }
-    /* 会员天数快捷档：只填数字，不自动提交（她要自己确认） */
+    /* Membership-days quick picks: fill the number only, no auto-submit (she wants to confirm herself) */
     var vd = t.getAttribute && t.getAttribute('data-vdays');
     if(vd){ $('vipDays').value = vd; return; }
     var vr = t.getAttribute && t.getAttribute('data-vrevoke');
@@ -2418,7 +2418,7 @@ details.more .body{padding:0 16px 8px}
       });
       return;
     }
-    /* 角色管理：把某管理员的学生名单载入下面的输入框，方便编辑 */
+    /* Role management: load a given admin's student roster into the input below for easy editing */
     var bd = t.getAttribute && t.getAttribute('data-bind');
     if(bd){
       var rg = ((DATA && DATA.roles) || []).filter(function(x){ return x.acct === bd; })[0];
@@ -2440,13 +2440,13 @@ details.more .body{padding:0 16px 8px}
   $('grantBtn').addEventListener('click', function(){
     var acct = ($('vipAcct').value || '').trim().toLowerCase();
     var days = parseInt($('vipDays').value, 10);
-    var permanent = $('vipPermanent') && $('vipPermanent').checked;   // 她 10/1：站长本人永久会员
+    var permanent = $('vipPermanent') && $('vipPermanent').checked;   // 10/1, from her: the site owner himself gets lifetime membership
     var note = ($('vipNote').value || '').trim();
     $('vipErr').textContent = '';
-    /* 10/16 与 /api/admin 的 isAcct 口径对齐：邮箱账号（邮箱注册体系）同样可发会员
-       10/21 她拍板「面板也改了吧」→ 本行收窄成纯邮箱，与后端 isAcct 完全同口径。
-       代价（已知）：手机号/用户名存量老账号仍显示在概览列表里，但对它们发会员会报「账号格式：邮箱」；
-       清理存量探针号走「清理探针」，那条按账号名匹配、不经过这里。 */
+    /* 10/16 aligned with the isAcct rule of /api/admin: email accounts (the email signup system) can also be granted membership
+       10/21 she approved "let's change the panel too" → this line narrowed to email only, exactly matching the backend isAcct.
+       Cost (known): legacy phone-number/username accounts still show in the overview list, but granting them membership reports "account format: email";
+       cleaning up legacy probe accounts goes through "clean up probes", which matches by account name and doesn't pass through here. */
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(acct)){ $('vipErr').textContent = '账号格式：邮箱'; return; }
     if(!permanent && !(days >= 1 && days <= 3650)){ $('vipErr').textContent = '天数请填 1-3650'; return; }
     $('grantBtn').disabled = true;

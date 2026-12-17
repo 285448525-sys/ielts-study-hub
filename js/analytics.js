@@ -1,13 +1,13 @@
-/* 轻量漏斗埋点：固定事件名，匿名访客 ID，只发服务端聚合接口。
-   参考成熟做法：事件白名单 + 客户端 event_id 去重 + 上报失败静默，不打断用户。 */
+/* Lightweight funnel instrumentation: fixed event names, anonymous visitor ID, only sent to the server-side aggregation endpoint.
+   Following a mature approach: event whitelist + client-side event_id deduplication + silent reporting failures, never interrupting the user. */
 (function(){
   if (window.__hubAnalytics) return;
   var SEEN_KEY = 'hub_funnel_seen_v1';
   var VISITOR_KEY = 'hub_funnel_visitor_v1';
   var LAST_KEY = 'hub_funnel_last_v1';
   var ALLOW = { home_view:1, exam_start:1, exam_submit:1, register_success:1, day_return:1,
-    pricing_view:1, pay_click:1, register_start:1, login_success:1 }; // ANA-01 漏斗事件
-  var QUEUE_MAX = 10, FLUSH_MS = 15000;   // KV-01：攒够 10 条或 15 秒批量上报（1 次写代替 N 次）
+    pricing_view:1, pay_click:1, register_start:1, login_success:1 }; // ANA-01 funnel event
+  var QUEUE_MAX = 10, FLUSH_MS = 15000;   // KV-01: batch report once 10 entries accumulate or 15 seconds elapse (one write replaces N writes)
   var queue = [], flushTimer = null;
 
   function storageGet(key){

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="light">
 <head>
-<script>/* 10/4 10:20 加 js 类：只有 JS 可用时 .rv 才隐藏（无 JS / 脚本失败 → 内容默认可见）
-   10/4 11:25 加自愈：页尾那段「负责显示」的程序若没跑起来（页面与样式版本不匹配等），自动解除隐藏，
-   宁可没有进场动画，也绝不让内容永久空白。 */
+<script>/* 10/4 10:20 Added the js class: .rv is hidden only when JS is available (no JS / script failure → content stays visible by default)
+   10/4 11:25 Added self-healing: if the "responsible for showing" script at the bottom of the page did not run (e.g. page and stylesheet versions mismatch), unhide automatically;
+   better to have no entrance animation than to leave content permanently blank. */
 document.documentElement.className+=" js";
 window.__rvAlive=false;
 function __rvRescue(){ if(!window.__rvAlive){ document.documentElement.className=document.documentElement.className.replace(/\bjs\b/,'').trim(); } }
@@ -13,7 +13,7 @@ setTimeout(__rvRescue,2500);
 
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'" />
-<!-- frame-ancestors 只由 HTTP 响应头下发（CF Pages 根目录 _headers）：按 CSP 规范它写在 meta 里会被浏览器忽略 -->
+<!-- frame-ancestors is delivered only via the HTTP response header (CF Pages root _headers): per the CSP spec, writing it in a meta tag is ignored by browsers -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
@@ -56,16 +56,16 @@ setTimeout(__rvRescue,2500);
 <meta property="og:url" content="https://yasihub.com/vip" />
 <meta name="twitter:card" content="summary" />
 <style>
-/* 会员页 B 定版（11-12 她点头「按所有方案的推荐来做」）：三档对齐、只把 30 天轻轻突出；
-   对比先给差异速览、完整表收进折叠。共享定价脚本与动态价格一字不动，颜色走站点 token。 */
-/* 三档：中间主推略放大，左右两档收成陪衬 */
+/* VIP page Version B finalized (11-12 approved by her: "follow the recommendation across all plans"): three tiers aligned, only the 30-day plan subtly highlighted;
+   comparison starts with a quick difference overview, full table collapsed. Shared pricing script and dynamic prices untouched; colors use site tokens. */
+/* Three tiers: the middle main recommendation slightly enlarged, left and right tiers subdued */
 .kv-page #vipPlans{display:grid;grid-template-columns:1fr 1.14fr 1fr;gap:14px;align-items:center}
 .kv-page #vipPlans .plan-card{min-width:0}
 .kv-page #vipPlans .plan-card:not(.plan-card--featured){background:var(--surface-2);padding:16px 14px}
 .kv-page #vipPlans .plan-card:not(.plan-card--featured) .plan-price-num{font-size:22px}
 .kv-page #vipPlans .plan-card--featured{background:var(--surface);border:2px solid var(--primary);box-shadow:0 0 0 3px var(--primary-50);padding:22px 18px}
 .kv-page #vipPlans .plan-card--featured .plan-price-num{font-size:32px}
-/* 差异速览：只列真正有差别的四处，完整表折叠在下面 */
+/* Difference overview: list only the four places that genuinely differ, full table collapsed below */
 .vip-diff{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0 0 12px}
 .vip-diff-row{display:grid;grid-template-columns:1fr 92px 22px 96px;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px dashed var(--line);font-size:12.5px}
 .vip-diff-row:last-of-type{border-bottom:0}
@@ -79,7 +79,7 @@ setTimeout(__rvRescue,2500);
 .vip-mx-full>summary::-webkit-details-marker{display:none}
 .vip-mx-full>summary::before{content:"\25B8";display:inline-block;margin-right:6px;transition:transform .15s}
 .vip-mx-full[open]>summary::before{transform:rotate(90deg)}
-/* 手机：三档回单列、主推不必强行置顶（动态渲染顺序不动）、差异行收窄 */
+/* Mobile: three tiers return to a single column; the main recommendation need not be forced to the top (dynamic render order unchanged); difference rows narrowed */
 @media(max-width:640px){
   .kv-page #vipPlans{grid-template-columns:1fr}
   .kv-page #vipPlans .plan-card:not(.plan-card--featured){padding:16px 14px}
@@ -93,16 +93,16 @@ setTimeout(__rvRescue,2500);
 <div id="bootLoader" class="hub-loader show" aria-hidden="true"><div class="ui-loader" role="status" aria-label="Loading"><span class="ui-loader-dot"></span><span class="ui-loader-dot m2"></span><span class="ui-loader-dot m3"></span><span class="ui-loader-shadow"></span><span class="ui-loader-shadow m2"></span><span class="ui-loader-shadow m3"></span></div></div>
 <nav class="top-nav" id="mainNav"><div class="top-nav-inner"></div></nav>
 
-<!-- 🔴 10/13 修渲染 bug：pricing.js 的对比表用 <use href="#i-check"/> 引用 sprite，
-     但全站从未定义过这两个 symbol（10/12 批1 把静态表搬进 pricing.js 时丢了 sprite）——
-     勾/锁图标全部空白，且无尺寸的图标容器默认 300×150px，空 SVG 把列直接撑爆
-     （她 23:52 报的「渲染还有 bug」= 表格列宽失衡、表头漂移的元凶）。
-     用 currentColor 继承单元格文字色：✓ 跟 .yes（teal 深）、🔒 跟 .no（muted）。 -->
-<!-- ⚠️ aria-hidden 是 TODO 里「纯图标按钮的 svg 是唯一可访问名」的例外情形：
-     本 sprite 只是给 pricing.js 的 <use href="#i-check"/> 提供 symbol 定义，
-     真正被朗读的图标是 <use> 生成的副本（pricing.js 自己管 aria-label），
-     这个容器本身不进可访问树，加 role="presentation" 双保险。
-     （注意：本注释与上一条注释里出现的 svg 字样都是说明文字，不是真标签。） -->
+<!-- 🔴 10/13 Fixed a rendering bug: pricing.js's comparison table uses <use href="#i-check"/> to reference the sprite,
+     but these two symbols were never defined anywhere on the site (lost in the 10/12 batch 1 move of the static table into pricing.js) —
+     check/lock icons were all blank, and the unsized icon container defaulted to 300×150px, so the empty SVG blew the columns wide open
+     (the "there's still a rendering bug" she reported at 23:52 = the culprit behind unbalanced column widths and drifting headers).
+     Using currentColor inherits the cell text color: ✓ follows .yes (deep teal), 🔒 follows .no (muted). -->
+<!-- ⚠️ aria-hidden is an exception to the TODO item "the svg of an icon-only button is the only accessible name":
+     this sprite only provides symbol definitions for pricing.js's <use href="#i-check"/>,
+     the icons actually announced are the copies generated by <use> (pricing.js manages aria-label itself),
+     this container itself does not enter the accessibility tree; role="presentation" is added as a double safeguard.
+     (Note: the word svg in this comment and the previous one is explanatory text, not a real tag.) -->
 <svg width="0" height="0" style="position:absolute" role="presentation" aria-hidden="true" focusable="false">
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
@@ -218,12 +218,12 @@ setTimeout(__rvRescue,2500);
 </main>
 
 <script>
-/* 10/4 10:15 修（她 10:08 报「会员页渲染有问题」：四张卡全空白，只剩状态卡）
-   —— 根因：这段脚本原本写在 `</body>` 之后、`</html>` 之后，位置不对没跑到；
-      而 .rv 初始态是 opacity:0，observer 没跑 = 卡片永久隐身。
-   —— 修法：① 脚本移到 </body> 之前  ② **加 1.2s 兜底**（observer 没触发也强制全显示）*/
+/* 10/4 10:15 fix (she reported at 10:08 "the VIP page has a rendering problem": all four cards blank, only the status card remained)
+   — Root cause: this script was originally written after `</body>` and after `</html>`; the wrong position meant it did not run;
+     and .rv's initial state is opacity:0, so with the observer not running = cards permanently invisible.
+   — Fix: ① move the script before </body>  ② **add a 1.2s fallback** (force everything visible even if the observer never fires) */
 (function(){
-  window.__rvAlive = true;   /* 自愈标记：本程序跑到了，head 的兜底不必接管 */
+  window.__rvAlive = true;   /* Self-healing marker: this program ran, the head fallback need not take over */
   function showAll(){ document.querySelectorAll('.rv').forEach(function(e){ e.classList.add('in'); }); }
   var els = document.querySelectorAll('.rv');
   if(!els.length) return;
@@ -232,15 +232,15 @@ setTimeout(__rvRescue,2500);
     es.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } });
   }, { threshold:.12 });
   els.forEach(function(e){ io.observe(e); });
-  /* 🚨 SET-BLANK-1（10-27）硬兜底：软导航场景下 observer 对新注入的 .rv 可能不触发
-     —— 同步强制显示，任何情况下内容立即可见。observer 仍保留给整页首次加载的渐入动画。 */
+  /* 🚨 SET-BLANK-1 (10-27) hard fallback: in soft-navigation scenarios the observer may not fire for newly injected .rv elements
+     — force visibility synchronously so content is immediately visible in all cases. The observer is kept for the fade-in animation on full-page first load. */
   showAll();
-  /* 🚨 兜底：无论 observer 触发与否，1.2s 后全部显示 —— 动画只是锦上添花，
-     绝不能因为它把内容永久藏起来（这正是 10:4 01:45 那版的严重失误）。 */
+  /* 🚨 Fallback: regardless of whether the observer fires, show everything after 1.2s — animation is only a nice-to-have,
+     it must never permanently hide content (that was the serious failure of the 10:4 01:45 version). */
   setTimeout(function(){
     showAll();
-    /* 若仍有 .rv 没显示（observer 异常/元素动态插入），把 js 类摘掉 → CSS 回落到「默认可见」，
-       宁可没有动画，也绝不能让内容隐形。 */
+    /* If any .rv is still not shown (observer error / elements inserted dynamically), remove the js class → CSS falls back to "visible by default",
+       better to have no animation than to leave content invisible. */
     var left = document.querySelectorAll('.rv:not(.in)').length;
     if(left){
       document.documentElement.className = document.documentElement.className.replace(/\bjs\b/,'').trim();

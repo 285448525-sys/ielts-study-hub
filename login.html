@@ -15,8 +15,8 @@
 <meta property="og:url" content="https://yasihub.com/login" />
 <meta name="twitter:card" content="summary" />
 <script>
-/* 10-24 B-6 小步3：登录页主题（她 16:1x 点头补）。必须最先跑 —— 放在渲染前，
-   否则深色用户会先看到一帧浅色再跳深（闪一下）。键与取值口径同 js/common.js 的 applyTheme。 */
+/* 10-24 B-6 step 3: login page theme (she approved the addition at 16:1x). Must run first — placed before rendering,
+   otherwise dark-mode users see a light frame first and then jump to dark (a flash). Key and value semantics match applyTheme in js/common.js. */
 (function(){
   try{
     var t = 'light';
@@ -25,30 +25,30 @@
     if(t === 'auto') t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', t);
     var tc = document.querySelector('meta[name="theme-color"]');
-    if(tc) tc.setAttribute('content', t === 'dark' ? '#0e1c1b' : '#3a9a93');   // 与 common.js applyTheme 同值
+    if(tc) tc.setAttribute('content', t === 'dark' ? '#0e1c1b' : '#3a9a93');   // same value as applyTheme in common.js
   }catch(e){}
 })();
 </script>
 <style>
-/* P2 登录页 B 定版（11-12 她点头「按所有方案的推荐来做」）：品牌条整块之后加两行主张。
-   颜色全走本页主题变量，深浅两档自动跟随，不写死色值。 */
+/* P2 login page final B (11-12, she approved "go with the recommended option for everything"): two lines of value props added after the brand bar block.
+   All colors go through this page's theme variables and both variants follow automatically; no hard-coded colors. */
 .p2-lead-b{display:flex;flex-direction:column;gap:5px;padding:0 0 16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
 .p2-lead-b b{font-size:19px;font-weight:800;letter-spacing:-.01em;color:var(--ink)}
 .p2-lead-b span{font-size:12.5px;color:var(--muted);line-height:1.7}
 </style>
 </head>
 <body>
-<!-- 10/4 00:20：带了 ?from= 的进来（设置页「去登录 →」），返回键回到来源页而不是落地页 -->
+<!-- 10/4 00:20: entered with ?from= (settings page's "go to login →"), so the back key returns to the source page rather than the landing page -->
 <div class="top"><a class="site-back" href="index.html" id="backLink"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg><span class="site-back-txt">返回产品介绍</span></a></div>
 
 <div class="stage">
-  <!-- KIMI-P6-6（10-26）：登录页按 design/kimi-visual-upgrade-2026-10-25/06-login.html 1:1 重排。
-       单列居中不变；卡片 / 输入框 / 按钮 / 弹层统一换稿子的皮（14px 圆角、10px 输入框、
-       深青主按钮、细线分隔）。零价格零套餐红线一字没破。
-       🔴 业务 id 一个没改；JS 只把 class 名跟着换成 lg- 前缀（hidden / note / bad / note-code）。 -->
+  <!-- KIMI-P6-6 (10-26): login page re-laid out 1:1 to design/kimi-visual-upgrade-2026-10-25/06-login.html.
+       Single centered column unchanged; card / inputs / buttons / modals all take the mockup's skin (14px radius, 10px inputs,
+       dark-teal primary button, hairline dividers). The zero-price zero-plan red line is not broken by a character.
+       🔴 No business id was changed; JS only switched class names to the lg- prefix (hidden / note / bad / note-code). -->
   <div class="lg-page duo">
     <section class="lg-card lg-form" aria-label="登录与注册">
-      <!-- 顶部小品牌条 -->
+      <!-- Top small brand bar -->
       <div class="lg-mini-brand">
         <i aria-hidden="true"><svg viewBox="0 0 512 512" fill="none" aria-hidden="true" focusable="false"><g fill="#ffffff" stroke="#ffffff" stroke-width="38" stroke-linejoin="round" stroke-linecap="round"><path d="M256 136 L344 194 L256 252 L168 194 Z"/><path d="M160 304 L212 304 L256 362 L300 304 L352 304 L352 354 Q352 394 256 394 Q160 394 160 354 Z"/></g></svg></i>
         <div class="lg-mb-txt"><b>雅思备考站</b><span>机考备考系统</span></div>
@@ -68,7 +68,7 @@
         <div class="lg-links"><a class="lg-text-link" href="#" id="forgotPass">忘记密码？</a></div>
         <div class="lg-switch"><span>没有账号？</span><a class="lg-text-link" href="#" id="toRegister">去注册</a></div>
 
-        <!-- 验证码弹层（注册时用：给邮箱发 6 位数字） -->
+        <!-- Verification code modal (used at registration: emails a 6-digit number) -->
         <div id="emCodeModal" class="lg-em-modal" role="dialog" aria-modal="true" aria-labelledby="codeTitle" hidden>
           <div class="lg-em-modal-mask"></div>
           <div class="lg-em-modal-card">
@@ -84,7 +84,7 @@
           </div>
         </div>
 
-        <!-- 邀请码弹层（注册最后一步，选填） -->
+        <!-- Invite code modal (last step of registration, optional) -->
         <div id="emInvModal" class="lg-em-modal" role="dialog" aria-modal="true" aria-labelledby="invTitle" hidden>
           <div class="lg-em-modal-mask"></div>
           <div class="lg-em-modal-card">
@@ -100,7 +100,7 @@
           </div>
         </div>
 
-        <!-- 找回密码弹层（10/13 补齐：邮箱账号可自助重置，不用再找站长手工重开） -->
+        <!-- Password reset modal (added 10/13: email accounts can reset themselves, no need to ask the site owner to reopen manually) -->
         <div id="emResetModal" class="lg-em-modal" role="dialog" aria-modal="true" aria-labelledby="resetTitle" hidden>
           <div class="lg-em-modal-mask"></div>
           <div class="lg-em-modal-card">
@@ -121,14 +121,14 @@
           </div>
         </div>
 
-        <!-- why-log 保留：登录态下解释「为什么要登录」，对首次来访仍有价值 -->
+        <!-- why-log kept: explains "why log in" in the logged-in state, still valuable for first-time visitors -->
         <div class="lg-why-log">
           <b>为什么要登录</b>
           <span>这台设备上记的进度，登录后会跟着账号走：换手机、换电脑、清了缓存，今天的清单还在。不登录也能练，只是进度只留在这台设备里。</span>
         </div>
       </div>
 
-      <!-- 注册模式（10/15 她拍板：邮箱 + 密码 + 验证码 + 邀请码(选填) 四个框，同一页切换不开新页） -->
+      <!-- Register mode (10/15 she approved: email + password + verification code + invite code (optional), four fields, switched on the same page without opening a new page) -->
       <div id="modeRegister" class="lg-hidden">
         <h2>注册新账号</h2>
         <p class="lg-desc">用邮箱注册，验证码会发到你的邮箱。</p>
@@ -159,23 +159,23 @@
   var HUB_KEY = 'ielts_study_hub_v1', TOKEN_KEY = 'hub_auth_token';
   var $ = function(id){ return document.getElementById(id); };
 
-  /* 10/4 00:20：顶部返回键按 ?from= 回来源页（白名单同 nextAfterLogin），无参数时回落地页
-     🔴 10-26 19:4x 修（她报「返回产品介绍按了没反应」）：原来**无 ?from= 时什么都不做**，
-        而链接默认 href 是 "#" → 点击只跳回页首 = 看起来没反应。
-        git 历史核对：从 21d 起每一版都是 href="#"，从来没有默认落点 —— 老 bug，不是改版改坏的。
-        修法：无 ?from= 时显式给 index.html（落地页 = 产品介绍）。 */
+  /* 10/4 00:20: the top back key returns to the source page per ?from= (same whitelist as nextAfterLogin), and to the landing page when there is no parameter
+     🔴 10-26 19:4x fix (she reported "back to product intro does nothing"): originally **it did nothing when there was no ?from=**,
+        while the link's default href was "#" → clicking only jumped back to the top of the page = looked like nothing happened.
+        git history check: every version since 21d had href="#", there was never a default target — an old bug, not something a redesign broke.
+        Fix: when there is no ?from=, explicitly use index.html (landing page = product intro). */
   (function(){
     var back = $('backLink'); if(!back) return;
-    /* BACK-BTN-PAGES-1（10-31）：返回键已接线 .site-back（图标 + .site-back-txt 两件套），
-       文案只能写进 .site-back-txt —— 直接 back.textContent 会把那枚 svg 箭头一起冲掉，
-       按钮就退化成纯文字（正是本批要修掉的老形态）。取不到 span 时才回退整块写。 */
+    /* BACK-BTN-PAGES-1 (10-31): the back key is wired to .site-back (icon + .site-back-txt pair),
+        so the label must be written into .site-back-txt — setting back.textContent directly would wipe out the svg arrow as well,
+        degrading the button to plain text (exactly the old form this batch is fixing). Fall back to writing the whole block only when the span isn't found. */
     var backTx = back.querySelector('.site-back-txt') || back;
     var f = '';
     try{ f = new URLSearchParams(location.search).get('from') || ''; }catch(_){}
     var plan = '';
     try{ plan = new URLSearchParams(location.search).get('plan') || ''; }catch(_){}
     var extra = (f === 'pay' && plan) ? ('?plan=' + encodeURIComponent(plan)) : '';
-    /* 与 nextAfterLogin 同一份白名单（补 pay）：带 ?from=<已知页> 就回那页，文案跟着变；否则回产品介绍 */
+    /* Same whitelist as nextAfterLogin (plus pay): with ?from=<known page> go back to that page and the label follows; otherwise go to the product intro */
     var BACK = { settings:'设置页', plans:'计划页', speaking:'口语页', practice:'单词页',
                  writing:'写作页', review:'回顾页', corpus:'句子页', vip:'会员页', pay:'付款页' };
     if(BACK[f]){
@@ -183,27 +183,27 @@
       back.href = (f === 'settings' ? 'settings.html' : f + '.html') + extra;
     } else {
       backTx.textContent = '返回产品介绍';
-      back.href = 'index.html';        /* 默认落点 = 落地页（产品介绍） */
+      back.href = 'index.html';        /* Default target = landing page (product intro) */
     }
   })();
-  /* ⭐ 10/21 她拍板：只能邮箱登录。手机号/用户名通道前后端全删，正则收窄成纯邮箱。
-     本文件此前这行 ACCT_RE 声明了却一次都没被引用（登录按钮自己内联写正则）——
-     现在改成唯一口径，登录按钮直接用它，避免「改了正则没生效」的老坑。
-     与服务端 functions/api/auth.js、sync.js 完全一致，改一处必须同步另两处。 */
+  /* ⭐ 10/21 she approved: email login only. The phone-number/username channels are deleted from both front end and back end, and the regex narrowed to pure email.
+     Previously this ACCT_RE line in this file was declared but never referenced once (the login button inlined its own regex) —
+     now it is the single source of truth and the login button uses it directly, avoiding the old trap of "changed the regex but it didn't take effect".
+     Fully consistent with the server-side functions/api/auth.js and sync.js; changing one requires syncing the other two. */
 var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-  /* PAY-LOGIN-PLAN：先结算付款回跳档位（内存值），已登录早退与正常登录共用一份，
-     不再单靠 sessionStorage 兜底（隐私模式下 setItem 会静默失败 → plan 丢失回落到默认档）。 */
+  /* PAY-LOGIN-PLAN: settle the payment-return plan first (in-memory value); the already-logged-in early exit and the normal login share one copy,
+     no longer relying on sessionStorage alone as a fallback (setItem fails silently in private mode → plan is lost and falls back to the default tier). */
   var payPlanAfterLogin = payPlanForLogin();
 
-  /* 已登录（token + 本机账号）直接进站，不再看登录页 */
+  /* Already logged in (token + local account) → go straight into the site, don't show the login page */
   try{
     if(localStorage.getItem(TOKEN_KEY) && localStorage.getItem(HUB_KEY)){
       location.replace(nextAfterLoginWithPlan());
     }
   }catch(e){}
 
-  var MODES = ['Login','Register'];   // 恢复码展示/找回密码两模式已随恢复码机制下线（她 10/1 拍板）
+  var MODES = ['Login','Register'];   // The recovery-code display / password-recovery-by-code modes were retired along with the recovery-code mechanism (she approved on 10/1)
   function show(m){
     MODES.forEach(function(x){ $('mode' + x).classList.toggle('lg-hidden', x !== m); });
   }
@@ -212,8 +212,8 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     el.textContent = t || '';
     el.className = 'lg-note' + (bad ? ' lg-bad' : '');
   }
-  /* 10/22 她朋友注册报错看不到原因：后端给了 code（如 mail_domain_unverified）但页面只显示 msg。
-     在提示后面追加一行小字，方便她截图报错。 */
+  /* 10/22 her friend hit a registration error and couldn't see the reason: the backend returned a code (e.g. mail_domain_unverified) but the page only showed msg.
+     Append a line of small text after the message so she can screenshot the error. */
   function noteCode(id, code){
     var el = $(id); if(!el) return;
     var old = el.querySelector('.lg-note-code');
@@ -230,11 +230,11 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     if(txt) btn.textContent = txt;
   }
 
-  /* 登录成功 / 重置成功：写 token + 账号 → 进站。
-     ⚠️ 本机已有学习数据时绝不覆盖 HUB_KEY：只补 token 和 syncCode（老设备从设置页或这里重登都安全）。 */
+  /* Login success / reset success: write token + account → enter the site.
+     ⚠️ Never overwrite HUB_KEY when there is already local study data: only add token and syncCode (re-login from settings or here is safe on old devices). */
   function enterStation(acct, token){
-    /* 统一走 setAuthToken：它同时清掉会员解锁缓存，否则换号后可能短暂沿用旧账号 VIP 状态。
-       其 localStorage 写入失败时再兜底直写，保住老浏览器上的登录流程。 */
+    /* Always go through setAuthToken: it also clears the membership unlock cache, otherwise a different account could briefly inherit the old account's VIP state.
+        If its localStorage write fails, fall back to a direct write to keep the login flow working on older browsers. */
     var _tokenWritten = false;
     try{
       if(typeof setAuthToken === 'function') setAuthToken(token);
@@ -255,20 +255,20 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     }catch(e){}
     location.href = nextAfterLoginWithPlan();
   }
-  /* 10/4 00:20（她 23:37 回话「登录后回哪？我就是想着回设置页呀」）：
-     设置页未登录态的「去登录 →」带 ?from=settings，登录/注册成功后要回设置页而不是 home.html。
-     ⚠️ 之前 enterStation 硬编码 home.html → ?from 被完全忽略，「回设置页」这个需求其实没成立。
-     —— 只认站内白名单里的 from 值（防 ?from= 注入外站地址），且必须是已知页面名。 */
+  /* 10/4 00:20 (she replied at 23:37, "where does login return to? I was thinking back to settings"):
+     the settings page's logged-out "go to login →" carries ?from=settings, so after successful login/registration it must return to settings, not home.html.
+     ⚠️ Previously enterStation hard-coded home.html → ?from was completely ignored, so the "return to settings" requirement never actually worked.
+     — Only accept from values in the in-site whitelist (prevents ?from= injection of external URLs), and it must be a known page name. */
   function nextAfterLogin(){
     var f = '';
     try{ f = new URLSearchParams(location.search).get('from') || ''; }catch(_){ f = ''; }
-    /* 10-23：timer 入口撤掉（她拍板删计时页），登录后回跳不再认它 */
+    /* 10-23: the timer entry is removed (she approved deleting the timer page); post-login redirect no longer recognizes it */
     var ALLOW = { settings:'settings.html', plans:'plans.html', speaking:'speaking.html',
                   practice:'practice.html', writing:'writing.html', review:'review.html',
                   corpus:'corpus.html', vip:'vip.html', pay:'pay.html' };
     return ALLOW[f] || 'home.html';
   }
-  /* PAY-LOGIN-PLAN：付款来源的 ?plan= 存进 sessionStorage；回跳时用 encodeURIComponent 原样带上。 */
+  /* PAY-LOGIN-PLAN: store the payment source's ?plan= in sessionStorage; carry it back verbatim via encodeURIComponent on redirect. */
   function payPlanForLogin(){
     var q = null;
     try{ q = new URLSearchParams(location.search); }catch(_){ return ''; }
@@ -284,13 +284,13 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     try{ plan = plan || sessionStorage.getItem('hub_pay_return_plan') || ''; }catch(e){}
     return plan ? (dest + '?plan=' + encodeURIComponent(plan)) : dest;
   }
-  window.nextAfterLogin = nextAfterLoginWithPlan;   // 供验收探针读（生产无副作用）：含付款档位回传
+  window.nextAfterLogin = nextAfterLoginWithPlan;   // readable by the acceptance probe (no side effects in production): includes the payment plan passthrough
   function post(payload){
     return fetch('api/auth', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(payload) })
       .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return { status:r.status, j:j }; }); });
   }
 
-  /* 模式切换（10/15：注册改同一页切换；老用户通道已删，只留邮箱登录） */
+  /* Mode switching (10/15: registration switches on the same page; the legacy user channel is deleted, only email login remains) */
   $('toRegister').addEventListener('click', function(){
     note('noteRegister','');
     show('Register');
@@ -306,19 +306,19 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     var re = $('rsEmail'); if(re) re.focus();
   });
 
-  /* 10/15 老「账号密码登录」通道已删（她拍板只留邮箱登录），
-     原 goLogin（读 #acct/#pass）的逻辑一并移除，避免引用已删除元素报错。 */
-  /* ---------- 10/13 三步注册（她拍板）----------
-     ① 填邮箱 + 密码 → 点「登录 / 注册」
-     ② 已注册且密码对 → 直接进站（不再弹任何框，邀请码仅注册时可填）
-     ③ 新用户 → 自动发验证码 → 弹验证码框 → 填完「下一步」→ 弹邀请码框（选填）→ 完成注册进站。
-     ⚠️ 邀请码只在注册这一步生效（仅 email_register 处理）。
-     10/16 修 B3（审查报告 2026-10-15）：这段注释此前缺结束符，一路吃到下面
-     「10/15 她拍板：登录/注册彻底分开」那条注释的结尾，把中间的 var emCodeVal 与
-     function showModal 整段吞成注释文字 → showModal 未定义、验证码弹层一旦打开
-     就关不掉（弹层 position:fixed 全屏遮挡、登录按钮点不到）。在此补上结束符。
-     ⚠️ 教训：块注释里不能出现结束符那两个字符（会把注释自己截断），
-     描述它时用文字，别写字面量。 */
+  /* 10/15 the old "account + password login" channel was deleted (she approved keeping only email login),
+     and the original goLogin (reading #acct/#pass) logic was removed with it, to avoid errors from referencing deleted elements. */
+  /* ---------- 10/13 three-step registration (she approved) ----------
+     ① enter email + password → click "Log in / Register"
+     ② already registered and password correct → enter the site directly (no modal at all; the invite code can only be entered at registration)
+     ③ new user → verification code sent automatically → code modal → after filling it click "Next" → invite code modal (optional) → registration done, enter the site.
+     ⚠️ The invite code only takes effect at this registration step (handled only by email_register).
+     10/16 fix B3 (review report 2026-10-15): this comment previously lacked its terminator and ran all the way to the end of
+     the "10/15 she approved: login/registration fully separated" comment below, swallowing the var emCodeVal and
+     function showModal in between as comment text → showModal undefined, so once the verification modal opened
+     it could not be closed (the modal is position:fixed full-screen, the login button was unreachable). Terminator added here.
+     ⚠️ Lesson: the two terminator characters must never appear inside a block comment (they would truncate the comment itself);
+     describe them in words, never write the literal. */
 
   var emCodeVal = '';
 
@@ -328,9 +328,9 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     if (invM) invM.hidden = (id !== 'emInvModal');
   }
 
-  /* 10/15 她拍板：登录/注册彻底分开。
-     「登 录」= 邮箱+密码直接登录（老用户直达），失败只提示，不再自动发验证码。
-     注册走 modeRegister（四个框：邮箱/密码/验证码/邀请码选填）。 */
+  /* 10/15 she approved: login and registration fully separated.
+     "Log in" = email + password straight in (returning users), failure only shows a message, no automatic code sending.
+     Registration goes through modeRegister (four fields: email/password/code/optional invite code). */
   var ge = $('goEmail');
   if (ge) ge.addEventListener('click', function(){
     var email = ($('emEmail').value || '').trim().toLowerCase();
@@ -345,12 +345,12 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
         if(window.__hubAnalytics) window.__hubAnalytics.track('login_success');
         enterStation(r.j.acct || email, r.j.token); return;
       }
-      /* 没注册过与密码错误统一由服务端返回 bad_credentials，前端不再暴露账号是否存在。 */
+      /* Never registered and wrong password both return bad_credentials from the server; the front end no longer exposes whether an account exists. */
       note('noteEmail', r.j.msg || '邮箱或密码不对，没注册的话点下方「去注册」', true);
     }).catch(function(){ busy(ge, false, '登 录'); note('noteEmail','网络异常，稍后再试', true); });
   });
 
-  /* 验证码框：填完点「下一步」→ 弹邀请码框 */
+  /* Verification code modal: fill it in, click "Next" → invite code modal */
   var cOk = $('emCodeOk');
   if (cOk) cOk.addEventListener('click', function(){
     var code = ($('emCode').value || '').trim();
@@ -364,10 +364,10 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   var ci2 = $('emCode');
   if (ci2) ci2.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ var b=$('emCodeOk'); if(b) b.click(); } });
 
-  /* 邀请码框：选填 → 完成注册（或跳过）→ 真注册 */
-  /* ---------- 10/15 注册（她拍板：四个框同一页，不弹层）----------
-     邮箱 + 密码 + 验证码 + 邀请码(选填) → 点「注册并进入」一次提交。
-     rSendCode 发验证码（同 60 秒冷却）；goRegister 调 email_register。 */
+  /* Invite code modal: optional → finish registration (or skip) → real registration */
+  /* ---------- 10/15 registration (she approved: four fields on one page, no modal) ----------
+     email + password + verification code + invite code (optional) → click "Register and enter" to submit once.
+     rSendCode sends the verification code (same 60-second cooldown); goRegister calls email_register. */
   var regCd = 0;
   function regTick(){
     var b = $('rSendCode'); if(!b) return;
@@ -400,8 +400,8 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     post({ action:'email_register', email:email, code:code, password:pass, inviteCode:inv }).then(function(r){
       if(gb) busy(gb, false, '注册并进入');
       if(r.j.ok && r.j.token){
-        /* 只有注册成功才记漏斗的注册事件：登录成功不记（12-05 收口，原先记在 enterStation 里，
-           登录进站会被算成新注册，注册数虚高）。 */
+        /* Only record the funnel's registration event on successful registration: a successful login is not recorded (closed 12-05; it used to be recorded in enterStation,
+            so logging in counted as a new registration and inflated the registration count). */
         if(window.__hubAnalytics && window.__hubAnalytics.markRegisterSuccess) window.__hubAnalytics.markRegisterSuccess();
         enterStation(r.j.acct || email, r.j.token); return;
       }
@@ -410,13 +410,13 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   }
   var gReg = $('goRegister');
   if (gReg) gReg.addEventListener('click', doRegister);
-  /* 注册区回车：密码/验证码/邀请码框回车都触发注册 */
+  /* Register section Enter key: Enter in the password/code/invite-code fields triggers registration */
   ['rPass','rCode','rInvite'].forEach(function(id){
     var el = $(id);
     if(el) el.addEventListener('keydown', function(e){ if(e.key === 'Enter') doRegister(); });
   });
 
-  /* ---------- 重置密码弹层：发码 + 确认重置 ---------- */
+  /* ---------- Reset password modal: send code + confirm reset ---------- */
   var rsCd = 0;
   function rsTick(){
     var b = $('rsSend'); if(!b) return;
@@ -455,9 +455,9 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   var rsCancel = $('rsCancel');
   if (rsCancel) rsCancel.addEventListener('click', function(){ var rm=$('emResetModal'); if(rm) rm.hidden = true; });
 
-  /* KIMI-P6-6（10-26）：改密弹层补齐「Esc 关闭 + 点遮罩关闭 + 焦点返回」——
-     稿子（06-login.html）明确有这三条，原页只有「取消」一个出口。
-     a11y 口径：关掉以后焦点回到「忘记密码？」，键盘用户不会丢位置。 */
+  /* KIMI-P6-6 (10-26): the change-password modal gains "Esc to close + click backdrop to close + focus return" —
+     the mockup (06-login.html) explicitly has all three; the original page only had "Cancel" as an exit.
+     a11y: after closing, focus returns to "Forgot password?", so keyboard users don't lose their place. */
   (function(){
     var rm = $('emResetModal'); if(!rm) return;
     function closeReset(){ rm.hidden = true; var fp = $('forgotPass'); if(fp) fp.focus(); }
@@ -468,13 +468,13 @@ var ACCT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     });
   })();
 
-  /* 10/16 修 S1/S2（审查报告 2026-10-15）：删除两段遗留脚本。
-     ① showMode() 及 t1/t2 绑定：引用已删除的 modePassLogin，且与 305 行 toRegister
-        的 show('Register') 重复绑定（同事件双绑，靠 busy() 的 disabled 兜底才没双提交）。
-     ② 旧 goRegister handler：引用已不存在的 #rAcct/#noteLogin/#acct，每次点「注册并进入」
-        都抛 Cannot read properties of null（注册能成功但控制台报错）——10/15 已改单页
-        四框注册（doRegister），这是旧「设置密码」流程残留。
-     ③ 507-508 的 rPass/rInvite keydown 重复绑定：414 行已有同款（→ doRegister）。 */
+  /* 10/16 fix S1/S2 (review report 2026-10-15): two blocks of leftover script removed.
+     ① showMode() and the t1/t2 bindings: referenced the deleted modePassLogin, and double-bound show('Register')
+        with toRegister at line 305 (same event bound twice; only busy()'s disabled guard prevented a double submit).
+     ② The old goRegister handler: referenced #rAcct/#noteLogin/#acct which no longer exist, so every click on "Register and enter"
+        threw Cannot read properties of null (registration succeeded but the console errored) — 10/15 already moved to single-page
+        four-field registration (doRegister); this was residue of the old "set password" flow.
+     ③ The duplicate rPass/rInvite keydown bindings at 507-508: line 414 already has the same ones (→ doRegister). */
 })();
 </script>
 </body>

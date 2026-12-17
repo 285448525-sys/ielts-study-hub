@@ -99,7 +99,7 @@
 .m-empty[hidden]{display:none}
 .m-empty b{margin:4px 0 0;color:var(--ink);font-size:15px}
 .m-empty span:not(.m-empty-ic){line-height:1.7}
-/* 空态统一卡片：今天/本周/往日都落在同款白卡里，不再是灰底裸放。 */
+/* Unified empty-state card: today / this week / past days all land in the same white card instead of being bare on a gray background. */
 #plWeekGrid > .plan-empty-unified,#mDays > .plan-empty-unified{background:var(--surface);border:1px solid var(--line);border-radius:14px;
   min-height:280px;margin:0;grid-column:1/-1;width:100%;box-sizing:border-box;box-shadow:0 1px 0 rgba(18,63,58,.025)}
 .m-empty-ic{display:grid;place-items:center;width:46px;height:46px;border-radius:var(--radius-sm);background:var(--primary-50);color:var(--primary)}
@@ -248,8 +248,8 @@ html:not([data-theme="dark"]) #mkToday .m-nextbtn:hover,html:not([data-theme="da
 html[data-theme="dark"] #mkToday .m-nextbtn,html[data-theme="dark"] #mkToday .m-addbtn.m-pri{color:#123f3a}
 html[data-theme="dark"] body[data-hub-group] #mkToday .m-addbtn.m-pri{background:var(--primary-700);border-color:var(--primary-700);color:#fff}
 
-/* 12-01 计划页主骨架按 design/UI-UNIFY-1130/计划页骨架.html 落地。
-   只改摆放、密度与空态；任务/添加/诊断/路线沿用既有 DOM 和事件。 */
+/* 12-01 the main skeleton of the plans page was implemented per design/UI-UNIFY-1130/计划页骨架.html ('plans page skeleton').
+   Only layout, density and empty states changed; tasks / add / diagnosis / roadmap keep the existing DOM and events. */
 body:has(#plBoard) .hub-td-plain{margin:16px 8px 0;padding:12px 0 0;border:0;border-radius:0;background:transparent;border-top:1px solid var(--line)}
 body:has(#plBoard) .hub-td-plain .hub-td-head{padding:0 6px;margin-bottom:5px}
 body:has(#plBoard) .hub-td-plain .hub-td-head b{font-size:12px;font-weight:700}
@@ -328,7 +328,7 @@ body:has(#plBoard) .hub-td-plain .hub-tx b{display:block;font-size:12px;font-wei
 #ptabHistory .m-day .m-df{gap:10px;margin:0;white-space:nowrap}
 #plWeekGrid>.plan-empty-unified,#mDays>.plan-empty-unified{min-height:150px}
 
-/* 路线成为侧栏的第三个工作区视图，而不是另罩一层全屏灰底。 */
+/* The roadmap becomes the third workspace view in the sidebar, rather than another full-screen gray overlay. */
 #ptabRoute.active{display:flex;flex-direction:column;flex:1;min-height:0}
 #ptabRoute>#routeWorkspace{flex:1;min-height:0;display:flex;flex-direction:column}
 #routeOverlay.rt-inline-shell{position:static;inset:auto;z-index:auto;display:block;background:transparent;min-width:0;flex:none}
@@ -480,9 +480,9 @@ body:has(#plBoard) .hub-td-plain .hub-tx b{display:block;font-size:12px;font-wei
   .rt-inline-shell .rt-page-start .rt-start{min-height:calc(100dvh - 120px)}
 }
 
-/* 会员拦截统一弹窗（12-01）：不再把路线工作区整块替换成锁定卡，
-   改为覆盖当前页面、背景模糊；关闭后原页面原样还在。
-   非会员与「会员状态没查到」共用这一套壳，只换标题/正文/按钮。 */
+/* Unified membership-block modal (12-01): instead of replacing the entire roadmap workspace with a locked card,
+   it now covers the current page with a blurred background; closing it leaves the original page exactly as it was.
+   Non-members and "membership status not found" share the same shell; only the title/body/button change. */
 .vip-gate-mask{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;
   padding:20px;background:rgba(15,23,42,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
   animation:vipGateMaskIn .2s cubic-bezier(.23,1,.32,1)}

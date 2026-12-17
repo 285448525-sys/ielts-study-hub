@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; base-uri 'none'" />
-<!-- frame-ancestors 只由 HTTP 响应头下发（CF Pages 根目录 _headers）：按 CSP 规范它写在 meta 里会被浏览器忽略 -->
+<!-- frame-ancestors is delivered only via the HTTP response header (CF Pages root _headers): per the CSP spec, writing it in meta makes browsers ignore it -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
@@ -11,19 +11,19 @@
 <title>错题本已迁移 · 雅思备考 Hub</title>
 <meta name="robots" content="noindex, follow" />
 <style>
-  /* ── KIMI-P8-8（10-25）：迁移提示页按 Kimi 稿重做 ──
-     样子稿 design/kimi-visual-upgrade-2026-10-25/08-errorbook.html。
-     本页是**纯跳转页**：不引 common.css、不进 SW、无主题的共享脚本，所以无法靠站内的
-     data-theme 翻深色 → 深色档改用 prefers-color-scheme 跟随系统（不让已存在的 token 变死 CSS）。
-     红线：CSP meta / 三个 no-cache meta / noindex / 自动跳转脚本 / 目标地址 corpus.html#eb
-     五件事一个字没改；这里只改这一屏的长相。
-     稿子是设计稿，右下角有「切到深色」按钮 + 视觉说明脚注 + 顶部「样子稿」条 —— 那是给评审用的，
-     不进正式页（正式页没主题开关，也没地方放脚注）。 */
+  /* ── KIMI-P8-8 (10-25): migration notice page rebuilt to the Kimi mockup ──
+     Mockup: design/kimi-visual-upgrade-2026-10-25/08-errorbook.html.
+     This page is a **pure redirect page**: no common.css, no SW registration, no theme shared script, so it
+     cannot flip to dark via the in-site data-theme → the dark variant follows the system via prefers-color-scheme (so existing tokens don't become dead CSS).
+     Red lines: CSP meta / the three no-cache metas / noindex / the auto-redirect script / the target corpus.html#eb
+     — none of these five changed by a single character; only this screen's appearance changed.
+     The mockup is a design comp: a "switch to dark" button in the bottom-right + a visual-spec footnote + a top "mockup" bar — that's for review,
+     and does not go into the live page (the live page has no theme toggle and nowhere to put a footnote). */
   :root{
     --bg:#f4f5f3;--card:#fff;--soft:#f7f9f8;--line:#e2e6e4;--ink:#263c39;--muted:#62716e;--title:#173e3a;
     --teal:#3a9a93;--teal-d:#2c7873;--teal-s:#eef7f6;--light:#5cb3ab;
-    /* 按钮字色单独成变量：深色档底是亮青 #7ccac2，白字在上面只有 1.89:1（等于看不见）
-       → 按站内既定「亮青底配深字」口径换 #173e3a（7.22:1）。放在变量里，深浅两档同源同构。 */
+    /* The button text color is its own variable: the dark-variant background is bright teal #7ccac2, and white text on it is only 1.89:1 (effectively invisible)
+       → following the site's established "dark text on bright teal" rule, switch to #173e3a (7.22:1). Kept in a variable so both variants share one source and structure. */
     --on-btn:#ffffff;
     --shadow:0 1px 2px #173e3a04,0 8px 24px -12px #173e3a14;
   }

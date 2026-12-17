@@ -3,7 +3,7 @@
 #studyView:not(.wd-exam){flex:none!important;height:auto!important}
 #studyView:not(.wd-exam) #preStart .empty-state{grid-column:1 / -1}
 #studyView:not(.wd-exam) #preStart{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(280px,.92fr);gap:14px;height:clamp(500px,calc(100dvh - 92px),680px)}
-/* 没选词书时只留一张空态卡：原来的两列网格会把侧栏卡丢到左列，右半屏整块空掉。 */
+/* When no word book is selected, only a single empty-state card is kept: the old two-column grid threw the sidebar card into the left column and left the right half of the screen empty. */
 #studyView:not(.wd-exam) #preStart:has(#wdEmptyState:not([hidden])){grid-template-columns:1fr;grid-template-rows:1fr}
 #studyView:not(.wd-exam) #preStart:has(#wdEmptyState:not([hidden])) .wv-study-side{display:none}
 #studyView:not(.wd-exam) #preStart:has(#wdEmptyState:not([hidden])) #wdEmptyState{
@@ -75,7 +75,7 @@
 .wv-review-btn span{display:inline}
 .wv-delete{color:#a16d66}
 .wv-empty{padding:70px 20px;text-align:center;color:#89938f}
-/* 11-18 她批注 2：错词空态补齐「图标 + 标题 + 说明 + 引导按钮」（对齐写作/口语空态规格）。 */
+/* 11-18 her annotation 2: the wrong-words empty state now has "icon + title + description + CTA button" (aligned with the Writing/Speaking empty-state spec). */
 #wbWrongEmpty.wv-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:max(320px,calc(100dvh - 200px));padding:48px 24px;border:1px dashed var(--line);border-radius:14px;background:var(--surface)}
 #wbWrongEmpty .wv-empty-ic{display:grid;place-items:center;width:52px;height:52px;margin-bottom:16px;border-radius:15px;background:var(--primary-50,#e8f3f1);color:var(--primary-700,#2f7d76)}
 #wbWrongEmpty .wv-empty-ic svg{width:26px;height:26px}

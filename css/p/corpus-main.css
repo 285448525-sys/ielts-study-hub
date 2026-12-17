@@ -1,8 +1,8 @@
-/* CORPUS-MAIN-1（11-16）：句子页三格成品稿落地。
-   拆解 / 错题 / 练习，各两字；句库入口删除，练习暂用「即将上线」罩层。
-   只服务 corpus.html，不改共享壳；既有 DOM / ID / js/corpus.js 取值点一律保留。 */
+/* CORPUS-MAIN-1 (11-16): the finished three-cell sentence page mockup lands.
+   Breakdown / wrong answers / practice, two characters each; the sentence-library entry is removed, and practice temporarily uses a "coming soon" overlay.
+   Only serves corpus.html, no changes to the shared shell; all existing DOM / ID / js/corpus.js value access points are preserved. */
 
-/* 侧栏今日任务：与机经 / 口语同一套 hub-td 结构，样式在本页补齐。 */
+/* Sidebar today's tasks: the same hub-td structure as the machine-transcript / speaking pages, with styles completed on this page. */
 #hubTd{margin:12px 18px 0;padding:11px 12px 9px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);flex:none}
 #hubTd:has(#hubTdList:empty){display:none}
 #hubTd .hub-td-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px;margin-bottom:3px}
@@ -24,11 +24,11 @@
 #hubTd .hub-td-more:hover{color:var(--primary)}
 #hubTd .hub-td-more svg{width:13px;height:13px;max-width:13px;max-height:13px;flex:0 0 13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
-/* 页面骨架 */
+/* Page skeleton */
 #wordTabs, #hubSubs{display:none!important}
 .cp-mobile-tabs{display:none}
 
-/* 拆解 */
+/* Breakdown */
 #lsView .lsr-composer{margin:0 0 14px;padding:16px 18px 14px;border-radius:15px;box-shadow:0 1px 2px rgba(28,55,48,.035)}
 #lsView .lsr-composer textarea{min-height:86px;padding:2px 2px 10px;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:14.5px;line-height:1.7}
 #lsView .lsr-composer textarea:focus{outline:0;border:0;box-shadow:none}
@@ -61,7 +61,7 @@
 #histCard .lsr-history-actions .lsr-btn:hover{background:transparent;color:var(--primary-700)}
 #histCard .lsr-history-actions [data-del]:hover{color:var(--danger)}
 
-/* 错题 */
+/* Wrong answers */
 #ebView > .kc-card{margin:0 0 14px;padding:16px 18px;border:1px solid var(--line);border-radius:15px;box-shadow:0 1px 2px rgba(28,55,48,.035)}
 #ebView > .kc-card:first-child{padding:16px 18px 12px}
 #ebView > .kc-card:last-child{padding:0 18px 8px;margin-bottom:0}
@@ -79,7 +79,7 @@
 #ebView #knownWrap{margin:2px 0 8px;border-top:1px solid var(--line-soft);padding-top:10px}
 #ebView #knownWrap > summary{font-size:11px;font-weight:750;color:var(--muted);letter-spacing:.04em}
 
-/* 练习：即将上线 */
+/* Practice: coming soon */
 .cp-coming{position:relative;min-height:calc(100dvh - 216px);border:1px solid var(--line);border-radius:15px;background:var(--surface);box-shadow:0 1px 2px rgba(28,55,48,.035);overflow:hidden;isolation:isolate}
 .cp-coming-demo{position:absolute;inset:0;padding:20px;filter:blur(5px);opacity:.64;pointer-events:none;user-select:none}
 .cp-demo-bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -107,8 +107,8 @@
 }
 
 @media(max-width:860px){
-  /* BANK-UI-1117：手机子导航统一成分段控件，和机经 / 口语 / 写作 / 回顾同一套。
-     句子页主区没有横向 padding，卡片自己留 12px；这里补同宽外边距。 */
+  /* BANK-UI-1117: mobile sub-navigation unified into a segmented control, matching machine transcripts / speaking / writing / review.
+     The sentence page's main area has no horizontal padding, so the card leaves 12px itself; add a matching outer margin here. */
   .cp-mobile-tabs{display:flex;gap:2px;position:sticky;top:6px;z-index:16;margin:0 12px 11px;padding:3px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(28,55,48,.035)}
   .cp-mobile-tabs button{flex:1;min-width:0;height:32px;padding:0 3px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-size:11.5px;font-weight:650;white-space:nowrap;transition:background .16s,border-color .16s,color .16s}
   .cp-mobile-tabs button:hover{background:var(--n-100);color:var(--ink)}
@@ -126,9 +126,9 @@
   .cp-coming{min-height:calc(100dvh - 130px)}
 }
 
-/* 11-19 STATE-UNIFY：错题空态只保留一张标准主状态卡。
-   外层 .kc-card 去掉重复框与内边距；内层 .es-box 恢复全站统一的 14px 细边框卡，
-   避免「外面一框、里面又一框」，也避免它成为全站唯一无边框的特例。 */
+/* 11-19 STATE-UNIFY: the wrong-answer empty state keeps only one standard main status card.
+   Remove the redundant border and padding from the outer .kc-card; restore the inner .es-box to the site-wide unified 14px thin-border card,
+   avoiding "a frame outside and another frame inside" and avoiding making it the only borderless exception on the site. */
 #ebView > .kc-card:has(> .es-box){padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
 #ebView .kc-card > .es-box{border:1px solid var(--line)!important;border-radius:14px!important;background:var(--surface)!important;box-shadow:none!important}
 #ebView .kc-card > .es-box .es-b{margin:0}
@@ -138,8 +138,8 @@
   #lsView .lsr-segment button{padding:0 9px}
 }
 
-/* UI-SEG-1117：句子页分段控件与机经 / 口语 / 写作 / 回顾同一套。
-   手机三格字号收到 12px，桌面拆解模式同一套白色选中块。 */
+/* UI-SEG-1117: the sentence page's segmented control matches machine transcripts / speaking / writing / review.
+   Font size for the three cells on mobile is tightened to 12px; on desktop, breakdown mode uses the same white selected block. */
 .cp-mobile-tabs button{font-size:12px}
 .cp-mobile-tabs button.on{background:var(--surface);border-color:var(--line);color:var(--primary-700);box-shadow:0 1px 2px rgba(16,24,40,.06)}
 #lsView #lsModeSeg{height:38px;padding:3px;gap:2px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}

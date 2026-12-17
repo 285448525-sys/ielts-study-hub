@@ -1,6 +1,6 @@
 var dict = null; // {queue, idx, cfg, wrongList, total, correct, revealed}
 
-// ---- 语料库表格默写草稿（瞬态 localStorage，切走/刷新可续；不进云同步）----
+// ---- Corpus table dictation draft (transient localStorage; survives switching away/refresh, not part of cloud sync) ----
 var corDraftTimer = null;
 function corDraftKey(){ return 'ielts_cor_dict_draft'; }
 function loadCorDraft(){
@@ -23,7 +23,7 @@ function collectCorDraft(){
     if(inp && inp.value.trim()) inputs[id] = inp.value;
   });
   const wrEl = $('#writeResult');
-  const resultHtml = (wrEl && wrEl.innerHTML) || '';   // 防抖定时器可能在切走后触发，#writeResult 已不在 DOM
+  const resultHtml = (wrEl && wrEl.innerHTML) || '';   // The debounce timer may fire after switching away, when #writeResult is no longer in the DOM
   if(!checked.length && !Object.keys(inputs).length && !resultHtml) return null;
   return { checked, inputs, result: resultHtml, ts: Date.now() };
 }
@@ -58,22 +58,22 @@ ready(() => {
   on('importCorpus', 'click', importBulk);
   on('aiImportBtn', 'click', aiImportCorpus);
   on('addCorpus', 'click', addOne);
-  bindEnterSubmit(document.getElementById('corEn'), document.getElementById('addCorpus'));   // 9/22：回车即添加
+  bindEnterSubmit(document.getElementById('corEn'), document.getElementById('addCorpus'));   // 9/22: Enter adds immediately
   bindEnterSubmit(document.getElementById('corCn'), document.getElementById('addCorpus'));
   on('startDict', 'click', startDict);
   on('startWrite', 'click', startWrite);
-  /* 10/12 晚改版：添加面板开合 + 三方式 tab 切换（id 契约见 corpus.html dictView 注释） */
+  /* 10/12 evening revision: add-panel open/close + three-method tab switching (ID contract in the corpus.html dictView comment) */
   on('addToggle', 'click', openAddPanel);
-  /* 🔴 CORPUS-UI-1（10-27 修）：这里原来写的是 `.add-tabs`，而 10/25 Kimi 视觉提档把容器类
-     改成了 `.kc-add-tabs`（corpus.html:243）→ 选择器一条都没匹配上，导致：
-     ① 三个子 tab 点了没有任何反应（切不到「批量粘贴」「AI 识别导入」）；
-     ② switchAddMode() 里的 `.add-tabs button` 同样空转，`hidden` 从来没被翻过，
-        两个面板永远 hidden ⇒ 用户看到的就是两片空白。
-     两个类名都容错：`.kc-add-tabs` 是现役类名，`.add-tabs` 兜旧结构（防以后再改类名又静默死）。 */
+  /* 🔴 CORPUS-UI-1 (fixed 10-27): this used to say `.add-tabs`, but the 10/25 Kimi visual upgrade changed the container class
+     to `.kc-add-tabs` (corpus.html:243) → not a single selector matched, causing:
+     ① tapping the three sub-tabs did nothing (could not switch to "Bulk paste" or "AI import");
+     ② `.add-tabs button` in switchAddMode() was equally inert, `hidden` was never toggled,
+        the two panels stayed hidden forever ⇒ users saw two blank areas.
+     Tolerate both class names: `.kc-add-tabs` is the current class, `.add-tabs` covers the old structure (so a future class rename does not silently kill it again). */
   const ADD_TABS_SEL = '#addPanel .kc-add-tabs button, #addPanel .add-tabs button';
   document.querySelectorAll(ADD_TABS_SEL).forEach(b =>
     b.addEventListener('click', () => switchAddMode(b.getAttribute('data-amt'))));
-  // 设置联动：设置实时保存到 localStorage（对应滑块缺失则跳过，用默认配置，避免整段脚本崩溃）
+  // Settings wiring: save settings to localStorage in real time (skip missing sliders and fall back to defaults so the whole script does not crash)
   const sRate = document.getElementById('sRate');
   if(sRate){
     const loadCfg = () => Object.assign({ rate:.9, repeat:3, intervalMs:2200, showCn:false, batchSize:10 }, DATA.settings.corpusCfg || {});
@@ -87,7 +87,7 @@ ready(() => {
       };
       hubSave();
     };
-    // 滑块拖动时 input 事件高频触发，整份 DATA 序列化写盘会卡；防抖 300ms，停手才落库
+    // Dragging a slider fires input events at high frequency, and serializing all of DATA to disk would jank; debounce 300ms so it only persists after the user stops
     let _saveTimer = null;
     const scheduleSaveCfg = () => { if(_saveTimer) clearTimeout(_saveTimer); _saveTimer = setTimeout(saveCfg, 300); };
     const cfg = loadCfg();
@@ -148,7 +148,7 @@ function deleteCorpus(id){
   hubSave(); renderList();
 }
 
-// AI 智能导入：粘贴短语/词/句子（可纯英文），AI 自动切分每条并匹配中文释义，批量加入语料表
+// AI smart import: paste phrases/words/sentences (English only is fine); AI splits each entry and matches Chinese meanings, then bulk-adds them to the corpus
 async function aiImportCorpus(){
   const box = $('#aiImportBox');
   const raw = (box && box.value || '').trim();
@@ -189,8 +189,8 @@ async function aiImportCorpus(){
     if(hint) hint.textContent = msg;
     if(box) box.value = '';
   }catch(e){
-    /* AI-ERR-RELAY-1（11-01）：原来 `toast('AI 导入失败：' + e.message)` 把站内返回的原始串
-       直接甩给用户。改走共享层 aiErrMsg()：说人话 + 带下一步 + 原文只进 console。 */
+    /* AI-ERR-RELAY-1 (11-01): previously `toast('AI import failed: ' + e.message)` threw the raw string
+       returned by the site straight at the user. Now routed through the shared layer aiErrMsg(): plain language + next step + raw text only in console. */
     console.error('[corpus] AI 导入失败', e);
     const why = (typeof aiErrMsg === 'function') ? aiErrMsg(e) : '过一分钟可重试';
     toast('AI 导入失败：' + why);
@@ -204,7 +204,7 @@ function renderList(){
   let arr = DATA.corpus;
   if(corpusSearch){ arr = arr.filter(c => ((c.en||'')+' '+(c.cn||'')).toLowerCase().indexOf(corpusSearch) !== -1); }
   $('#corpusCount').textContent = arr.length;
-  /* 10/12 晚改版：库空 → 两个练法按钮置灰（点了也白点，Quizlet 空态通例：先建材料再学习） */
+  /* 10/12 evening revision: empty library → grey out both practice buttons (clicking would be pointless; standard Quizlet empty-state rule: create material before studying) */
   const has = arr.length > 0;
   ['startWrite','startDict'].forEach(id => {
     const b = document.getElementById(id); if(!b) return;
@@ -214,7 +214,7 @@ function renderList(){
   const box = $('#corpusList');
   if(arr.length === 0){
     if(corpusSearch){ box.innerHTML = renderEmpty('没有匹配“'+escapeHtml(corpusSearch)+'”的句子。'); return; }
-    /* 空态大 CTA：图标 + 一句话 + 三种导入方式的入口（原「还没有句子，上面导几句吧」一行小字退役） */
+    /* Empty-state primary CTA: icon + one line + entry points for the three import methods (the old one-line hint "No sentences yet, import a few above" retired) */
     box.innerHTML = '<div class="cor-empty">'
       + '<div class="ce-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg></div>'
       + '<b>先把要默写的句子存进来</b>'
@@ -225,10 +225,10 @@ function renderList(){
     if(eb) eb.addEventListener('click', openAddPanel);
     return;
   }
-  /* 10/4 01:30 B 版（她 23:37 选 B）：表格 → 双栏卡列表
-     —— 她 22:57 报语料表「手机上特别挤」。表格左中文右英文在 375px 下每列只剩 ~150px，
-        雅思长难句（普遍 15-30 词）被压成竖排。B 版改卡片：上行中文、下行英文、右上删除。
-     —— id 全保留（corpusCount/corpusList），删除仍走 deleteCorpus + confirm + 墓碑。 */
+  /* 10/4 01:30 B version (she chose B at 23:37): table → two-column card list
+     —— At 22:57 she reported the corpus table was "really cramped on mobile". With Chinese left and English right in a table at 375px, each column had only ~150px left,
+        and IELTS long sentences (typically 15-30 words) were squeezed into vertical stacks. B version switches to cards: Chinese on top, English below, delete at top right.
+     —— All IDs kept (corpusCount/corpusList); deletion still goes through deleteCorpus + confirm + tombstone. */
   const cards = arr.slice().reverse().map((c, i) => `
     <div class="cc-card">
       <div class="cc-body">
@@ -240,22 +240,22 @@ function renderList(){
       </button>
     </div>`).join('');
   box.innerHTML = `<div class="cc-list">${cards}</div>`;
-  // 10/3：单条删除入口（deleteCorpus 一直存在但此前无 UI 调用，导错句子无法清理）
+  // 10/3: per-entry delete entry point (deleteCorpus existed all along but had no UI caller, so mis-imported sentences could not be cleaned up)
   box.querySelectorAll('[data-cid]').forEach(b => b.addEventListener('click', () => {
     if(confirm('确定删除这条语料？删除后它不会再出现在默写里。')) deleteCorpus(b.dataset.cid);
   }));
 }
 
-// ========== 听写 ==========
-/* 10/12 晚改版：添加面板开合（原嵌套两层 <details> 改平铺 tab，添加入口永远一级可达）
-   openAddPanel 供空态 CTA 和列表头「＋ 添加句子」两处调用 */
+// ========== Dictation ==========
+/* 10/12 evening revision: add-panel open/close (the old two-level nested <details> became flat tabs; the add entry is always one level deep)
+   openAddPanel is called from the empty-state CTA and the list header's "+ Add sentence" */
 function openAddPanel(){
   const p = document.getElementById('addPanel'); if(p) p.hidden = false;
   const t = document.getElementById('addToggle'); if(t) t.hidden = true;
   try{ const el = document.getElementById('corEn'); if(el && !p.hidden) el.focus({ preventScroll:true }); }catch(e){}
 }
 function switchAddMode(mode){
-  /* CORPUS-UI-1：选择器与绑定处同源（原来写死的 `.add-tabs` 已不存在于 DOM，见上方注释） */
+  /* CORPUS-UI-1: selector has the same source as the binding site (the hard-coded `.add-tabs` no longer exists in the DOM; see the comment above) */
   document.querySelectorAll('#addPanel .kc-add-tabs button, #addPanel .add-tabs button').forEach(b =>
     b.classList.toggle('active', b.getAttribute('data-amt') === mode));
   ['single','bulk','ai'].forEach(m => {
@@ -313,7 +313,7 @@ function renderDictItem(){
       </div>
       <div id="dictResult" style="margin-top:14px"></div>
     </div>`;
-  // 运行时设置
+  // Runtime settings
   $('#rInterval').value = String(cfg.intervalMs);
   $('#rRate').addEventListener('input', () => {
     $('#rRateTxt').textContent = parseFloat($('#rRate').value).toFixed(2)+'x';
@@ -330,7 +330,7 @@ function renderDictItem(){
     const on = $('#hintToggle').checked; dict.cfg.showCn = on; DATA.settings.corpusCfg = dict.cfg; hubSave();
     $('#cnHint').textContent = on && item.cn ? '中文：'+item.cn : '';
   });
-  // 交互
+  // Interactions
   $('#replayBtn').addEventListener('click', () => playSentence(item.en));
   $('#skipBtn').addEventListener('click', () => checkSent(item, '', true));
   $('#checkBtn').addEventListener('click', () => { const v = ($('#dictInput').value||'').trim(); checkSent(item, v, !v); });
@@ -342,7 +342,7 @@ function renderDictItem(){
   });
   setTimeout(() => {
     const di = $('#dictInput');
-    if(!di || !dict) return;   // 150ms 内已切走/软导航重载则不再聚焦播放
+    if(!di || !dict) return;   // Skip focusing playback if the user switched away or soft-navigation reloaded within 150ms
     di.focus(); playSentence(item.en);
   }, 150);
 }
@@ -375,7 +375,7 @@ function checkSent(item, userVal, skipped){
   if(ok) dict.correct++;
   else dict.wrongList.push({ id:item.id, en:item.en, cn:item.cn||'', user:userVal, skipped, matched, missed, acc });
 
-  // 颜色标注用户输入 vs 原句
+  // Color-code user input vs the original sentence
   const usrHtml = usr.map(w => ref.includes(w.toLowerCase())
     ? `<span class="w correct">${escapeHtml(w)}</span>`
     : `<span class="w wrong">${escapeHtml(w)}</span>`).join(' ');
@@ -405,19 +405,19 @@ function checkSent(item, userVal, skipped){
   $('#nextBtn').addEventListener('click', () => { dict.idx++; renderDictItem(); });
 }
 
-/* ========== 表格默写（看中文写英文） ==========
-   点「表格默写」后：原语料表进入默写模式——英文列隐藏，改为每行一个输入框（中文列作提示），
-   提交后调用 AI 逐行批改，批改结果以颜色标注回写英文列。 */
+/* ========== Table dictation (write English from Chinese) ==========
+   After clicking "Table dictation": the corpus table enters dictation mode — the English column is hidden and replaced by one input per row (the Chinese column serves as the prompt);
+   after submission, AI grades it row by row, and the results are written back into the English column with color coding. */
 function startWrite(){
   if(DATA.corpus.length === 0){ toast('语料库是空的，先导入句子'); return; }
-  // 草稿恢复：上次没默完，直接进默写视图还原
+  // Draft restore: if the last dictation was unfinished, go straight into the dictation view and restore it
   const draft = loadCorDraft();
   if(draft && draft.checked && draft.checked.length){
     const q = DATA.corpus.filter(c => draft.checked.indexOf(c.id) >= 0);
     window.__writeQueue = q;
     window.__writeChecked = draft.checked.slice();
     renderWrite(q);
-    // 还原输入 + 结果 + 提示条
+    // Restore inputs + results + notice bar
     if(draft.inputs){
       document.querySelectorAll('#dictArea .write-row').forEach(row => {
         const id = row.dataset.id; const inp = row.querySelector('.write-en');
@@ -432,7 +432,7 @@ function startWrite(){
   renderWritePick();
 }
 
-// 选句步骤：列出全部语料，用户勾选要默写的句子，确认后进入表格默写
+// Sentence selection step: list all corpus entries, let the user check the sentences to dictate, then enter table dictation after confirming
 function renderWritePick(){
   const all = DATA.corpus.slice().reverse();
   const rows = all.map((c, i) => `
@@ -480,7 +480,7 @@ function renderWritePick(){
 }
 
 function renderWrite(q, cfg){
-  // 复用语料表结构：左中文（提示）+ 右英文（默写输入），紧凑表格
+  // Reuse the corpus table structure: Chinese on the left (prompt) + English on the right (dictation input), compact table
   const rows = q.map((it, i) => `
     <tr class="write-row" data-id="${it.id}">
       <td class="cor-idx">${i + 1}</td>
@@ -523,19 +523,19 @@ function renderWrite(q, cfg){
     });
   });
   $('#writeSubmit').addEventListener('click', () => gradeWrite(q, cfg));
-  // 9/22 之之：任一默写框回车即批改（gradeWrite 内有 3s 自愈防抖，防连击重复请求 AI）
+  // 9/22 Zhizhi: pressing Enter in any dictation box grades immediately (gradeWrite has a 3s self-healing debounce to prevent repeated AI requests from rapid clicks)
   document.querySelectorAll('#dictArea .write-en').forEach(inp => bindEnterSubmit(inp, $('#writeSubmit')));
-  // 输入变化 → 防抖存草稿（切走/刷新可续）
+  // Input change → debounced draft save (resumes after switching away/refresh)
   document.querySelectorAll('#dictArea .write-en').forEach(inp => inp.addEventListener('input', scheduleCorDraftSave));
   const dd = $('#corDiscardDraft');
   if(dd) dd.addEventListener('click', () => { clearCorDraft(); document.querySelectorAll('#dictArea .write-en').forEach(inp => inp.value = ''); $('#writeResult').innerHTML = ''; toast('已放弃草稿'); });
 }
 
 async function gradeWrite(q, cfg){
-  if(window.__cwBusy) return;   // 9/22：回车/连点防抖（3s 自愈，不锁死重批入口）
+  if(window.__cwBusy) return;   // 9/22: Enter/rapid-click debounce (3s self-healing, does not lock out re-grading)
   window.__cwBusy = true;
   setTimeout(() => { window.__cwBusy = false; }, 3000);
-  const rows = document.querySelectorAll('#dictArea .write-row');   // 修复：#writeList 已不存在，行实际在 #dictArea 内
+  const rows = document.querySelectorAll('#dictArea .write-row');   // Fix: #writeList no longer exists; the rows are actually inside #dictArea
   const items = [];
   rows.forEach((row, i) => {
     const inp = row.querySelector('.write-en');
@@ -544,7 +544,7 @@ async function gradeWrite(q, cfg){
   const resBox = $('#writeResult');
   resBox.innerHTML = '<div class="ts-load">AI 正在逐句批改…</div>';
 
-  // 先做可靠的基础词级比对（不依赖网络），作为兜底与 AI 结果合并
+  // First do a reliable basic word-level diff (no network dependency), used as fallback and merged with AI results
   const norm = s => (s||'').toLowerCase().replace(/[^a-z0-9\s]/g,'').replace(/\s+/g,' ').trim().split(' ').filter(Boolean);
   const base = items.map(it => {
     const ref = norm(it.en), usr = norm(it.user);
@@ -556,8 +556,8 @@ async function gradeWrite(q, cfg){
   });
 
   let aiNotes = {};
-  /* 🔴 10/20 深夜：原来判 relayToken（自备 Key 时代字段，10/1 已下线）→ 已登录用户也拿不到
-     AI 逐句批改，只能看本地单词比对。改判 aiAvailable()（common-ai.js 统一口径）。 */
+  /* 🔴 Late night 10/20: this used to check relayToken (a field from the bring-your-own-key era, retired 10/1) → even logged-in users could not get
+     AI sentence-by-sentence grading and only saw the local word diff. Now checks aiAvailable() (the unified check in common-ai.js). */
   if(aiAvailable()){
     try{
       let lines = '';
@@ -575,7 +575,7 @@ async function gradeWrite(q, cfg){
       if(r && Array.isArray(r.results)){
         r.results.forEach(x => { if(x && x.loc) aiNotes[String(x.loc)] = x; });
       }
-    }catch(e){ /* AI 失败则用基础比对，不影响批改 */ }
+    }catch(e){ /* If AI fails, fall back to the basic diff; grading is unaffected */ }
   }
 
   let okCount = 0;
@@ -602,7 +602,7 @@ async function gradeWrite(q, cfg){
   resBox.innerHTML = summary + html;
   const rb = document.getElementById('writeRestart');
   if(rb) rb.addEventListener('click', startWrite);
-  // 表格内回显：每行英文列下方显示正确英文 + 准确率（保留表格默写形态，不丢上下文）
+  // In-table display: show the correct English + accuracy below each row's English column (keeps the table-dictation layout and context)
   base.forEach((it, i) => {
     const row = document.querySelector('#dictArea .write-row[data-id="' + (q[i] && q[i].id) + '"]');
     if(!row) return;
@@ -616,7 +616,7 @@ async function gradeWrite(q, cfg){
       + (it.missed.length ? ' · 漏：' + it.missed.map(w => escapeHtml(w)).join(' ') : '')
       + (ai && ai.note ? ' · <span class="muted">' + escapeHtml(ai.note) + '</span>' : '');
   });
-  clearCorDraft();   // 批改完成 → 本次默写结束，清草稿
+  clearCorDraft();   // Grading complete → this dictation session ends, clear the draft
 }
 
 function finishDict(){
@@ -666,7 +666,7 @@ function finishDict(){
   if(rw) rw.addEventListener('click', () => {
     const cfg = dict.cfg;
     dict = { queue: wrong.slice(), idx:0, cfg, wrongList:[], total:0, correct:0, revealed:false };
-    // redo 用原句对象（要有 en/cn），wrong 元素已带这些字段
+    // redo uses the original sentence object (needs en/cn); the wrong element already carries these fields
     toast('已进入错句重练：'+wrong.length+' 句');
     renderDictItem();
   });
@@ -681,19 +681,19 @@ function finishDict(){
 function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
 function speak(text, lang){ try{ const u=new SpeechSynthesisUtterance(text); u.lang=lang; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);}catch(e){} }
 
-/* ===== 语料合并：长难句拆解 + 错题本（错题本唯一入口：corpus.html 错题 tab；errorbook.html 仅为跳转页） ===== */
-/* 错题本：一个大框粘 AI 讲解 → AI 结构化 → 自动归档 + 错因筛选统计
-   数据结构（kind:'ai'，design/85 起）：
+/* ===== Corpus merge: long-sentence breakdown + error book (the only entry point for the error book: corpus.html's Error tab; errorbook.html is only a redirect page) ===== */
+/* Error book: paste AI explanations into one big box → AI structures them → auto-archive + error-cause filter stats
+   Data structure (kind:'ai', since design/85):
    { id, date, kind:'ai', known, source,
      title, qtype, trap, myAnswer, correctAnswer,
      questionText, passageSnippet, translation,
      keyReasoning:{relation,evidence,compare}, rule,
      structureAnalysis:{wordByWord:[],answerNote}, words:[], raw }
-   兼容老数据 kind:'question' / 'word' / 'capture'（只读渲染，不再提供录入表单）；
-   老 kind:'ai' 无新字段时由 cardHtml 兜底渲染（旧 answerNote 挪进核心判定区）。 */
+   Compatible with old data kind:'question' / 'word' / 'capture' (read-only rendering, no data-entry form anymore);
+   old kind:'ai' without the new fields falls back to cardHtml rendering (the old answerNote moves into the core-ruling section). */
 
-/* ===================== 长难句拆解：模式常量与 prompt（必须位于 ready( 之前，TDZ 铁律） ===================== */
-/* 句子结构拆解（商业版默认模式）：主干 + 成分 + 逻辑信号 + 命题人视角 */
+/* ===================== Long-sentence breakdown: mode constants and prompts (must sit before ready(, TDZ iron rule) ===================== */
+/* Sentence-structure breakdown (default mode for the commercial version): backbone + components + logical signals + question-setter's perspective */
 var SYS_STRUCT = `你是一位资深雅思阅读教学老师。用户给你一个来自雅思阅读的长难句，请做「句子结构拆解」，输出以下 JSON（不要前言、不要解释、不要 markdown 围栏）：
 
 {"backboneParts":{"subject":"主语（原句照抄）","verb":"谓语或核心动词（原句照抄）","object":"宾语或核心观点（原句照抄；是从句就整段带上）"},
@@ -712,14 +712,14 @@ var SYS_STRUCT = `你是一位资深雅思阅读教学老师。用户给你一�
 5. 全部简体中文，英文片段保留英文。
 6. backboneParts 的三段必须**从原句照抄原词**，不许改写、不许换词、不许自己补字；作宾语的若是从句（that…/wh-…），整段放进 object。这一段前端要按「谁 / 做什么 / 核心观点」上三色，抄错就画错。`;
 
-var LS_MODE_KEY = 'corpus_ls_mode';   // 'struct'（默认） | 'si'（同声传译，之之自用）
+var LS_MODE_KEY = 'corpus_ls_mode';   // 'struct' (default) | 'si' (simultaneous interpretation, Zhizhi's personal mode)
 function lsMode(){
   try{ return localStorage.getItem(LS_MODE_KEY) === 'si' ? 'si' : 'struct'; }catch(e){ return 'struct'; }
 }
 function setLsMode(m){
   try{ localStorage.setItem(LS_MODE_KEY, m === 'si' ? 'si' : 'struct'); }catch(e){}
   const seg = document.getElementById('lsModeSeg');
-  /* CORPUS-PANEL-REDESIGN-1：终稿的分段控件用 .on 点亮（旧 .active 保留一并无害，防其它路径读它） */
+  /* CORPUS-PANEL-REDESIGN-1: the final design's segmented control lights up via .on (the old .active is kept alongside, harmless, in case other paths read it) */
   if(seg) seg.querySelectorAll('button').forEach(b => {
     const on = b.dataset.lsmode === lsMode();
     b.classList.toggle('on', on);
@@ -729,8 +729,8 @@ function setLsMode(m){
 }
 
 ready(() => {
-  /* 子 tab 切换：长难句 / 错题本 / 听力默写（默认长难句在前；null 保护兼容跳转页场景） */
-  /* design/85：抽成 switchCorpusSub 供 #eb hash 直达错题 tab（errorbook.html 跳转页落点） */
+  /* Sub-tab switching: Long sentences / Error book / Listening dictation (Long sentences first by default; null guard for redirect-page scenarios) */
+  /* design/85: extracted into switchCorpusSub so the #eb hash can jump straight to the Error tab (landing target of the errorbook.html redirect page) */
   function switchCorpusSub(s){
     const wordTabs = document.querySelectorAll('#wordTabs [data-sub]');
     wordTabs.forEach(x => x.classList.toggle('active', x.dataset.sub === s));
@@ -744,11 +744,11 @@ ready(() => {
   window.__switchCorpusSub = switchCorpusSub;
   document.querySelectorAll('#wordTabs [data-sub]').forEach(b => b.addEventListener('click', () => switchCorpusSub(b.dataset.sub)));
   if(location.hash === '#eb') switchCorpusSub('eb');
-  /* 🔴 10-23 T-001：顶栏二级菜单「句子」落地分栏（?sub=ls|eb|dict）。
-     只读参数 → 调上面这个已有切换函数，不重写任何切换逻辑。
-     优先读 sessionStorage 暗号（软导航时 location.search 还没更新，见 common.js tbSubPending）。
-     ⚠️ 必须 setTimeout(0) 延到 ready 同步体跑完之后：后面还有 render() 等初始化，
-        就地切会被它们覆盖（实测 ?sub=dict 落地仍停在「长难句」）。 */
+  /* 🔴 10-23 T-001: top-bar secondary menu "Sentences" lands on the right sub-pane (?sub=ls|eb|dict).
+     Read the parameter only → call the existing switching function above; do not rewrite any switching logic.
+     Prefer the sessionStorage token (during soft navigation location.search is not updated yet; see common.js tbSubPending).
+     ⚠️ Must setTimeout(0) so it runs after the ready synchronous body: render() and other initialization come later,
+        and switching in place would be overwritten (observed: ?sub=dict landing still stayed on "Long sentences"). */
   setTimeout(function(){
     try{
       const _tbSub = (typeof tbSubPending === 'function') ? tbSubPending('corpus') : '';
@@ -756,15 +756,15 @@ ready(() => {
     }catch(e){}
   }, 0);
 
-  /* 错题本 */
+  /* Error book */
   $('#ebAnalyze').addEventListener('click', analyzeEntry);
   $('#ebRaw').addEventListener('click', saveRawEntry);
   render();
 
-  /* 10/2 大改版（她拍板）：筛选/搜索控件整删——列表就是时间倒序卡片流，无需绑定 */
+  /* 10/2 major revision (she approved): filter/search controls removed entirely — the list is just a reverse-chronological card stream, no bindings needed */
 
-  /* 长难句拆解 */
-  /* P1 专业化：拆解模式切换（默认结构拆解；同传为自用模式），刷新后 localStorage 记忆 */
+  /* Long-sentence breakdown */
+  /* P1 specialization: breakdown-mode switch (structure breakdown by default; simultaneous interpretation is the personal mode); remembered in localStorage across refresh */
   const lsSeg = document.getElementById('lsModeSeg');
   if(lsSeg){
     lsSeg.querySelectorAll('button').forEach(b => {
@@ -779,10 +779,10 @@ ready(() => {
     });
   }
   $('#analyzeBtn').addEventListener('click', analyze);
-  bindEnterSubmit($('#sentInput'), $('#analyzeBtn'));   // 9/22 之之：回车即拆解
+  bindEnterSubmit($('#sentInput'), $('#analyzeBtn'));   // 9/22 Zhizhi: Enter breaks it down immediately
   $('#copyBtn').addEventListener('click', copyResult);
   renderHistory();
-  // 全局快捷键：S 收录当前悬停的单词
+  // Global shortcut: S saves the currently hovered word
   document.addEventListener('keydown', e => {
     if((e.key === 's' || e.key === 'S') && _hoveredWord && !e.ctrlKey && !e.altKey && !e.metaKey){
       const tag = e.target && e.target.tagName;
@@ -793,8 +793,8 @@ ready(() => {
   });
 });
 
-/* ---------- 录入 ---------- */
-/* 返回值：true = 成功归档（调用方可安全删除旧记录）；false = 未归档，原数据必须保留 */
+/* ---------- Entry ---------- */
+/* Return value: true = archived successfully (caller may safely delete the old record); false = not archived, original data must be kept */
 async function analyzeEntry(){
   const box = $('#ebInput');
   const text = box.value.trim();
@@ -854,7 +854,7 @@ async function analyzeEntry(){
       Object.assign(entry, {
         title: String(r.title || '').trim() || '（未命名错题）',
         qtype: String(r.qtype || '其他').trim(),
-        // design/85：错因受控枚举 + 答案对比 + 核心判定 + 下次怎么避免
+        // design/85: controlled error-cause enum + answer comparison + core ruling + how to avoid it next time
         trap: String(r.trap || '其他').trim() || '其他',
         myAnswer: String(r.myAnswer || '').trim(),
         correctAnswer: String(r.correctAnswer || '').trim(),
@@ -878,7 +878,7 @@ async function analyzeEntry(){
           : []
       });
     } else {
-      // AI 没按 JSON 回 → 原文照存，不丢东西
+      // AI did not return JSON → store the raw text as-is, losing nothing
       Object.assign(entry, {
         title: '（AI 返回没按格式回，已存原文）', qtype:'其他',
         trap:'其他', myAnswer:'', correctAnswer:'', keyReasoning:null, rule:'',
@@ -903,7 +903,7 @@ async function analyzeEntry(){
   }
 }
 
-/* 不走 AI，先把原文存下来，之后可以点卡片上的「补 AI 分析」 */
+/* Skip AI for now, store the raw text first; later the user can click "Run AI analysis" on the card */
 function saveRawEntry(){
   const box = $('#ebInput');
   const text = box.value.trim();
@@ -920,21 +920,21 @@ function saveRawEntry(){
   toast('已存原文，之后可点卡片「补 AI 分析」');
 }
 
-/* ---------- 已删除截图识别（视觉模型） ----------
-   P1-B（2026-08-16）：视觉模型与中转代理一并移除，错题本改为纯文字粘贴。
-   老数据 kind:'capture' 仍由 captureCard() 只读渲染，不丢失、不报错。 */
+/* ---------- Screenshot recognition (vision model) removed ----------
+   P1-B (2026-08-16): the vision model and relay proxy were removed together; the error book now uses plain text paste only.
+   Old data kind:'capture' is still rendered read-only by captureCard(), not lost and not erroring. */
 
-/* 对已存原文的记录补跑一次 AI
-   ⚠️ 数据安全铁律：必须「分析成功之后」才删旧记录。
-   AI 分析有多条失败路径（原文过短 / 没配 Key / 网络异常），若先删后跑，
-   任何一条失败都会让用户手打/粘贴的原始资料永久消失且不可恢复。 */
+/* Re-run AI once on a record that already has its raw text stored
+   ⚠️ Data-safety iron rule: delete the old record only AFTER analysis succeeds.
+   AI analysis has several failure paths (raw text too short / no Key configured / network error); if you delete first and run after,
+   any one failure makes the raw material the user typed/pasted disappear forever with no recovery. */
 async function reanalyze(id, force){
   const e = DATA.errorbook.find(x => x.id === id);
   if(!e || !e.source){ toast('这条没有原始资料，无法分析'); return; }
 
   const box = $('#ebInput');
-  // 输入框里可能还有用户没保存的草稿，别默默冲掉——有冲突且未确认（force）时不执行；
-  // UI 层的二次点击确认在 render 的 data-redo 绑定里（armed 两步），这里只做兜底防线
+  // The input box may still hold an unsaved user draft; do not silently wipe it — skip when there is a conflict and no confirmation (force);
+  // The UI-level second-click confirmation lives in render's data-redo binding (two-step armed); this is only a backstop
   const draft = box.value.trim();
   if(draft && draft !== e.source.trim() && !force){
     toast('输入框里还有未归档内容，再点一次「补 AI 分析」确认覆盖');
@@ -946,14 +946,14 @@ async function reanalyze(id, force){
 
   const ok = await analyzeEntry();
   if(ok){
-    // 新记录已归档，此时才安全地移除旧的那条
+    // The new record is archived; only now is it safe to remove the old one
     DATA.errorbook = DATA.errorbook.filter(x => x.id !== id);
     DATA.deletedIds = DATA.deletedIds || [];
-    if(id != null && !DATA.deletedIds.includes(id)) DATA.deletedIds.push(id);  // 墓碑：防云同步把旧记录拉回
+    if(id != null && !DATA.deletedIds.includes(id)) DATA.deletedIds.push(id);  // Tombstone: prevents cloud sync from pulling the old record back
     hubSave();
     render();
   } else {
-    // 失败：旧记录原样保留。提示写在 #ebLoading（不用 toast，免得盖掉上面「没填 Key」之类的具体原因）
+    // Failure: keep the old record intact. Show the message in #ebLoading (not a toast, so it does not cover the specific reason shown above such as "no Key configured")
     const load = $('#ebLoading');
     if(load){
       const prev = load.hidden ? '' : (load.textContent + '　');
@@ -963,9 +963,9 @@ async function reanalyze(id, force){
   }
 }
 
-/* ---------- 渲染 ---------- */
-/* 10/2 大改版（她拍板）：题型/错因筛选 + 搜索 + 只看未掌握全删——
-   列表 = 时间倒序卡片流；已掌握沉底折叠区，未掌握区空时自动展开。 */
+/* ---------- Rendering ---------- */
+/* 10/2 major revision (she approved): question-type/error-cause filters + search + "only unmastered" all removed —
+   the list = reverse-chronological card stream; mastered cards sink into a collapsed section at the bottom, which auto-expands when the unmastered section is empty. */
 function render(){
   const list = DATA.errorbook
     .slice()
@@ -980,7 +980,7 @@ function render(){
 
   const box = $('#list');
   box.innerHTML = open.map(cardHtml).join('');
-  /* 已掌握沉底折叠区：默认收起；未掌握区为空时自动展开（否则筛完一片空白看不出有数据） */
+  /* Mastered-cards collapsed section at the bottom: collapsed by default; auto-expands when the unmastered section is empty (otherwise after filtering it looks blank and users cannot tell there is data) */
   const kw = $('#knownWrap');
   if(kw){
     const inner = $('#knownList');
@@ -996,7 +996,7 @@ function render(){
     if(!container) return;
     bindWordHover(container);
     container.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => {
-      /* design/85：两步内联确认（3 秒不复点自动还原），替代原生 confirm */
+      /* design/85: two-step inline confirmation (auto-resets after 3 seconds without a second click), replacing native confirm */
       if(b.dataset.armed !== '1'){
         b.dataset.armed = '1';
         b.classList.add('btn-armed');
@@ -1042,13 +1042,13 @@ function cardHtml(e){
   if(e.kind === 'question') return oldQuestionCard(e);
   if(e.kind === 'capture')  return captureCard(e);
 
-  /* 10/2 大改版（她拍板的 5 块格式）：
-     ①标题 ②你答 X ✗ → 正确 Y ✓ ③为什么错（错因+判定逻辑）④原文依据 ⑤下次怎么避免
-     + 生词 chips（可点击收录）+ 展开看（题干/翻译/逐词对照/原文/原始资料，默认收起）。
-     题型/错因徽章不再单独摆——错因进「为什么错」行，题型本就写在标题里。 */
+  /* 10/2 major revision (the 5-block format she approved):
+     ①Title ②Your answer X ✗ → Correct Y ✓ ③Why it is wrong (error cause + ruling logic) ④Evidence from the passage ⑤How to avoid it next time
+     + vocabulary chips (clickable to save) + Expand (question stem/translation/word-by-word comparison/passage/raw material, collapsed by default).
+     Question-type/error-cause badges are no longer displayed separately — the error cause goes into the "Why it is wrong" row; the question type is already in the title. */
   const dateHtml = `<span class="muted" style="margin-left:auto;font-size:12.5px;flex:none">${escapeHtml(e.date||'')}</span>`;
 
-  /* 答案对比：你答 X ✗ → 正确 Y ✓（判断题 correctAnswer 缺失用 keyReasoning.relation 补位） */
+  /* Answer comparison: Your answer X ✗ → Correct Y ✓ (for true/false questions without correctAnswer, keyReasoning.relation fills in) */
   const mine = String(e.myAnswer || '').trim();
   const correct = String(e.correctAnswer || '').trim();
   const rel = (e.keyReasoning && e.keyReasoning.relation) ? String(e.keyReasoning.relation).trim() : '';
@@ -1066,7 +1066,7 @@ function cardHtml(e){
     }
   }
 
-  /* 为什么错：错因分类（非「其他」时）+ 判定逻辑一句话；老数据无 keyReasoning 用旧 answerNote 兜底 */
+  /* Why it is wrong: error-cause category (when not "Other") + one-line ruling logic; old data without keyReasoning falls back to the old answerNote */
   const kr = e.keyReasoning;
   const sa = e.structureAnalysis;
   const legacyNote = (!kr && sa && sa.answerNote) ? String(sa.answerNote).trim() : '';
@@ -1082,7 +1082,7 @@ function cardHtml(e){
         ${ruleTxt ? `<div class="eb-key-rule">下次：${escapeHtml(ruleTxt)}</div>` : ''}
       </div>` : '';
 
-  /* 生词 chips（点击收录进词库，功能保留） */
+  /* Vocabulary chips (click to save into the word bank; feature retained) */
   const wordList = (e.words && e.words.length) ? e.words : [];
   const savedSet = _ebSavedWordSet();
   const chips = wordList.length
@@ -1092,7 +1092,7 @@ function cardHtml(e){
         return `<button type="button" class="ls-kw-chip${done ? ' is-done' : ''}" data-en="${en}" data-cn="${cn}">${en}${cn ? `<span class="ls-kw-cn">${cn}</span>` : ''}${done ? ' ✓' : ''}</button>`;
       }).join('')}</div>` : '';
 
-  /* 展开看（默认收起）：题干原文 / 整句翻译 / 逐词对照 / 对应原文 / 原始资料 */
+  /* Expand (collapsed by default): original question stem / full-sentence translation / word-by-word comparison / corresponding passage / raw material */
   const wbw = (sa && sa.wordByWord && sa.wordByWord.length)
     ? `<div class="eb-block"><h4>题干拆解 · 同声传译</h4>
         <div class="ls-wbw-grid">${sa.wordByWord.map(w => {
@@ -1103,7 +1103,7 @@ function cardHtml(e){
         }).join('')}</div>
         ${sa.answerNote ? `<div class="muted" style="margin-top:8px;font-size:13px">填空类型：${escapeHtml(sa.answerNote)}</div>` : ''}
       </div>` : '';
-  /* 题干结构（新） ：老记录走上面 wbw 同传块，新记录走这里 */
+  /* Question-stem structure (new): old records use the wbw interpretation block above; new records use this */
   const saStructHtml = (sa && sa.backbone)
     ? `<div class="eb-block"><h4>题干结构</h4>
         <div class="ls-backbone" lang="en">${escapeHtml(sa.backbone)}</div>
@@ -1142,12 +1142,12 @@ function cardHtml(e){
   </div>`;
 }
 
-/* design/85：当前词库内已有的词集合（渲染已收录态用） */
+/* design/85: set of words already present in the current word bank (used to render the saved state) */
 function _ebSavedWordSet(){
   return new Set((DATA.words || []).map(w => String(w.en || '').toLowerCase().trim()));
 }
 
-/* 截图识别条目渲染（视觉模型产出，含缩略图与新扩展字段） */
+/* Screenshot-recognition entry rendering (produced by the vision model; includes thumbnail and the new extended fields) */
 function captureCard(e){
   const imgs = (e.images || []).map((u, i) =>
     '<div class="eb-thumb"><img src="' + escapeHtml(u) + '" alt="截图' + (i+1) + '"/></div>'
@@ -1200,7 +1200,7 @@ function block(h, inner){
   return '<div class="eb-block"><h4>' + escapeHtml(h) + '</h4>' + inner + '</div>';
 }
 
-/* 老数据只读渲染（以前那套多字段表单存的） */
+/* Read-only rendering for old data (stored by the previous multi-field form) */
 function oldQuestionCard(e){
   return `<div class="eb-card">
     <div class="eb-head"><span class="badge">${e.subject==='reading'?'阅读':'听力'}</span><span class="badge">${escapeHtml(e.qtype||'')}</span><span class="badge badge-trap">${escapeHtml(e.trap||'')}</span>${e.known?'<span class="badge badge-ok">已掌握</span>':''}<span class="muted" style="margin-left:auto;font-size:12.5px">${escapeHtml(e.date||'')}</span></div>
@@ -1225,8 +1225,8 @@ function oldWordCard(e){
   </div>`;
 }
 
-/* ===================== 长难句拆解（从 longsent.js 合并，保留 DATA.longSent） ===================== */
-/* SYS_STRUCT / 模式函数已上移到 ready( 之前（TDZ 铁律：ready 回调同步执行） */
+/* ===================== Long-sentence breakdown (merged from longsent.js, keeps DATA.longSent) ===================== */
+/* SYS_STRUCT / mode functions have moved above ready( (TDZ iron rule: the ready callback runs synchronously) */
 
 var SYS_LONG = `你是一位资深的雅思阅读老师。用户会给你一个英文长难句，请按"同声传译"方式输出以下 JSON（不要前言、不要解释、不要背景知识，不要输出 markdown 代码块围栏）：
 
@@ -1256,8 +1256,8 @@ async function analyze(){
     body.innerHTML = renderResult(sent, text);
     bindWordHover(body);
     $('#origSent').textContent = sent;
-    /* CORPUS-PANEL-REDESIGN-1：显示要摘 hidden 属性 —— corpus.css 的 `.kc-page [hidden]{display:none!important}`
-       压过内联 style.display，原来那行等于没生效（结果卡一直出不来）。 */
+    /* CORPUS-PANEL-REDESIGN-1: showing requires removing the hidden attribute — corpus.css's `.kc-page [hidden]{display:none!important}`
+       overrides inline style.display, so the old line had no effect (the result card never appeared). */
     $('#resultCard').hidden = false;
     status.textContent = '拆解完成 ✓'; status.className = 'lsr-status is-ok';
     saveHist(sent, text);
@@ -1270,21 +1270,21 @@ async function analyze(){
   }
 }
 
-/* 新格式：优先尝试解析 JSON；失败则回退到旧版 markdown 分段渲染（兼容历史记录） */
+/* New format: try parsing JSON first; on failure, fall back to the old markdown section rendering (for historical records) */
 function renderResult(sent, raw){
   const json = aiJson(raw);
   if(json && json.backbone != null){
-    return renderStructResult(json);          // 结构拆解（新默认）
+    return renderStructResult(json);          // Structure breakdown (new default)
   }
   if(json && Array.isArray(json.wordByWord) && typeof json.natural === 'string'){
-    return renderNewResult(json);             // 同传对照（自用模式 + 历史记录）
+    return renderNewResult(json);             // Simultaneous-interpretation comparison (personal mode + historical records)
   }
   return parseSections(raw).map(s => `<div class="rs-sec"><h3>${escapeHtml(s.title)}</h3>${renderBody(s.body)}</div>`).join('');
 }
 
 function renderNewResult(json){
-  /* 同传对照（她自用模式）· 按终稿：逐意群四列按钮 + 收录提示 + 自然译文 + 重点词汇。
-     稿子里这套是**无编号**的（编号只给结构拆解）——照稿。 */
+  /* Simultaneous-interpretation comparison (her personal mode) · per the final design: four-column per-chunk buttons + save hint + natural translation + key vocabulary.
+     In the mockup this set is **unnumbered** (numbers only go to the structure breakdown) — follow the mockup. */
   const wbw = (json.wordByWord || []).map(w => {
     const en = escapeHtml((w.en || '').trim());
     const cn = escapeHtml((w.cn || '').trim());
@@ -1318,13 +1318,13 @@ function renderNewResult(json){
   `;
 }
 
-/* 结构拆解渲染（商业版默认）· CORPUS-PANEL-REDESIGN-1（10/29）按她点头终稿重排：
-   1 先抓主干 → 2 再看修饰成分 → 3 逻辑信号 → 4 自然译文 → 5 考点词汇 → 6 命题人视角。
-   先主干后修饰，不再平铺；编号只在结构拆解里有（同传对照那套按稿子是无编号的）。
-   收录交互零变化：仍然靠 data-en / data-cn + bindWordHover 的委托。 */
+/* Structure-breakdown rendering (commercial default) · CORPUS-PANEL-REDESIGN-1 (10/29), rearranged per the final design she approved:
+   1 grab the backbone → 2 then modifiers → 3 logical signals → 4 natural translation → 5 exam vocabulary → 6 question-setter's perspective.
+   Backbone first, modifiers second, no more flat layout; numbering exists only in the structure breakdown (the interpretation set is unnumbered per the mockup).
+   Save interaction unchanged: still relies on data-en / data-cn + bindWordHover delegation. */
 function renderStructResult(json){
   const bp = json.backboneParts || {};
-  /* 主干三色：AI 给了 backboneParts 才上色（老记录没有 → 纯文本，不硬猜词性） */
+  /* Three-color backbone: only color when AI provided backboneParts (old records lack it → plain text, no guessing at parts of speech) */
   const hasParts = !!(bp.subject || bp.verb || bp.object);
   const mainHtml = hasParts
     ? [
@@ -1374,7 +1374,7 @@ function renderStructResult(json){
   `;
 }
 
-/* 事件委托：悬停追踪 + 点击收录 */
+/* Event delegation: hover tracking + click-to-save */
 function bindWordHover(container){
   if(!container) return;
   container.addEventListener('mouseenter', e => {
@@ -1398,10 +1398,10 @@ function saveWord(en, cn){
   if(!en) return;
   const key = en.toLowerCase().trim();
   DATA.words = DATA.words || [];
-  const exists = DATA.words.some(w => (w.en || '').toLowerCase() === key);   // 老数据可能缺 en
+  const exists = DATA.words.some(w => (w.en || '').toLowerCase() === key);   // Old data may lack en
   if(exists){ toast(`「${en}」已在词库中`); _ebMarkSaved(key); return; }
-  // 已掌握/已删除（墓碑）：单独点「加入词库」= 明确的「我要加回来」→ 撤销墓碑。
-  // 不撤的话下一次云合并（最长 30s）会被 deletedIds 静默抹掉，表现为「收了词却没了」。
+  // Mastered/deleted (tombstone): clicking "Add to word bank" on its own = an explicit "I want it back" → revoke the tombstone.
+  // Otherwise the next cloud merge (at most 30s away) silently wipes it via deletedIds, showing up as "I saved the word but it disappeared".
   const revived = typeof isWordTombstoned === 'function' && isWordTombstoned(en) && clearWordTombstone(en);
   DATA.words.push({ id: uid(), en: en.trim(), cn: (cn || '').trim(), ts: Date.now() });
   hubSave();
@@ -1409,7 +1409,7 @@ function saveWord(en, cn){
   toast(revived ? `「${en}」已重新收录到词库（已从「已掌握」移回）` : `已收录「${en}」到词库`);
 }
 
-/* design/85：收录成功后同页所有相同 data-en 元素就地变已收录态（含意群卡），不整卡重渲染 */
+/* design/85: after a successful save, all elements on the page with the same data-en switch to the saved state in place (including chunk cards), without re-rendering the whole card */
 function _ebMarkSaved(key){
   document.querySelectorAll('[data-en]').forEach(el => {
     if(String(el.dataset.en || '').toLowerCase().trim() !== key) return;
@@ -1421,7 +1421,7 @@ function _ebMarkSaved(key){
   });
 }
 
-/* 旧版 markdown 分段解析（兼容历史记录） */
+/* Legacy markdown section parser (compatible with historical records) */
 function parseSections(text){
   const lines = text.split('\n');
   const out = []; let cur = null;
@@ -1497,11 +1497,11 @@ function renderHistory(){
   DATA.longSent = DATA.longSent || [];
   const list = DATA.longSent.slice().reverse();
   $('#histCount').textContent = DATA.longSent.length + ' 条';
-  $('#histCard').hidden = !DATA.longSent.length;   /* 同上：必须动 hidden 属性，不是 style.display */
+  $('#histCard').hidden = !DATA.longSent.length;   /* Same as above: must toggle the hidden attribute, not style.display */
   const box = $('#histList');
   if(!list.length){ box.innerHTML = ''; renderSamples(); return; }
-  /* CORPUS-PANEL-REDESIGN-1：记录列表按终稿改成整行条目（左标题+摘要 / 右查看·删除），
-     功能与原实现完全一致（data-restore / data-del 绑定在下面两行，没动）。 */
+  /* CORPUS-PANEL-REDESIGN-1: the record list became full-row entries per the final design (title + summary on the left / View·Delete on the right);
+     behaviour is identical to the original implementation (data-restore / data-del binding in the next two lines is untouched). */
   box.innerHTML = list.map(h => {
     const snip = h.sentence.length > 70 ? h.sentence.slice(0, 70) + '…' : h.sentence;
     const preview = firstSectionPreview(h.result);
@@ -1518,9 +1518,9 @@ function renderHistory(){
   renderSamples();
 }
 
-/* CORPUS-EMPTY-1（11-17）：拆解页没有记录时，右栏只剩输入框和一大片空白。
-   放三条可点示例句，点一下填进输入框，直接点「拆解」就能看到完整结果。
-   有记录后示例自动让位，不占地方。 */
+/* CORPUS-EMPTY-1 (11-17): when the breakdown page has no records, the right column is just an input box and a large blank area.
+   Show three clickable example sentences; one click fills the input box, then "Break down" shows the complete result.
+   Once records exist, the examples step aside automatically and take no space. */
 function renderSamples(){
   const card = $('#sampleCard'), box = $('#sampleList');
   if(!card || !box) return;

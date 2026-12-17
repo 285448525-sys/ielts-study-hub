@@ -5,25 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>公告 · 雅思备考 Hub</title>
 <link rel="stylesheet" href="css/common.min.css?v=20261215c" />
-<!-- BACK-BTN-PAGES-1（10-31）：公告详情那颗返回已改用统一基类 .site-back（js/announce.js 里生成）。
-     基类只给外形、不给外边距，这里补一条把它与下面的标题拉开 12px（原 .adetail .back 那个值）。
-     🔴 写在页内、不写 css/common.css：common.css 是共享层（A1 领地），本单只动页面层。 -->
+<!-- BACK-BTN-PAGES-1 (10-31): the back button on the announcement detail now uses the unified base class .site-back (generated in js/announce.js).
+     The base class only provides appearance, not margins, so one rule here pulls it 12px away from the title below (the old .adetail .back value).
+     🔴 Written in-page, not in css/common.css: common.css is the shared layer (A1's territory); this ticket only touches the page layer. -->
 <style>
   .adetail .site-back{margin-bottom:12px}
-  /* PAGEHEAD-SLIM-1 第 6 笔（11-04，她点头定版第 5 节公告页那行「删眉题、大标题、副标语；
-     公告条目顶头，读过的不再打扰逻辑保留」）：整块 .anc-hero 收掉，公告条目顶上第一屏。
-     🔴 只藏不删：h1「公告」是本页唯一一级标题，连眉题「更新日志」和副标语一起收进这个 1px 盒，
-        节点与文字仍在无障碍树（用 clip-path 不用 display:none，后者会把 h1 一并摘掉）；
-        走 position:absolute 是为了退出文档流、不留那 93px 占位。
-     🔴 样式写在页内 <style> 里、不改 css/common.css —— .anc-hero 原定义在 common.css:2989，
-        那是全站共享层；本页 <style> 排在 common.css 之后且同特异度，能直接覆盖。
-     🔴 为什么还要下面那条 :has() 还原：本页 DOM 被「消息中心」这个视图复用
-        （announce.html?tab=msg，见 js/announce.js:84-93）。那个视图会把这块文字整个改写成
-        「消息中心 / 全部消息 / 公告、会员到期、学习提醒，都在这。」—— 那是**那个视图自己的标题**，
-        普通公告页的装饰在这里是有用的功能内容（js 注释里写着首版没换、用户以为走错页）。
-        所以只收普通公告页那一次渲染：列表里出现「返回公告列表」返回条（js 只在该视图写入）
-        就把页头放回来，消息中心保持原样。
-     🔴 本块里没有任何功能节点：#ancList / #ancDetail 在下面，id 与 js 一行未改。 */
+  /* PAGEHEAD-SLIM-1 item 6 (11-04, she nodded through the finalized section 5 for the announcement page: "drop the eyebrow, big title and tagline;
+     announcement items go to the top, keep the logic that stops read ones from bothering you"): the whole .anc-hero block is collapsed and announcement items take the first screen.
+     🔴 Hide only, never delete: the h1 "Announcements" is the page's only level-1 heading, so it's tucked into this 1px box along with the eyebrow "Update Log" and the tagline;
+         the nodes and text stay in the accessibility tree (clip-path, not display:none — the latter would remove the h1 too);
+         position:absolute is used to take it out of flow so the 93px placeholder disappears.
+     🔴 The styles live in the page's <style> and don't touch css/common.css — .anc-hero is originally defined at common.css:2989,
+         which is the site-wide shared layer; this page's <style> comes after common.css and has the same specificity, so it can override directly.
+     🔴 Why the :has() restore below is still needed: this page's DOM is reused by the "Message center" view
+        (announce.html?tab=msg, see js/announce.js:84-93). That view rewrites this whole block of text into
+        "Message Center / All Messages / Announcements, membership expiry, study reminders — all here."— that's **that view's own heading**,
+        and what's decoration on the normal announcement page is useful functional content there (the js comment says the first version didn't swap it and users thought they'd landed on the wrong page).
+        So it's only collapsed on the normal announcement page render: when the "Back to Announcement List" back bar appears in the list (js writes it only in that view),
+        put the page header back; the message center stays as is.
+     🔴 There are no functional nodes in this block: #ancList / #ancDetail are below, and the ids and js are unchanged by a single line. */
   .anc-hero{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;
     clip-path:inset(50%);white-space:nowrap;border:0}
   .anc-page:has(#ancList .site-back) .anc-hero{position:static;width:auto;height:auto;
@@ -40,7 +40,7 @@
 <meta name="description" content="站点更新公告与更新日志：每次更新改了什么、为什么改，读过的不再打扰。" />
 </head>
 <body data-shell="top">
-<!-- 顶壳由 common.js injectNav 渲染；公告条（#ancBarHost）也由 common.js 挂本页 -->
+<!-- The top shell is rendered by common.js injectNav; the announcement bar (#ancBarHost) is also mounted on this page by common.js -->
 <nav class="top-nav" id="mainNav"><div class="top-nav-inner"></div></nav>
 
 <main class="container">

@@ -1,53 +1,53 @@
 /**
  * cross-platform-timer-core.js
- * 跨平台防丢失计时内核（浏览器 / Node 通用）
+ * Cross-platform loss-proof timer core (works in browsers / Node)
  *
- * 设计要点（详见 cross-platform-timer-design.md）：
- *  1. 计时基准 = 单调时钟（performance.now / hrtime.bigint），完全隔离 wall-clock。
- *  2. 已走时间 = 当前单调 - 起点单调 - 暂停累计，全程整数纳秒减法，绝不逐 tick 累加。
- *  3. 状态挂 globalThis，避免软导航/重入丢失。
- *  4. 双锚点持久化（mono + wall），进程/设备重启可恢复，单调归零时降级 wall 不丢计时。
- *  5. SyncClient 多端同步：只传事件 + 墙上锚点，不传已走时间。
+ * Design points (see cross-platform-timer-design.md):
+ *  1. Timing basis = monotonic clock (performance.now / hrtime.bigint), completely isolated from wall-clock.
+ *  2. Elapsed = current monotonic − start monotonic − accumulated pause time, all integer-nanosecond subtraction, never summed tick by tick.
+ *  3. State lives on globalThis to avoid loss on soft navigation/re-entry.
+ *  4. Dual-anchor persistence (mono + wall), recoverable after process/device restart; when monotonic resets, degrade to wall without losing elapsed time.
+ *  5. SyncClient multi-device sync: only transmit events + wall anchor, never elapsed time.
  */
 
 'use strict';
 
 /* ───────────────────────────────────────────────────────────
- * 1. 单调时钟封装（整数纳秒）
+ * 1. Monotonic clock wrapper (integer nanoseconds)
  * ─────────────────────────────────────────────────────────── */
 function monoNowNs() {
   if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
-    // 浏览器：performance.now() 返回浮点毫秒，转整数纳秒
+    // Browser: performance.now() returns floating-point milliseconds, converted to integer nanoseconds
     return BigInt(Math.round(performance.now() * 1e6));
   }
   if (typeof process !== 'undefined' && typeof process.hrtime === 'object' && process.hrtime.bigint) {
-    // Node：原生 BigInt 纳秒
+    // Node: native BigInt nanoseconds
     return process.hrtime.bigint();
   }
-  // 极端兜底：用 wall-clock（会受时间修改影响，仅保底）
+  // Extreme fallback: use wall-clock (affected by time changes, last resort only)
   return BigInt(Date.now()) * 1000000n;
 }
 
 const wallNowMs = () => Date.now();
 
-// 单调回退钳制：极少数平台 hrtime 异常回退时，不更新 lastMono
+// Monotonic rollback clamp: on the rare platforms where hrtime abnormally goes backwards, do not update lastMono
 let _lastMono = monoNowNs();
 function safeMonoNowNs() {
   const m = monoNowNs();
-  if (m < _lastMono) return _lastMono; // 钳制，避免负 elapsed
+  if (m < _lastMono) return _lastMono; // Clamp to avoid negative elapsed
   _lastMono = m;
   return m;
 }
 
 /* ───────────────────────────────────────────────────────────
- * 2. 活跃计时状态（只存事实，现算 elapsed）
+ * 2. Active timer state (facts only; elapsed computed on demand)
  * ─────────────────────────────────────────────────────────── */
 function newTimerId() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
   return 't_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 function deviceId() {
-  // 简化：实际项目用稳定设备指纹
+  // Simplification: a real project uses a stable device fingerprint
   return (typeof globalThis !== 'undefined' && globalThis.__deviceId) ||
     (globalThis.__deviceId = newTimerId());
 }
@@ -57,36 +57,36 @@ function deviceId() {
  * @property {string}   timerId
  * @property {string}   ownerDevice
  * @property {string}   moduleId
- * @property {bigint}   startMonoNs      // 本机单调起点（整数纳秒）
- * @property {number}   startWallMs      // 墙上锚点（仅展示用）
+ * @property {bigint}   startMonoNs      // local monotonic start (integer nanoseconds)
+ * @property {number}   startWallMs      // wall-clock anchor (display only)
  * @property {boolean}  paused
  * @property {bigint|null} pauseStartMonoNs
- * @property {bigint}   pauseAccumNs     // 历史暂停累计（整数纳秒）
+ * @property {bigint}   pauseAccumNs     // cumulative paused time (integer nanoseconds)
  * @property {number|null} targetSec
  * @property {number}   updatedAtWallMs
- * @property {number}   wallAtWrite      // 持久化时的墙上时间
- * @property {bigint}   monoAtWrite      // 持久化时的单调值（双锚点恢复用）
+ * @property {number}   wallAtWrite      // wall-clock time at persist
+ * @property {bigint}   monoAtWrite      // monotonic value at persist (for dual-anchor recovery)
  */
 
 /* ───────────────────────────────────────────────────────────
- * 3. 计时内核
+ * 3. Timer core
  * ─────────────────────────────────────────────────────────── */
 class TimerCore {
   constructor(opts = {}) {
     this.storageKey = opts.storageKey || 'xpt_active_timer';
     this.onChange = opts.onChange || (() => {});
-    this.sync = opts.sync || null; // SyncClient 实例（可选）
+    this.sync = opts.sync || null; // SyncClient instance (optional)
     this._tickHandle = null;
     this._tickMs = opts.tickMs || 250;
 
-    // 全局句柄：跨软导航/重入保留
+    // Global handle: survives soft navigation and re-entry
     globalThis.__activeTimer = globalThis.__activeTimer || null;
   }
 
   get active() { return globalThis.__activeTimer; }
   set active(v) { globalThis.__activeTimer = v; }
 
-  /** 已走纳秒（单一真源：减法，不累加） */
+  /** Elapsed nanoseconds (single source of truth: subtraction, never accumulation) */
   elapsedNs(t = this.active) {
     if (!t) return 0n;
     const end = t.paused ? (t.pauseStartMonoNs || safeMonoNowNs()) : safeMonoNowNs();
@@ -97,10 +97,10 @@ class TimerCore {
 
   isRunning() { return !!this.active && !this.active.paused; }
 
-  /** 开始计时 */
+  /** Start the timer */
   start(moduleId, targetSec = null) {
     if (this.active && !this.active.paused) {
-      // 已在跑：拒绝双开（多端冲突由 sync 层解决）
+      // Already running: reject a double start (multi-device conflicts are resolved by the sync layer)
       return { ok: false, reason: 'already-running', active: this.active };
     }
     const mono = safeMonoNowNs();
@@ -146,7 +146,7 @@ class TimerCore {
     if (!t || !t.paused) return { ok: false };
     const mono = safeMonoNowNs();
     if (t.pauseStartMonoNs != null) {
-      t.pauseAccumNs += mono - t.pauseStartMonoNs; // 一次性结算，tick 不累加
+      t.pauseAccumNs += mono - t.pauseStartMonoNs; // Settle once; tick never accumulates
     }
     t.pauseStartMonoNs = null;
     t.paused = false;
@@ -168,15 +168,15 @@ class TimerCore {
     return { ok: true };
   }
 
-  /** 从外部镜像恢复（多端：B 端收到 A 端状态） */
+  /** Restore from an external mirror (multi-device: device B receives device A's state) */
   applyRemote(timerLike) {
-    // 远端传来的 wall 锚点，本地用 Date.now() 推演显示
+    // wall anchor comes from remote; locally we derive the display from Date.now()
     const t = {
       ...timerLike,
-      startMonoNs: 0n,            // 远端 mono 不可比，本地不用于计算
+      startMonoNs: 0n,            // remote mono is not comparable, so it is never used for local computation
       pauseStartMonoNs: timerLike.paused ? null : null,
       pauseAccumNs: BigInt(timerLike.pauseAccumNs || 0),
-      // 本地展示用 wall 推导：
+      // local display derived from wall:
       _remoteStartWallMs: timerLike.startWallMs,
       _remotePauseAccumMs: Number(BigInt(timerLike.pauseAccumNs || 0) / 1000000n),
     };
@@ -184,7 +184,7 @@ class TimerCore {
     this.onChange({ type: 'remote', timer: t, elapsedMs: this.remoteElapsedMs(t) });
   }
 
-  /** 远端计时的本地近似（秒级一致） */
+  /** Local approximation of a remote timer (consistent to the second) */
   remoteElapsedMs(t) {
     if (!t || !t._remoteStartWallMs) return 0;
     const now = wallNowMs();
@@ -192,7 +192,7 @@ class TimerCore {
     return Math.max(0, end - t._remoteStartWallMs - (t._remotePauseAccumMs || 0));
   }
 
-  /* ── 本地持久化（双锚点） ── */
+  /* ── Local persistence (dual anchor) ── */
   persistLocal() {
     const t = this.active;
     if (!t) return;
@@ -218,7 +218,7 @@ class TimerCore {
         localStorage.setItem(this.storageKey, JSON.stringify(payload));
       }
     } catch (e) {
-      // 隐私模式/配额异常：仅丢跨重启恢复能力，不影响本次会话
+      // Private mode / quota error: only cross-restart recovery is lost; this session is unaffected
       console.warn('[TimerCore] persist failed:', e.message);
     }
   }
@@ -230,8 +230,8 @@ class TimerCore {
   }
 
   /**
-   * 双锚点恢复：进程/设备重启后调用。
-   * 单调时钟会归零，故用 (wallNow - wallAtWrite) 与 (monoNow - monoAtWrite) 交叉校验。
+   * Dual-anchor recovery: call after a process/device restart.
+   * The monotonic clock resets to zero, so cross-check (wallNow - wallAtWrite) against (monoNow - monoAtWrite).
    */
   recoverLocal() {
     let raw;
@@ -248,14 +248,14 @@ class TimerCore {
     const wallAtWrite = p.wallAtWrite || 0;
     const wallNow = wallNowMs();
 
-    // 单调时钟未被重置（同进程/短时间重启）：直接用 mono 反推
+    // Monotonic clock was not reset (same process / quick restart): derive directly from mono
     if (monoNow >= monoAtWrite) {
-      const drift = monoNow - monoAtWrite; // 写盘后到现在的单调流逝
+      const drift = monoNow - monoAtWrite; // monotonic elapsed since the write
       const t = {
         timerId: p.timerId,
         ownerDevice: p.ownerDevice,
         moduleId: p.moduleId,
-        startMonoNs: BigInt(p.startMonoNs) + drift, // 反推真实起点
+        startMonoNs: BigInt(p.startMonoNs) + drift, // derive the real start point
         startWallMs: p.startWallMs,
         paused: p.paused,
         pauseStartMonoNs: p.pauseStartMonoNs == null ? null : BigInt(p.pauseStartMonoNs) + (p.paused ? drift : 0n),
@@ -271,13 +271,13 @@ class TimerCore {
       return t;
     }
 
-    // 单调时钟已归零（设备重启）：降级用 wall 锚点，接受 NTP 误差但不丢计时
+    // Monotonic clock reset to zero (device restart): degrade to the wall anchor, accept NTP error rather than lose the timer
     const wallDrift = Math.max(0, wallNow - wallAtWrite);
     const t = {
       timerId: p.timerId,
       ownerDevice: p.ownerDevice,
       moduleId: p.moduleId,
-      startMonoNs: monoNow - BigInt(Math.round(wallDrift * 1e6)), // 用 wall 估算 mono 起点
+      startMonoNs: monoNow - BigInt(Math.round(wallDrift * 1e6)), // estimate the mono start point from wall
       startWallMs: p.startWallMs,
       paused: p.paused,
       pauseStartMonoNs: p.pauseStartMonoNs == null ? null : monoNow,
@@ -293,23 +293,23 @@ class TimerCore {
     return t;
   }
 
-  /* ── Tick 引擎：只做减法渲染，绝不累加 ── */
+  /* ── Tick engine: render by subtraction only, never accumulate ── */
   _startTick() {
     if (this._tickHandle) return;
     this._tickHandle = setInterval(() => {
       if (!this.active) { this._stopTick(); return; }
       this.onChange({ type: 'tick', timer: this.active, elapsedMs: this.elapsedMs() });
-      // 若绑定 sync，周期心跳（不阻塞本地计时）
+      // If sync is bound, periodic heartbeat (does not block local timing)
       if (this.sync && this.sync.heartbeat) this.sync.heartbeat(this.active);
     }, this._tickMs);
-    // 防止 Node 下 setInterval 阻止进程退出
+    // keep setInterval from preventing process exit under Node
     if (this._tickHandle && typeof this._tickHandle.unref === 'function') this._tickHandle.unref();
   }
   _stopTick() {
     if (this._tickHandle) { clearInterval(this._tickHandle); this._tickHandle = null; }
   }
 
-  /** 格式化：天/时/分/秒 */
+  /** Format: days/hours/minutes/seconds */
   static format(ms) {
     const s = Math.floor(ms / 1000);
     const d = Math.floor(s / 86400);
@@ -323,14 +323,14 @@ class TimerCore {
 }
 
 /* ───────────────────────────────────────────────────────────
- * 4. 多端同步客户端（桩：接 WebSocket / REST）
+ * 4. Multi-device sync client (stub: wire up WebSocket / REST)
  * ─────────────────────────────────────────────────────────── */
 class SyncClient {
   /**
    * @param {Object} opts
-   *   opts.send(event)  // 发送事件到服务端
-   *   opts.onRemote(cb) // 注册接收远端事件的回调
-   *   opts.heartbeatMs  // 心跳间隔
+   *   opts.send(event)  // send an event to the server
+   *   opts.onRemote(cb) // register a callback that receives remote events
+   *   opts.heartbeatMs  // heartbeat interval
    */
   constructor(opts = {}) {
     this.send = opts.send || (() => {});
@@ -347,7 +347,7 @@ class SyncClient {
   publishPause(t) { this.send({ type: 'pause', timer: this._serialize(t) }); }
   publishResume(t){ this.send({ type: 'resume',timer: this._serialize(t) }); }
 
-  // 心跳：节流到 heartbeatMs
+  // Heartbeat: throttled to heartbeatMs
   heartbeat(t) {
     const now = Date.now();
     if (now - this._lastBeat < this.heartbeatMs) return;
@@ -355,7 +355,7 @@ class SyncClient {
     this.send({ type: 'heartbeat', timer: this._serialize(t) });
   }
 
-  // 序列化：BigInt -> 字符串；不传本机 mono（跨端不可比），传 wall 锚点
+  // Serialization: BigInt -> string; do not send local mono (not comparable across devices), send the wall anchor
   _serialize(t) {
     return {
       timerId: t.timerId,
@@ -371,7 +371,7 @@ class SyncClient {
 }
 
 /* ───────────────────────────────────────────────────────────
- * 5. 导出
+ * 5. Exports
  * ─────────────────────────────────────────────────────────── */
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { TimerCore, SyncClient, monoNowNs, safeMonoNowNs };
@@ -381,7 +381,7 @@ if (typeof module !== 'undefined' && module.exports) {
 }
 
 /* ───────────────────────────────────────────────────────────
- * 6. 自检（node cross-platform-timer-core.js）
+ * 6. Self-test (node cross-platform-timer-core.js)
  * ─────────────────────────────────────────────────────────── */
 if (typeof require !== 'undefined' && require.main === module) {
   const core = new TimerCore({ tickMs: 100 });

@@ -15,39 +15,39 @@
 <meta name="description" content="学习：把常用的几个模块放一屏，不用再翻「更多」找入口。" />
 
 <script>
-/* 组页不需要题库清理逻辑（不读 DATA.speaking），占位以保持与其他页一致的结构。 */
+/* Group pages don't need question-bank cleanup logic (they don't read DATA.speaking); this placeholder keeps the structure consistent with other pages. */
 </script>
 </head>
-<!-- data-hub-group：js/hubgroup.js 靠它决定渲染哪个组（G 的唯一依据） -->
+<!-- data-hub-group: js/hubgroup.js uses it to decide which group to render (the sole source of truth for G) -->
 <body data-shell="top" data-hub-group="study" data-hub-desk-redirect="practice.html">
-<!-- 10-22 第 1 小步：这三张是**手机的中间层目录页**（手机底栏 4 格指到这里），PC 端没有存在意义 ——
-     电脑宽度下直接送到真实页面，避免「点两次才到目的地」「目录页把导航又抄一遍」。手机/窄屏一律不动。 -->
-<script>/* 必须在首屏渲染前跑（放在所有脚本之前）；判据只认宽度，与底栏注入口径一致（≤860 才算手机） */
+<!-- 10-22 step 1: these three are **mobile intermediate directory pages** (the 4-cell mobile bottom bar points here); they serve no purpose on PC —
+     at desktop widths, go straight to the real page to avoid "two taps to reach the destination" and "the directory page duplicating the navigation again". Mobile/narrow screens are left untouched. -->
+<script>/* Must run before the first-screen render (placed before all scripts); the criterion is width only, consistent with the bottom-bar injection rule (≤860 counts as mobile) */
 (function(){try{if(!window.matchMedia('(min-width:861px)').matches)return;location.replace('practice.html');}catch(e){}})();</script>
 <div id="bootLoader" class="hub-loader show" aria-hidden="true"><div class="ui-loader" role="status" aria-label="Loading"><span class="ui-loader-dot"></span><span class="ui-loader-dot m2"></span><span class="ui-loader-dot m3"></span><span class="ui-loader-shadow"></span><span class="ui-loader-shadow m2"></span><span class="ui-loader-shadow m3"></span></div></div>
 <nav class="top-nav" id="mainNav"><div class="top-nav-inner"></div></nav>
 
 <main class="container">
-  <!-- 10/4 18:42 她拍板：「我就要一整个界面就行了」（不要底部弹出的浮层）。
-       这一屏把该组的模块全列成卡，点卡进原页面 —— 原页面零改动。 -->
+  <!-- 10/4 18:42 she approved: "I just want one whole interface" (no bottom popup overlay).
+       This screen lists all of the group's modules as cards; tapping a card enters the original page — the original pages are unchanged. -->
   <div id="hubGroupRoot">
     <div class="empty">加载中…</div>
   </div>
 </main>
 
-<!-- 10/5 15:04 组页提速：hubgroup.js 是自包含的（实测零引用 common.js 的任何符号），
-     所以 data.js(120K) + common.js(275K) 改为**动态加载**，让卡片先渲染出来。
-     病根：之前三个都是 defer 并行下载执行，而 initBootLoader(common.js) 与 hubgroup 的 boot()
-     在同一个 DOMContentLoaded 上抢跑 —— 慢的那次就把转圈遮罩留在屏幕上（实测 study/plans-hub 遮罩残留），
-     卡片其实早渲染好了、只是被盖住，看起来像「加载半天」。
-     修法：先渲染卡片（立刻可见、可点）→ 再异步补 common.js（导航/dock/主题/SW 随后到位）。 -->
+<!-- 10/5 15:04 group-page speedup: hubgroup.js is self-contained (verified: zero references to any symbol in common.js),
+     so data.js(120K) + common.js(275K) were switched to **dynamic loading** so the cards render first.
+     Root cause: previously all three were downloaded/executed in parallel with defer, while initBootLoader(common.js) and hubgroup's boot()
+     raced on the same DOMContentLoaded — the slower one left the spinner overlay on screen (verified residual overlay on study/plans-hub),
+     when the cards had actually rendered long before and were merely covered up, looking like "ages spent loading".
+     Fix: render the cards first (immediately visible and clickable) → then load common.js asynchronously (nav/dock/theme/SW arrive afterwards). -->
 <script>
-  /* 10/5 15:10 组页自收启动遮罩 —— ⭐ 这是本批第二个真病根。
-     #bootLoader 是**内联在 HTML 里**的（首字节即渲染，防硬刷新白屏），
-     而唯一收起它的 initBootLoader() 住在 common.js 里。
-     我把 common.js 改成延后加载后 → **没人收遮罩了**，卡片被转圈盖住，
-     用户看到的仍是「一直转圈」（探针 6 条 FAIL 就是这个）。
-     修法：组页自己内联一份收起逻辑（两帧 rAF 后撤 + 8s 兜底），不依赖 common.js 时机。 */
+  /* 10/5 15:10 group pages dismiss the boot overlay themselves — ⭐ this is the second real root cause in this batch.
+     #bootLoader is **inlined in the HTML** (renders on the first byte, preventing a white screen on hard refresh),
+     while the only thing that dismisses it, initBootLoader(), lives in common.js.
+     After I changed common.js to load late → **nothing dismissed the overlay anymore**, cards covered by the spinner,
+     and users still saw "spinning forever" (that's exactly what the 6 probe FAILs were).
+     Fix: the group page inlines its own dismissal logic (remove after two rAF frames + 8s fallback), independent of common.js timing. */
   (function(){
     function fin(){
       var el=document.getElementById('bootLoader');
@@ -55,22 +55,22 @@
       el.dataset.done='1'; el.classList.add('hide');
       setTimeout(function(){ if(el&&el.parentNode) el.parentNode.removeChild(el); }, 400);
     }
-    window.__hubBootDone = fin;   // common.js 到位后若再调也能用
+    window.__hubBootDone = fin;   // Still safe to call again once common.js has arrived
     var raf=window.requestAnimationFrame||function(cb){setTimeout(cb,16);};
     raf(function(){ raf(fin); });
-    setTimeout(fin, 8000);        // 兜底：绝不卡死在遮罩上
+    setTimeout(fin, 8000);        // Fallback: never get stuck on the overlay
   })();
 </script>
 <script defer src="js/hubgroup.js?v=20261127a"></script>
-<!-- 🔴 10/5 15:40 加载顺序契约 —— ⚠️ 三个 defer 的顺序**不可改、不可改成动态加载**！
-     hubgroup.js 的渲染门控（boot()）等两个条件：
-       A. common.js 已就绪（PAGES 这个顶层 const 可用）
-       B. hostGroup() 认得出当前组（靠 body[data-hub-group] 或 _hubCurrentFile）
-     我 15:04 为「组页点开加载慢」把 common.js/data.js 改成延后动态加载，
-     → hubgroup.js 先跑时 PAGES 不存在 → 门控失败 → **点「我的」没反应、
-       学习组只剩计划和计时**（她 15:37 报）。已回退（commit df0b8be）。
-     🔑 defer 顺序不只是性能参数，它是**契约**：后一个脚本可以假定前一个已定义全局。
-        要优化组页性能，先跑 tests/_probe_softnav_groups_1005.cjs（它会测软导航序列）。 -->
+<!-- 🔴 10/5 15:40 load-order contract — ⚠️ the order of these three defer scripts **must not change, and must not be switched to dynamic loading**!
+     hubgroup.js's render gate (boot()) waits for two conditions:
+       A. common.js is ready (the top-level const PAGES is available)
+       B. hostGroup() recognizes the current group (via body[data-hub-group] or _hubCurrentFile)
+     At 15:04 I changed common.js/data.js to deferred dynamic loading to fix "slow loading when opening group pages",
+     → when hubgroup.js ran first, PAGES didn't exist → gate failed → **tapping "Mine" did nothing,
+       and the study group only had plans and the timer** (reported by her at 15:37). Reverted (commit df0b8be).
+     🔑 defer order is not just a performance parameter, it's a **contract**: a later script may assume the earlier one has defined its globals.
+        To optimize group-page performance, first run tests/_probe_softnav_groups_1005.cjs (it tests the soft-navigation sequence). -->
 <script defer src="js/data.js?v=20261201a"></script>
 <script defer src="js/common.js?v=20261129b"></script>
 <script defer src="js/common-ai.js?v=20261215c"></script>

@@ -1,12 +1,12 @@
 /* ════════════════════════════════════════════════════════════════════
-   W-UI-1（10-25）公告页逻辑（announce.html 专属，页面主脚本）
-   数据 = data/announce.json（她以后只改 json）；已读键 hub_anc_read 由
-   js/common.js 统一管（公告条 / 消息中心 / 本页三处共用同一份）。
-   两个视图：列表（默认）与 #<id> 详情（进详情即标已读）。
-   幂等：document 级监听只挂一次（软导航重跑本脚本不叠加）。 */
+   W-UI-1 (10-25) announcement page logic (exclusive to announce.html, page main script)
+   Data = data/announce.json (she will only modify the json going forward); the read key hub_anc_read is
+   managed uniformly by js/common.js (shared by the announcement bar / message center / this page).
+   Two views: list (default) and #<id> detail (entering detail marks it as read).
+   Idempotence: the document-level listener is attached only once (re-running this script on soft navigation does not stack). */
 ready(function(){
-  /* 已读态一律走 common.js 的 ancReadSet（单一口径），本文件不自己读 localStorage ——
-     公告条 / 消息中心 / 本页三处必须永远同一份，各读各的迟早不一致。 */
+  /* Read state always goes through common.js's ancReadSet (single source of truth); this file does not read localStorage directly —
+     the announcement bar / message center / this page must always share the same copy; reading separately would eventually cause inconsistency. */
   var readSet = function(){ return (typeof ancReadSet === 'function') ? ancReadSet() : new Set(); };
   var kindLabel = function(k){ return k === 'notice' ? '维护' : '新功能'; };
 
@@ -31,11 +31,11 @@ ready(function(){
     var det = document.getElementById('ancDetail');
     if(!list || !det) return;
     var tags = (a.tags || []).map(function(t){ return escapeHtml(String(t)); }).join(' · ');
-    /* BACK-BTN-PAGES-1（10-31）：接线统一基类 .site-back。
-       🔴 只换外观：id="ancBack" 保留、click 监听照旧（下面那个 addEventListener 一个字没改）、
-          文案仍写全去向「返回公告列表」。箭头 ‹（字符）→ 16px svg。
-       ⚠️ 为什么用 .site-back--icon 的写法却不加 --icon：这里是详情页正文区左上的主返回，
-          宽度充足，去向必须写全（规范稿「不能只写笼统的返回」）。 */
+    /* BACK-BTN-PAGES-1 (10-31): wired to unified base class .site-back.
+      🔴 Appearance only: id="ancBack" retained, click listener unchanged (not a single character changed in the addEventListener below),
+          label still spells out the full destination "返回公告列表" (meaning "back to announcement list"). Arrow ‹ (character) → 16px svg.
+      ⚠️ Why use the .site-back--icon notation but not add --icon: this is the main back button at the top-left of the detail body area,
+          there is enough width, and the destination must be spelled out (spec: "cannot just write a vague back"). */
     det.innerHTML = '<button class="site-back" type="button" id="ancBack">'
       + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>'
       + '<span class="site-back-txt">返回公告列表</span></button>'
@@ -49,7 +49,7 @@ ready(function(){
       try{ history.replaceState(null, '', location.pathname); }catch(e){}
       render();
     });
-    /* 进详情 = 已读（与公告条「去看看」同一把键，读完两处同步消红） */
+    /* Entering detail = read (same key as the announcement bar's "去看看" (meaning "take a look"); after reading, both places clear their red dot in sync) */
     if(typeof ancMarkRead === 'function') ancMarkRead([a.id]);
     if(typeof ancEnsure === 'function') ancEnsure();
   }
@@ -80,25 +80,25 @@ ready(function(){
 
   function render(){
     var list = document.getElementById('ancList');
-    if(!list) return;   // 软导航已换走本页 DOM（防过期闭包误写新页面）
-    /* W-UI-1 §3.3：消息中心「全部消息」→ announce.html?tab=msg（复用本页，加一个视图）。
-       三类消息平铺：会员/学习提醒（按当前状态，天然置顶）+ 公告（按日期倒序）。 */
+    if(!list) return;   // Soft navigation has already swapped out this page's DOM (prevent a stale closure from writing to the new page)
+    /* W-UI-1 §3.3: message center "全部消息" (meaning "all messages") → announce.html?tab=msg (reuses this page, adds one view).
+       Three message types flattened: membership/study reminders (based on current status, naturally pinned) + announcements (reverse chronological). */
     if(/[?&]tab=msg/.test(location.search)){
-      /* 🔴 消息视图要把公告页的「公告 / 更新日志」页头换掉 —— 否则她点「全部消息」进来，
-         抬头还是「公告」，会以为走错页（首版截图实锤）。标题由本视图自己写。 */
+      /* 🔴 The message view must replace the announcement page's "公告 / 更新日志" (meaning "announcements / changelog") header — otherwise when she clicks "全部消息" (meaning "all messages") and lands here,
+         the heading still says "公告" (meaning "announcements"), making her think she is on the wrong page (confirmed by first-version screenshot). This view writes its own title. */
       var kicker = document.querySelector('.anc-kicker');
       var h1 = document.querySelector('.anc-hero h1');
       var sub = document.querySelector('.anc-hero p');
       if(kicker) kicker.textContent = '消息中心';
       if(h1) h1.textContent = '全部消息';
       if(sub) sub.textContent = '公告、会员到期、学习提醒，都在这。';
-      /* BACK-BTN-PAGES-1（10-31）：消息中心那条同理接线，href 仍 announce.html（去向不变）。 */
+      /* BACK-BTN-PAGES-1 (10-31): the message center's button is wired the same way, href remains announce.html (destination unchanged). */
       list.innerHTML = '<div class="adetail"><a class="site-back" href="announce.html">'
         + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>'
         + '<span class="site-back-txt">返回公告列表</span></a><div id="msgAll"></div></div>';
       var box = document.getElementById('msgAll');
-      /* 公告部分在下面 ancAll 遍历里统一加（含已读），这里只取会员/学习提醒，
-         否则未读公告会出现两遍。 */
+      /* The announcement section is added uniformly in the ancAll loop below (including read items); here only membership/study reminders are collected,
+         otherwise unread announcements would appear twice. */
       var msgs = (typeof hubMsgs === 'function') ? hubMsgs().filter(function(m){ return m.kind !== 'a'; }) : [];
       var read = readSet();
       var rows = msgs.slice();
@@ -121,8 +121,8 @@ ready(function(){
         Array.prototype.forEach.call(box.querySelectorAll('[data-msg-href]'), function(btn){
           btn.addEventListener('click', function(){
             var href = decodeURIComponent(btn.getAttribute('data-msg-href') || '');
-            /* 🔴 从消息视图点公告条目：必须把 ?tab=msg 一起从地址里去掉 —— 只改 hash 的话
-               render() 会再次命中 tab 分支回到消息视图，详情永远打不开（首跑 E5 实锤）。 */
+            /* 🔴 Clicking an announcement item from the message view: must also remove ?tab=msg from the address — changing only the hash would make
+               render() hit the tab branch again and return to the message view, so detail could never open (confirmed in first E5 run). */
             var toDetail = function(id){
               try{ history.replaceState(null, '', location.pathname + '#' + id); }catch(e){}
               render();
@@ -142,10 +142,10 @@ ready(function(){
       if(cur) renderDetail(cur);
       else renderList(items);
     }).catch(function(){ renderList([]); });
-    /* 🔴 软导航的时序坑（softNavigate 里 runPageScript 先于 pushState）：从消息中心点
-       「全部消息」→ announce.js 重跑时 location.search 还是**上一个页面**的（query 没落上）
-       → tab=msg 分支不命中，停在列表视图。这里补一次延迟复查：query 落上后重渲染。
-       幂等靠 #msgAll 探测，不会叠渲染。 */
+    /* 🔴 Soft navigation timing trap (in softNavigate, runPageScript runs before pushState): clicking
+       "全部消息" (meaning "all messages") from the message center → when announce.js re-runs, location.search still belongs to the **previous page** (the query has not landed yet)
+       → the tab=msg branch does not match and it stays on the list view. Here we add one delayed recheck: re-render after the query lands.
+       Idempotence relies on probing #msgAll, so renders do not stack. */
     if(!/[?&]tab=msg/.test(location.search)){
       setTimeout(function(){
         if(!/[?&]tab=msg/.test(location.search)) return;
@@ -155,8 +155,8 @@ ready(function(){
     }
   }
 
-  /* 供公告条「去看看」在本页内直达详情用（common.js ancEnsure 检测到当前
-     已在 announce.html 时 preventDefault 并调这里，免去一次换页） */
+  /* Used by the announcement bar's "去看看" (meaning "take a look") to jump directly to detail within this page (common.js's ancEnsure detects that we are already
+     on announce.html, calls preventDefault and invokes this, avoiding a page swap) */
   window.ancOpen = function(id){
     try{ history.replaceState(null, '', '#'); }catch(e){}
     render();
@@ -173,9 +173,9 @@ ready(function(){
   }
   render();
 
-  /* 公告 json 404 / 结构不对时给一句人话，不留空白页 —— CF Pages 对找不到文件会
-     回一张 200 的落地页（10-20 深夜 img/avatars 那次的同款坑）：那种响应 r.ok 为真、
-     .json() 直接抛，落进下面的兜底。 */
+  /* If the announcement json returns 404 / has the wrong structure, show a human-readable message instead of a blank page — CF Pages responds with
+     a 200 landing page for missing files (same trap as the img/avatars incident late on 10-20): for that response r.ok is true,
+     .json() throws directly, and it falls into the fallback below. */
   ancLoad().then(function(j){
     if(j && Array.isArray(j.items) && j.items.length) return;
     var list = document.getElementById('ancList');

@@ -1,43 +1,43 @@
-/* ==SPLIT-BANNER== 本文件是共享外壳 js/common.js 的第 7 块（2026-10-19 按功能切分，代码逐字节未改）。*/
-/* ==SPLIT-BANNER== PWA 安装 / 新用户引导 onboarding / 计划跳转工具 */
-/* ==SPLIT-BANNER== ⚠️ 改动任一 common-*.js 后，20 个页面里这一组 <script> 的 ?v= 必须整组一起换；工具 scripts/bump-assets.cjs */
+/* ==SPLIT-BANNER== This file is block 7 of the shared shell js/common.js (split by feature on 2026-10-19, code byte-for-byte unchanged).*/
+/* ==SPLIT-BANNER== PWA install / new-user onboarding / plan navigation utilities */
+/* ==SPLIT-BANNER== ⚠️ After changing any common-*.js, the ?v= of this group of <script> tags across 20 pages must all be bumped together; tool scripts/bump-assets.cjs */
 
-const ONB_KEY = 'hub_onboarding_v2';        // 9/30 引导；10/1 晚从 5 步压到 3 步（删欢迎介绍和完成总结独立 pane，合并进 exam/words）
-const ONB_OLD_KEY = 'hub_onboarding_v1';    // 旧版引导状态键：读到它就迁成「已完成」，老用户零打扰
-const ONB_TOTAL = 3;                        // 引导步数：考试日期 / 每日投入 / 词库（原 step1 欢迎文案并入 step1 导语，原 step5 done 总结并入 step3 底部）
-let _onbLastDir = 1;                        // 步骤横滑方向（1 前进、-1 后退）
-const ONB_GOTO_BANK = 'hub_onb_goto_bank';   // 「去导入词库」跳转 practice.html 的一次性暗号（sessionStorage）
-/* 10/5 路线图②-2a：「落地直接抽 P1」的跨页暗号。
-   ⚠️ 定义在 common.js 而不是写它的 index.js —— 它是 index.js（写）与 speaking.js（读）之间的**契约**，
-   两页都引 common.js，才有唯一真值。踩过的坑：先写在 index.js 里，speaking.js 读不到那个 const，
-   于是「暗号读走了但判定不成立」→ 点「练口语」过去什么都不发生、还不报错（最难查的一类静默失败）。 */
+const ONB_KEY = 'hub_onboarding_v2';        // 9/30 onboarding; on the evening of 10/1 compressed from 5 steps to 3 (removed the standalone welcome intro and completion summary panes, merged into exam/words)
+const ONB_OLD_KEY = 'hub_onboarding_v1';    // Old onboarding state key: when found, migrate it to "completed", zero disruption for existing users
+const ONB_TOTAL = 3;                        // Onboarding steps: exam date / daily time investment / word bank (original step1 welcome copy merged into the step1 intro, original step5 done summary merged into the bottom of step3)
+let _onbLastDir = 1;                        // Step swipe direction (1 forward, -1 backward)
+const ONB_GOTO_BANK = 'hub_onb_goto_bank';   // One-time signal for the "go import word bank" jump to practice.html (sessionStorage)
+/* 10/5 roadmap ②-2a: cross-page signal for "draw P1 directly on landing".
+   ⚠️ Defined in common.js rather than index.js, which writes it — it's a **contract** between index.js (writer) and speaking.js (reader);
+   both pages import common.js so there's a single source of truth. Pitfall already hit: it was first written in index.js, speaking.js couldn't read that const,
+   so "the signal was read but the check failed" → clicking "practice speaking" did nothing and threw no error (one of the hardest kinds of silent failure). */
 const QUICK_DRILL_KEY = 'hub_coach_quick';
 const QUICK_DRILL_VAL = 'p1';
-/* 「老用户判定」只看个人内容字段，绝不能把随 data.js 自带的官方内容算进来：
-   speaking（官方题库）与 writing（写作模板）永远非空，用了会让所有新用户都被判成老用户。 */
+/* "Existing user" detection must look only at personal content fields, never at the official content shipped with data.js:
+   speaking (official question bank) and writing (writing templates) are always non-empty, including them would classify every new user as an existing user. */
 const ONB_USER_FIELDS = ['words','sessions','plans','speakingStories','errorbook','corpus','scores',
   'mockRecords','writingScores','dictationSources','dictationLogs','checkins','longSent','energy'];
 let _onbShownThisLoad = false;
 
 ready(() => {
-  /* 🔴 W-6：错误兜底必须**最先挂** —— 它要能接住后面这一长串初始化里抛的错。
-     放最后挂的话，最前面的 injectNav / initSoftNav 出错就没人记录（正是「点了没反应」的现场）。 */
+  /* 🔴 W-6: the error fallback must be attached **first** — it has to catch errors thrown by the long initialization chain that follows.
+     If attached last, an error in the earliest injectNav / initSoftNav would go unrecorded (exactly the "clicked but nothing happened" scene). */
   try{ initGlobalErrorGuard(); }catch(e){}
   hubLoad();
-  if(typeof restoreCredsIfMissing === 'function') restoreCredsIfMissing();  // 早恢复：确保登录状态/Key/账号在云端同步启动前已就位
-  injectLoadingOverlay();                              // 注入全站跳转加载遮罩（默认隐藏，点击站内链接时显示）
-  initBootLoader();                                    // 收起首屏内联遮罩（覆盖 Ctrl+F5 / 整页跳转的卡顿）
-  initFloatTimer();                                   // 注入全站计时悬浮标签（跨页常驻，运行中显示）
-  injectNav(); applyTheme(); if(typeof applyStep5Prefs === 'function') applyStep5Prefs(); if(typeof applyScheme === 'function') applyScheme(); restoreSideScroll(); initSoftNav();   // 10-23 T-002 步5：字号三档 + 减少动效，每页启动即挂；10-26 KIMI-THEME-1：三套外观跨页生效（读 hub_theme_scheme）
-  /* 三级权限（10-22）：先用缓存画入口，再异步核对一次自己的角色；角色变了 injectNav 会自己重建。
-     无 token 时直接返回（未登录不请求）。失败静默、绝不影响首屏。 */
+  if(typeof restoreCredsIfMissing === 'function') restoreCredsIfMissing();  // Early restore: make sure login state/Key/account are in place before cloud sync starts
+  injectLoadingOverlay();                              // Inject the site-wide navigation loading overlay (hidden by default, shown when clicking internal links)
+  initBootLoader();                                    // Collapse the inline overlay on the first screen (covers the lag on Ctrl+F5 / full-page navigation)
+  initFloatTimer();                                   // Inject the site-wide floating timer badge (persists across pages, shown while running)
+  injectNav(); applyTheme(); if(typeof applyStep5Prefs === 'function') applyStep5Prefs(); if(typeof applyScheme === 'function') applyScheme(); restoreSideScroll(); initSoftNav();   // 10-23 T-002 step 5: three font sizes + reduced motion, attached at every page startup; 10-26 KIMI-THEME-1: three appearance schemes take effect across pages (reads hub_theme_scheme)
+  /* Three-tier permissions (10-22): render entries from cache first, then asynchronously verify one's own role; injectNav rebuilds itself if the role changed.
+     Return early when there's no token (no request while logged out). Failures are silent and never affect the first screen. */
   if(typeof hubRefreshRole === 'function') hubRefreshRole();
-  /* 授权/取消角色后，已打开的标签页也要能跟上：ready 一次 + 回到前台/恢复网络强刷 +
-     可见标签 30 秒节流复查。只请求只读 /api/roles?action=me，零 KV 写、后台标签不发请求。 */
+  /* After granting/revoking a role, already-open tabs need to keep up too: one ready check + forced refresh on returning to the foreground/network recovery +
+     throttled 30-second recheck for visible tabs. Only requests read-only /api/roles?action=me, zero KV writes, no requests from background tabs. */
   try{
     if(!window.__HUB_ROLE_WATCH){
       window.__HUB_ROLE_WATCH = true;
-      let _roleRecheckAt = Date.now();   // ready() 刚查过一次，别让首个 focus 立刻重复请求
+      let _roleRecheckAt = Date.now();   // ready() just checked once, don't let the first focus immediately issue a duplicate request
       const recheck = function(force){
         if(document.hidden) return;
         if(!force && Date.now() - _roleRecheckAt < 30000) return;
@@ -50,80 +50,80 @@ ready(() => {
       window.setInterval(function(){ recheck(true); }, 30000);
     }
   }catch(e){}
-  initOnboarding();                          // 首次进入引导（全新浏览器才弹，老用户静默回填零打扰）
-  injectGlobalDock();                        // 全站玻璃底栏 dock（9/16 之之：+ FAB 砍掉——全站只有计划页有 data-fab-add 接杆，软导航残留后其他页全是死按钮）
-  initListSearch();                          // 列表页 .ui-search 即时过滤（data-search-input + data-search-target）
-  initSearchClear();                         // S-1 统一搜索框清空按钮（一处绑定、全站生效）
+  initOnboarding();                          // First-run onboarding (only pops up in a brand-new browser, silently backfills for existing users with zero disruption)
+  injectGlobalDock();                        // Site-wide glass bottom dock (9/16 Zhizhi: dropped the + FAB — only the plan page has a data-fab-add hook site-wide; after soft-nav leftovers, all other pages had dead buttons)
+  initListSearch();                          // Instant filtering on list pages via .ui-search (data-search-input + data-search-target)
+  initSearchClear();                         // S-1 unified search box clear button (bound in one place, effective site-wide)
   registerSW();
-  initOfflineBar();                          // design/79 离线状态灯 + 自愈第三道闸（离线不判定、不计数、不自愈）
-  // ⚡ 空闲时把其余页面的 HTML + 脚本预热进内存缓存，之后点任何 tab 都是零网络秒开
+  initOfflineBar();                          // design/79 offline status light + third self-healing gate (offline: no judgment, no counting, no self-healing)
+  // ⚡ When idle, pre-warm the other pages' HTML + scripts into the in-memory cache, so clicking any tab afterwards opens instantly with zero network
   (function(){
     const f = normalizePageFile(location.pathname.split('/').pop() || 'home.html');
     const cur = (PAGES.find(p => p.file === f) || { id:null }).id;
     setTimeout(() => prefetchAll(cur), 1200);
   })();
-  /* ── DATA-1（10-26）：口语题库 89 条（brotli ~21KB）不占首屏关键路径 ──────────
-     它已搬到 js/data-static.js：speaking.html 用 <script defer> 直接引（那时已就绪），
-     其余页面到这里才拉 —— 页面已经可用，不拖首屏；拉到了才放行口语版本迁移 / 云合并 / 上传
-     （未就绪期间 speaking 不上传不合并，见 HUB_FACTORY.fieldReady）。
-     ⚠️ 只在空闲时拉，且和 prefetchAll 错开（预热链在忙时会让路，别互相抢带宽）。 */
+  /* ── DATA-1 (10-26): the speaking bank's 89 items (brotli ~21KB) must not sit on the first-screen critical path ──────────
+     It has been moved to js/data-static.js: speaking.html imports it directly with <script defer> (ready by then),
+     other pages only pull it here — the page is already usable and the first screen isn't blocked; only once loaded do we allow speaking version migration / cloud merge / upload
+     (while not ready, speaking is neither uploaded nor merged, see HUB_FACTORY.fieldReady).
+     ⚠️ Pull only when idle, and stagger it with prefetchAll (the pre-warm chain yields when busy, don't fight for bandwidth). */
   (function loadStaticLater(){
     const go = () => { try{ if(typeof HUB_FACTORY !== 'undefined' && HUB_FACTORY.ensureStatic) HUB_FACTORY.ensureStatic(); }catch(e){} };
     if(window.requestIdleCallback) requestIdleCallback(go, { timeout: 3000 });
     else setTimeout(go, 1500);
   })();
-  // 计时保存后刷新侧边栏「今日已学」（侧边栏在所有页面可见，需即时更新）。
-  // ⚠️ 关键修复（导航高亮闪烁 bug）：原来这里调 injectNav() 会「整条重建侧边栏 nav.innerHTML」，
-  //    而页面 ready→hubSave→hub:session-saved 在软导航收尾后触发该重建，重建瞬间高亮被按「滞后/旧的
-  //    _hubCurrentFile」重算 → 出现「正确→空白→跳回上一模块→再跳回正确」的可见闪烁。
-  //    改为：只刷新计时徽标（renderSideTimer，纯文本更新不重建 DOM），绝不重建侧边栏；
-  //    高亮由 updateActiveNav 专管（只切换 .active class，无重建、无闪烁）。
+  // Refresh the sidebar's "studied today" after a timer save (the sidebar is visible on every page and needs immediate updating).
+  // ⚠️ Critical fix (nav highlight flicker bug): calling injectNav() here used to rebuild the entire sidebar nav.innerHTML,
+  //    and page ready→hubSave→hub:session-saved triggers that rebuild after soft navigation finishes; at the moment of rebuild the highlight is recomputed from the "lagging/stale
+  //    _hubCurrentFile" → producing a visible flicker of "correct→blank→jump back to previous module→jump back to correct".
+  //    Changed to: only refresh the timer badge (renderSideTimer, a pure text update with no DOM rebuild), never rebuild the sidebar;
+  //    the highlight is handled exclusively by updateActiveNav (only toggles the .active class, no rebuild, no flicker).
   document.addEventListener('hub:session-saved', () => { renderSideTimer(); });
-  // 方案1：计时开始/结束/暂停时刷新全局徽标（无需重建整个侧边栏）
+  // Option 1: refresh the global badge when the timer starts/stops/pauses (no need to rebuild the entire sidebar)
   document.addEventListener('hub:timer-state', renderSideTimer);
-  // 通用 inner tab 切换：.tab-btn → .tab-panel（按 data-tab 匹配 #tab-<name>）
-  // 修 review.html 内层 tab 死 tab（此前无 handler → 三面板堆叠+点击无效）；scores.html 已有 scores.js 同类 handler，叠加不冲突
-  // v2：兼容 tab 按钮与面板不在同一父容器（review 页标题+tab 在右上角，面板在下方 section 内）
+  // Generic inner tab switching: .tab-btn → .tab-panel (matched by data-tab to #tab-<name>)
+  // Fixes dead inner tabs on review.html (previously no handler → three panels stacked + clicks ineffective); scores.html already has a similar handler in scores.js, stacking causes no conflict
+  // v2: supports tab buttons and panels not being in the same parent container (on the review page the title+tabs are at the top right, panels are inside a section below)
   document.addEventListener('click', function(e){
     var b = e.target.closest('.tab-btn');
     if(!b) return;
     var tabs = b.closest('.tabs');
     if(!tabs) return;
-    // 清除本 tabs 内所有 tab-btn active
+    // Clear active from all tab-btn within these tabs
     tabs.querySelectorAll('.tab-btn').forEach(function(x){ x.classList.remove('active'); });
     b.classList.add('active');
-    // 找 panel：优先在 .tabs 父容器内找，找不到则全局按 id 找
+    // Find the panel: first look inside the .tabs parent container, if not found look globally by id
     var panelId = 'tab-' + b.dataset.tab;
     var scope = tabs.parentElement || document.body;
     var panel = scope.querySelector('#' + panelId);
     if(!panel) panel = document.getElementById(panelId);
     if(!panel) return;
-    // 在 panel 的父容器内清除其他 tab-panel active
+    // Clear active from other tab-panel elements within the panel's parent container
     var panelScope = panel.parentElement;
     if(panelScope) panelScope.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.remove('active'); });
     panel.classList.add('active');
   });
 });
 
-/* ===== W-6（10-24）全局错误兜底 =====
-   现状（实测确认）：全站 window.onerror / unhandledrejection **一个都没挂**。页面脚本炸了以后
-   她只看到白屏或按钮无反应，错误只进控制台 —— 这就是她报过好几次「点了没反应」的那一类。
-   本函数只做两件事：
-     ① **记录**：进 console（带 [hub-error] 前缀 + 页面 + 时间）+ 内存环形缓冲最近 20 条
-        （排障时 window.__hubErrors 现查；不上报、不联网）
-     ② **一条不打断操作的轻提示**：同一时刻最多一条、每会话最多 2 次、6 秒自动消失
-   🔴 三条硬红线（施工书 + HOTFIX-1023 的教训）：
-     · **绝不 alert**（打断操作、堵主线程）
-     · **绝不自动 reload / 不自愈**（10-23 刚把自动刷新降噪掉，加回去等于重踩）
-     · **不往服务端发任何东西**（不新增网络请求、不碰 KV 配额）
-   🔴 静默区（只记录、不弹提示）：
-     · 模考中 / 背词全屏 / 引导遮罩中（别打断心流）
-     · 已知噪音：浏览器扩展注入的报错、ResizeObserver loop、跨域脚本的「Script error.」、
-       主动取消/超时的请求（AbortError / isTimeout / AI_TIMEOUT / SYNC_TIMEOUT / AUTH_TIMEOUT）
-     · 资源加载失败（<img>/<audio>/<script> 的 error 事件里没有 error 对象，误报率高；她素材常换）
-   幂等：window.__hubErrBound 一次性守卫，软导航重复执行不叠加监听。 */
-const HUB_ERR_MAX_HINT = 2;        // 每会话最多提示 2 次（再多就是刷屏）
-const HUB_ERR_HINT_MS = 6000;      // 6 秒自动消失
+/* ===== W-6 (10-24) global error fallback =====
+   Current state (confirmed by testing): the whole site has **not a single** window.onerror / unhandledrejection handler attached. After a page script crashes,
+   she only sees a blank screen or unresponsive buttons, with the error going only to the console — this is the class of issue she has reported several times as "clicking does nothing".
+   This function does only two things:
+     ① **Log**: to the console (with [hub-error] prefix + page + timestamp) + an in-memory ring buffer of the latest 20 entries
+        (query window.__hubErrors live when troubleshooting; no reporting, no network)
+     ② **One lightweight notification that does not interrupt the operation**: at most one at a time, at most 2 per session, auto-dismiss after 6 seconds
+   🔴 Three hard red lines (from the build spec + the lesson of HOTFIX-1023):
+     · **Never alert** (interrupts the operation, blocks the main thread)
+     · **Never auto-reload / no self-healing** (automatic refresh was just dialed back on 10-23; adding it back would repeat the mistake)
+     · **Send nothing to the server** (no new network requests, no touching the KV quota)
+   🔴 Silent zones (log only, no notification popup):
+     · During mock exams / full-screen vocabulary review / while the onboarding overlay is up (don't break the flow)
+     · Known noise: errors injected by browser extensions, ResizeObserver loop, "Script error." from cross-origin scripts,
+       actively cancelled/timed-out requests (AbortError / isTimeout / AI_TIMEOUT / SYNC_TIMEOUT / AUTH_TIMEOUT)
+     · Resource load failures (error events on <img>/<audio>/<script> have no error object, high false-positive rate; she changes assets often)
+   Idempotent: window.__hubErrBound one-time guard, repeated execution on soft navigation does not stack listeners. */
+const HUB_ERR_MAX_HINT = 2;        // At most 2 notifications per session (any more would be spamming)
+const HUB_ERR_HINT_MS = 6000;      // Auto-dismiss after 6 seconds
 let _hubErrHints = 0;
 let _hubErrLastAt = 0;
 let _hubErrRing = [];
@@ -135,14 +135,14 @@ function hubErrNoise(reason, filename){
     if(f.indexOf('extension') > -1) return 'extension';
     const msg = String((reason && reason.message) || reason || '');
     if(/ResizeObserver loop/i.test(msg)) return 'resize-observer';
-    if(/Script error\.?$/i.test(msg)) return 'cross-origin-script';    // 跨域脚本无详情，无法定位
+    if(/Script error\.?$/i.test(msg)) return 'cross-origin-script';    // Cross-origin scripts give no details, cannot locate the problem
     if(reason && (reason.isTimeout || reason.name === 'AbortError' || reason.code === 20 ||
        reason.code === 'AI_TIMEOUT' || reason.code === 'SYNC_TIMEOUT' || reason.code === 'AUTH_TIMEOUT')) return 'aborted';
     return '';
   }catch(e){ return ''; }
 }
 function hubErrBusy(){
-  /* 与「发现新版本」条同一套安静口径：答题/模考/引导中不打扰 */
+  /* Same "keep quiet" policy as the "new version found" bar: don't disturb during answering questions / mock exams / onboarding */
   try{
     if(typeof hubExamLocked === 'function' && hubExamLocked()) return true;
     if(document.body && document.body.classList.contains('hub-exam-locked')) return true;
@@ -169,10 +169,10 @@ function hubErrRecord(kind, reason, extra){
   return rec;
 }
 function hubErrHint(){
-  /* 轻提示：复用全站既有 .toast（她认得的底部小条），不新造控件、不弹窗 */
+  /* Lightweight notification: reuse the site's existing .toast (the bottom bar she recognizes), no new control, no popup */
   try{
     if(_hubErrHints >= HUB_ERR_MAX_HINT) return;
-    if(Date.now() - _hubErrLastAt < 1500) return;          // 连炸时不连弹
+    if(Date.now() - _hubErrLastAt < 1500) return;          // Don't pop repeatedly when errors fire in a row
     _hubErrHints++; _hubErrLastAt = Date.now();
     if(typeof toast === 'function'){
       toast('刚才有一步没走通，可以重试一下；重复出现的话告诉我');
@@ -181,28 +181,28 @@ function hubErrHint(){
   }catch(e){}
 }
 function initGlobalErrorGuard(){
-  if(window.__hubErrBound) return;          // 一次性守卫：软导航/重复调用不叠加
+  if(window.__hubErrBound) return;          // One-time guard: soft navigation / repeated calls do not stack
   window.__hubErrBound = true;
 
-  /* ① 同步错误：window error 事件（capture=true 才收得到资源加载失败）。
-     ⚠️ 资源失败时只有 target、没有 error —— 用这个区分，资源类只记录不提示。 */
+  /* ① Synchronous errors: window error event (only capture=true catches resource load failures).
+     ⚠️ On a resource failure there is only target, no error — use this to distinguish, resource-type logs only, no notification. */
   window.addEventListener('error', function(ev){
     try{
       const isResErr = !ev.error && (ev.target && ev.target !== window && ev.target.tagName);
       if(isResErr){
         hubErrRecord('resource', '资源加载失败: ' + ((ev.target && (ev.target.src || ev.target.href)) || ''));
-        return;                                        // 不提示
+        return;                                        // No notification
       }
       const noise = hubErrNoise(ev.error, ev.filename);
       const rec = hubErrRecord('error', ev.error || ev.message, 'file=' + (ev.filename || '') + ':' + (ev.lineno || ''));
-      if(noise){ rec.noise = noise; return; }          // 已知噪音：只记录不提示
-      if(hubErrBusy()) return;                          // 答题中不打扰
+      if(noise){ rec.noise = noise; return; }          // Known noise: log only, no notification
+      if(hubErrBusy()) return;                          // Don't disturb while answering questions
       hubErrHint();
     }catch(e){}
   }, true);
 
-  /* ② 未处理的 Promise 拒绝。注意：withTimeout（AI 25s）/ fetchWithTimeout 那类超时
-     已被调用方 catch 掉，不会走到这里；走到这里的是「真没人 catch 的 async 抛错」。 */
+  /* ② Unhandled Promise rejections. Note: timeouts of the withTimeout (AI 25s) / fetchWithTimeout kind
+     are already caught by the caller and won't reach here; what reaches here is "an async throw that truly nobody caught". */
   window.addEventListener('unhandledrejection', function(ev){
     try{
       const reason = ev.reason;
@@ -215,17 +215,17 @@ function initGlobalErrorGuard(){
   });
 }
 
-/* 2026-09-20 重新启用 Service Worker（sw.js 已重写：预缓存核心壳 + 分级缓存）。
-   演进脉络：8/30「全网络直通」治农村弱网回退旧缓存；9/4 因纯线程开销停用并主动注销；
-   现版 sw.js = HTML network-first（保新）+ 静态 SWR（缓存键去 ?v=）+ 核心壳预缓存，
-   弱网/离线可打开，且版本一致性由页面侧 navDeployProbe / navSelfHealReload 自愈兜底（禁删）。 */
+/* 2026-09-20 re-enabled the Service Worker (sw.js has been rewritten: precache the core shell + tiered caching).
+   Evolution: 8/30 "full network passthrough" to fix rural weak-network fallback to stale cache; 9/4 disabled and actively unregistered due to pure thread overhead;
+   current sw.js = HTML network-first (keep fresh) + static SWR (cache key strips ?v=) + core shell precache,
+   opens on weak/offline networks, and version consistency is backstopped by page-side navDeployProbe / navSelfHealReload self-healing (do not delete). */
 function registerSW(){
   try{
     if('serviceWorker' in navigator){
-      // 根作用域注册；失败静默（隐私模式/极端环境照常在线使用，不影响任何功能）
+      // Register at the root scope; fail silently (in private mode / extreme environments it still works online, no functionality affected)
       navigator.serviceWorker.register('sw.js').then(() => {
-        // design/78：接管 sw.js 在 activate 时发的 {type:'SW_UPDATED'}（此前全站零消费端）。
-        // ⚠️ 必须挂在 register 之后才安全：register 之前 navigator.serviceWorker 可能仍是 undefined。
+        // design/78: take over the {type:'SW_UPDATED'} message sw.js posts on activate (previously zero consumers across the whole site).
+        // ⚠️ Must be attached after register to be safe: before register, navigator.serviceWorker may still be undefined.
         try{
           navigator.serviceWorker.addEventListener('message', e => {
             if(e.data && e.data.type === 'SW_UPDATED') maybeShowSwUpdatePrompt(e.data.version);
@@ -236,34 +236,34 @@ function registerSW(){
   }catch(e){}
 }
 
-/* ===== design/78 SW 更新提示（SW_UPDATED 前端接管） =====
-   现状：SW 装好新版后靠 skipWaiting + clients.claim 静默接管，已打开的页面手里还是旧 HTML/JS，
-   只能等 Ctrl+F5 或撞上自愈 reload —— 她本人的体验就是「改了东西不知道有没有生效」。
-   现在：收到 SW_UPDATED → 顶部一条「发现新版本 · 刷新 / 稍后」。
-   ⭐ 三条硬约束（与 design/75 去核武器化同源）：
-   ① **绝不自动 reload**：只有她点「刷新」才 reload（自动刷新可能吃掉未落盘的作答）；
-   ② **与自愈完全解耦**：不写任何自愈计数、不调 navSelfHealReload / navDeployProbe、不改那两道闸门；
-   ③ 离线不弹（离线不可能拉到新版本）+ 答题中/引导遮罩中不弹（不打断心流）——
-      这两种情况只 return、**不记 sessionStorage**，下次收到消息仍可再判。
-   同一版本用 sessionStorage 守卫（hub_sw_prompted）→ 一次会话内不会反复弹；
-   节点 body 直挂 + id 单例（软导航只换 <main>，提示条跨页常驻直到她点掉——这正是「待办事项不是 toast」）。 */
+/* ===== design/78 SW update prompt (SW_UPDATED handled on the frontend) =====
+   Current state: after SW installs a new version it silently takes over via skipWaiting + clients.claim, while already-open pages still hold old HTML/JS,
+   so one can only wait for Ctrl+F5 or hit a self-heal reload — her own experience was "changed something but don't know if it took effect".
+   Now: on receiving SW_UPDATED → a top bar "new version found · refresh / later".
+   ⭐ Three hard constraints (same origin as the de-nuclearization in design/75):
+   ① **Never auto-reload**: reload only when she clicks "refresh" (an automatic refresh could eat unsaved answers);
+   ② **Fully decoupled from self-healing**: no self-heal counters written, no calls to navSelfHealReload / navDeployProbe, no changes to those two gates;
+   ③ No prompt offline (impossible to fetch a new version offline) + no prompt while answering questions / while the onboarding overlay is up (don't break the flow) —
+      in these two cases just return, **do not write sessionStorage**, so the next message can still be evaluated.
+   A sessionStorage guard (hub_sw_prompted) keeps the same version from prompting repeatedly within one session;
+   the node is attached directly to body with a singleton id (soft navigation only swaps <main>, so the bar persists across pages until she dismisses it — this is exactly "a to-do is not a toast"). */
 const SWU_BAR_ID = 'swUpdateBar';
-const SWU_SEEN_KEY = 'hub_sw_prompted';     // sessionStorage：本会话已处理过的版本（不再弹）
-const SWU_KNOWN_KEY = 'hub_sw_known';       // localStorage：本机已知装过的版本（区分「全新安装」与「真更新」）
+const SWU_SEEN_KEY = 'hub_sw_prompted';     // sessionStorage: versions already handled in this session (no more prompts)
+const SWU_KNOWN_KEY = 'hub_sw_known';       // localStorage: versions known to have been installed on this machine (distinguishes "fresh install" from "real update")
 function swMarkSwHandled(version){
   try{ sessionStorage.setItem(SWU_SEEN_KEY, String(version)); }catch(e){}
   try{ localStorage.setItem(SWU_KNOWN_KEY, String(version)); }catch(e){}
 }
-/* 「答题中」判定：背词全屏 / 引导遮罩 / 背词已出题未判定。
-   ⚠️ pq 是 practice.js 的顶层 let —— 跨脚本可见但**不在 window 上**，必须用 typeof 探活
-   （方案里写的 window.pq 恒为 undefined，守卫会永远失效）。 */
+/* "Answering questions" detection: full-screen vocabulary review / onboarding overlay / vocabulary question shown but not yet judged.
+   ⚠️ pq is a top-level let in practice.js — visible across scripts but **not on window**, must probe with typeof
+   (the window.pq written in the plan is always undefined, the guard would never work). */
 function swUpdateBusy(){
   try{
-    /* 🔴 10/20 模考锁：模考中不弹「发现新版本」条。
-       原因 = 它会往 body 尾部插一条 fixed 浮层（common.css .sw-update-bar），
-       视觉上突然在屏幕顶部冒出一条 → 她感知到的「页面乱动」；
-       而且点「刷新」就 location.reload() → 直接把模考刷掉。
-       判据用全局模考锁（common-shell.js），四个模考页共用。 */
+    /* 🔴 10/20 mock exam lock: don't show the "new version found" bar during a mock exam.
+       Reason = it inserts a fixed floating bar at the end of body (common.css .sw-update-bar),
+       visually a bar suddenly appears at the top of the screen → what she perceives as "the page moving around";
+       and clicking "refresh" runs location.reload() → wiping out the mock exam outright.
+       Use the global mock exam lock (common-shell.js) as the criterion, shared by all four mock exam pages. */
     if(typeof hubExamLocked === 'function' && hubExamLocked()) return true;
     if(document.body && document.body.classList.contains('hub-exam-locked')) return true;
     if(document.body && document.body.classList.contains('word-fullscreen')) return true;
@@ -280,22 +280,22 @@ function maybeShowSwUpdatePrompt(version){
   try{
     if(!version || !document.body) return;
     const v = String(version);
-    /* ⭐ 首次安装不发提示（方案未预见）：sw.js 的 activate 在「全新安装」时也会跑一次并 postMessage
-       （install→activate 一次跑完），此时她还没用过任何旧版，「发现新版本」是句废话、甚至像报错。
-       首次只把版本号记进 localStorage，之后**真的换了版本**才提示。必须先于 sessionStorage 守卫判。 */
+    /* ⭐ No prompt on first install (not anticipated in the plan): sw.js's activate also runs once and posts a message on a "fresh install"
+       (install→activate runs straight through), at which point she hasn't used any old version, so "new version found" is meaningless, even looks like an error.
+       On first install only record the version number in localStorage; prompt only after a **real version change**. Must be checked before the sessionStorage guard. */
     let known = null;
     try{ known = localStorage.getItem(SWU_KNOWN_KEY); }catch(e){}
     if(!known){ try{ localStorage.setItem(SWU_KNOWN_KEY, v); }catch(e){} return; }
-    if(sessionStorage.getItem(SWU_SEEN_KEY) === v) return;                  // 同一版本本会话只弹一次
-    if(known === v) return;                                                 // 已知版本 = 无更新
-    if(_isOffline || navigator.onLine === false) return;                    // design/79 离线闸：离线不弹
-    if(swUpdateBusy()) return;                                              // 答题中/引导中不弹（且不计入已弹）
-    if(document.getElementById(SWU_BAR_ID)) return;                         // 单例
-    /* 🔴 10-23 HOTFIX 部署风暴：每会话最多弹 1 次「发现新版本」条。
-       背景 = 施工流水线一天 bump 31 次 SW：每次 activate 都 postMessage 一次 SW_UPDATED，
-       虽有 SWU_SEEN_KEY 守卫，但「她点了稍后 / 换了页面」后下个版本又弹 → 顶部反复冒条
-       = 她报的「UI 闪来闪去」之一。现在一个会话只打扰一次；真更新由 10 分钟一轮的
-       部署探针在页面稳定时统一收口（common-shell.js navDeployProbe）。 */
+    if(sessionStorage.getItem(SWU_SEEN_KEY) === v) return;                  // Prompt only once per session for the same version
+    if(known === v) return;                                                 // Known version = no update
+    if(_isOffline || navigator.onLine === false) return;                    // design/79 offline gate: no prompt when offline
+    if(swUpdateBusy()) return;                                              // No prompt while answering questions / during onboarding (and not counted as prompted)
+    if(document.getElementById(SWU_BAR_ID)) return;                         // Singleton
+    /* 🔴 10-23 HOTFIX deployment storm: at most 1 "new version found" bar per session.
+       Background = the build pipeline bumped SW 31 times in one day: each activate posts an SW_UPDATED message,
+       and although the SWU_SEEN_KEY guard exists, after "she clicked later / changed pages" the next version prompts again → the bar keeps reappearing at the top
+       = one of the "UI flickering back and forth" issues she reported. Now only disturb once per session; real updates are collected in one place by the
+       deployment probe running every 10 minutes when the page is stable (common-shell.js navDeployProbe). */
     let shown = 0;
     try{ shown = Number(sessionStorage.getItem('hub_sw_prompt_count') || 0); }catch(e){}
     if(shown >= 1) return;
@@ -328,29 +328,29 @@ function maybeShowSwUpdatePrompt(version){
 
 
 /* =========================================================================
-   首次进入引导（9/30 重写 · 五步）
-   1 欢迎 → 2 考试日期 + 目标总分 → 3 每日投入 → 4 词库 → 5 完成
-   与旧版 v1 的差异（她 9/30 拍板）：
-   - 去掉「账号登录 / 游客」步（不再是进站门槛），改在完成页给一条轻提醒 + 「去设置」按钮；
-   - 去掉「AI Key」步（之后 Key 走 CF 中转内置，用户不再自己填）；
-   - 骨架借 SaaS 引导：顶部细进度条 + 居中卡 + 左右横滑 + 完成页打勾；皮肤是本站 teal + 白卡。
-   设计要点：
-   - 状态独立存 localStorage 键 hub_onboarding_v2，不进 DATA、不参与云同步；
-     读到老键 hub_onboarding_v1 → 自动迁移成「已完成」，绝不打扰（见 getOnboarding 迁移分支）。
-   - 老用户零打扰（硬要求）：启动时若有有效 DATA → 按实际数据静默回填，绝不弹遮罩、不弹提示条；
-     只有「全新浏览器」（无数据）才走完整引导。
-   - 遮罩挂在 <body> 下、<main> 之外：软导航只替换 <main>，永远不会误删/重建它。
-   - z-index 99990 < #bootLoader 99999，且等首屏 bootLoader 收起后再显示，不抢首屏。
-   - ⚠️ 每写一个 settings 字段都要打 _fieldTs（9/26 e02adc0 同步坑：不打戳会被云端旧值盖回）。
-   - 全程禁止 prompt/alert/confirm；用户输入一律走 value / textContent，绝不拼进 HTML。
+   First-visit onboarding (rewritten 9/30 · five steps)
+   1 Welcome → 2 Exam date + target band score → 3 Daily time commitment → 4 Vocabulary bank → 5 Complete
+   Differences from old v1 (approved by her on 9/30):
+   - Removed the "account login / guest" step (no longer an entry barrier); instead a light reminder + "go to settings" button on the completion page;
+   - Removed the "AI Key" step (the Key now goes through the built-in CF relay, users no longer fill it in themselves);
+   - Skeleton borrowed from SaaS onboarding: thin progress bar at top + centered card + horizontal slide left/right + checkmark on the completion page; skin is this site's teal + white cards.
+   Design points:
+   - State stored independently under localStorage key hub_onboarding_v2, not in DATA, not part of cloud sync;
+     if the old key hub_onboarding_v1 is found → automatically migrate to "completed", never disturb the user (see the getOnboarding migration branch).
+   - Zero disturbance for existing users (hard requirement): if valid DATA exists at startup → silently backfill from actual data, never show the overlay or a prompt bar;
+     only a "brand-new browser" (no data) goes through the full onboarding.
+   - Overlay attached under <body>, outside <main>: soft navigation only replaces <main>, so it can never be accidentally deleted/rebuilt.
+   - z-index 99990 < #bootLoader 99999, and shown only after the first-screen bootLoader collapses, so it doesn't steal the first screen.
+   - ⚠️ Every settings field written must stamp _fieldTs (9/26 e02adc0 sync trap: without the stamp it gets overwritten by stale cloud values).
+   - prompt/alert/confirm forbidden throughout; user input always goes through value / textContent, never concatenated into HTML.
    ========================================================================= */
 function onbDefaults(){
-  /* exp:null = 未回答「考过雅思吗」（10/13 分流卡）；true/false = 已选，不再问 */
+  /* exp:null = has not answered "have you taken IELTS before" (10/13 routing card); true/false = already chosen, don't ask again */
   return { v:2, entered:false, finished:false, setup:{ exam:false, effort:false, words:false },
     snoozed:false, dismissed:false, guideStep:0, guideWord:'', exp:null, ts:0 };
 }
-/* 老 v1 → v2 迁移：一次性迁成「已完成 + 不再提示」，老用户零打扰。
-   ⭐ 返回 null 的唯一含义是「全新浏览器」（既没 v2 也没 v1），只有这种情况才走引导。 */
+/* Old v1 → v2 migration: one-time migrate to "completed + no more prompts", zero disturbance for existing users.
+   ⭐ The only meaning of returning null is "brand-new browser" (neither v2 nor v1 present); only this case goes through onboarding. */
 function _onbMigrateOld(){
   let old = null;
   try{ old = localStorage.getItem(ONB_OLD_KEY); }catch(e){}
@@ -386,10 +386,10 @@ function setOnboarding(patch){
   try{ localStorage.setItem(ONB_KEY, JSON.stringify(next)); }catch(e){}
   return next;
 }
-/* 是否「已有有效数据」= 老用户判定：主 blob 里任一个人内容字段非空，或有任一设置痕迹。
-   （ONB_USER_FIELDS 常量声明在文件前部的启动块之前，见那里的说明。）
-   注意时序：本函数读的是 localStorage 里的原始 blob，不看内存 DATA —— 这样即使当前 DATA 还是默认值，
-   只要存储里已有用户内容就算老用户。 */
+/* Whether "valid data already exists" = existing-user detection: any personal-content field in the main blob is non-empty, or any settings trace exists.
+   (The ONB_USER_FIELDS constant is declared before the startup block near the top of the file, see the explanation there.)
+   Note on timing: this function reads the raw blob in localStorage, not the in-memory DATA — so even if DATA is still at its defaults,
+   as long as the storage already contains user content, the user counts as existing. */
 function onbHasExistingData(){
   let raw = null;
   try{ raw = localStorage.getItem(HUB_KEY); }catch(e){ return false; }
@@ -402,29 +402,29 @@ function onbHasExistingData(){
       if(Array.isArray(v) ? v.length > 0 : (v != null && typeof v === 'object' ? Object.keys(v).length > 0 : !!v)) return true;
     }
     if(d.materials && typeof d.materials === 'object' && (Array.isArray(d.materials.materials) ? d.materials.materials.length > 0 : Object.keys(d.materials).length > 0)) return true;
-    // 注意：activeTimer 不再算「已有数据」——口语页进页面会自动开计时并写入 activeTimer，
-    // 全新用户深链 speaking.html 会被误判成老用户（onb 探针 ① 抓到）。
+    // Note: activeTimer no longer counts as "existing data" — entering the speaking page automatically starts the timer and writes activeTimer,
+    // a brand-new user deep-linking to speaking.html would be misjudged as an existing user (caught by onb probe ①).
     const s = d.settings || {};
     return !!(s.syncCode || s.relayToken || s.examDate || s.name);
   }catch(e){ return false; }
 }
-/* 老用户静默回填：按真实数据把三步标成已完成，绝不弹任何东西。
-   ⭐ entered 保持 false —— 首页提示条的显示条件是 entered=true，回填出来的状态永远不显示提示条（零打扰）。 */
+/* Silent backfill for existing users: mark the three steps complete based on real data, never pop up anything.
+   ⭐ entered stays false — the home prompt bar shows only when entered=true, so a backfilled state never shows the bar (zero disturbance). */
 function onbBackfillFromData(){
   const s = (DATA && DATA.settings) || {};
   const pc = (s.practiceCfg && typeof s.practiceCfg === 'object') ? s.practiceCfg : {};
   let hasWords = false;
   try{
     hasWords = (Array.isArray(DATA.words) && DATA.words.length > 0) ||
-      (typeof wbActive === 'function' && wbActive() !== 'custom');   // design/78：官方词库激活同样算已设
+      (typeof wbActive === 'function' && wbActive() !== 'custom');   // design/78: activating the official vocabulary bank also counts as configured
   }catch(e){}
   return setOnboarding({ entered:false, finished:true, snoozed:true, dismissed:true, guideStep:0,
     setup:{ exam: !!s.examDate,
             effort: (Number(s.dailyGoalHours) > 0 || Number(pc.dailyCap) > 0),
             words: hasWords } });
 }
-/* 遮罩容器：body 直属、main 之外；软导航替换 main 时不受影响。
-   ⚠️ id 必须是 onbOverlay（SW 更新提示的「答题中」判定按 id 找它），样式走 .onb2-overlay */
+/* Overlay container: direct child of body, outside main; unaffected when soft navigation replaces main.
+   ⚠️ The id must be onbOverlay (the SW update prompt's "answering questions" check finds it by id), styling uses .onb2-overlay */
 function onbEnsureEl(){
   let el = document.getElementById('onbOverlay');
   if(el && el.parentNode === document.body) return el;
@@ -445,39 +445,39 @@ function onbClose(){
   el.hidden = true;
   el.innerHTML = '';
 }
-/* 等首屏 #bootLoader 收起再显示（bootLoader 元素 400ms 后才移除，这里等它打上 done 标记再 +300ms） */
+/* Wait until the first-screen #bootLoader collapses before showing (the bootLoader element is removed only after 400ms; here we wait for its done flag then +300ms) */
 function _onbWhenBootDone(cb){
   let waited = 0;
   (function poll(){
     const bl = document.getElementById('bootLoader');
     if(!bl || bl.dataset.done === '1'){ setTimeout(cb, 300); return; }
-    if(waited >= 4000){ cb(); return; }        // 兜底：绝不因为等遮罩而卡住引导
+    if(waited >= 4000){ cb(); return; }        // Fallback: never let onboarding get stuck just because we're waiting for the overlay
     waited += 80;
     setTimeout(poll, 80);
   })();
 }
 function initOnboarding(){
   try{
-    /* 🔴 10/14 她拍板「只在首页问，其他页不弹」：新用户第一次就从模考页/单词页等进站时，
-       分流卡（你之前考过雅思吗？）会挡住正在使用的功能，很突兀。
-       首页（home.html / index.html）才问；其余页面直接跳过，等他自己点到首页再问。
-       ?onb=1 强制重看不受限（调试/演示用）。 */
+    /* 🔴 10/14 she decided "only ask on the home page, don't pop on other pages": when a new user's first entry is via a mock exam page / vocabulary page, etc.,
+       the routing card ("have you taken IELTS before?") blocks the feature they're using, which is jarring.
+       Only ask on the home pages (home.html / index.html); skip on all other pages, and ask when they navigate to the home page themselves.
+       ?onb=1 forced replay is unrestricted (for debugging/demos). */
     let force = false;
     try{ force = /(?:^|[?&])onb=1(?:&|$)/.test(location.search || ''); }catch(e){}
     const f = String((typeof _hubCurrentFile === 'string' && _hubCurrentFile) || location.pathname.split('/').pop() || '').toLowerCase();
     const isHome = /^(home|index)\.html$/.test(f) || f === 'home' || f === 'index' || f === '';
-    // 引导里点了「去导入词库」→ 落到 practice.html 后自动切到词库 tab
+    // If "go import vocabulary bank" was clicked in onboarding → after landing on practice.html, auto-switch to the vocabulary bank tab
     let flag = null;
     try{ flag = sessionStorage.getItem(ONB_GOTO_BANK); sessionStorage.removeItem(ONB_GOTO_BANK); }catch(e){}
     if(flag === '1' && /practice\.html$/.test(location.pathname)) onbLandBankTab();
     if(!force && !isHome) return;
     const st = getOnboarding();
-    /* 首页走 11-17 定版的页内「开工三步」卡：不遮全屏、不模糊背景、跳过永久生效。
-       旧遮罩只在 ?onb=1 的其它页面保留，用于调试/演示。 */
+    /* The home page uses the 11-17 finalized in-page "three steps to get started" card: no full-screen overlay, no background blur, skipping takes effect permanently.
+       The old overlay is kept only on other pages with ?onb=1, for debugging/demos. */
     if(isHome){ initHomeGuide(force, st); return; }
-    // 已走过引导的人想重看：任意页加 ?onb=1 即可（同样适用于调试/演示）
+    // For someone who already completed onboarding and wants to see it again: just add ?onb=1 on any page (also applies to debugging/demos)
     if(st && st.finished && !force){
-      // ⭐ 回填缺失的三步完成态：按真实数据只做 false→true 升级、绝不降级
+      // ⭐ Backfill missing completion states for the three steps: based on real data, only upgrade false→true, never downgrade
       const sset = (DATA && DATA.settings) || {};
       const pcfg = (sset.practiceCfg && typeof sset.practiceCfg === 'object') ? sset.practiceCfg : {};
       const patch = {};
@@ -485,19 +485,19 @@ function initOnboarding(){
       if(!st.setup.exam && sset.examDate) patch.exam = true;
       if(!st.setup.effort && (Number(sset.dailyGoalHours) > 0 || Number(pcfg.dailyCap) > 0)) patch.effort = true;
       if(Object.keys(patch).length) setOnboarding({ setup: patch });
-      if(typeof renderOnboardingBar === 'function'){ try{ renderOnboardingBar(); }catch(e){} }   // 仅首页渲染提示条
+      if(typeof renderOnboardingBar === 'function'){ try{ renderOnboardingBar(); }catch(e){} }   // Render the prompt bar only on the home page
       return;
     }
-    // ⭐ 账号阶段没走完时，只要此刻已有有效数据就按老用户处理（静默回填、绝不打扰）。
+    // ⭐ If the account stage wasn't finished, but valid data exists at this moment, treat as an existing user (silent backfill, no disturbance).
     if(!force && onbHasExistingData()){ onbBackfillFromData(); return; }
     if(!st) setOnboarding({});
     if(_onbShownThisLoad && !force) return;
     _onbShownThisLoad = true;
-    // ⭐ 真正弹遮罩前再判一次「是否已经有数据」：启动瞬间判定可能早于数据到位
+    // ⭐ Check "whether data already exists" once more right before actually showing the overlay: the startup-moment check may run before data is in place
     _onbWhenBootDone(function(){
       if(!force && onbHasExistingData()){ onbBackfillFromData(); return; }
-      /* 10/13 她要求「不要所有人进来都弹新手引导」→ 先问考过没考过（只问一次，exp 落 ONB）；
-         ?onb=1 强制重看跳过本卡直接进三步。 */
+      /* 10/13 she requested "don't show onboarding to everyone who comes in" → first ask whether they've taken IELTS before (ask only once, exp stored in ONB);
+         ?onb=1 forced replay skips this card and goes straight to the three steps. */
       if(!force){
         const stx = getOnboarding() || {};
         if(stx.exp !== true && stx.exp !== false){ onbRenderGate(); return; }
@@ -507,11 +507,11 @@ function initOnboarding(){
     });
   }catch(e){}
 }
-/* ==================== HOME-ONB-1（11-17）· 首页页内开工三步 ====================
-   她 11-17 点头 A+A：不遮全屏、不模糊背景；跳过 = 永久不再弹这张卡。
-   状态继续用现有 ONB 键（不另造第二套 localStorage），新增 dismissed / guideStep / guideWord。
-   ⚠️ 老用户零打扰：有真实数据且从没进过引导（entered=false、guideStep=0）→ 静默回填后隐藏。
-   ⚠️ 用户已经开始填（entered=true）后，即使 examDate 已写入也不再按「老用户」收掉，避免半途消失。 */
+/* ==================== HOME-ONB-1 (11-17) · in-page "three steps to get started" on the home page ====================
+   Approved by her on 11-17, A+A: no full-screen overlay, no background blur; skipping = this card never shows again.
+   State continues to use the existing ONB key (no second localStorage set), adding dismissed / guideStep / guideWord.
+   ⚠️ Zero disturbance for existing users: real data present and never entered onboarding (entered=false, guideStep=0) → hide after silent backfill.
+   ⚠️ Once the user has started filling things in (entered=true), don't treat them as an "existing user" and dismiss it even if examDate is already written, to avoid it disappearing halfway. */
 function initHomeGuide(force, st){
   if(!document.getElementById('railGuideSlot') && !document.getElementById('guideMobileSlot')) return;
   if(force){
@@ -678,7 +678,7 @@ function _gdFinishStep(){
     afterHomeGuideClosed();
     return;
   }
-  /* 导入自己的词库：已经有词就直接完成；没有就带一次性暗号去词库页。 */
+  /* Import your own vocabulary bank: if words already exist, just complete; if not, go to the vocabulary page with a one-time secret signal. */
   if(Array.isArray(DATA.words) && DATA.words.length > 0){
     setOnboarding({ entered:true, finished:true, snoozed:true, dismissed:false, guideStep:0,
       guideWord:'import', setup:{ words:true } });
@@ -853,7 +853,7 @@ function renderHomeGuide(){
   card.hidden = false;
   _gdBind(card);
 
-  /* 引导进行中先收起设置补齐条；跳过或完成后由 afterHomeGuideClosed 恢复。 */
+  /* While onboarding is in progress, collapse the "complete settings" bar first; restored by afterHomeGuideClosed on skip or completion. */
   const setup = document.getElementById('homeSetup');
   if(setup) setup.hidden = true;
 
@@ -862,7 +862,7 @@ function renderHomeGuide(){
     window.addEventListener('resize', window.__hubHomeGuideResize);
   }
 }
-/* 落到词库 tab：practice.js 的 switchWordTab 可能还没执行到，轮询等它出现 */
+/* Land on the vocabulary tab: practice.js's switchWordTab may not have run yet, poll until it appears */
 function onbLandBankTab(){
   let n = 0;
   function wait(){
@@ -870,8 +870,8 @@ function onbLandBankTab(){
     if(typeof switchWordTab === 'function'){
       try{ switchWordTab('bank'); }catch(e){}
       try{ onbBankBackHint(); }catch(e){}
-      /* practice.js 自己的 300ms 启动分支会把分栏拨回「学习」；切完再看一眼，
-         被拨回去就重切（最多 12 次），确保用户真的落在词库导入。 */
+      /* practice.js's own 300ms startup branch flips the split view back to "study"; after switching, check again,
+         and if flipped back, switch again (up to 12 times) to make sure the user really lands on vocabulary import. */
       setTimeout(function(){
         const bank = document.getElementById('bankView');
         if(bank && bank.hidden && n < 12) wait();
@@ -882,8 +882,8 @@ function onbLandBankTab(){
   }
   setTimeout(wait, 360);
 }
-/* 10/10 批④：从引导点「去导入我的词库」跳过来的用户，落到词库页后**没有任何回来的线索**（走查实拍：
-   页面只有 0 个单词 + 「没有匹配的单词」，用户不知道导完要干嘛）。在词库容器顶部插一条一次性提示。 */
+/* 10/10 batch ④: users who jumped in from onboarding by clicking "go import my vocabulary bank" had **no clue how to get back** after landing on the vocabulary page (confirmed in a walkthrough screenshot:
+   the page showed only 0 words + "no matching words", and users didn't know what to do after importing). Insert a one-time hint at the top of the vocabulary container. */
 function onbBankBackHint(){
   const host = document.getElementById('bankView');
   if(!host || document.getElementById('onbBankHint')) return;
@@ -900,7 +900,7 @@ function onbBankBackHint(){
   host.insertBefore(box, host.firstChild);
 }
 
-/* ---------- 设置写入：统一打时间戳（跨端同步靠它，漏一个就是「改了不生效」） ---------- */
+/* ---------- Settings writes: stamp timestamps uniformly (cross-device sync relies on it; miss one and it's "changed but not effective") ---------- */
 function onbWrite(field, value){
   try{
     DATA.settings = DATA.settings || {};
@@ -921,14 +921,14 @@ function onbWriteDailyCap(raw){
   let n = Number(raw);
   if(isNaN(n) || n < 0) n = 0;
   n = Math.min(999, Math.round(n));
-  // practice.js 在场就用它（顺带触发配额当场重算），不在场直接写 DATA 同一份字段
+  // If practice.js is present, use it (which also triggers an on-the-spot quota recalculation); if not, write the same fields directly into DATA
   if(typeof pcSave === 'function'){ try{ pcSave({ dailyCap:n }); return n; }catch(e){} }
   const cur = ((DATA.settings || {}).practiceCfg && typeof DATA.settings.practiceCfg === 'object') ? DATA.settings.practiceCfg : {};
   onbWrite('practiceCfg', Object.assign({}, cur, { dailyCap:n }));
   return n;
 }
 
-/* ---------- 五步渲染 ---------- */
+/* ---------- five-step rendering ---------- */
 function _onbH(text){ const e = document.createElement('h3'); e.className = 'onb2-h'; e.textContent = text; return e; }
 function _onbNote(text){ const e = document.createElement('p'); e.className = 'onb2-note'; e.textContent = text; return e; }
 function _onbField(pane, id, labelText, type, opts){
@@ -970,9 +970,9 @@ function onbRenderSetup(step){
   pane.className = 'onb2-step ' + (_onbLastDir < 0 ? 'from-l' : 'from-r');
   stage.appendChild(pane);
   wrap.appendChild(stage);
-  if(step === 1) onbPaintExam(pane, true);       // 10/1：step1 exam 带欢迎导语
+  if(step === 1) onbPaintExam(pane, true);       // 10/1: step1 exam includes a welcome intro
   else if(step === 2) onbPaintEffort(pane);
-  else onbPaintWords(pane, true);               // 10/1：step3 words 带完成总结
+  else onbPaintWords(pane, true);               // 10/1: step3 words includes a completion summary
   const nav = document.createElement('div');
   nav.className = 'onb2-nav';
   if(step > 1){
@@ -998,11 +998,11 @@ function onbRenderSetup(step){
   el.appendChild(wrap);
   el.hidden = false;
 
-  /* 关闭兜底三件套（P0 10/3 紧急修复的 stuck visible）：遮罩空白/Escape/30s 自动关。
-     10/13 抽成 onbBindDismiss 共用（分流卡也要绑）。 */
+  /* Three close fallbacks (from the P0 10/3 emergency fix for stuck visible): clicking overlay blank space / Escape / auto-close after 30s.
+     Extracted on 10/13 into shared onbBindDismiss (the routing card needs it bound too). */
   onbBindDismiss(el);
 
-  // 回车 = 继续（避免在输入框里敲回车没反应）
+  // Enter = continue (avoid pressing Enter in an input with no effect)
   try{
     wrap.addEventListener('keydown', function(e){
       if(e && e.key === 'Enter' && e.target && e.target.tagName === 'INPUT'){ e.preventDefault(); next.click(); }
@@ -1011,19 +1011,19 @@ function onbRenderSetup(step){
   try{ setTimeout(function(){ const f = pane.querySelector('input'); if(f) f.focus(); }, 80); }catch(_){}
   if(hook){ try{ hook(step); }catch(_){} }
 }
-/* 关闭兜底三件套（遮罩空白点击 / Escape / 30s 自动关）——10/13 抽成共用：
-   分流卡与三步卡都走它。幂等按 el.dataset._onbDismissBound 守卫。 */
+/* Three close fallbacks (overlay blank click / Escape / auto-close after 30s) — extracted into shared code on 10/13:
+   both the routing card and the three-step card use it. Idempotency guarded by el.dataset._onbDismissBound. */
 function onbBindDismiss(el){
   if(!el || el.dataset._onbDismissBound) return;
   el.dataset._onbDismissBound = '1';
-  // 点遮罩空白处关闭（点到 wrap/dialog 内部：target !== el 不关闭）
+  // Click blank area of the overlay to close (clicking inside wrap/dialog: target !== el does not close)
   el.addEventListener('click', function(e){ if(e && e.target === el){ onbFinish(false); } });
-  // Escape 键关闭（挂 document，避免 dialog 里 input 聚焦时收不到）
+  // Escape key closes (attached to document, so it's still received when an input inside the dialog has focus)
   el._onbEscape = function(e){ if(e && e.key === 'Escape' && !el.hidden){ onbFinish(false); } };
   document.addEventListener('keydown', el._onbEscape);
-  // 30s 自动关闭（兜底——防止任何原因导致渲染之后无人调 onbFinish/onbClose）
+  // Auto-close after 30s (fallback — prevents a case where, for whatever reason, nobody calls onbFinish/onbClose after rendering)
   el._onbAuto = setTimeout(function(){ if(!el.hidden){ onbFinish(false); } }, 30000);
-  // onbClose 时清理监听和计时器
+  // Clean up listeners and timers on onbClose
   const origClose = window.onbClose;
   window.onbClose = function(){
     if(el._onbEscape){ document.removeEventListener('keydown', el._onbEscape); el._onbEscape = null; }
@@ -1031,10 +1031,10 @@ function onbBindDismiss(el){
     origClose();
   };
 }
-/* 10/13 她要求「不要所有人进来都弹新手引导——先问考过没考过，没考过才看新手页」：
-   引导前置分流卡。没考过 → 跳 beginner.html 看 3 分钟新手必读（回来后 initOnboarding
-   发现未 finished 会继续弹三步配置：考试日期/投入/词库照配）；考过 → 直接进三步。
-   exp 存 ONB（null=未选；选过不再问；?onb=1 强制重看也跳过本卡）。 */
+/* 10/13 she requested "don't show onboarding to everyone who comes in — first ask whether they've taken IELTS, only show the beginner page if they haven't":
+   a routing card placed before onboarding. Never taken it → jump to beginner.html to read the 3-minute beginner essentials (on return, initOnboarding
+   sees not finished and continues to show the three-step setup: exam date / effort / vocabulary bank as usual); has taken it → go straight to the three steps.
+   exp stored in ONB (null = not chosen; once chosen, don't ask again; ?onb=1 forced replay also skips this card). */
 function onbRenderGate(){
   const el = onbEnsureEl();
   el.innerHTML = '';
@@ -1075,7 +1075,7 @@ function onbRenderGate(){
 }
 function _onbStepNext(step){
   try{
-    // step 1 = exam (原 step 2)；step 2 = effort (原 step 3)；step 3 = words (原 step 4+5 合并)
+    // step 1 = exam (formerly step 2); step 2 = effort (formerly step 3); step 3 = words (formerly steps 4+5 merged)
     if(step === 1){
       const d = ((document.getElementById('onb2Exam') || {}).value || '').trim();
       const err = document.getElementById('onb2Err');
@@ -1120,14 +1120,14 @@ function _onbStepNext(step){
       return;
     }
     if(step === 3){
-      // 词库步 + 完成合并：点「进站开工 →」即完成
+      // Vocabulary step + completion merged: clicking "get started →" completes onboarding
       const st0 = getOnboarding() || onbDefaults();
       const s0 = st0.setup || {};
       const all = !!(s0.exam && s0.effort && s0.words);
       onbFinish(all);
-      /* 路线图2 · 2b（10/12）：给「今日 3 件事」留一次性落地标记 —— home 页读到就滚动定位 +
-         轻高亮，让引导预告的「首页会告诉你今天先做哪三件事」真的被看见（原落点不可控、常要滚动）。
-         sessionStorage 而非 localStorage：关标签自然失效；读后即删 = 一次性，刷新/重进不重复触发。 */
+      /* Roadmap 2 · 2b (10/12): leave a one-time landing marker for "today's 3 things" — when the home page reads it, scroll to it and
+         lightly highlight it, so the onboarding promise "the home page will tell you which three things to do first today" is actually seen (the original landing spot was uncontrollable and often required scrolling).
+         sessionStorage rather than localStorage: naturally expires when the tab closes; deleted right after reading = one-time, no repeat on refresh/re-entry. */
       try{ sessionStorage.setItem('hub_onb_landed', '1'); }catch(e){}
       if(!/home\.html$/.test(location.pathname)) location.href = 'home.html';
       return;
@@ -1177,8 +1177,8 @@ function onbPaintEffort(pane){
 function onbPaintWords(pane, withDone){
   pane.appendChild(_onbH('你的词库'));
   pane.appendChild(_onbNote('导入自己的词库最有效；没有的话先用内置的官方 AWL 570，之后随时能换。'));
-  /* 10/10 批④：官方库**当场激活、不跳页**（原实现点了直接跳 practice.html，用户既看不到完成总结、
-     也不知道回来干嘛）。已激活状态改显示「已启用 ✓」+ 一个换库入口。 */
+  /* 10/10 batch ④: the official bank is **activated in place, no page jump** (the original implementation jumped straight to practice.html on click, so users neither saw the completion summary
+     nor knew what to do on return). The activated state now shows "enabled ✓" + an entry to switch banks. */
   const _activeBank = (function(){ try{ return (typeof wbActive === 'function') ? wbActive() : 'custom'; }catch(e){ return 'custom'; } })();
   if(_activeBank !== 'custom'){
     const okBox = document.createElement('div');
@@ -1201,7 +1201,7 @@ function onbPaintWords(pane, withDone){
     goImport.type = 'button'; goImport.className = 'btn btn-primary onb2-block onb2-goimport';
     goImport.textContent = '去导入我的词库';
     goImport.addEventListener('click', function(){
-      setOnboarding({ entered:true, setup:{ words:false } });   // 标记「待完成」：回来仍未完成 → 提示条继续提醒
+      setOnboarding({ entered:true, setup:{ words:false } });   // Mark "pending": if still incomplete on return → the prompt bar keeps reminding
       try{ sessionStorage.setItem(ONB_GOTO_BANK, '1'); }catch(e){}
       location.href = 'practice.html';
     });
@@ -1214,11 +1214,11 @@ function onbPaintWords(pane, withDone){
       setOnboarding({ entered:true, setup:{ words:true } });
       try{ if(typeof hubSave === 'function') hubSave(); }catch(e){}
       _onbLastDir = 1;
-      onbRenderSetup(3);   // 就地重渲染 → 显示「已启用 ✓」，用户继续走完引导
+      onbRenderSetup(3);   // Re-render in place → show "enabled ✓", user continues through onboarding
     });
     pane.appendChild(goAwl);
   }
-  // 10/1：原 step5 done 总结合并进来（点「进站开工 →」之前让用户看到自己配了什么）
+  // 10/1: the former step5 done summary is merged in here (let users see what they configured before clicking "get started →")
   if(withDone){
     const s = (DATA && DATA.settings) || {};
     const pc = (s.practiceCfg && typeof s.practiceCfg === 'object') ? s.practiceCfg : {};
@@ -1241,7 +1241,7 @@ function onbPaintWords(pane, withDone){
       list.appendChild(li);
     });
     pane.appendChild(list);
-    /* 10/10 批④：把「进站之后会看到什么」说清楚，与首页「今天先做这三件事」接上（原实现两边互不知情） */
+    /* 10/10 batch ④: clearly explain "what you'll see after entering the site", connecting with the home page's "do these three things first today" (the original implementation had the two sides unaware of each other) */
     const hint = document.createElement('p');
     hint.className = 'onb2-note onb2-after';
     hint.textContent = '进站后，首页会按你的进度告诉你今天先做哪三件事——照着做就行，别的先不用管。';
@@ -1260,25 +1260,25 @@ function onbDaysLeft(){
     return Math.ceil((t.getTime() - Date.now()) / 86400000);
   }catch(e){ return null; }
 }
-/* 结束引导：关遮罩 + 首页提示条按状态重渲染
-   🔴 ONB-SNOOZE-1（10-27）：`allDone=false` 的三种情形（点遮罩空白 / 按 Esc / 30s 超时）**只是暂停，不是完成**。
-   原来一律写 finished:true，等于「用户逃了一次 = 配额用完」——她下次再来永远不再弹，引导等于只有一次机会。
-   现在改成：没答完三步 → finished:false + snoozed:true（记「这次先不看」，下次进首页还弹）；
-   答完三步（allDone && 三步齐）→ 才写 finished:true 真收口。
-   ⚠️ 只改状态落法，不动引导本体渲染、不动 blur、不动 30s 计时器本身。 */
+/* End onboarding: close the overlay + re-render the home prompt bar according to state
+   🔴 ONB-SNOOZE-1 (10-27): the three cases of `allDone=false` (clicking overlay blank / pressing Esc / 30s timeout) are **only a snooze, not completion**.
+   Previously always wrote finished:true, which meant "user escaped once = quota used up" — it would never prompt again on her next visit, giving onboarding only one chance.
+   Now changed to: three steps not completed → finished:false + snoozed:true (record "skip for now", still prompt next time on the home page);
+   three steps completed (allDone && all three present) → only then write finished:true to truly close it out.
+   ⚠️ Only change how state is persisted; don't touch the onboarding rendering itself, don't touch blur, don't touch the 30s timer itself. */
 function onbFinish(allDone){
   const st = getOnboarding() || onbDefaults();
   const s = st.setup || {};
   const done = (s.exam ? 1 : 0) + (s.effort ? 1 : 0) + (s.words ? 1 : 0);
   if(allDone && done >= 3) setOnboarding({ finished:true, entered:true, snoozed:true });
-  else if(allDone) setOnboarding({ finished:true, entered:true });   /* 走完了但三步没齐：真结束，不记暂停 */
-  else setOnboarding({ finished:false, entered:false, snoozed:true }); /* 逃逸/超时：只记暂停，下次还弹 */
+  else if(allDone) setOnboarding({ finished:true, entered:true });   /* Went through it but the three steps aren't complete: truly end, don't record a snooze */
+  else setOnboarding({ finished:false, entered:false, snoozed:true }); /* Escaped / timed out: record a snooze only, prompt again next time */
   onbClose();
   if(typeof renderOnboardingBar === 'function'){ try{ renderOnboardingBar(); }catch(e){} }
   if(typeof renderDashV6 === 'function'){ try{ renderDashV6(); }catch(e){} }
   try{ document.dispatchEvent(new CustomEvent('hub:onboarding-done')); }catch(e){}
 }
-/* 首页提示条点某一步 → 重新打开对应引导；?onb=1 也会走这里 */
+/* Clicking a step in the home prompt bar → reopen the corresponding onboarding step; ?onb=1 also goes through here */
 function onbOpenSetup(step){
   _onbShownThisLoad = true;
   setOnboarding({ entered:true });
@@ -1286,21 +1286,21 @@ function onbOpenSetup(step){
   onbRenderSetup(Math.max(1, Math.min(ONB_TOTAL, Number(step) || 1)));
 }
 
-/* ===== 计划任务 → 站内跳转（9/24 自 plans.js 迁入：计划页删跳转钮，首页今日任务行整行可点） =====
-   口语题号解析：题库N = DATA.speaking 数组顺序（1 起）；「P1/P2 第N题」= 该 part 列表第 N 题
-   （排除框架母本，与口语页题库同口径）。autostart=1：落地页直接开始学习计时（她 9/24 拍板）。 */
+/* ===== Planned task → in-site navigation (migrated from plans.js on 9/24: the plans page removed the jump button, and the whole "today's tasks" row on the home page is clickable) =====
+   Speaking question number parsing: bank N = order in the DATA.speaking array (starting at 1); "P1/P2 question N" = the Nth question in that part's list
+   (excluding framework templates, consistent with the speaking page bank). autostart=1: the landing page starts the study timer immediately (approved by her on 9/24). */
 
-/* 10/2 commit4：AI 生成任务（item.module/action/params，plans.js PLAN_WL 白名单同源）→ 落地页。
-   放 common 是因为首页（index.js，不加载 plans.js）与计划页都要用：结构化映射优先于下面的
-   planJumpInfo 文本猜测。
-   🔴 10/13 修（她报「今日任务跳转页面都不对，点阅读跳去单词页」）：
-   10/11 第 6-8 项已把四科模考统一搬进 bank.html（大 tab「模考」+ 阅读/听力/写作/口语四小 tab），
-   但本表还停在 10/2 的老映射：practice/read 与 practice/listen 都指 practice.html（单词页）
-   → 阅读、听力任务点了跳去单词页。改为按 action 细分：
-     practice+read/listen/mock → bank.html（站内阅读/听力内容只在模考页）
-     words（背单词）→ practice.html
-   ⚠️ plans.js 的 PLAN_WL 有同名键但那是「AI 能生成哪些任务」的白名单，与落点页是两件事；
-     两边本就允许不同（words→practice.html 即先例），本次只纠正 read/listen 的落点。 */
+/* 10/2 commit4: AI-generated tasks (item.module/action/params, same source as the plans.js PLAN_WL whitelist) → landing page.
+   Placed in common because both the home page (index.js, which doesn't load plans.js) and the plans page need it: structured mapping takes priority over the
+   planJumpInfo text guessing below.
+   🔴 Fixed 10/13 (she reported "all today's task links go to the wrong page, clicking reading jumps to the vocabulary page"):
+   items 6-8 on 10/11 had moved all four-section mock exams into bank.html (main tab "mock exam" + four sub-tabs reading/listening/writing/speaking),
+   but this table was still on the old 10/2 mapping: practice/read and practice/listen both pointed to practice.html (the vocabulary page)
+   → clicking reading and listening tasks jumped to the vocabulary page. Changed to distinguish by action:
+     practice+read/listen/mock → bank.html (in-site reading/listening content exists only on the mock exam page)
+     words (vocabulary review) → practice.html
+   ⚠️ plans.js's PLAN_WL has keys with the same names, but that is the whitelist of "which tasks AI can generate", a different matter from the landing page;
+     the two sides were always allowed to differ (words→practice.html is precedent), this change only corrects the read/listen destinations. */
 const PLAN_GEN_PAGES = {
   practice:  { file:'bank.html',      label:'听读练习' },
   speaking:  { file:'speaking.html', label:'口语练习' },
@@ -1308,12 +1308,12 @@ const PLAN_GEN_PAGES = {
   writing:   { file:'writing.html',   label:'写作' },
   words:     { file:'practice.html',  label:'背单词' },
   corpus:    { file:'corpus.html',    label:'长难句' }
-  /* 已下线模块不再列跳转目标：AI 仍生成时任务行纯文本不可点，避免死链。 */
+  /* Retired modules are no longer listed as jump targets: if AI still generates them, the task row is plain text and not clickable, avoiding dead links. */
 };
 function planGenJump(item){
   if(!item || !item.module) return null;
-  /* 10/13：practice 下的「背单词」类任务（AI 偶尔用 practice/review 表达）仍应去单词页。
-     判定：action 属 read/listen/mock 且不带 words 语义 → 模考页；其余 practice 一律单词页。 */
+  /* 10/13: "vocabulary review" tasks under practice (AI sometimes expresses them as practice/review) should still go to the vocabulary page.
+     Criterion: action is read/listen/mock and carries no words semantics → mock exam page; all other practice goes to the vocabulary page. */
   if(item.module === 'practice'){
     const act = String(item.action || '');
     const txt = String((item.params && item.params.text) || item.text || '');
@@ -1337,15 +1337,15 @@ function bankAt(n){
 }
 function planJumpInfo(text){
   const t = String(text || '');
-  /* 10/12 C-2（她拍板 A：只补全正则覆盖面，不新增机制）。
-     原正则只认 口语/背词/写作/错题本/素材 五个，她高频用的 阅读、听力、长难句（句子）、
-     模考、回顾 全落空 → 手动/AI 纯文本任务点不动（静默形态：行不可点）。
-     🔴 顺序即优先级，两处必须这样排：
-       ① 「模考」必须**先于**各科目练习页判断 —— 10/11 第 6-8 项已把四科模考统一搬进
-          bank.html（大 tab「模考」+ 阅读/听力/写作/口语四小 tab）。若让 /写作|作文/ 先匹配，
-          「写作模考」会跳去 writing.html（那是旧的写作练习页）= 跳错模块，
-          正是 10/5「继续上次」下线的同款教训。
-       ② 「模考·阅读/听力」要在泛「模考」之前 —— 带上具体科语时落更准的小 tab 由 bank 自己认。 */
+  /* 10/12 C-2 (she approved option A: only complete the regex coverage, add no new mechanism).
+     The original regex recognized only five: speaking / vocabulary / writing / mistake notebook / materials; the ones she uses frequently — reading, listening, complex sentences (sentences),
+     mock exams, review — all missed → manual/AI plain-text tasks couldn't be clicked (silent form: row not clickable).
+     🔴 Order is priority, and both places must be arranged this way:
+       ① "mock exam" must be checked **before** the per-subject practice pages — items 6-8 on 10/11 already moved all four-section mock exams into
+          bank.html (main tab "mock exam" + four sub-tabs reading/listening/writing/speaking). If /writing|essay/ were matched first,
+          "writing mock exam" would jump to writing.html (the old writing practice page) = wrong module,
+          exactly the same lesson as the 10/5 retirement of "continue last time".
+       ② "mock exam·reading/listening" must come before the generic "mock exam" — when a specific subject is present, let bank itself recognize the more precise sub-tab. */
   if(/模考|全套|一套题/.test(t)){
     if(/阅读/.test(t)) return { file: 'bank.html', open: '', label: '去模考·阅读' };
     if(/听力/.test(t)) return { file: 'bank.html', open: '', label: '去模考·听力' };
@@ -1353,7 +1353,7 @@ function planJumpInfo(text){
     if(/口语/.test(t)) return { file: 'bank.html', open: '', label: '去模考·口语' };
     return { file: 'bank.html', open: '', label: '去模考' };
   }
-  /* 10-23 她拍板「计时页删掉不用做」→ 计时/专注类任务落到「不可点」分支（首页任务行显示为纯文本）。 */
+  /* 10-23 she decided "delete the timer page, no need to build it" → timer/focus tasks fall into the "not clickable" branch (the home task row displays as plain text). */
   if(/口语/.test(t)){
     let m = t.match(/题库(\d+)/);
     if(m){
@@ -1377,7 +1377,7 @@ function planJumpInfo(text){
   if(/回顾|轨迹|复盘/.test(t)) return { file: 'review.html', open: '', label: '去回顾' };
   return null;
 }
-/* 跳转 URL：带 open 直达该题；一律带 autostart=1 → 落地即开计时 */
+/* Jump URL: include open to go directly to that question; always include autostart=1 → start the timer on landing */
 function planJumpUrl(jmp){
   if(!jmp || !jmp.file) return '';
   return jmp.open
@@ -1385,14 +1385,14 @@ function planJumpUrl(jmp){
     : (jmp.file + '?autostart=1');
 }
 
-/* ===== 今日计划自动延续（9/25 自 plans.js 抽出供首页共用） =====
-   她 9/25 实测的 bug：昨天没做完的任务，只有打开「计划」页才会被延续到今天（延续逻辑原来
-   只挂在 plans.js 的 render 里）→ 每天第一次打开首页「今日任务」永远是空的。
-   口径与原实现完全一致：仅当「今天还没有计划对象」时，把昨天未完成的条目复制过来
-   （新 id、done:false、carried:true、fromId 指回原条目——云端合并按 fromId 去重，跨端自动收敛）。
-   今天计划对象已存在（包括被删空）→ 绝不写盘，防止「删都删不掉」。
-   10/2 commit4：AI 生成项（module/action/params/gen）整组透传——顺延项仍能一键跳转、
-   重排时仍被识别为生成项；手动项没有这些键，行为与以前完全一致。 */
+/* ===== Automatic carry-over of today's plan (extracted from plans.js on 9/25 for shared use by the home page) =====
+   A bug she found in testing on 9/25: tasks not finished yesterday were carried over to today only when the "plans" page was opened (the carry-over logic was originally
+   attached only to plans.js's render) → the first time the home page was opened each day, "today's tasks" was always empty.
+   Semantics exactly the same as the original implementation: only when "there is no plan object for today yet" copy over yesterday's unfinished entries
+   (new id, done:false, carried:true, fromId pointing back to the original entry — cloud merge deduplicates by fromId, converging automatically across devices).
+   If today's plan object already exists (including one emptied by deletion) → never write to disk, preventing "can't even delete it".
+   10/2 commit4: AI-generated items (module/action/params/gen) are passed through as a whole — carried-over items still support one-click jump,
+   and are still recognized as generated items when reordered; manual items lack these keys and behave exactly as before. */
 function ensureTodayPlanCarried(){
   const t = todayKey();
   if((DATA.plans || []).some(p => p && p.date === t)) return false;
@@ -1412,10 +1412,10 @@ function ensureTodayPlanCarried(){
   return true;
 }
 
-/* ===== 10/2 commit4：「最近打开今日计划」打卡（3 天未回来 → 计划页提示重排）=====
-   存 settings.planLastOpen（YYYY-MM-DD），字段级同步白名单已登记；跨天第一次写入才落盘并自打
-   _fieldTs（不打时间戳会同 practiceCfg 的教训：时间戳 0 被云端旧值盖回去）。返回距上次打开的天数
-   （首次/异常返回 0；调用方据此判断是否显示「计划过期」提示）。首页与计划页各调一次，幂等。 */
+/* ===== 10/2 commit4: "last opened today's plan" check-in (3 days away → plans page prompts to rearrange) =====
+   Stored in settings.planLastOpen (YYYY-MM-DD), already registered in the field-level sync whitelist; only the first write on a new day hits disk and stamps
+   _fieldTs (without a timestamp, the lesson from practiceCfg applies: timestamp 0 gets overwritten by stale cloud values). Returns the number of days since last open
+   (first time/abnormal returns 0; caller decides whether to show the "plan expired" prompt). Called once each by the home page and the plans page, idempotent. */
 function touchPlanOpen(){
   try{
     const s = DATA.settings;
@@ -1434,14 +1434,14 @@ function touchPlanOpen(){
   }catch(e){ return 0; }
 }
 
-/* ===== 10/2 commit4：程序式软导航（任务行点击直达学习页）=====
-   与点侧栏链接同一条 softNavigate 通道（高亮/遮罩/历史栈都一致）；目标不在 PAGES（如
-   materials.html 非主导航页）或软导航异常时整页跳转兜底。href 可带 query（open/autostart）。 */
+/* ===== 10/2 commit4: programmatic soft navigation (clicking a task row goes directly to the study page) =====
+   Uses the same softNavigate channel as clicking a sidebar link (highlight/overlay/history stack all identical); if the target isn't in PAGES (e.g.
+   materials.html, not a main navigation page) or soft navigation fails, fall back to a full-page jump. href may carry a query (open/autostart). */
 function hubSoftGo(href){
   try{
     const file = String(href || '').split('?')[0].split('#')[0] || 'home.html';
     const page = PAGES.find(p => p.file === file);
-    if(!page || page.id === 'admin'){ location.href = href; return; }   // 自包含面板不走软导航
+    if(!page || page.id === 'admin'){ location.href = href; return; }   // Self-contained panels don't use soft navigation
     if(typeof showHubLoader === 'function') showHubLoader();
     if(typeof updateActiveNav === 'function') updateActiveNav(file);
     softNavigate({ id:page.id, file:page.file, href:href }, false);

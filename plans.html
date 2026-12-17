@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.deepseek.com; object-src 'none'; base-uri 'none'" />
-<!-- frame-ancestors 只由 HTTP 响应头下发（CF Pages 根目录 _headers）：按 CSP 规范它写在 meta 里会被浏览器忽略，本页 meta CSP 不再包含该指令 -->
+<!-- frame-ancestors is only delivered via HTTP response headers (CF Pages root _headers): per the CSP spec, writing it in meta is ignored by browsers, so this page's meta CSP no longer includes that directive -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
@@ -16,8 +16,8 @@
     if(!raw) return;
     var parsed = JSON.parse(raw);
     if(!parsed || !Array.isArray(parsed.speaking)) return;
-    // ⚠️ sb_p1_home 已于 9/19 移出剔除名单：它现在是官方题库 v10 的合法 P1 题
-    // （Home/accommodation，9 小问）。继续剔除会导致每次刷新永久丢 1 题（83→82）。
+    // ⚠️ sb_p1_home was removed from the exclusion list on 9/19: it is now a legitimate P1 question in official question bank v10
+    // (Home/accommodation, 9 sub-questions). Continuing to exclude it would permanently lose 1 question on every refresh (83→82).
     var dirtyIds = ['sb_p2_travel','sb_p2_earlymorning'];
     var before = parsed.speaking.length;
     var kept = parsed.speaking.filter(function(s){ return !(s && dirtyIds.indexOf(s.id) >= 0); });
@@ -57,20 +57,20 @@
 #bootLoader .ui-loader{margin-bottom:8px}
 @media (prefers-reduced-motion: reduce){#bootLoader .ui-loader-dot,#bootLoader .ui-loader-shadow{animation:none}#bootLoader .ui-loader-dot{top:20px;height:20px;border-radius:50%;transform:none}#bootLoader .ui-loader-shadow{opacity:.5;transform:scaleX(1)}}
 
-/* ===== 10-23 2-1d 批 B：撤页内小 tab（桌面 ≥861）。手机 ≤860 保留（顶栏隐藏时的唯一入口）。
-   依据：交接\方案\T-001c-下拉重做与撤小tab-2026-10-23.md §三。不删 DOM：JS 靠 data-* 认分栏，
-   sub= 交接（tbSubPending）照常工作；页内二级筛选控件不受影响。 ===== */
+/* ===== 10-23 2-1d batch B: remove in-page mini tabs (desktop ≥861). Mobile ≤860 keeps them (the only entry point when the top bar is hidden).
+   Basis: handoff\plan\T-001c-dropdown-rework-and-remove-mini-tab-2026-10-23.md §3. DOM is not deleted: JS recognizes columns via data-*;
+   sub= handoff (tbSubPending) keeps working as usual; in-page secondary filter controls are unaffected. ===== */
 @media (min-width:1025px){ #planTabs{display:none} }
 </style>
-<!-- ===== 备考诊断样式（第三十三批）=====
-     铁律：common.css:438 全站表单重置权重 (0,2,1)，故本页新 input/select 的可样式化属性
-     一律挂在 #diagOverlay / #diagRoot 的 id 作用域下（权重 1,1,0+），不用裸 class。 -->
+<!-- ===== Exam-prep diagnostic styles (batch 33) =====
+     Iron rule: common.css:438's site-wide form reset has specificity (0,2,1), so all styleable properties of new inputs/selects on this page
+     are scoped under the #diagOverlay / #diagRoot ids (specificity 1,1,0+), never bare classes. -->
 <style id="diagStyle">
-/* PLAN-W-1（她 10:4x「上下板块宽度不一样」）当时给 #diagRoot 补了 16px 内缩，
-   是为了追平「上半段卡片被 .m-mk-body 挤窄后是 1100」——那是**追着错的目标对齐**。
-   PLAN-W-2（10-27）把灰壳与 .m-mk-body 内缩拆掉后，上半段卡片已回到全站口径 1132/left 67，
-   所以这 16px 内缩必须去掉，否则诊断卡反而比上面窄 16px（左右各差回来）。
-   保留 box-sizing 无害，padding 归零。 */
+/* PLAN-W-1 (she at 10:4x: "the widths of the sections above and below don't match") added a 16px inset to #diagRoot at the time,
+   to match "the upper cards are 1100 after being narrowed by .m-mk-body" — that was **aligning to the wrong target**.
+   After PLAN-W-2 (10-27) removed the gray shell's and .m-mk-body's insets, the upper cards are back to the site-wide standard 1132/left 67,
+   so this 16px inset must be removed; otherwise the diagnostic card ends up 16px narrower than the section above (and the difference comes back on both sides).
+   Keeping box-sizing is harmless; padding goes to zero. */
 #diagRoot .dg-hero-steps{text-align:left;margin:0 0 20px;padding-left:20px;color:var(--ink);font-size:13.5px;line-height:1.9}
 .dg-block-btn{width:100%;padding:13px;font-size:15px;border-radius:var(--radius-sm)}
 .dg-text-btn{display:block;width:100%;margin-top:10px;padding:8px;background:none;border:0;color:var(--muted);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
@@ -142,7 +142,7 @@
 #diagOverlay .dg-bullets{margin:0;padding-left:20px}
 #diagOverlay .dg-bullets li{font-size:13.5px;line-height:1.8;margin-bottom:6px}
 #diagOverlay .dg-bullets a{color:var(--primary)}
-/* ===== AI 个性化评定区（commit2）：teal 同色系，全部 #dgAi id 作用域 ===== */
+/* ===== AI personalized assessment section (commit2): same teal color family, all scoped under the #dgAi id ===== */
 #diagOverlay #dgAi.dg-ai{background:rgba(58,154,147,.06);border-color:rgba(58,154,147,.28)}
 #diagOverlay .dg-ai-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 #diagOverlay .dg-ai-badge{background:var(--primary);color:#fff;font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;letter-spacing:.5px}
@@ -163,23 +163,23 @@
 #diagOverlay .dg-ai-bullets{margin:0 0 6px;padding-left:20px}
 #diagOverlay .dg-ai-bullets li{font-size:13.5px;line-height:1.75;color:var(--ink);margin-bottom:5px}
 #diagOverlay .dg-ai-ref{font-size:12px;color:var(--muted);line-height:1.7;border-top:1px dashed var(--line);padding-top:8px;margin-top:6px}
-/* ═══ 10/6 10:55 会员深度版四块的样式（老师评语 / 分项诊断 / 弱项处方 / 阶段计划）═══
-   层级按站内规范来：靠**字重与颜色**分主次，不靠字号；分隔用虚线（与报告内其它块一致）。 */
+/* ═══ 10/6 10:55 styles for the four blocks of the members' in-depth version (teacher comments / per-section diagnosis / weakness prescriptions / phase plan) ═══
+   Hierarchy follows site convention: rank by **font weight and color**, not font size; separators use dashed lines (consistent with other blocks in the report). */
 #diagOverlay .dg-pro-sec-t{font-size:12.5px;font-weight:700;color:var(--ink-2);margin:18px 0 8px;display:flex;align-items:center;gap:8px}
 #diagOverlay .dg-pro-sec-t::after{content:'';flex:1;height:1px;background:var(--line)}
 #diagOverlay .dg-pro-tag{display:inline-block;font-size:10.5px;font-weight:800;color:#fff;background:var(--primary-500);border-radius:6px;padding:2px 8px;margin-bottom:8px}
-/* ① 老师评语：一整段，左侧 teal 条 + 浅底 —— 刻意不做成条目列表 */
+/* ① Teacher comments: one whole paragraph, teal bar on the left + light background — deliberately not a bulleted list */
 #diagOverlay .dg-pro-verdict{border-left:3px solid var(--primary);background:rgba(58,154,147,.06);border-radius:0 var(--radius-sm) var(--radius-sm) 0;padding:12px 14px;margin:0 0 4px}
 #diagOverlay .dg-pro-verdict p{margin:0;font-size:14.5px;line-height:1.85;color:var(--ink)}
 #diagOverlay .dg-pro-oldnote{font-size:12.5px;color:var(--warn-ink);background:var(--warn-soft);border:1px solid var(--warn);border-radius:var(--radius-sm);padding:8px 11px;margin:0 0 12px}
-/* ② 分项诊断：一行一段（标签+数字固定宽，说明文字占满） */
+/* ② Per-section diagnosis: one row per section (label + score at fixed width, explanation fills the rest) */
 #diagOverlay .dg-pro-parts{border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px 13px;margin:0 0 10px;background:var(--surface)}
 #diagOverlay .dg-pro-parts-t{font-size:12.5px;font-weight:700;color:var(--ink-2);margin-bottom:6px}
 #diagOverlay .dg-pro-parts-row{display:flex;gap:10px;align-items:baseline;padding:4px 0;border-top:1px dashed var(--line)}
 #diagOverlay .dg-pro-parts-row:first-of-type{border-top:0}
 #diagOverlay .dg-pro-parts-l{flex:none;min-width:132px;font-size:13px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
 #diagOverlay .dg-pro-parts-n{font-size:12.5px;color:var(--muted);line-height:1.6;min-width:0}
-/* ③ 弱项处方：一张一张卡，动作是能点的按钮（只指向站内已有功能） */
+/* ③ Weakness prescriptions: one card each, actions are tappable buttons (pointing only to existing in-site features) */
 #diagOverlay .dg-pro-rx{border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px 13px;margin:0 0 10px;background:var(--surface)}
 #diagOverlay .dg-pro-rx-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 #diagOverlay .dg-pro-rx-sub{font-size:14px;font-weight:700;color:var(--ink)}
@@ -188,7 +188,7 @@
 #diagOverlay .dg-pro-act{font:inherit;font-size:12.5px;line-height:1.4;padding:7px 12px;border:1px solid var(--primary-200);background:var(--primary-50);color:var(--primary-700);border-radius:999px;cursor:pointer}
 #diagOverlay .dg-pro-act:hover{background:var(--primary-100)}
 #diagOverlay .dg-pro-check{margin-top:8px;font-size:12.5px;color:var(--ink-2);line-height:1.6}
-/* ④ 阶段计划：横排小卡，桌面一行三个 */
+/* ④ Phase plan: small cards in a row, three per row on desktop */
 #diagOverlay .dg-pro-stages{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 #diagOverlay .dg-pro-stage{border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px 13px;background:var(--surface)}
 #diagOverlay .dg-pro-stage-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px}
@@ -197,7 +197,7 @@
 #diagOverlay .dg-pro-stage-do{margin:0;padding-left:18px}
 #diagOverlay .dg-pro-stage-do li{font-size:12.5px;line-height:1.7;color:var(--ink-2);margin-bottom:3px}
 #diagOverlay .dg-pro-stage-p{margin-top:7px;font-size:12px;color:var(--ok-text,#1a7f45);line-height:1.6;font-weight:600}
-/* ═══ 10/6 10:30 新增「每周时间这样分」——把 AI 评定从「说一堆」变成「怎么排时间」，逼它给可执行分配 */
+/* ═══ 10/6 10:30 added "here's how to split the week's time" — turning the AI assessment from "saying a lot" into "how to schedule time", forcing an actionable allocation */
 #diagOverlay .dg-ai-weekly{margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface)}
 #diagOverlay .dg-ai-weekly-t{font-size:12.5px;font-weight:700;color:var(--ink-2);margin-bottom:8px}
 #diagOverlay .dg-ai-weekly-row{display:flex;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}
@@ -207,7 +207,7 @@
 #diagOverlay .dg-ai-weekly-why{font-size:12.5px;color:var(--muted);line-height:1.6;min-width:0}
 #diagOverlay .dg-ai-ts{font-size:11px;color:var(--muted);margin-top:8px}
 #diagRoot .dg-sum-ai{display:inline-block;font-size:11px;color:var(--primary);background:rgba(58,154,147,.12);border-radius:999px;padding:2px 9px;margin-left:8px;font-weight:700;vertical-align:middle}
-/* ===== 完整备考计划区（commit3）：与 dgAi 同 teal 色系，#dgPlan / #diagRoot id 作用域 ===== */
+/* ===== Full study plan section (commit3): same teal color family as dgAi, scoped under #dgPlan / #diagRoot ids ===== */
 #diagOverlay #dgPlan.dg-plan{background:rgba(58,154,147,.06);border-color:rgba(58,154,147,.28)}
 #diagOverlay .dg-plan-badge{background:#b8860b;color:#fff;font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;letter-spacing:.5px}
 #diagOverlay .dg-plan-done{font-size:13.5px;line-height:1.8;color:var(--ink);background:var(--ok-soft);border-radius:var(--radius-sm);padding:9px 12px;margin-bottom:12px}
@@ -218,26 +218,26 @@
 #diagRoot .dg-planline{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px;color:var(--ink);background:rgba(58,154,147,.08);border:1px solid rgba(58,154,147,.25);border-radius:var(--radius-sm);padding:8px 12px;margin:0 0 12px}
 #diagRoot .dg-planline-ic{flex:none}
 #diagRoot .dg-planline-txt{flex:1 1 auto;min-width:0}
-/* 10/3 P0 修「按钮交互不了」：.dg-text-btn 基类 width:100%（第62行），进flex 行后抢满整行
-   宽度 → 文字被挤到第一行、按钮自己wrap 到第二行居中，25px 高灰字下划线，完全不像可点。
-   改回内容宽 + 44px 触控命中区 + 不换行，视觉上与「查看完整诊断报告」明确区分。 */
+/* 10/3 P0 fix for "the button isn't interactive": the .dg-text-btn base class has width:100% (line 62), so in a flex row it grabs the full row
+   width → text gets pushed onto the first line and the button itself wraps to the second line centered, a 25px-tall gray underlined text, not looking tappable at all.
+   Changed back to content width + 44px touch target + no wrapping, visually distinct from "view full diagnostic report". */
 #diagRoot .dg-planline .dg-text-btn{flex:none;width:auto;margin:0 0 0 auto;padding:0 14px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap;border-radius:var(--radius-sm);background:var(--surface);color:var(--primary-700);border:1px solid rgba(58,154,147,.4);text-decoration:none;font-weight:600}
 #diagRoot .dg-planline .dg-text-btn:hover{background:var(--primary-50)}
 #diagRoot .dg-planline .dg-text-btn:active{background:var(--primary-100)}
 @media (max-width:420px){
   #diagRoot .dg-planline .dg-text-btn{width:100%;margin:0;justify-content:center}
 }
-/* ===== 每日重排工具条 + gen 任务行跳转（commit4）：#ptabToday/#rbBar/#rbStale 作用域，压表单重置 ===== */
+/* ===== Daily reshuffle toolbar + gen task-row jump (commit4): scoped to #ptabToday/#rbBar/#rbStale, beating the form reset ===== */
 #ptabToday .plan-item.jumpable{cursor:pointer;border-radius:var(--radius-sm);margin:0 -6px;padding-left:6px;padding-right:6px}
 #ptabToday .plan-item.jumpable:hover{background:var(--primary-soft)}
 #ptabToday .plan-item.jumpable .plan-text{color:var(--primary)}
 #ptabToday .plan-item.jumpable .plan-text.js-jump-text::after{content:" ↗";font-size:12px;color:var(--primary);opacity:.7}
-/* ===== 10/4 01:15 丙版「单行极简」（她 23:30 报「重排怪、手机端更怪」+ 00:32 选丙）
-   —— 根因三条（已量）：① 提示文字手机端 4 行 80px，整条手机 208px vs 桌面 94px
-      ②「今天只能学 [30] 分钟 [压缩重排]」三元素塞在 inline <span> 里，手机被 flex-wrap 断成两截
-      ③ **本页从来没有 #rbBar 的移动端媒体查询**（只有 #diagRoot 的）→ 手机裸奔
-   —— 丙版：说明压成一行 + 主按钮；「今天只能学」收进「时间不够？」开关里，点开才出现。
-      手机整条 208px → 约 96px。功能与 id 全部不变。 */
+/* ===== 10/4 01:15 C version "single-line minimal" (she reported at 23:30 "the reshuffle looks weird, even weirder on mobile" + chose C at 00:32)
+   —— Three root causes (measured): ① hint text is 4 lines / 80px on mobile; the whole bar is 208px on mobile vs 94px on desktop
+      ② the three elements "can only study [30] minutes today [compress & reshuffle]" were crammed into an inline <span>, and mobile flex-wrap broke them into two halves
+      ③ **this page never had a mobile media query for #rbBar** (only #diagRoot had one) → unstyled on mobile
+   —— C version: compress the explanation to one line + primary button; "can only study" collapses into the "Not enough time?" toggle, appearing only when opened.
+      The whole bar on mobile goes 208px → about 96px. All functionality and ids unchanged. */
 #rbBar{margin-top:10px;border:1px solid var(--line);background:var(--surface);border-radius:var(--radius-sm);padding:10px 12px}
 #rbBar .rb-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #rbBar .rb-txt{flex:1 1 220px;min-width:0;font-size:13px;color:var(--ink);line-height:1.55}
@@ -248,19 +248,19 @@
 #rbBar .rb-more:hover{color:var(--primary-900)}
 #rbBar .rb-more[disabled]{opacity:.55;cursor:not-allowed}
 #rbBar .rb-all{flex:none;white-space:nowrap}
-/* 「时间不够？」展开区：默认收起（只用 CSS class 控制，HTML 里不加 hidden 属性 ——
-   两者叠加时 display:flex 会被 hidden 的 UA 样式压掉，开关就失灵） */
+/* "Not enough time?" expandable area: collapsed by default (controlled only via a CSS class; do not add the hidden attribute in HTML ——
+   when the two stack, display:flex gets beaten by hidden's UA style and the toggle stops working) */
 #rbBar .rb-numwrap{display:none;align-items:center;gap:8px;flex-wrap:wrap;width:100%;
   margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
 #rbBar.rb-open .rb-numwrap{display:flex}
 #rbBar .rb-numwrap .rb-cap{font-size:13px;color:var(--ink);display:inline-flex;align-items:center;gap:7px}
-/* ⚠️ common.css:452 裸 input 权重 (0,1,3) 压得住页内 .xxx (0,1,0) —— 必须同权重 :not() 链 */
+/* ⚠️ common.css:452's bare input specificity (0,1,3) beats the page's .xxx (0,1,0) — must use an equal-specificity :not() chain */
 #rbBar #rbMin:not([type=checkbox]):not([type=radio]):not([type=range]){
   width:74px;height:38px;padding:0 10px;border:1px solid var(--neutral);border-radius:9px;
   font:inherit;font-size:14px;font-weight:700;text-align:center;background:var(--surface);color:var(--ink);
 }
 #rbBar .btn[disabled]{opacity:.55;cursor:not-allowed}
-/* ⭐ 补上本页从来没有的移动端媒体查询（原先只有 #diagRoot 的，手机端是裸奔） */
+/* ⭐ Added the mobile media query this page never had (previously only #diagRoot had one; mobile was unstyled) */
 @media(max-width:640px){
   #rbBar{padding:9px 11px}
   #rbBar .rb-line{flex-direction:column;align-items:stretch;gap:7px}
@@ -274,33 +274,33 @@
 }
 #rbStale .rb-stale{font-size:13px;color:var(--ink);background:rgba(184,134,11,.08);border:1px solid rgba(184,134,11,.3);border-radius:var(--radius-sm);padding:8px 12px;margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;line-height:1.6}
 #rbStale .rb-stale .btn{margin-left:auto;flex:none}
-/* ===== 路线图4 · 4a（10/12）：备考阶段条 —— 形态照 #rbBar（全宽浅底横条） =====
-   四档身份色沿用站内既有 token（基础=句子青 / 弱项=背词蓝 / 冲刺=警示橙 / 保底=就医绿），
-   不新造色板。徽章用浅底+深字，保持「沉静」审美（她讨厌花哨）。 */
-/* 🔴 P-1R2（10-25）：.phase-bar / .pb-* 一族样式随 #phaseBar 节点一起下线（别处无人使用）。 */
+/* ===== Roadmap 4 · 4a (10/12): exam-prep phase bar — shape follows #rbBar (full-width light-background horizontal bar) =====
+   The four stage identity colors reuse existing site tokens (foundation = sentence cyan / weakness = vocab blue / sprint = warning orange / safety net = medical green),
+   no new palette. Badges use light background + dark text, keeping the "calm" aesthetic (she dislikes flashy). */
+/* 🔴 P-1R2 (10-25): the .phase-bar / .pb-* style family is retired along with the #phaseBar node (unused elsewhere). */
 }
 @media(max-width:380px){#diagRoot .dg-chips{grid-template-columns:1fr}#diagOverlay .dg-cards{grid-template-columns:1fr 1fr}#diagOverlay .dg-ai-bands{grid-template-columns:1fr}}
 </style>
 
-<!-- ===== 10/12 23:5x 美化批（她「今日/规划两个页面 UI 太丑」）=====
-     纯视觉层：交互、id、数据流零改动。质感铁律：靠字重和颜色分主次，不靠字号堆砌；
-     圆角/浅底/胶囊徽章沿用全站 teal 语义色，不新造色板。 -->
+<!-- ===== 10/12 23:5x beautification batch (she: "the Today / Plan pages' UI is too ugly") =====
+     Pure visual layer: zero changes to interactions, ids, or data flow. Texture iron rule: rank by font weight and color, not by piling on font sizes;
+     rounded corners / light backgrounds / pill badges reuse the site-wide teal semantic colors, no new palette. -->
 <style id="ptPolishStyle">
-/* —— 今日 tab —— */
-/* 添加区成组：桌面端 .pt-add 是 grid 左栏，给它面板底；手机端它是 display:contents（无盒模型，背景不渲染，零影响） */
+/* —— Today tab —— */
+/* Group the add area: on desktop .pt-add is the grid's left column, so give it a panel background; on mobile it's display:contents (no box model, background not rendered, zero impact) */
 .pt-add{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 #ptabToday #planText{border-radius:12px;min-height:72px;transition:border-color .15s ease,box-shadow .15s ease}
 #ptabToday #planText:focus{border-color:var(--primary);outline:none;box-shadow:0 0 0 3.5px var(--primary-soft)}
 #planProgress{margin-bottom:8px}
-/* 今日空态：一行小字 → 居中浅底卡（图标 + 主句 + 副句） */
+/* Today empty state: a single line of small text → centered light-background card (icon + main sentence + sub sentence) */
 #planList .plan-empty{display:flex;flex-direction:column;align-items:center;gap:5px;padding:28px 12px;
   background:var(--bg);border:1px dashed var(--line);border-radius:12px;text-align:center}
 #planList .plan-empty svg{width:24px;height:24px;color:var(--primary);opacity:.7;margin-bottom:3px}
 #planList .plan-empty b{font-size:14px;font-weight:700;color:var(--ink)}
 #planList .plan-empty span{font-size:12.5px;color:var(--muted);line-height:1.6}
 
-/* —— 规划 tab（备考诊断概览）—— */
-/* 四科目卡：居中 + 科目色点 + 分数主信息加重 + 差距/达标改胶囊徽章（原左对齐三行灰卡太素） */
+/* —— Plan tab (exam-prep diagnostic overview) —— */
+/* Four-subject cards: centered + subject color dot + score as weighted primary info + gap/on-target turned into pill badges (the original left-aligned three-line gray cards were too plain) */
 #diagRoot .dg-chip{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;
   padding:13px 10px;border-radius:12px;transition:border-color .15s ease}
 #diagRoot .dg-chip:hover{border-color:rgba(58,154,147,.4)}
@@ -310,13 +310,13 @@
 #diagRoot .dg-chip-gap,#diagRoot .dg-chip-ok{border-radius:999px;padding:2px 10px;font-weight:700;font-size:11.5px}
 #diagRoot .dg-chip-gap{background:var(--danger-soft);color:var(--danger-text)}
 #diagRoot .dg-chip-ok{background:var(--ok-soft);color:var(--ok-text)}
-/* 结论框：大圆角 + 左色条（对齐报告内 dg-pro-verdict 的视觉语言；四态都覆盖） */
+/* Verdict box: large radius + left color bar (aligned with the visual language of dg-pro-verdict inside the report; all four states covered) */
 .dg-verdict{border-radius:12px;border-left:3px solid transparent;padding:13px 15px}
 .dg-v-yes,.dg-v-reached{border-left-color:var(--ok-text)}
 .dg-v-tight{border-left-color:var(--warn-ink)}
 .dg-v-no{border-left-color:var(--danger-text)}
 .dg-v-unknown{border-left-color:var(--muted)}
-/* 「已生成 N 天计划」行：裸行 + emoji → 浅 teal 卡 + 线性日历图标 + 实心小按钮 */
+/* "N-day plan generated" row: bare row + emoji → light teal card + linear calendar icon + small solid button */
 #diagRoot .dg-planline{display:flex;align-items:center;gap:10px;background:rgba(58,154,147,.07);
   border:1px solid rgba(58,154,147,.25);border-radius:12px;padding:10px 12px 10px 14px;margin-bottom:14px}
 #diagRoot .dg-planline-ic{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;
@@ -327,7 +327,7 @@
   color:var(--primary);background:rgba(58,154,147,.12);border-radius:999px;padding:7px 14px}
 #diagRoot .dg-planline .dg-text-btn:hover{background:rgba(58,154,147,.2)}
 @media(max-width:420px){#diagRoot .dg-planline{flex-wrap:wrap}#diagRoot .dg-planline .dg-text-btn{width:100%}}
-/* 完整报告大按钮：轻投影提层次 */
+/* Full-report large button: subtle shadow for depth */
 #diagRoot .dg-summary .dg-block-btn{box-shadow:0 2px 10px rgba(58,154,147,.2)}
 </style>
 <meta name="description" content="学习计划：按考试日期倒排每日任务，今日 / 规划 / 历史三个视图。" />
@@ -338,24 +338,24 @@
 <meta property="og:url" content="https://yasihub.com/plans" />
 <meta name="twitter:card" content="summary" />
 <style id="desktopStyle">
-/* ===== 10/6 桌面端重设计（她 09:13 报「计划页只适配了手机，电脑端全是空的」）=====
-   改之前的实测事实（1440x900，探针 _shot_plans_tabs_1006 量出来的，不是猜的）：
-     · plans.html 里 **min-width 断点 = 0 个**，只有 3 个 max-width(420/640/380) → 只做了移动端
-     · 今日 Tab：单列一卡 1077px 宽，右侧空出约 450px 高
-     · 规划 Tab：dg-hero 1077x406，一条竖排文字占满整行
-     · 诊断弹窗：.dg-page{max-width:560px} = 1440 屏的 39%，两侧全空
-   手法（铁律：移动端一行都不能动）：
-     · 所有规则都关在 @media (min-width:1024px) 里
-     · HTML 只加了两个 class（pt-add / pt-list），没改任何 id、没改元素顺序
-     · 手机端 .pt-add 用 display:contents —— 包装层不参与布局，渲染结果与改版前完全一致
-     · 特异度对齐/超过原规则（表单重置在 common.css:452 有 (0,2,1) 权重，这里一律挂 id 作用域） */
+/* ===== 10/6 desktop redesign (she reported at 09:13: "the Plan page is only adapted for mobile; desktop is all empty space") =====
+   Measured facts before the change (1440x900, from the _shot_plans_tabs_1006 probe, not guesses):
+     · in plans.html **min-width breakpoints = 0**, only 3 max-widths (420/640/380) → only mobile was done
+     · Today Tab: single-column card 1077px wide, ~450px of empty height on the right
+     · Plan Tab: dg-hero 1077x406, one vertical line of text filling the entire row
+     · Diagnostic modal: .dg-page{max-width:560px} = 39% of a 1440 screen, empty on both sides
+   Approach (iron rule: not a single mobile line may change):
+     · all rules are confined to @media (min-width:1024px)
+     · HTML only got two classes added (pt-add / pt-list); no ids changed, no element order changed
+     · on mobile .pt-add uses display:contents — the wrapper takes no part in layout, rendering identical to before the redesign
+     · specificity matches/exceeds the original rules (the form reset in common.css:452 has (0,2,1) specificity; here everything is scoped under ids) */
 
-/* 手机端默认：包装层不参与布局（写在媒体查询外，保证 <1024px 零影响） */
+/* Mobile default: the wrapper takes no part in layout (written outside the media query to guarantee zero impact below 1024px) */
 #ptabToday .pt-add{display:contents}
 
 @media (min-width:1024px){
 
-  /* ---------- ① 今日 Tab：左「写任务」/ 右「任务清单」 ---------- */
+  /* ---------- ① Today Tab: "write task" on the left / "task list" on the right ---------- */
   #ptabToday > .card{
     display:grid;
     grid-template-columns:minmax(320px,380px) minmax(0,1fr);
@@ -365,20 +365,20 @@
   #ptabToday > .card > .card-head{grid-column:1 / -1;margin-bottom:18px}
   #ptabToday .pt-add{
     display:block;grid-column:1;grid-row:2;
-    position:sticky;top:72px;   /* 桌面：滚动任务清单时输入区始终可见（手机上无此效果）
-                                   🔴 10/22 换顶栏壳（body data-shell="top"）后**实测过**，不是算的：
-                                   吸顶时这块卡的上沿停在 y=76px，顶栏底边 44px → 下面仍留 32px 空档，
-                                   没被压住、也没穿过去，所以 72px 不动。窗口高度变化不影响（吸顶值是固定量）。 */
+    position:sticky;top:72px;   /* Desktop: the input area stays visible while scrolling the task list (no such effect on mobile)
+                                   🔴 10/22 after switching to the top-bar shell (body data-shell="top") this was **measured**, not calculated:
+                                   when stuck, this card's top edge rests at y=76px, the top bar's bottom edge is 44px → 32px gap remains below,
+                                   neither covered nor passed through, so 72px stays. Window height changes don't affect it (the sticky value is a fixed amount). */
   }
   #ptabToday .pt-list{
     grid-column:2;grid-row:2;
     margin-top:0 !important;padding-top:0 !important;border-top:0 !important;
   }
-  /* 任务行在宽栏里给点呼吸感：勾选/文字/编辑/删除间距拉开 */
+  /* Give task rows some breathing room in the wide column: more spacing between checkbox / text / edit / delete */
   #ptabToday .plan-item{padding:11px 8px}
   #ptabToday .plan-text{font-size:14.5px}
 
-  /* ---------- ② 规划 Tab：未诊断英雄卡 → 左文案 / 右三步 ---------- */
+  /* ---------- ② Plan Tab: undiagnosed hero card → copy on the left / three steps on the right ---------- */
   #diagRoot .dg-hero{
     display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
     column-gap:44px;align-items:center;text-align:left;
@@ -389,7 +389,7 @@
   #diagRoot .dg-hero-p{grid-column:1;margin:0 0 22px;max-width:none;line-height:1.8}
   #diagRoot .dg-hero .dg-block-btn{grid-column:1;max-width:320px;text-align:center}
   #diagRoot .dg-hero .dg-text-btn{grid-column:1;max-width:320px;text-align:center}
-  /* 三步：竖排成三张带序号的卡（原来是一串居中的圆点列表，手机端保持原样） */
+  /* Three steps: stacked vertically as three numbered cards (originally a centered dot list; mobile keeps the original) */
   #diagRoot .dg-hero-steps{
     grid-column:2;grid-row:1 / span 5;counter-reset:dgStep;
     margin:0;padding:0;list-style:none;
@@ -407,25 +407,25 @@
     font-size:11.5px;font-weight:700;line-height:21px;text-align:center;
   }
 
-  /* ---------- ②b 规划 Tab：已诊断概览 —— 四科并排 + 头部对齐 ---------- */
+  /* ---------- ②b Plan Tab: diagnosed overview — four subjects side by side + header aligned ---------- */
   #diagRoot .dg-sum-head{align-items:center}
   #diagRoot .dg-chips{grid-template-columns:repeat(4,1fr);gap:10px}
   #diagRoot .dg-chip{padding:12px 14px}
   #diagRoot .dg-chip-bands{font-size:16px}
   #diagRoot .dg-block-btn,#diagRoot .dg-summary .dg-block-btn{max-width:420px;text-align:center}
 
-  /* ---------- ③ 诊断弹窗：改成「站内标准弹窗」（对齐 .fb-overlay 范式）----------
-     🔴 14:09 她 09:5x 截图批「我让你做电脑端适配，但它看起来完全不像电脑端，跟网站别的页面
-     完全不是一个风格，就明显看得出来是给手机端设计的」。
-     根因（对照 .fb-overlay 量出来的）：站内弹层的标准做法是
-       桌面 = 半透明遮罩 rgba(0,0,0,.42) + **居中白卡**（16px 圆角 + 同款阴影），
-       手机 = 贴底抽屉（≤860px 才 `align-items:flex-end`）。
-     而 #diagOverlay 一直是 `position:fixed;inset:0;background:var(--bg)` —— **两种端都全屏铺满灰底**，
-     把侧栏和顶栏全盖住 → 视觉上就成了「另一个 app 的全屏页」。
-     第一版我只把它加宽到 980 + 分两栏，宽度治不了「不像站内」这个病根。
-     下面按站内范式重做：遮罩 + 居中白卡（宽度对齐 main.container 实测 1105），
-     密度也一起对齐站点（卡片 padding 20 / 间距 20 / 小标题 16px / 输入框 38px ——
-     44px 是触控标准，那是手机的尺寸，桌面对话框里显得「手机放大版」）。 */
+  /* ---------- ③ Diagnostic modal: change to the "site-standard modal" (aligned with the .fb-overlay pattern) ----------
+     🔴 14:09 — at 09:5x she sent a screenshot and criticized: "I asked you to do desktop adaptation, but it doesn't look like desktop at all, and it's
+     a completely different style from every other page on the site — you can obviously tell it was designed for mobile".
+     Root cause (measured against .fb-overlay): the site's standard modal treatment is
+       desktop = semi-transparent overlay rgba(0,0,0,.42) + **centered white card** (16px radius + same shadow),
+       mobile = bottom sheet (`align-items:flex-end` only at ≤860px).
+     But #diagOverlay had always been `position:fixed;inset:0;background:var(--bg)` — **full-screen gray background on both platforms**,
+     covering the sidebar and top bar entirely → visually it became "a full-screen page of another app".
+     In the first version I only widened it to 980 + split it into two columns; width can't cure the "doesn't look in-site" root cause.
+     Redone below per the site pattern: overlay + centered white card (width aligned to main.container's measured 1105),
+     with density also aligned to the site (card padding 20 / spacing 20 / subheading 16px / input 38px ——
+     44px is the touch standard, that's a mobile size; in a desktop dialog it looks like a "blown-up mobile version"). */
   #diagOverlay{
     display:flex;align-items:center;justify-content:center;
     padding:32px 20px;background:rgba(0,0,0,.42);
@@ -436,61 +436,61 @@
     box-shadow:0 24px 60px -20px rgba(0,0,0,.4);
     overflow:hidden;
   }
-  /* 内部滚动交给 .dg-body（外层 fixed 不再滚）——与 .fb-panel 的 flex 列 + 体内滚同构 */
+  /* Inner scrolling is delegated to .dg-body (the fixed outer layer no longer scrolls) — isomorphic to .fb-panel's flex column + inner scroll */
   #diagOverlay .dg-body{overflow-y:auto;overscroll-behavior:contain;padding:22px 26px 24px}
   #diagOverlay .dg-top{padding:16px 26px;background:var(--surface)}
   #diagOverlay .dg-top strong{font-size:18px;font-weight:800;letter-spacing:-.01em}
   #diagOverlay .dg-foot{padding:14px 26px;background:var(--surface)}
-  /* 只有问卷屏（内含 .dg-band-grid）才分两栏；报告屏保持单栏、限宽居中，避免长行难读 */
+  /* Only the questionnaire screen (which contains .dg-band-grid) uses two columns; the report screen stays single-column, width-limited and centered, avoiding hard-to-read long lines */
   #diagOverlay .dg-body:has(.dg-band-grid){
     display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
     gap:16px;align-items:start;padding:22px 26px 28px;
   }
   #diagOverlay .dg-body:has(.dg-band-grid) .dg-warn{grid-column:1 / -1}
   #diagOverlay .dg-body:has(.dg-band-grid) .dg-sec{margin:0}
-  /* 分栏方式：①「你现在的水平」内容最多，独占左列并跨两行；②目标 + ③时段 在右列上下排。
-     第一版是「①②并排 / ③整行」，实测 ① 高 423px、② 只有 145px，右列下方空出约 280px；
-     换成现在这样两列高度 423 vs 511，缺口不到 90px。 */
+  /* Column layout: ① "your current level" has the most content, so it takes the whole left column across two rows; ② target + ③ time slot stack in the right column.
+     The first version was "①② side by side / ③ full row"; measured ① at 423px tall and ② at only 145px, leaving ~280px empty below the right column.
+     With the current two-column heights of 423 vs 511, the gap is under 90px. */
   #diagOverlay .dg-body:has(.dg-band-grid) .dg-sec:nth-of-type(1){grid-column:1;grid-row:1 / span 2}
   #diagOverlay .dg-body:has(.dg-band-grid) .dg-sec:nth-of-type(2){grid-column:2;grid-row:1}
   #diagOverlay .dg-body:has(.dg-band-grid) .dg-sec:nth-of-type(3){grid-column:2;grid-row:2}
   #diagOverlay .dg-band-grid{grid-template-columns:repeat(2,1fr)}
   #diagOverlay .dg-foot .dg-block-btn{max-width:460px;margin:0 auto;display:block;text-align:center}
-  /* 密度对齐站点（.card padding 24 / 间距 24 / h2 18px800 / 输入框 44 是触控尺寸） */
+  /* Density aligned to the site (.card padding 24 / spacing 24 / h2 18px weight 800 / input 44 is the touch size) */
   #diagOverlay .dg-sec{padding:18px 20px;margin:0 0 20px}
   #diagOverlay .dg-sec h3{font-size:16px;font-weight:700;margin:0 0 12px}
   #diagOverlay .dg-hint{font-size:12.5px;margin:0 0 12px}
   #diagOverlay input[type="number"],#diagOverlay select{height:38px;font-size:14px;border-radius:10px}
   #diagOverlay .dg-slot{padding:6px 11px;font-size:12.5px}
   #diagOverlay .dg-band-src{font-size:11.5px}
-  /* 报告屏：单栏 + 限宽居中（不跟问卷一起分栏） */
+  /* Report screen: single column + width-limited and centered (not split into columns with the questionnaire) */
   #diagOverlay .dg-body:not(:has(.dg-band-grid)){max-width:780px;margin:0 auto;width:100%}
 
-  /* ---------- ④ 历史 Tab：日卡两列网格 ---------- */
+  /* ---------- ④ History Tab: two-column grid of day cards ---------- */
   #ptabHistory > .card{padding:22px 24px}
   #ptabHistory #histPlans{
     padding:0;display:grid;gap:12px;align-items:start;
     grid-template-columns:repeat(auto-fill,minmax(330px,1fr));
   }
   #ptabHistory .hist-plan{margin:0}
-  #ptabHistory .hist-plan[open]{grid-column:1 / -1}   /* 展开的那张占满整行，明细不被挤进半栏 */
+  #ptabHistory .hist-plan[open]{grid-column:1 / -1}   /* The expanded card spans the full row so details aren't squeezed into half a column */
 }
 
-/* 中屏（平板 861–1023px）：只把诊断弹窗适度放宽，其余保持手机版，避免 2 栏被挤扁 */
+/* Medium screens (tablet 861–1023px): only widen the diagnostic modal moderately; everything else stays mobile, avoiding two squeezed columns */
 @media (min-width:861px) and (max-width:1023px){
   #diagOverlay .dg-page{max-width:720px}
 }
 
-/* ===== P-1（10-24）计划页重设计：日期条 + 诊断入口卡的位置 =====
-   设计稿 design/计划页重设计-我的版本-2026-10-24.html。
-   色值全部取本站 token（--n-* / --primary-* / --sh-*），一个新色都不加。
-   深色只用「深色块有覆盖值」的档：--primary-700 / --n-800 / --muted（不用 200/300/900）。 */
-/* 日期条：说清"现在看的是哪一天"，左右翻 */
+/* ===== P-1 (10-24) Plan page redesign: date bar + diagnostic entry card placement =====
+   Design mock design/plan-page-redesign-my-version-2026-10-24.html.
+   All color values come from this site's tokens (--n-* / --primary-* / --sh-*); not a single new color added.
+   For dark mode only use steps that "have dark-block override values": --primary-700 / --n-800 / --muted (not 200/300/900). */
+/* Date bar: makes clear "which day you're looking at", flip left/right */
 .pt-daybar{display:flex;align-items:center;gap:12px;margin:0 0 18px;padding:12px 14px;
   background:var(--n-50);border:1px solid var(--n-300);border-radius:12px}
-/* 🔴 桌面（≥1024px）这是两栏 grid：.pt-add 占第 1 列、.pt-list 占第 2 列（第 2 行）。
-   日期条不指定位置就会被塞进左栏、跑到输入框下面（实测 1280 就是这样）。
-   → 让它横跨两列，跟在 .card-head 后面独占一行。 */
+/* 🔴 On desktop (≥1024px) this is a two-column grid: .pt-add occupies column 1, .pt-list occupies column 2 (row 2).
+   If the date bar doesn't specify a position it gets stuffed into the left column and ends up below the input box (measured: that's what happens at 1280).
+   → Make it span both columns, taking its own row after .card-head. */
 @media (min-width:1024px){
   #ptabToday > .card > .pt-daybar{grid-column:1 / -1;grid-row:2;margin-bottom:20px}
   #ptabToday > .card > .pt-add{grid-row:3}
@@ -503,15 +503,15 @@
 .pt-daynav:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(58,154,147,.25)}
 .pt-daymain{flex:1;min-width:0}
 .pt-daylab{font-size:17px;font-weight:700;color:var(--ink);letter-spacing:-.01em;line-height:1.25}
-/* ⚠️ 副标用 --ink-2 不用 --muted：--muted 深色 = #9a9aa0，压在 --n-50(#262629) 上实测 4.41，
-   差 0.09 不达 AA 4.5。--ink-2 两套主题都更深/更亮（浅 #565b63 / 深 #aeaeb2），实测 6.2。 */
+/* ⚠️ Subtitle uses --ink-2, not --muted: --muted in dark = #9a9aa0, measured 4.41 against --n-50(#262629),
+   0.09 short of AA 4.5. --ink-2 is deeper/brighter in both themes (light #565b63 / dark #aeaeb2), measured 6.2. */
 .pt-daysub{font-size:12px;color:var(--ink-2);margin-top:2px;font-variant-numeric:tabular-nums}
 .pt-daytoday{flex:none;border:0;background:none;color:var(--primary-700);font-size:13px;font-weight:600;
   cursor:pointer;padding:6px 8px;border-radius:8px}
 .pt-daytoday:hover{background:var(--primary-50)}
-/* ---- PLAN-ENTRY-VISIBLE-1（10-30 A2）：可见骨架上的真入口样式 ----
-   四个入口（翻日期 / 加一条 / 编辑 / 删除）都长在 .m-page 里，与旧卡的 .pt-daybar 无关。
-   色值全部取现有 token，不新增色板；手机档触控高度对齐 32~36px。 */
+/* ---- PLAN-ENTRY-VISIBLE-1 (10-30 A2): styles for the real entries on the visible skeleton ----
+   The four entries (flip date / add one / edit / delete) all live inside .m-page and have nothing to do with the old card's .pt-daybar.
+   All color values use existing tokens, no new palette; mobile touch heights aligned to 32~36px. */
 .m-daynav{display:flex;align-items:center;gap:8px;margin-top:10px}
 .m-daybtn{flex:none;min-width:34px;height:32px;padding:0 11px;display:inline-flex;align-items:center;justify-content:center;
   border:1px solid var(--n-300);border-radius:9px;background:var(--surface);color:var(--n-700);
@@ -519,7 +519,7 @@
 .m-daybtn:hover{background:var(--primary-50);color:var(--primary-700);border-color:var(--primary-300)}
 .m-daybtn:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(58,154,147,.25)}
 .m-daybtn.m-daytoday{font-size:12.5px;font-weight:600;color:var(--primary-700)}
-/* 添加区：输入框 + 两枚按钮，一行能放就一行，放不下自动换行 */
+/* Add area: input + two buttons; fit on one line if possible, wrap automatically if not */
 .m-addrow{display:block}
 .m-addbox{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .m-addinput{flex:1 1 160px;min-width:0;height:36px;padding:0 12px;border:1px solid var(--n-300);border-radius:9px;
@@ -531,7 +531,7 @@
 .m-addbtn.m-pri{background:var(--primary-600);border-color:var(--primary-600);color:#fff}
 .m-addbtn.m-pri:hover{background:var(--primary-700);border-color:var(--primary-700);color:#fff}
 .m-addbtn:disabled{opacity:.55;cursor:default}
-/* 任务行的编辑 / 删除：只在 hover 或触屏常驻时露出来，不挤占正文 */
+/* Task row edit / delete: only revealed on hover or persistently on touch screens, not crowding the body text */
 .m-task .m-act{flex:none;display:flex;align-items:center;gap:4px;margin-left:auto}
 .m-task .m-actbtn{width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;
   border:none;background:none;border-radius:6px;color:var(--m-muted);font-size:13px;line-height:1;cursor:pointer;
@@ -548,10 +548,10 @@
   .m-addinput{flex:1 1 100%;height:38px}
   .m-addbtn{flex:1 1 0;height:38px}
 }
-/* 备考诊断入口卡：它现在是「今天」页的最后一张卡，不再是独立分栏 */
+/* Exam-prep diagnostic entry card: it is now the last card on the "Today" page, no longer a separate column */
 #diagRoot{margin-top:18px}
 #diagRoot > .card{margin-bottom:0}
-/* 手机：日期条压紧一点，不占两行 */
+/* Mobile: tighten the date bar a bit so it doesn't take two lines */
 @media (max-width:560px){
   .pt-daybar{gap:9px;padding:10px 11px;border-radius:10px}
   .pt-daynav{width:32px;height:32px}
@@ -560,7 +560,7 @@
 }
 </style>
 <style>
-/* P0 装饰符号 B（她 11-12 点头的定版）：备考诊断卡靶心表情换线性图标，颜色走站点 token。 */
+/* P0 decorative symbol B (final version she approved on 11-12): replace the bullseye emoji on the exam-prep diagnostic card with a linear icon, color via site tokens. */
 .p0-ic{vertical-align:middle;flex:0 0 auto;color:var(--primary-600)}
 .p0-target-b{color:var(--primary-600)}
 #diagRoot .dg-hero-ic.p0-target-b{display:flex;align-items:center;justify-content:center;min-height:44px;font-size:inherit}
@@ -586,33 +586,33 @@
     </aside>
     <div class="hub-main">
 
-  <!-- P-1（10-24）计划页重设计：三个分栏 → 两个。
-       她 11:3x 点头「计划页和回顾页设计得还行先就这样改派下去吧」，设计稿
-       design/计划页重设计-我的版本-2026-10-24.html。
-       ①「今日」→「今天」：吃原「今日」+ 原「历史」（历史就是同一份清单换个日期，拆两页纯属历史原因）
-       ②「规划」不再占分栏：备考诊断改成「今天」页下端的一张固定入口卡（内容与逻辑一个字没动）
-       ③ 🔴 桌面不许出现 tab 条（2-1d 批 B 她拍板 + 红线第 4 条）—— 桌面隐藏规则原样未动。
-       老地址 ?sub=plan / ?sub=history 由 setPlanTab 的 LOOKUP 映射过去，旧书签不变空页。 -->
+  <!-- P-1 (10-24) Plan page redesign: three columns → two.
+       At 11:3x she nodded: "the Plan page and Review page designs are okay, just roll it out like this", design mock
+       design/plan-page-redesign-my-version-2026-10-24.html.
+       ① "Today" → "Today": absorbs the old "Today" + old "History" (history is the same list under a different date; splitting into two pages was purely historical)
+       ② "Plan" no longer takes a column: the exam-prep diagnostic becomes a fixed entry card at the bottom of the "Today" page (not a single word of content or logic changed)
+       ③ 🔴 No tab bar is allowed on desktop (2-1d batch B, her decision + red line #4) — the desktop hiding rules are untouched.
+       Old addresses ?sub=plan / ?sub=history are mapped by setPlanTab's LOOKUP; old bookmarks won't turn into empty pages. -->
 
 
-  <!-- 🔴 P-1R2（10-25）：旧的 #phaseBar 已删（全站走查 BUG-4）。
-       原因：它（真数据：距考试 6 天 · 本周重点 写作）与骨架里的 .m-phase（假数据：9 天 · 听力·口语）
-       同屏并列，天数与重点互相打架，她一眼就能看出矛盾。
-       现在阶段条**只有** .m-phase 一处，数据由 syncSkeleton() 从同一套口径填（examCountdown +
-       diagPhaseOf + AI 项聚合），与已删卡片当年用的是同一批函数。
-       ⚠️ renderPhaseBar() 函数体保留、不删 —— 它开头就是 getElementById('phaseBar')，
-          拿不到元素直接 return，空转无害；万一要回滚只需把上面那个 div 加回来。 -->
+  <!-- 🔴 P-1R2 (10-25): the old #phaseBar has been deleted (site-wide audit BUG-4).
+       Reason: it (real data: 6 days to exam · this week's focus Writing) sat side by side on the same screen with the skeleton's .m-phase (fake data: 9 days · Listening·Speaking),
+       the day counts and focuses contradicting each other; she could spot the inconsistency at a glance.
+       Now there is **only** one phase bar, .m-phase, filled by syncSkeleton() from the same conventions (examCountdown +
+       diagPhaseOf + AI item aggregation), the same set of functions the deleted card used back then.
+       ⚠️ renderPhaseBar()'s function body is kept, not deleted — it starts with getElementById('phaseBar'),
+          returns immediately when the element is missing, so it's a harmless no-op; if a rollback is ever needed, just add the div above back. -->
 
-  <!-- 今天／往日 分段控件（PLAN-VISIBLE-4，11-02）。
-       🔴 为什么必须放在两个 tab-panel 之外：它原来挂在
-          #ptabToday > .m-page > .m-mk > .m-pghead-r > .m-phase 里。切到「往日」时
-          `.tab-panel:not(.active){display:none}`（common.css:1132）把整个 #ptabToday 藏掉，
-          它跟着塌成 0×0（offsetParent=null）—— 用户在往日页面上物理看不见、也点不到
-          切回「今天」的入口，只能刷新页面。实测 390 / 1280 两档：切往日后 tabsBox 全 0、
-          elementFromPoint 命不中、点「今天」100% 无效。
-       ✅ 放在 <main> 直属层后，它不再随任何一个 panel 的显隐消失。
-       视觉：桌面 ≥861 由本文件顶部那条媒体查询按 id 隐藏（顶栏二级菜单接管）；
-             手机 ≤860 显示在内容区顶部 —— 与回顾页 .review-pill-tabs 的位置一致（全站惯例）。 -->
+  <!-- Today/Past segmented control (PLAN-VISIBLE-4, 11-02).
+       🔴 Why it must live outside the two tab-panels: it used to hang inside
+          #ptabToday > .m-page > .m-mk > .m-pghead-r > .m-phase. When switching to "Past",
+          `.tab-panel:not(.active){display:none}` (common.css:1132) hides all of #ptabToday,
+          and it collapsed to 0×0 along with it (offsetParent=null) — users on the Past page physically could not see or tap
+          the entry to switch back to "Today" and had to refresh the page. Measured at 390 / 1280: after switching to Past, tabsBox is all zeros,
+          elementFromPoint misses it, and tapping "Today" fails 100% of the time.
+       ✅ Now placed directly under <main>, it no longer disappears with any panel's visibility.
+       Visual: on desktop ≥861 it is hidden by id via the media query at the top of this file (the top bar's secondary menu takes over);
+             on mobile ≤860 it shows at the top of the content area — same position as the Review page's .review-pill-tabs (site-wide convention). -->
   <section class="pl-board" id="plBoard" aria-label="学习计划">
     <header class="pl-board-head">
       <div class="pl-head-copy"><h1 id="plViewTitle">今天</h1><p id="plViewSub">从第一项开始，做完就打勾。</p></div>
@@ -628,36 +628,36 @@
     <div class="pl-board-body">
       <button class="route-entry" id="routeEntry" type="button" hidden>规划路线</button>
       <div class="pl-viewport">
-  <!-- Tab 1 今天（P-1：原「今日」+ 原「历史」合并；备考诊断改成本页下端固定入口卡） -->
+  <!-- Tab 1 Today (P-1: old "Today" + old "History" merged; exam-prep diagnostic becomes a fixed entry card at the bottom of this page) -->
   <div class="tab-panel active" id="ptabToday">
   <div class="m-page">
   <!-- ══════════════════════════════════════════════════════════
-       PLANS-REDESIGN-CODE-1 · 笔 1／3：壳
+       PLANS-REDESIGN-CODE-1 · edit 1/3: shell
        ══════════════════════════════════════════════════════════
-       依据 design/plan-redesign-SSR-2026-10-30.html（她 10-31 回「通过」定稿）。
-       这一笔只换外层骨架：页头一行、日期条、主栏 + 右栏两列。任务行内容、
-       辅助栏两块仍用旧结构，笔 2／笔 3 分别接。
+       Based on design/plan-redesign-SSR-2026-10-30.html (she replied "approved" on 10-31, final).
+       This edit only replaces the outer skeleton: one-row page header, date bar, main column + right column. Task-row content and
+       the two auxiliary column blocks still use the old structure; edits 2 and 3 will hook them up respectively.
 
-       🔴 三条硬约束（自己踩过的）：
-         ① syncSkeleton() 原先是按 .m-mcard 的下标（cards[0]=进度 / cards[1]=任务）
-            取容器的。新骨架里这两块不再是并排的两张卡，而是一张卡里的两段 →
-            改为 id 取（#mkSumCard / #mkTaskCard），下标那套一并去掉，不留半截。
-         ② #mkDateRow / #mkDayNav / #mkAddText / #mkTaskCard 等所有 JS 钩子的 id 一个不动。
-         ③ 类名全部带 m- 前缀：站点 common.css 里 .card/.chip/.muted/.filter 已有定义，
-            不加前缀会打穿别的 18 个页面。
+       🔴 Three hard constraints (learned the hard way):
+         ① syncSkeleton() used to grab containers by .m-mcard index (cards[0]=progress / cards[1]=tasks).
+            In the new skeleton these two blocks are no longer two side-by-side cards, but two sections within one card →
+            switched to id lookup (#mkSumCard / #mkTaskCard); the index approach is removed entirely, no half-measures.
+         ② All JS hook ids like #mkDateRow / #mkDayNav / #mkAddText / #mkTaskCard stay untouched.
+         ③ All class names carry the m- prefix: site common.css already defines .card/.chip/.muted/.filter,
+            and without the prefix they'd punch through the other 18 pages.
   -->
   <div class="m-mk" id="mkToday">
 
-    <!-- 页头：PAGEHEAD-SLIM-1（11-04，她点头定版《页头精简》第 1 节）
-         这一块以前是「学习计划」大标题 + 副标语 + 右侧阶段胶囊，实测 73px 高 + 下边距 26px
-         = 99px 空区，进页面第一屏先撞一大片空白才到日期条。
-         现在只藏文字、不删节点（详因见 css/p/plans.css 的 .m-pghead 注释）：
-         · <h1> 保留（本页唯一 h1，删了丢页面标题语义），用 sr-only 那套视觉隐藏；
-         · 副标语是纯装饰，一起藏；
-         · 阶段胶囊 .m-phase 不能整块藏 —— js/plans.js:608 syncSkeleton() 要按
-           mk.querySelector('.m-phase') 取节点再填「阶段名 / 距考天数」，断了钩子首帧就被
-           try/catch 静默吞掉、页面变空壳。所以它整块搬到下面日期条右侧（连同「去设置 →」）。 -->
-    <!-- 日期条：‹ 日期 · 星期 今天 ›，副行报本周重点；非今天露「回到今天」 -->
+    <!-- Page header: PAGEHEAD-SLIM-1 (11-04, final version she approved, "Page Header Slimming" section 1)
+         This block used to be the "Study Plan" big title + subtitle + phase pill on the right, measured 73px tall + 26px bottom margin
+         = 99px of empty space; the first screen on entering the page hit a big blank before reaching the date bar.
+         Now only the text is hidden, nodes are not deleted (see the .m-pghead comment in css/p/plans.css for details):
+         · <h1> kept (the page's only h1; deleting it loses the page-title semantics), visually hidden using the sr-only approach;
+         · the subtitle is pure decoration, hidden along with it;
+         · the phase pill .m-phase cannot be hidden as a whole — js/plans.js:608 syncSkeleton() does
+           mk.querySelector('.m-phase') to get the node and fill in "phase name / days to exam"; if the hook is broken, the first frame is
+           silently swallowed by try/catch and the page becomes an empty shell. So it moves as a block to the right of the date bar below (together with "go to settings →"). -->
+    <!-- Date bar: ‹ date · weekday Today ›, secondary line shows this week's focus; when not today, show "back to today" -->
     <div class="m-datebar"><div class="m-date-control">
       <button type="button" class="m-daybtn m-daynav-lg" id="mkDayPrev" aria-label="前一天"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg></button>
       <div class="m-datemain">
@@ -678,9 +678,9 @@
       </div>
     </div>
 
-    <!-- 今日主卡：先做这一项 + 剩余时间 + 完成度。
-         PLAN-REDESIGN-1118：从右栏左边的「概况数字」改成一张独立的深色行动卡，
-         数字、标题、按钮全部由 syncSkeleton() 按当天 items 真填，不做假交互。 -->
+    <!-- Today's main card: do this item first + time remaining + completion.
+         PLAN-REDESIGN-1118: changed from the "overview numbers" at the left of the right column into a standalone dark action card;
+         numbers, title, and buttons are all filled for real by syncSkeleton() from that day's items — no fake interactions. -->
     <div class="m-summary" id="mkSumCard">
       <div class="m-nextmain">
       <div class="m-nextcopy"><div class="m-nextlab">先做这一项</div>
@@ -701,16 +701,16 @@
       </div>
     </div>
 
-    <!-- 主栏 + 右栏 -->
+    <!-- Main column + right column -->
     <div class="m-ws">
 
       <div class="m-maincol">
       <section class="m-plancard" aria-labelledby="mkTaskHeading">
 
-        <!-- 顺延提示（有 carried 才显示） -->
+        <!-- Carry-over notice (shown only when there are carried items) -->
         <div class="m-carry" id="mkCarry" hidden><span class="m-carry-ic">↻</span><span class="m-carry-tx"><b>0 项任务从昨天顺延</b>，已排在今天前面；没做完也不会丢。</span></div>
 
-        <!-- ② 今天的任务 -->
+        <!-- ② Today's tasks -->
         <div class="m-tasksec" id="mkTaskCard">
           <div class="m-taskhead">
             <h2 class="m-th2" id="mkTaskHeading">今天</h2>
@@ -730,7 +730,7 @@
 
       </section>
 
-      <!-- ③ 添加区：单独一张卡，和任务卡分开；设计稿里它在任务卡下方 -->
+      <!-- ③ Add area: its own card, separate from the task card; in the design mock it sits below the task card -->
       <section class="m-addcard" aria-label="添加任务">
         <div class="m-addrow" id="mkAddRow">
           <label class="m-addlab" for="mkAddText">加一条具体、可完成的任务</label>
@@ -761,20 +761,20 @@
 
     </div>
   </div>
-  </div><!-- /.m-page (今天) -->
+  </div><!-- /.m-page (today) -->
 
-  <!-- 🔴 P-1R：旧的「今天的计划」卡片整块隐藏（节点一个都没删）。
+  <!-- 🔴 P-1R: the old "Today's plan" card is hidden as a whole (not a single node deleted).
        #planList / #planDate / #addPlan / #aiPlan / #planProgress / #rbBar / #rbStale
-       全都还被 js/plans.js 用着，删了 P-1R2 没法接数据。 -->
+       are all still used by js/plans.js — delete them and P-1R2 can't hook up the data. -->
   <section class="card" hidden>
     <div class="card-head">
       <h2>今天的计划</h2>
       <span class="badge" id="planCount">0 / 0</span>
     </div>
-    <!-- P-1 新增：日期条（设计稿 §3「今天 · 10-24 周五 ‹ 前后翻天 ›」）。
-         原来日期只是表单里一行小字「选择日期」，看不出「我看的是哪一天」。
-         这里把「今天 / 往某天」说清楚，左右按钮直接复用 #planDate 的 change 流程。
-         ⚠️ #planDate 本身仍留在下面表单里（JS 全靠它，一行没动）。 -->
+    <!-- P-1 addition: date bar (design mock §3 "Today · 10-24 Fri ‹ prev/next day ›").
+         Previously the date was just one small line in the form reading "select date", so you couldn't tell "which day am I looking at".
+         Here "today / jump to a day" is made clear; the left/right buttons directly reuse #planDate's change flow.
+         ⚠️ #planDate itself stays in the form below (all the JS depends on it; not a line changed). -->
     <div class="pt-daybar">
       <button type="button" class="pt-daynav" id="ptDayPrev" aria-label="前一天">‹</button>
       <div class="pt-daymain">
@@ -784,9 +784,9 @@
       <button type="button" class="pt-daynav" id="ptDayNext" aria-label="后一天">›</button>
       <button type="button" class="pt-daytoday" id="ptDayToday" hidden>回到今天</button>
     </div>
-    <!-- 10/6 桌面端适配：下面三块（日期 / 输入框 / 按钮）包进 .pt-add。
-         手机端 .pt-add 是 display:contents —— 包装层不参与布局，与改版前逐像素一致；
-         桌面端（≥1024px）它才成为 grid 的左栏。id 一个没动，js 选择器不受影响。 -->
+    <!-- 10/6 desktop adaptation: the three blocks below (date / input / button) are wrapped in .pt-add.
+         On mobile .pt-add is display:contents — the wrapper takes no part in layout, pixel-identical to before the redesign;
+         on desktop (≥1024px) it becomes the left column of the grid. Not one id touched; js selectors unaffected. -->
     <div class="pt-add">
     <div class="form-row" style="align-items:center;margin-bottom:14px">
       <label style="font-size:13px;color:var(--muted);margin:0;white-space:nowrap;flex:none;min-width:0">选择日期</label>
@@ -806,7 +806,7 @@
       <div id="planProgress" hidden></div>
       <div id="rbStale" hidden></div>
       <div id="rbBar" class="rb-bar" hidden>
-        <!-- 丙版：说明一行 + 主按钮；「今天只能学」收进「时间不够？」开关 -->
+        <!-- Version C: one line of explanation + primary button; "can only study today" tucked into the "Not enough time?" toggle -->
         <div class="rb-line">
           <span class="rb-txt"><b>没做完的任务会自动顺延到明天</b> <span class="sub">· 绝不丢弃</span></span>
           <button type="button" class="rb-more" id="rbMore" aria-expanded="false" aria-controls="rbNumWrap">时间不够？</button>
@@ -823,12 +823,12 @@
     </div>
   </section>
 
-  <!-- PLANS-REDESIGN-CODE-1 笔 3（10-31）：原在这里的 #diagRoot 已搬进右栏 #mkSide 的
-       .m-diagcard 里（稿子把诊断放在辅助栏）。容器 id 与 renderDiagEntry() 一字未动，
-       只是换了位置；页面上从此只有这一张诊断卡（笔 1 已删掉骨架里那张手写假卡）。 -->
+  <!-- PLANS-REDESIGN-CODE-1 pass 3 (10-31): #diagRoot that used to be here has moved into .m-diagcard
+       inside the right column #mkSide (the mock puts diagnostics in the auxiliary column). The container id and renderDiagEntry() are untouched,
+       only the position changed; from now on the page has just this one diagnostic card (pass 1 already deleted the hand-written fake card from the skeleton). -->
   </div>
 
-  <!-- 本周：真实 DATA.plans 的七天总览；完整生成/诊断仍用 #diagRoot -->
+  <!-- This week: seven-day overview from the real DATA.plans; full generation/diagnostics still use #diagRoot -->
   <div class="tab-panel" id="ptabWeek">
     <div class="pl-week">
       <div class="pl-week-bar">
@@ -847,41 +847,41 @@
     </div>
   </div>
 
-  <!-- Tab 3 往日（节点并入进度页，原 id 与渲染钩子保留） -->
+  <!-- Tab 3 Past days (nodes merged into the progress page; original ids and render hooks kept) -->
   <div id="ptabHistory" hidden>
   <div class="m-page pl-past-embedded">
     <div class="m-mk" id="mkPast">
 
       <div class="m-mk-body">
         <div class="m-mcard">
-          <!-- PLAN-DAYS-1（10-27）：头部统计改成真算 —— id 挂这里，由 renderDays() 填；
-               0 天有记录时留空（不印「共 0 天 · 平均完成 0%」这种假统计）。 -->
+          <!-- PLAN-DAYS-1 (10-27): header stats changed to real calculations — id is mounted here, filled by renderDays();
+               left blank when no day has records (no fake stats like "0 days total · 0% average completion"). -->
           <h4>往日 <span class="m-r" id="mDaysHead"></span></h4>
-          <!-- PLAN-DAYS-1（10-27 她：「这个页面也有毛病」）：往日页签原来是静态演示壳 ——
-               头部统计与 4 张日期卡（日期 / 进度条 / 百分比）全是写死的假值，站上不许有
-               写死的演示数据冒充真实状态 → 整块换成空容器，由 js/plans.js 的 renderDays()
-               按 DATA.plans 真算填充（只统计有任务的天 · 日期倒序 · 进度条 = done/total ·
-               全部完成加 m-full · 0 天给诚实空态）。原假值要留档看 git 上一版。 -->
+          <!-- PLAN-DAYS-1 (10-27, she said: "this page is broken too"): the Past days tab used to be a static demo shell —
+               header stats and the 4 date cards (date / progress bar / percentage) were all hard-coded fake values; the site must not ship
+               hard-coded demo data pretending to be real state → the whole block became an empty container, filled with real calculations
+               by renderDays() in js/plans.js from DATA.plans (only days with tasks · dates descending · progress bar = done/total ·
+               m-full added when all done · honest empty state at 0 days). The old fake values are archived in the previous git version. -->
           <div class="m-days" id="mDays"></div>
         </div>
 
-        <!-- PLAN-NOTE-1（10-27 她：「这个页面也有毛病」）：原「点开某天能做什么」说明卡整卡删除 ——
-             那是给开发看的实现口径，不该印在页面上。原文一字不丢留在这里：
-             「卡片点开 → 当天明细一览；右上角「编辑这天」→ 直接跳回「今天」页并把日期切到那天，
-              一条不多一条不少地沿用现在的做法。」
-             ⚠️ 实测：现有代码里**没有**这层交互 —— js/plans.js 里 m-day 渲染/点击零命中（grep），
-             那 4 张日期卡是静态壳。本单只删说明、不造交互；真要造「点开某天 → 明细 / 编辑这天」
-             另立项（要动跳转逻辑）。 -->
+        <!-- PLAN-NOTE-1 (10-27, she said: "this page is broken too"): the old "what you can do when you open a day" explainer card is deleted entirely —
+             it was an implementation note for developers and shouldn't be printed on the page. The original text is preserved here word for word:
+             "Click a card → see that day's details; top-right 'Edit this day' → jump straight back to the 'Today' page with the date switched to that day,
+              following the current approach exactly, no more and no less."
+             ⚠️ Measured: the existing code does **not** have this interaction — in js/plans.js, m-day render/click has zero hits (grep);
+             those 4 date cards are a static shell. This ticket only deletes the explainer, it doesn't build the interaction; actually building "click a day → details / edit this day"
+             is a separate project (it would touch the navigation logic). -->
       </div>
     </div>
-  </div><!-- /.m-page (往日) -->
+  </div><!-- /.m-page (past days) -->
   </div><!-- /#ptabHistory -->
 
   <div class="tab-panel pl-route-panel" id="ptabRoute" aria-label="规划路线">
     <div id="routeWorkspace"></div>
   </div>
 
-  <!-- 🔴 P-1R：旧的「往日」卡片整块隐藏（节点保留，#histPlans 还被 plans.js 用着）。 -->
+  <!-- 🔴 P-1R: the old "Past days" card is hidden as a whole (nodes kept; #histPlans is still used by plans.js). -->
   <section class="card" hidden>
     <div id="histPlans"></div>
   </section>

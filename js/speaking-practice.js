@@ -1,11 +1,11 @@
-/* 回顾页「口语日常练习」section 渲染（Feature A，纯展示层，不动 DATA 结构）。
-   由 review.html 的 <script defer> 与 review.js 的软导航加载链共同保证：
-   - 直接打开回顾页（全量加载）→ 本文件 defer 执行，注册 ready 后渲染；
-   - 软导航回到回顾页 → review.js eval 本文件，立即重新渲染（幂等）。
-   依赖全局：DATA（data.js）、escapeHtml / FREQ_LABEL（data.js）。
-   不依赖 speaking.js（口语页脚本，回顾页未加载），故纠错渲染全部自包含。 */
+/* Review page "Daily speaking practice" section rendering (Feature A, pure presentation layer, DATA structure untouched).
+   Guaranteed by review.html's <script defer> and review.js's soft-navigation load chain together:
+   - Open the review page directly (full load) → this file runs via defer, registers ready and then renders;
+   - Soft-navigate back to the review page → review.js evals this file and re-renders immediately (idempotent).
+   Globals depended on: DATA (data.js), escapeHtml / FREQ_LABEL (data.js).
+   Doesn't depend on speaking.js (the speaking page script isn't loaded on the review page), so all correction rendering is self-contained. */
 (function () {
-  // 聚合单个话题下所有单题手写练习记录（P1 各小题 / P2 整体）
+  // Aggregate all per-question handwritten practice records under a single topic (each P1 sub-question / the whole P2)
   function topicRecords(s) {
     const out = [];
     if (s.type === 'P2') {
@@ -21,7 +21,7 @@
     return out;
   }
 
-  // 评分徽标配色：≥6 绿 / 5–5.5 琥珀 / <5 红（严格用 Token）
+  // Score badge colors: ≥6 green / 5–5.5 amber / <5 red (strictly use Tokens)
   function scoreBadge(v) {
     if (v == null) return '';
     const cls = v >= 6 ? 'good' : (v >= 5 ? 'ok' : 'low');
@@ -36,12 +36,12 @@
     return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
 
-  // 复用全站评分头部样式（.sp-score-header 由 common.css 提供）
+  // Reuse the site-wide score header styles (.sp-score-header provided by common.css)
   function scoreHeader(score) {
     if (!score || score.overall == null) return '';
     const label = v => (v == null ? '—' : (Math.round(v * 10) / 10).toFixed(v % 1 === 0 ? 0 : 1));
-    // 口径（design/81）：语法/词汇永远显示（AI 必评）；流利度/发音只有自填了固定分才有值，
-    // null 的死格只会永远显示「—」，直接不放。
+    // Rule (design/81): grammar/vocabulary always shown (AI always scores them); fluency/pronunciation only have values when a fixed score was filled in manually,
+    // dead null cells would forever show "—", so just omit them.
     const dims = [['vocabulary', '词汇'], ['grammar', '语法']];
     if (score.fluency != null) dims.unshift(['fluency', '流利度']);
     if (score.pronunciation != null) dims.push(['pronunciation', '发音']);
@@ -51,7 +51,7 @@
     return h;
   }
 
-  // 解析记录里的 AI 诊断 JSON（r.result），渲染纠错（wrong→correct→note）+ 建议
+  // Parse the AI diagnostic JSON in the record (r.result), render corrections (wrong→correct→note) + suggestions
   function renderDiagBody(r) {
     let j = null;
     if (r.result) { try { j = JSON.parse(r.result); } catch (_) { j = null; } }
@@ -133,6 +133,6 @@
     });
   };
 
-  // 全量加载（直接打开回顾页）时自动渲染；软导航由 review.js 再次调用（幂等）。
+  // Auto-render on full load (opening the review page directly); on soft navigation review.js calls it again (idempotent).
   ready(() => { if (typeof window.renderSpeakingPractice === 'function') window.renderSpeakingPractice(); });
 })();

@@ -1,17 +1,17 @@
 /* =========================================================================
-   老师端「学生数据」页（三级权限第二批 · 2026-10-22）
-   设计依据：design/115-老师端学生数据_方案_2026-10-21.html（她 10-22 回「按推荐做」）
-   只属于本页 —— common.css 一行未动。所有类名统一 tch- 前缀：
-   稿子里的 .chip / .stat / .panel 在 common.css 里已有同名规则（.chip 就是），不前缀会被串味。
-   颜色全部走站点变量（--surface / --line / --ink / --muted / --primary-*），浅深色自动跟随。
+   Teacher-side "Student Data" page (tier-3 permissions batch 2 · 2026-10-22)
+   Design basis: design/115-老师端学生数据_方案_2026-10-21.html ("teacher-side student data plan"; she replied on 10-22: "do it as recommended")
+   Belongs only to this page — not a single line of common.css was touched. All class names use the tch- prefix:
+   the mockup's .chip / .stat / .panel already have same-named rules in common.css (.chip in particular); without the prefix they'd bleed in.
+   All colors use site variables (--surface / --line / --ink / --muted / --primary-*); light/dark modes follow automatically.
    ========================================================================= */
 
-/* 本页比常规页宽一档：232 名单 + 详情，1160 会挤 */
+/* This page is one step wider than regular pages: 232 roster + details; 1160 would be cramped */
 main.tch-wrap{max-width:1280px}
 
-/* ---------- 页头 ---------- */
+/* ---------- Page header ---------- */
 .tch-head{display:flex;align-items:flex-start;gap:14px;margin:0 0 14px;flex-wrap:wrap}
-.tch-head>div{min-width:0}   /* ⚠️ 不加会撑破：h1+说明是 flex 子项，默认 min-width:auto → 窄屏文字不换行、直接被裁掉 */
+.tch-head>div{min-width:0}   /* ⚠️ Without this it overflows: h1 + description are flex children with default min-width:auto → on narrow screens text doesn't wrap and gets clipped */
 .tch-head h1{font-size:20px;margin:0;letter-spacing:-.3px;font-weight:800}
 .tch-head .tch-desc{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.55}
 .tch-pill{margin-left:auto;display:inline-flex;align-items:center;gap:6px;flex:none;
@@ -19,12 +19,12 @@ main.tch-wrap{max-width:1280px}
   border:1px solid var(--primary-100);border-radius:20px;padding:5px 11px;white-space:nowrap}
 .tch-pill svg{width:12px;height:12px;flex:none}
 
-/* ---------- 两栏 ---------- */
+/* ---------- Two columns ---------- */
 .tch-body{display:flex;gap:12px;align-items:flex-start}
 
-/* ---------- 学生名单 ----------
-   10-22 换顶栏后：吸顶位置要让过 44px 顶栏（原 top:14px 是按侧栏时代写的，
-   直接留 14px 会被顶栏压住上面一截；可视高度也要相应减掉 44px）。 */
+/* ---------- Student roster ----------
+   10-22 after switching to the top bar: the sticky offset must clear the 44px top bar (the original top:14px was written for the sidebar era;
+   leaving 14px would let the top bar cover its upper part; the viewport height must also subtract 44px accordingly). */
 .tch-roster{width:232px;flex:none;position:sticky;z-index:2;
   top:calc(44px + env(safe-area-inset-top) + 14px);
   max-height:calc(100vh - 44px - env(safe-area-inset-top) - 28px);
@@ -33,9 +33,9 @@ main.tch-wrap{max-width:1280px}
 .tch-roster-top{padding:12px 12px 10px;border-bottom:1px solid var(--line);flex:none}
 .tch-roster-top .lab{display:flex;align-items:center;font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.04em}
 .tch-roster-top .lab b{margin-left:auto;font-weight:800;color:var(--primary-600)}
-/* S-2e（10-24）：名单搜索框改走全站统一类 .ui-field-search（高 36 / 圆角 10 / 图标 16 / 清空 ✕）。
-   这里只保留「在名单头部怎么摆」，外观一律不再本页重写 —— 原来那套 30px 高 / 圆角 8 / 图标 12px
-   是全站最小的搜索框，与统一规格差得太远。 */
+/* S-2e (10-24): the roster search box now uses the site-wide unified class .ui-field-search (height 36 / radius 10 / icon 16 / clear ✕).
+   Here only the "how it's placed in the roster header" is kept; appearance is no longer rewritten on this page — the old 30px height / radius 8 / 12px icon
+   was the smallest search box on the whole site, far off from the unified spec. */
 .tch-rsearch{display:flex;margin-top:9px}
 .tch-rsearch input{font-size:12px}
 .tch-rlist{overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:2px;flex:1;min-height:0;
@@ -59,7 +59,7 @@ main.tch-wrap{max-width:1280px}
 .tch-rdot.n{background:var(--surface);box-shadow:none;border:1.5px solid var(--n-400)}
 .tch-roster-foot{padding:9px 12px;border-top:1px solid var(--line);font-size:10.5px;color:var(--muted);line-height:1.5;flex:none}
 
-/* ---------- 详情区 ---------- */
+/* ---------- Detail area ---------- */
 .tch-detail{flex:1;min-width:0}
 
 .tch-idband{display:flex;align-items:center;gap:14px;background:var(--surface);border:1px solid var(--line);
@@ -79,7 +79,7 @@ main.tch-wrap{max-width:1280px}
   background:#34c759;margin-right:5px;vertical-align:1px}
 [data-theme="dark"] .tch-chip.live{background:rgba(52,199,89,.14);border-color:rgba(52,199,89,.3);color:#6ee08a}
 
-/* 四个数字卡 */
+/* Four stat cards */
 .tch-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
 .tch-stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;
   box-shadow:0 1px 2px rgba(16,24,40,.03)}
@@ -90,7 +90,7 @@ main.tch-wrap{max-width:1280px}
 .tch-stat .s2{font-size:10.5px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tch-stat .s2 em{font-style:normal;color:var(--primary-600);font-weight:700}
 
-/* 两栏面板 */
+/* Two-column panels */
 .tch-cols{display:grid;grid-template-columns:1.55fr 1fr;gap:12px;margin-top:12px;align-items:start}
 .tch-panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:15px 16px;
   box-shadow:0 1px 2px rgba(16,24,40,.03);margin-top:12px}
@@ -104,7 +104,7 @@ main.tch-wrap{max-width:1280px}
 .tch-ph .segs button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.07)}
 .tch-note{font-size:10.5px;color:var(--muted);margin:6px 0 0;line-height:1.6}
 
-/* 折线图 */
+/* Line chart */
 .tch-chart{margin-top:6px}
 .tch-chart svg{display:block;width:100%;height:auto}
 .tch-chart .axis{font-size:9px;fill:var(--n-500)}
@@ -115,7 +115,7 @@ main.tch-wrap{max-width:1280px}
 .tch-chart .pt{fill:var(--surface);stroke:var(--primary-500);stroke-width:2}
 .tch-chart .pt.last{fill:var(--primary-500)}
 
-/* 模块条 */
+/* Module bars */
 .tch-bars{margin-top:10px;display:flex;flex-direction:column;gap:9px}
 .tch-brow{display:flex;align-items:center;gap:9px}
 .tch-brow .nm{width:54px;flex:none;font-size:11.5px;color:var(--ink-2);font-weight:600;
@@ -125,7 +125,7 @@ main.tch-wrap{max-width:1280px}
 .tch-brow .v{width:78px;flex:none;text-align:right;font-size:11px;font-weight:700;color:var(--ink-2);
   font-variant-numeric:tabular-nums;white-space:nowrap}
 
-/* 词汇掌握度 */
+/* Vocabulary mastery */
 .tch-vsum{display:flex;gap:14px;margin-top:10px}
 .tch-vsum>div{flex:1}
 .tch-vsum .k{font-size:10.5px;color:var(--muted)}
@@ -143,7 +143,7 @@ main.tch-wrap{max-width:1280px}
 [data-theme="dark"] .tch-vdue{background:rgba(255,149,0,.10);border-color:rgba(255,149,0,.28)}
 [data-theme="dark"] .tch-vdue b{color:#f0b45a}
 
-/* 提交列表 */
+/* Submission list */
 .tch-sublist{margin-top:8px;display:flex;flex-direction:column}
 .tch-srow{border-top:1px solid var(--line);padding:0}
 .tch-srow:first-child{border-top:0}
@@ -170,7 +170,7 @@ main.tch-wrap{max-width:1280px}
 .tch-submore button{font:inherit;font-size:12px;font-weight:700;color:var(--primary-text);
   background:var(--primary-50);border:1px solid var(--primary-100);border-radius:9px;padding:7px 16px;cursor:pointer}
 
-/* ---------- 状态稿（无权限 / 名单空 / 学生无数据 / 出错 / 骨架） ---------- */
+/* ---------- State views (no permission / empty roster / student has no data / error / skeleton) ---------- */
 .tch-state{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:44px 24px;
   text-align:center;display:flex;flex-direction:column;align-items:center;gap:9px;box-shadow:var(--shadow);margin-top:8px}
 .tch-state .ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;
@@ -191,7 +191,7 @@ main.tch-wrap{max-width:1280px}
 .tch-btn.ghost{background:var(--surface);color:var(--ink-2);border-color:var(--line)}
 .tch-btn.ghost:hover{background:var(--surface-2);color:var(--ink)}
 
-/* 顶部行内错误条（换人/刷新失败，不整页替换） */
+/* Top inline error bar (switch-student/refresh failure, doesn't replace the whole page) */
 .tch-errbar{display:flex;align-items:flex-start;gap:8px;background:#fdf0ee;border:1px solid #f3cdc9;
   border-radius:10px;padding:10px 12px;font-size:12px;color:#a31f18;margin-bottom:12px;line-height:1.6}
 [data-theme="dark"] .tch-errbar{background:rgba(224,52,44,.14);border-color:rgba(224,52,44,.34);color:#ff9d94}
@@ -200,7 +200,7 @@ main.tch-wrap{max-width:1280px}
 .tch-errbar .acts button{font:inherit;font-size:11.5px;font-weight:800;color:inherit;background:transparent;
   border:1px solid currentColor;border-radius:7px;padding:3px 9px;cursor:pointer}
 
-/* 骨架屏 */
+/* Skeleton screen */
 .tch-skel{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--line);
   border-radius:14px;padding:20px}
 .tch-skel .skel-row{display:flex;align-items:center;gap:10px}
@@ -212,7 +212,7 @@ main.tch-wrap{max-width:1280px}
 .tch-skel .skel-bar.h72{height:72px}
 .tch-skel .skel-bar.h96{height:96px}
 
-/* ---------- 手机端：名单收成「当前学生卡 + 切换弹层」 ---------- */
+/* ---------- Mobile: roster collapses into "current student card + switcher sheet" ---------- */
 .tch-pick{display:none;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);
   border-radius:12px;padding:10px 12px;margin-bottom:10px}
 .tch-pick .av{width:32px;height:32px;border-radius:10px;flex:none;display:grid;place-items:center;
@@ -232,11 +232,11 @@ main.tch-wrap{max-width:1280px}
   background:transparent;border:0;cursor:pointer;padding:4px 6px}
 .tch-sheet .tch-roster{display:flex;flex-direction:column;width:auto;position:static;max-height:none;border:0;border-radius:0;flex:none;
   min-height:0;background:transparent;border-top:1px solid var(--line);overflow:visible}
-/* 🔴 必须显式 display:flex：窄屏那条 `@media(max-width:900px){.tch-roster{display:none}}`
-   specificity 只有 (0,1,0)，但它是**唯一**声明 display 的规则 —— 不在这里重新声明，
-   弹层里的名单会跟着主体名单一起被隐藏（实测弹层只剩标题栏）。 */
-/* ⚠️ 列表必须给**确定高度**：弹层本身是 auto 高度的 flex 列，里面再写 flex:1 + min-height:0
-   会塌成 0（实测「切换学生」弹层只剩一条标题栏、名单一个都看不见）。 */
+/* 🔴 Must explicitly set display:flex: the narrow-screen rule `@media(max-width:900px){.tch-roster{display:none}}`
+   has specificity (0,1,0) only, but it is the **only** rule declaring display — without redeclaring it here,
+   the roster inside the sheet gets hidden along with the main roster (observed: the sheet showed only the title bar). */
+/* ⚠️ The list must get an **explicit height**: the sheet itself is an auto-height flex column, so flex:1 + min-height:0 inside it
+   collapses to 0 (observed: the "switch student" sheet showed only a title bar, no roster at all). */
 .tch-sheet .tch-rlist{flex:0 0 auto;max-height:calc(70vh - 96px);padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 
 @media(max-width:900px){

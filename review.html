@@ -13,10 +13,10 @@
 <style id="bootLoaderStyle">#bootLoader{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .18s}#bootLoader.hide{opacity:0;pointer-events:none}</style>
 <meta name="description" content="回顾：成绩趋势、学习记录与分项练习表现。"><link rel="canonical" href="https://yasihub.com/review"><meta property="og:type" content="website"><meta property="og:title" content="回顾 · 雅思备考 Hub"><meta property="og:description" content="回顾：成绩趋势、学习记录与分项练习表现。"><meta property="og:url" content="https://yasihub.com/review"><meta name="twitter:card" content="summary">
 <style>
-/* REVIEW-POLISH-1 (v821) 仅本页：往已点头设计稿 REVIEW-TABS-1 精致化。
-   全部既有 DOM/ID/数据落点一个不删（rvx-data.js / rec-all.js 照常写它们），只统一视觉皮肤：
-   旧 .rv2-* 卡片（彩色四科边 / warn 混色底 / 48px 大号总分）重皮成设计稿那套 teal 精致皮肤，
-   补齐设计稿标志细节（可见页头、38px 图标结论条 + 右侧按钮、总览两列）。变量与 .rv-* 组件对齐稿子。*/
+/* REVIEW-POLISH-1 (v821) this page only: polish toward the already-approved design draft REVIEW-TABS-1.
+   Not a single existing DOM/ID/data landing point removed (rvx-data.js / rec-all.js still write them as usual); only unify the visual skin:
+   re-skin the old .rv2-* cards (color-coded four-section borders / warn mixed background / 48px big total score) into that design draft's teal refined skin,
+   fill in the draft's signature details (visible page header, 38px icon conclusion bar + right-side button, two-column overview). Variables and .rv-* components aligned with the draft. */
 :root{
   --teal:#5cb3ab; --teal-d:#3a8f87; --teal-700:#2f7d76; --teal-50:#e8f3f1;
   --bg:#f2f3f5; --surface:#fff; --line:#e6e9ea; --line-2:#eef1f2;
@@ -24,8 +24,8 @@
   --amber:#b3792c; --amber-50:#fbf1e3; --danger:#bd7364; --danger-50:#f8eeeb;
   --radius:14px; --shadow:0 1px 2px rgba(24,40,48,.04), 0 6px 18px -12px rgba(24,40,48,.18);
 }
-/* 11-19 全站复检：本页 :root 自带一套浅色变量，会压过 shared [data-theme=dark]，
-   夜间模式下出现「左白右黑」的割裂。用 html[data-theme=dark] 的高一格特异性补齐。 */
+/* 11-19 site-wide recheck: this page's :root carries its own set of light variables, which override shared [data-theme=dark],
+   causing a "white on the left, black on the right" split in night mode. Fill in with one higher specificity under html[data-theme=dark]. */
 html[data-theme="dark"]{
   --teal:#5cb3ab; --teal-d:#7ccac2; --teal-700:#7ccac2; --teal-50:rgba(92,179,171,.14);
   --bg:#0e0e10; --surface:#1a1a1c; --line:#2e2e32; --line-2:#262629;
@@ -61,7 +61,7 @@ html[data-theme="dark"]{
 .rv-vhead .hint{font-size:12.5px;color:var(--muted)}
 .rv-vhead .right{margin-left:auto}
 
-/* 旧 .rv2-* 卡片统一重皮：去彩色四科边 / warn 混色 / 48px 大号总分，换设计稿 teal 精致皮肤 */
+/* Unified re-skin of old .rv2-* cards: remove color-coded four-section borders / warn mixed colors / 48px big total score, replace with the design draft's refined teal skin */
 .hub-main .rv2-summary{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px;display:grid;grid-template-columns:1fr 2fr;gap:18px;align-items:center;margin:0}
 .hub-main .rv2-latest{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
 .hub-main .rv2-muted, .hub-main .rv2-hint{font-size:11.5px;color:var(--muted)}
@@ -110,8 +110,8 @@ html[data-theme="dark"]{
 .hub-main #rv2Summary .rv2-empty .rv2-primary{margin-top:14px;margin-left:0}
 .hub-main .rv2-dialog-shell input, .hub-main .rv2-dialog-shell select, .hub-main .rv2-card-head select{border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:12.5px;background:var(--surface);color:var(--ink)}
 .hub-main .rv2-records, .hub-main .rv2-performance{margin-top:14px}
-/* 旧 css/p/review.css 用 .rv2-head>div 的 clip-path 把 h1 藏了、用 .rv2-subjects>#rvxCellX 的 id 特异度给四科上蓝紫黄粉底色。
-   本页样式以更高特异度压回设计稿：h1 可见、四科中性卡（只按达标/未达标给 teal / amber 描边）。 */
+/* Old css/p/review.css hid h1 with clip-path on .rv2-head>div and gave the four sections blue/purple/yellow/pink backgrounds via #rvxCellX id specificity.
+   This page's styles override back to the design draft with higher specificity: h1 visible, four sections as neutral cards (teal / amber outline only by met / not-met status). */
 .hub-main .rv2-head>div{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal}
 .hub-main .rv2-subjects>.rv2-subject, .hub-main .rv2-subjects>#rvxCellL, .hub-main .rv2-subjects>#rvxCellR, .hub-main .rv2-subjects>#rvxCellW, .hub-main .rv2-subjects>#rvxCellS{background:var(--bg);border:1px solid var(--line);border-left:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .hub-main .rv2-subjects>#rvxCellL>span, .hub-main .rv2-subjects>#rvxCellR>span, .hub-main .rv2-subjects>#rvxCellW>span, .hub-main .rv2-subjects>#rvxCellS>span{color:var(--muted)}
@@ -128,11 +128,11 @@ html[data-theme="dark"]{
   .hub-main .rv2-subjects{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* REVIEW-EMPTY-1（11-09 她「回顾页面的空态不是很好看，重新设计一下没有数据的时候的 UI」→
-   按已点头样子稿 design/REVIEW-EMPTY-1-... 1:1 落地）。一套空态两种尺寸：首屏一张大卡
-   （成长曲线插画 + 唯一主按钮「录入成绩」复用既有 data-rv2-add 委托），其余每块一张小卡
-   （青色圆角图标 + 一句话说明）。配色只用本页已有 teal 与灰，不引入新颜色。组件名统一
-   rve- 前缀，避开既有的 rv2-empty、rv2-chart-empty、rv2-rec-empty、rv-empty 各类名。 */
+/* REVIEW-EMPTY-1 (11-09 she said "the empty state of the review page isn't very pretty, redesign the UI when there's no data" →
+   landed 1:1 per the approved design draft design/REVIEW-EMPTY-1-...). One empty state in two sizes: one big card above the fold
+   (growth curve illustration + the sole primary button "enter score" reusing the existing data-rv2-add delegation), and one small card per block
+   (cyan rounded icon + one-line description). Colors use only this page's existing teal and grey, no new colors. Components all use the
+   rve- prefix, avoiding the existing rv2-empty, rv2-chart-empty, rv2-rec-empty, rv-empty names. */
 .rve{text-align:center}
 .rve--hero{position:relative;padding:30px 24px 24px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;animation:rve-in .45s ease-out both}
 .rve--hero::before{content:"";position:absolute;left:50%;top:-120px;width:460px;height:260px;transform:translateX(-50%);background:radial-gradient(ellipse at center,rgba(92,179,171,.13),rgba(92,179,171,0) 70%);pointer-events:none}
@@ -157,14 +157,14 @@ html[data-theme="dark"]{
 .rve--roomy .rve-title{font-size:14.5px}
 .rve-foot{margin-top:12px;font-size:11px;color:var(--muted-2)}
 .rve-stat .v{color:var(--line)}
-/* 趋势图容器在旧样式里有固定高度 230px，空态卡比它高；有空态时改成自动撑开 */
+/* The trend chart container has a fixed 230px height in old styles, taller empty-state cards; switch to auto height when an empty state is present */
 .hub-main .rv2-chart:has(> .rve){height:auto;min-height:230px}
 @keyframes rve-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes rve-breathe{0%,100%{opacity:.12;transform:scale(1)}50%{opacity:.22;transform:scale(1.07)}}
 .rve-halo{transform-box:fill-box;transform-origin:center;animation:rve-breathe 3.6s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.rve--hero, .rve-halo{animation:none}}
-/* 空账号时 #rv2Summary 外壳让位给 hero：去掉卡中卡的双边框和 grid 压缩。
-   页头那枚「录入成绩」由既有 :has 规则认 rv2-empty 类收掉，功能由 hero 里那枚承担。 */
+/* With an empty account, the #rv2Summary shell gives way to the hero: remove the double border of card-in-card and grid compression.
+   The "enter score" button in the page header is collected by the existing :has rule recognizing the rv2-empty class; the function is carried by the one in the hero. */
 .hub-main .rv2-summary:has(> .rv2-empty.rve--hero){display:block;background:transparent;border:0;box-shadow:none;padding:0;margin:0}
 .hub-main #rv2Summary > .rv2-empty.rve--hero{grid-column:1/-1;padding:30px 24px 24px;color:var(--ink);font-size:inherit}
 .hub-main #rv2Summary .rv2-empty.rve--hero h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em;color:var(--ink)}
@@ -176,17 +176,17 @@ html[data-theme="dark"]{
   .hub-main #rv2Summary > .rv2-empty.rve--hero{padding:24px 16px 20px}
   .rve-title{font-size:16px}
 }
-/* REVIEW-REDESIGN-2（11-09 她「沿用了之前本来就有问题的前端…按照你的设计稿重新设计」）：
-   空账号时把 v828 没清掉的旧 rv2 控件与重复大卡收起来，让 5 栏逐栏对回
-   design/REVIEW-EMPTY-1-回顾页空态重新设计_样子稿-2026-11-09.html。
-   判据沿用本页已有 :has 口径：rvx-data.js 空账号把 #rv2Summary 整块换成 hero；
-   一有成绩 summary() 还原数据版，判据失效，控件原样长回来。
-   只改可见性，DOM、ID、数据落点、事件绑定一个不删；注释内不出现类名通配符字面量。 */
+/* REVIEW-REDESIGN-2 (11-09 she said "the front end that already had problems is still in use… redesign per your design draft"):
+   with an empty account, hide the leftover old rv2 controls and duplicate big cards from v828, restoring the 5 columns one by one to
+   design/REVIEW-EMPTY-1-review-page-empty-state-redesign_mockup-2026-11-09.html.
+   Criterion follows this page's existing :has convention: with an empty account rvx-data.js replaces the whole #rv2Summary block with the hero;
+   once a score exists summary() restores the data version, the criterion fails, and the controls grow back as before.
+   Only visibility changes; DOM, IDs, data landing points, and event bindings are all kept; no class-name wildcard literals in comments. */
 .hub-main:has(#rv2Summary > .rv2-empty.rve--hero) :is(#rvxTrendView,#rvxTrendChips,.rv2-chart-foot,#rv2Insight,.rv2-performance,#recordFilter){display:none!important}
-/* REVIEW-VIEWS-CLEAN-1（v835）：按 REVIEW-TABS-1 带数据稿把有成绩时回潮的旧控件统一成
-   设计稿组件（teal 圆角胶囊 .chip.on / 圆角时间选择 .range-sel / 一致 14px 卡片）。
-   v831 只在空账号用 :has 藏旧块、一有数据全回潮且还是旧形态；本笔只改可见样式，
-   DOM、ID、数据落点、事件绑定一个不删不改；空账号的 :has 隐藏规则在前、display 优先。 */
+/* REVIEW-VIEWS-CLEAN-1 (v835): per the with-data draft of REVIEW-TABS-1, unify old controls that resurfaced when scores exist into
+   design-draft components (teal rounded pills .chip.on / rounded date picker .range-sel / consistent 14px cards).
+   v831 only hid old blocks under :has for empty accounts; once data existed they all resurfaced still in old form; this change only alters visible styles,
+   not a single DOM/ID/data landing point/event binding is removed or changed; the empty-account :has hiding rule comes first and display takes precedence. */
 .hub-main .rv2-segment{display:inline-flex;gap:5px;flex-wrap:wrap;padding:0;border:0;background:transparent;border-radius:0}
 .hub-main .rv2-segment button{min-height:32px;padding:0 13px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink-2);font-size:12.5px;font-weight:600}
 .hub-main .rv2-segment button.active{background:var(--ink,#1f2328);border-color:var(--ink,#1f2328);color:#fff;font-weight:700;box-shadow:none}
@@ -196,8 +196,8 @@ html[data-theme="dark"]{
 </style>
 
 <script>
-/* REVIEW-EMPTY-1 空态工厂：三个脚本共用，避免在 rv-tabs.js / rvx-data.js / rec-all.js 里各写一份 SVG。
-   hero 的按钮必须带 data-rv2-add（rvx-data.js 的 document 级委托靠它打开 #rv2AddDialog）。 */
+/* REVIEW-EMPTY-1 empty-state factory: shared by three scripts, avoiding a separate copy of the SVG in rv-tabs.js / rvx-data.js / rec-all.js.
+   The hero button must carry data-rv2-add (rvx-data.js's document-level delegation relies on it to open #rv2AddDialog). */
 window.RVE=(function(){
 'use strict';
 var ICON={
@@ -245,14 +245,14 @@ return {hero:hero,inline:inline,ic:ic};
 </script>
 
 <style id="reRedesign3">
-/* REVIEW-REDESIGN-3（v870）：侧栏 3 项、重要数据放大、重复/过程量降级。
-   零 DOM/id/数据落点删除，全部靠 re-* 重皮与 hidden/details；颜色只用站点 token，深浅两档自动跟随。 */
-/* 侧栏：11-16 她定「所有有侧栏的页面，分栏下面都列今日任务」，这里不再隐藏任务卡 */
-/* 左上角论文式标题/副标语、卡片大标题一律不摆；录入成绩按钮与卡内说明照留 */
+/* REVIEW-REDESIGN-3 (v870): three sidebar items, key data enlarged, duplicate/process metrics downgraded.
+   Zero DOM/id/data landing points removed, all done via re-* re-skinning and hidden/details; colors use only site tokens, following light/dark automatically. */
+/* Sidebar: on 11-16 she decided "on every page with a sidebar, list today's tasks under the section titles", so the task card is no longer hidden here */
+/* No academic-style title/subtitle at top left, no big card titles; keep the enter-score button and in-card descriptions */
 .hub-main .rv2-head h1, .hub-main .rv2-head p{display:none}
 .hub-main .rv2-head{justify-content:flex-end;min-height:36px;margin:0 0 12px}
 .hub-main .rv2-card-head h2{display:none}
-/* 数据态概览 = 大总分卡 + 四科 2×2（沿用 rvx-data.js 现填的 id，一个不删） */
+/* Data-state overview = big total score card + four sections 2×2 (reuse the ids already filled by rvx-data.js, not one deleted) */
 .hub-main .rv2-summary:has(.rv2-latest){grid-template-columns:minmax(0,.92fr) minmax(0,1.35fr);gap:14px;padding:0;border:0;box-shadow:none;background:transparent;margin:0 0 14px}
 .hub-main .rv2-summary:has(.rv2-latest) .rv2-latest{display:flex;flex-direction:column;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px 24px;min-height:186px;box-shadow:var(--shadow)}
 .hub-main .rv2-summary .rv2-latest .rv2-muted{font-size:11.5px;font-weight:650;color:var(--muted)}
@@ -268,11 +268,11 @@ return {hero:hero,inline:inline,ic:ic};
 .hub-main .rv2-summary:has(.rv2-latest) .rv2-subjects>.rv2-subject>small{margin:3px 0 0;padding:0;background:none;font-size:10.5px;font-weight:700;color:var(--muted)}
 .hub-main .rv2-summary:has(.rv2-latest) .rv2-subjects>.rv2-subject.rvx-ok>small{color:var(--ok-text)}
 .hub-main .rv2-summary:has(.rv2-latest) .rv2-subjects>.rv2-subject.rvx-weak>small{color:var(--warn-ink)}
-/* 重复数据：4 数卡 / 水平标尺不再单独占格；趋势页 4 数卡收成 2 */
+/* Duplicate data: the 4 stat cards / horizontal ruler no longer occupy their own slot; on the trends page the 4 stat cards shrink to 2 */
 .hub-main .rv-pane-block[data-rv-pane="home"] #rvHomeStats, .hub-main .rv-pane-block[data-rv-pane="home"] #rvRuler{display:none!important}
 .hub-main #rvTrendStats{grid-template-columns:repeat(2,minmax(0,1fr))}
 .hub-main #rvTrendStats .rv-stat:nth-child(n+3){display:none}
-/* 行动条：结论条收成一条 teal 行动带，去练按钮照留 */
+/* Action bar: conclusion bar compressed into one teal action band, practice button kept */
 .hub-main #rvCallout .rv-callout{background:var(--primary-50);border:1px solid var(--line);border-left:3px solid var(--primary);border-radius:12px;box-shadow:none;padding:13px 16px;margin:14px 0 0}
 .hub-main #rvCallout .rv-callout .ic{width:28px;height:28px;border-radius:8px;box-shadow:none}
 .hub-main #rvCallout .rv-callout .ic svg{width:16px;height:16px}
@@ -280,7 +280,7 @@ return {hero:hero,inline:inline,ic:ic};
 .hub-main #rvCallout .rv-callout .tx span{font-size:11.5px}
 .re-fold>summary .chev{width:14px;height:14px;flex:0 0 auto;color:var(--muted);transition:transform .18s ease-out}
 .re-fold[open]>summary .chev{transform:rotate(90deg)}
-/* 空账号：B 卡照旧当首屏，折叠与趋势数卡不冒出来 */
+/* Empty account: card B still serves as the first screen, foldables and trend stat cards don't pop out */
 .hub-main:has(#rv2Summary > .es-box) #reHomeFold, .hub-main:has(#rv2Summary > .rv2-empty.rve--hero) #reHomeFold{display:none!important}
 .hub-main:has(#rv2Summary > .es-box) #reRecFold, .hub-main:has(#rv2Summary > .rv2-empty.rve--hero) #reRecFold{display:none!important}
 @media(max-width:860px){
@@ -291,20 +291,20 @@ return {hero:hero,inline:inline,ic:ic};
 </style>
 
 <style id="reviewUnified4">
-/* REVIEW-UNIFIED-4（11-16）：按她点头的《回顾-重设计-1115》1:1 落地。
-   三页共用一张固定 board：页头 76px、左栏工具栏 56px、右栏 320px 固定，
-   切页只换左栏内容，板高与右栏位置不变；手机端三页工具栏统一 122px。
-   既有 ID、data-rv2-*、折叠与弹窗全部保留，JS 照常写原落点。 */
+/* REVIEW-UNIFIED-4 (11-16): landed 1:1 per the approved "Review-Redesign-1115".
+   All three pages share one fixed board: 76px page header, 56px left-column toolbar, fixed 320px right column,
+   switching pages only changes left-column content; board height and right-column position stay put; mobile toolbar on all three pages is a uniform 122px.
+   Existing IDs, data-rv2-*, foldables and dialogs all kept; JS keeps writing to the original landing points. */
 @media(min-width:861px){
   body .hub-main{padding:24px 28px 40px;overflow:auto}
 }
-/* 三页共用一张 board 后，左栏子 tab 与页头切换重复；整页只留顶部这个切换键 */
-/* 11-16 定版：左栏恢复（分栏 + 今日任务卡），不再整页铺满；板上那排 tab 与左栏重复，桌面收掉 */
+/* With all three pages sharing one board, the left-column sub-tabs duplicate the page-header switch; keep only the top switch on the whole page */
+/* 11-16 final: restore the left column (section titles + today's task card), no longer full-bleed; the tab row on the board duplicates the left column, hide it on desktop */
 @media(min-width:861px){ .hub-main #rvMobileTabs{display:none!important} }
 .hub-main:has(#rv2Summary > .es-box) .rv-badge-empty, .hub-main:has(#rv2Summary > .rv2-empty) .rv-badge-empty{display:inline-flex}
 .hub-main:has(#rv2Summary > .es-box) .rv-badge-data, .hub-main:has(#rv2Summary > .rv2-empty) .rv-badge-data{display:none}
 
-/* 861–1024 的窄桌面：把工具栏控件收一档，保证三页都只占一行、板高不变 */
+/* Narrow desktop 861–1024: tighten toolbar controls one notch so all three pages fit on one row and board height stays unchanged */
 @media(min-width:861px) and (max-width:1024px){
   .rv-toolbar{gap:14px;padding:12px 18px}
   .rv-toolbar .rv2-segment button{padding:0 9px;font-size:11.5px}
@@ -314,7 +314,7 @@ return {hero:hero,inline:inline,ic:ic};
   .rv-rail-in{padding:22px 18px}
 }
 
-/* 工具栏控件：统一胶囊分段 + 圆角下拉，筛选与下拉之间留 24px */
+/* Toolbar controls: unified segmented pills + rounded dropdowns, 24px between filter and dropdown */
 .rv-toolbar .rv2-segment{
   display:inline-flex;align-items:center;gap:4px;padding:4px;flex-wrap:nowrap;
   border:1px solid var(--line);border-radius:999px;background:var(--surface-2)
@@ -328,21 +328,21 @@ return {hero:hero,inline:inline,ic:ic};
   box-shadow:0 1px 3px rgba(24,40,48,.10)
 }
 
-/* 空账号：首屏只留一句价值 + 插图；B 卡留在 DOM 但不再重复占位 */
+/* Empty account: first screen keeps only one line of value plus the illustration; card B stays in the DOM but no longer takes a slot */
 .hub-main #rv2Summary > .es-box{display:none!important}
 .hub-main:has(#rv2Summary > .es-box) #rv2Summary, .hub-main:has(#rv2Summary > .rv2-empty) #rv2Summary{display:none!important}
 .hub-main:has(#rv2Summary > .es-box) .rv-home-empty, .hub-main:has(#rv2Summary > .rv2-empty) .rv-home-empty{display:block}
 .hub-main:has(#rv2Summary > .es-box) .rv-canvas-home, .hub-main:has(#rv2Summary > .rv2-empty) .rv-canvas-home{justify-content:center;align-items:center;overflow:hidden}
 .hub-main:has(#rv2Summary > .es-box) .rv-home-extra, .hub-main:has(#rv2Summary > .rv2-empty) .rv-home-extra{display:none!important}
 
-/* 空态控件按稿子保留：趋势两个分段、记录下拉都显示；表现统计仍收起 */
+/* Empty-state controls kept per draft: both trend segments and the records dropdown shown; performance stats still collapsed */
 .hub-main:has(#rv2Summary > .es-box) .rv-page[data-rv-pane="trend"] #rvxTrendView, .hub-main:has(#rv2Summary > .es-box) .rv-page[data-rv-pane="trend"] #rvxTrendChips, .hub-main:has(#rv2Summary > .rv2-empty) .rv-page[data-rv-pane="trend"] #rvxTrendView, .hub-main:has(#rv2Summary > .rv2-empty) .rv-page[data-rv-pane="trend"] #rvxTrendChips{display:inline-flex!important}
 .hub-main:has(#rv2Summary > .es-box) .rv-page[data-rv-pane="records"] #recordFilter, .hub-main:has(#rv2Summary > .rv2-empty) .rv-page[data-rv-pane="records"] #recordFilter{display:inline-block!important}
 .hub-main:has(#rv2Summary > .es-box) .rv-page[data-rv-pane="trend"] .rv2-chart-foot, .hub-main:has(#rv2Summary > .rv2-empty) .rv-page[data-rv-pane="trend"] .rv2-chart-foot{display:flex!important}
 .hub-main:has(#rv2Summary > .es-box) .rv-page[data-rv-pane="trend"] #rvTrendStats, .hub-main:has(#rv2Summary > .rv2-empty) .rv-page[data-rv-pane="trend"] #rvTrendStats{display:none!important}
 .hub-main:has(#rv2Summary > .es-box) .rv-canvas-label, .hub-main:has(#rv2Summary > .rv2-empty) .rv-canvas-label{display:none!important}
 
-/* 空态内联卡（趋势/记录）按稿子放大、居中，不再像一张小提示条 */
+/* Empty-state inline cards (trend/records) enlarged and centered per draft, no longer looking like a small hint strip */
 .hub-main #rv2TrendCanvas:has(> .rve), .hub-main #recAll:has(> .rve){display:flex;align-items:center;justify-content:center;min-height:280px;padding:0}
 .hub-main #rv2TrendCanvas > .rve--inline, .hub-main #recAll > .rve--inline{
   width:100%;max-width:420px;margin:0 auto;padding:0;text-align:center
@@ -370,7 +370,7 @@ return {hero:hero,inline:inline,ic:ic};
   border:1px solid var(--line);border-radius:14px;background:var(--surface);
   padding:6px 14px;box-shadow:none
 }
-/* 四科不再用左侧色条区分，达标与否看数字与底下那行小字 */
+/* Four sections no longer distinguished by left color bars; check the numbers and the small line below for met/not-met */
 .hub-main .rv2-summary:has(.rv2-latest) .rv2-subjects>.rv2-subject{
   box-shadow:none!important;padding:14px 8px
 }
@@ -384,7 +384,7 @@ return {hero:hero,inline:inline,ic:ic};
 .rv-page[data-rv-pane="records"] .rv2-rec-row[data-cat]{box-shadow:none}
 .rv-page[data-rv-pane="records"] .rv2-rec-row:first-child{border-top:0}
 
-/* 窄桌面（861–1024）：记录行改成两列，避免日期/标题/分数挤在一起换行 */
+/* Narrow desktop (861–1024): record rows become two columns, avoiding date/title/score crammed together and wrapping */
 @media(min-width:861px) and (max-width:1024px){
   .rv-page[data-rv-pane="records"] .rv2-rec-row{grid-template-columns:minmax(0,1fr) auto;gap:6px 12px}
   .rv-page[data-rv-pane="records"] .rv2-rec-date{grid-column:1;grid-row:1}
@@ -397,7 +397,7 @@ return {hero:hero,inline:inline,ic:ic};
 .hub-main:has(#rv2Summary > .es-box) #rv2Insight, .hub-main:has(#rv2Summary > .rv2-empty) #rv2Insight{display:none!important}
 .rv-board-rail .rv2-weak .rv2-primary{width:auto;margin-top:14px;min-height:36px;padding:0 14px;font-size:12px}
 
-/* 折叠箭头统一 14px；页头「更多」也收小 */
+/* Collapse arrows unified at 14px; page-header "more" also shrunk */
 summary .chev, details > summary svg, .chev, .tb-more-btn svg{
   width:14px!important;height:14px!important;max-width:14px!important;max-height:14px!important;flex:0 0 14px
 }
@@ -447,17 +447,17 @@ summary .chev, details > summary svg, .chev, .tb-more-btn svg{
  <div id="mkAddWrap" class="rv2-form" hidden><div class="rv2-form-grid"><label>粒度<select id="mkGran"><option value="part">单项</option><option value="whole">整卷</option></select></label><label>科目<select id="mkType"><option value="listening">听力</option><option value="reading">阅读</option><option value="speaking">口语</option><option value="writing">写作</option></select></label><label>日期<input type="date" id="mkDate"></label></div><div id="mkPartPick"><label>选择 Part<select id="mkPart"></select></label></div><div id="mkPartInputWrap"><label for="mkPartInput" id="mkPartInputLabel">答对题数</label><input type="number" id="mkPartInput" min="0" placeholder="0"></div><div id="mkParts" hidden></div><button type="button" class="rv2-primary" id="mkAdd">保存分项</button></div>
 </form></dialog>
 <dialog id="rv2DetailDialog" class="rv2-dialog"><div class="rv2-dialog-shell"><div class="rv2-dialog-head"><h2>记录详情</h2><button class="rv2-close" data-close-detail aria-label="关闭">×</button></div><div id="rv2DetailBody"></div></div></dialog>
- <!-- 页头：PAGEHEAD-SLIM-1 第 2 笔（11-04，她点头定版《页头精简》第 5 节回顾页那行）
-      原来这一条是「回顾」大标题 + 副标语 + 右侧「录入成绩」，实测 60px 高 + 20px 下边距。
-      现在只藏文字、不删节点：
-      · <h1> 保留（本页唯一 h1，删了丢页面标题语义），用 1px + clip-path 视觉隐藏；
-      · 副标语是纯装饰，一起藏；
-      · 「录入成绩」是功能按钮（打开 #rv2AddDialog），绑定在 js/rvx-data.js:221 的
-        document 级事件委托里，靠 el.closest('[data-rv2-add]') 认，跟它在哪无关。
-        所以 DOM 原地不动、只在 CSS 里把它定位到概览卡右上角，data-rv2-add 一字不改。
-      · 空账号时 js/rvx-data.js:18 会把 #rv2Summary 整块重写成 .rv2-empty（自带一枚同样的
-        data-rv2-add 按钮）。那种情况下这枚定位到空的概览卡上会悬空 —— CSS 用
-        `.rv2-head:has(+ .rv2-summary > .rv2-empty)` 在空态把它收掉，功能由空态卡里那枚承担。 -->
+ <!-- Page header: PAGEHEAD-SLIM-1, second pass (11-04; she approved the final version of section 5, "Header Slimming", on the review page)
+      It used to be a big "Review" heading + sub-tagline + a "Enter Score" button on the right; measured 60px tall with a 20px bottom margin.
+      Now we only hide the text and do not delete the nodes:
+      · <h1> is kept (the only h1 on this page; deleting it loses the page title semantics) and hidden visually with 1px + clip-path;
+      · the sub-tagline is purely decorative, so hide it too;
+      · "Enter Score" is a functional button (opens #rv2AddDialog), bound in the document-level event delegation at js/rvx-data.js:221,
+        recognized via el.closest('[data-rv2-add]') regardless of its position.
+        So the DOM stays in place; CSS only positions it at the top-right of the overview card, and data-rv2-add is left byte-for-byte unchanged.
+      · For an empty account, js/rvx-data.js:18 rewrites the whole #rv2Summary block into .rv2-empty (which includes an identical
+        data-rv2-add button). In that case this button would float over the empty overview card, so CSS uses
+        `.rv2-head:has(+ .rv2-summary > .rv2-empty)` to hide it in the empty state; the button inside the empty card handles the action. -->
     <div class="rva-mobile-tabs" id="rvMobileTabs" role="tablist" aria-label="回顾页面"></div>
 
     <section class="rva-page" data-rv-pane="home">
@@ -556,7 +556,7 @@ summary .chev, details > summary svg, .chev, .tb-more-btn svg{
     </div><!-- /.hub-main -->
   </div><!-- /.hub-shell -->
 </main>
-<!-- 既有模块的数据落点：只在需要看原始详情时打开，不在主页面重复显示。 -->
+<!-- Drop point for existing modules' data: open only when the raw details need to be viewed, do not duplicate them on the main page. -->
 <div id="rvLegacy" hidden>
  <div class="review-pane">
  

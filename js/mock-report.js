@@ -1,10 +1,10 @@
-/* 口语模考 · 报告渲染：把评分结果渲染成 Band 报告卡。
-   两种结构：
-   - 新（2026-08-19 起）：report.parts = { p1/p2/p3: { fc, lr, gra, overall, fixes[], summary } }，
-     按口语官方四维（FC 流利与连贯 / LR 词汇 / GRA 语法 / 发音=设置固定分）分别给 P1/P2/P3 评分，
-     并带逐题「错误 → 改正 → 原因」明细。overall = 三部分 overall 平均。
-   - 旧（兼容历史记录）：report.dims = { fluency, taskResponse, coherence, lexical, grammar } 整卷五维。
-   发音维度：直接取用户在设置里填的固定分（发音评测已移除，不做声学打分）。 */
+/* Speaking mock exam · report rendering: render scoring results into a Band report card.
+   Two structures:
+   - New (from 2026-08-19): report.parts = { p1/p2/p3: { fc, lr, gra, overall, fixes[], summary } },
+     score P1/P2/P3 separately against the four official speaking dimensions (FC fluency & coherence / LR lexical / GRA grammar / pronunciation = fixed score from settings),
+     with per-question "error → correction → reason" details. overall = average of the three parts' overall.
+   - Old (for historical records): report.dims = { fluency, taskResponse, coherence, lexical, grammar }, full-test five dimensions.
+   Pronunciation dimension: take the fixed score the user entered in settings directly (pronunciation assessment removed; no acoustic scoring). */
 (function(){
   function bandColor(v){
     v = Number(v);
@@ -30,7 +30,7 @@
     return html;
   }
 
-  /* ---------- 新结构：分部分四维 + 逐题纠错 ---------- */
+  /* ---------- new structure: per-part four dimensions + per-question corrections ---------- */
   function renderPart(partKey, label, p, pron){
     if(!p) return '';
     const dims = [
@@ -45,8 +45,8 @@
           ? '<span class="mock-part-flag">未作答 · 不计入总分</span>'
           : (p.overall != null ? '<span class="mock-part-band" style="color:' + bandColor(p.overall) + '">' + fmt(p.overall) + '</span>' : ''))
       + '</div>';
-    /* 10/4 00:40：作答情况 + FC 扣分来源必须写在报告里，
-       否则「4 分」看起来像她答得很差，实际是整 part 没答。 */
+    /* 10/4 00:40: answer status + source of FC deductions must be written into the report,
+       otherwise a "band 4" looks like she answered badly when in fact she skipped the whole part. */
     if(p.unanswered){
       html += '<div class="mock-part-note">这一部分 ' + (p.questionCount || 0) + ' 题<b>全部未作答</b>，'
         + '按雅思有效最低档 4 分记，仅供参考、<b>不参与总分平均</b>。真实考试里跳过整部分会大幅影响总分。</div>';
@@ -85,14 +85,14 @@
     const parts = report.parts || {};
     const pron = (report.pronunciationScore != null) ? report.pronunciationScore : null;
     let html = '';
-    /* 10/4 00:40（她 00:38 拍板）：总分必须标清「基于答了哪些部分 / 作答率多少」。
-       她截图那次 P1 全跳过却显示 5.5，观感就是缺这一层交代。 */
+    /* 10/4 00:40 (approved by her at 00:38): the overall band must clearly state "which parts it is based on / the answer rate".
+       In the screenshot she sent, P1 was entirely skipped but it still showed 5.5 — exactly the missing explanation. */
     const naParts = (report.unansweredParts || []).length;
     const ovLabel = '总分（'
       + (naParts ? '仅含已作答的 Part' : 'P1 / P2 / P3 平均')
       + (report.answeredCount != null && report.questionCount ? ' · 作答 ' + report.answeredCount + '/' + report.questionCount + ' 题' : '')
       + '）';
-    // 总分
+    // Overall band
     html += '<div class="mock-overall">';
     html += '<div class="mock-overall-score" style="color:' + bandColor(report.overall) + '">' + fmt(report.overall) + '</div>';
     html += '<div class="mock-overall-label">' + escapeHtml(ovLabel) + '</div>';
@@ -101,11 +101,11 @@
         + '未作答的题在真实考试里会影响流利度分，<b>这个总分只能代表你答过的那部分水平</b>。</div>';
     }
     html += '</div>';
-    // 分部分四维
+    // Per-part four dimensions
     html += renderPart('p1', 'Part 1', parts.p1, pron);
     html += renderPart('p2', 'Part 2', parts.p2, pron);
     html += renderPart('p3', 'Part 3', parts.p3, pron);
-    // 完整记录（问题 / 我的回答）
+    // Full record (question / my answer)
     const qa = arr => (arr || []).map(x =>
       '<li><b>Q：</b>' + escapeHtml(x.q) + (x.opening ? ' <span class="mock-fix-note">（开场问，不计分）</span>' : '')
       + '<br><b>A：</b>' + escapeHtml(x.transcript || '(空)') + '</li>').join('');
@@ -120,19 +120,19 @@
         + (report.p3 && report.p3.length ? '<div class="mock-hist-sec">Part 3</div><ul class="mock-hist-qa">' + qa(report.p3) + '</ul>' : '')
         + '</div>';
     }
-    // 诚实声明
+    // Honest disclosure
     const pronClaim = (report.pronMode === 'fixed' && pron != null)
       ? '<b>设置里的固定分 ' + pron + '</b>（发音不评测，直接采用你填的数字）'
       : '你尚未在设置里填固定发音分（发音不计入总分）';
     html += '<p class="mock-report-note">⚠️ 发音：' + pronClaim + '；FC / LR / GRA 由 AI 读你的<b>文字转写</b>评出，不代表 AI 真「听懂」了意思。若转写明显错误，评分仅供参考。</p>';
-    // 文字总评
+    // Written overall comment
     if(report.summary){
       html += '<div class="mock-summary"><div class="mock-summary-title">AI 逐部分总评</div>' + escapeHtml(report.summary).replace(/\n/g, '<br>') + '</div>';
     }
     return html;
   }
 
-  /* ---------- 旧结构（兼容历史记录：整卷五维） ---------- */
+  /* ---------- old structure (for historical records: full-test five dimensions) ---------- */
   function renderLegacy(report){
     const d = report.dims || {};
     const overall = report.overall;

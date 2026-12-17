@@ -1,6 +1,6 @@
-/* ==SPLIT-BANNER== 本文件是共享外壳 js/common.js 的第 4 块（2026-10-19 按功能切分，代码逐字节未改）。*/
-/* ==SPLIT-BANNER== 数据合并：词库 / 数组 / 口语答案 / 计划 / 素材 / 计时（改数据结构必读） */
-/* ==SPLIT-BANNER== ⚠️ 改动任一 common-*.js 后，20 个页面里这一组 <script> 的 ?v= 必须整组一起换；工具 scripts/bump-assets.cjs */
+/* ==SPLIT-BANNER== This file is block 4 of the shared shell js/common.js (split by function on 2026-10-19; code byte-for-byte unchanged).*/
+/* ==SPLIT-BANNER== Data merging: word bank / arrays / speaking answers / plans / materials / timing (required reading before changing data structures) */
+/* ==SPLIT-BANNER== ⚠️ After changing any common-*.js, the ?v= values for this <script> group across all 20 pages must be bumped together; tool: scripts/bump-assets.cjs */
 function _mergeWords(local, cloud){
   const map = new Map();
   (cloud||[]).forEach(w => { if(w && w.en) map.set(String(w.en).toLowerCase(), Object.assign({}, w)); });
@@ -11,43 +11,43 @@ function _mergeWords(local, cloud){
     const k = String(w.en).toLowerCase();
     localSeen.add(k);
     const ex = map.get(k);
-    if(!ex){ map.set(k, Object.assign({}, w)); continue; } // 本机独有：保留（非云端更新）
+    if(!ex){ map.set(k, Object.assign({}, w)); continue; } // Local-only: keep it (not a cloud update)
     let changed = false;
-    // id/ts：合并基准是「云端副本」，云端若来自没有 id 的老快照会把本机 id 抹掉
-    // （后果：词库页删除/勾选按 data-id 走 → 点了没反应）。缺则补，ts 取较晚。
+    // id/ts: the merge baseline is the "cloud copy"; if the cloud came from an old snapshot without ids, it will wipe the local ids
+    // (Consequence: the word-bank page deletes/checks by data-id → clicks do nothing). Fill in missing ids; take the later ts.
     if(!ex.id && w.id){ ex.id = w.id; changed = true; }
     if(_num(w.ts) > _num(ex.ts)){ ex.ts = w.ts; changed = true; }
     const _eq = (f) => JSON.stringify(ex[f]) === JSON.stringify(w[f]);
-    // ── 重置世代：谁更晚执行了「重置进度/重新导入」，谁的整组进度字段说了算 ──
+    // ── Reset generation: whoever performed "reset progress / re-import" later wins the whole group of progress fields ──
     const lep = _num(w.resetEpoch), cep = _num(ex.resetEpoch);
     if(lep > cep){
       WORD_PROG_FIELDS.forEach(f => { if(!_eq(f)){ ex[f] = w[f]; changed = true; } });
       if(ex.resetEpoch !== lep){ ex.resetEpoch = lep; changed = true; }
     } else if(cep > lep){
-      // 对端重置得更晚：沿用云端这份进度（ex 本就是云端副本），勿用本机旧最大值回填
+      // The other side reset later: keep this cloud progress (ex is already the cloud copy); don't backfill with the local stale max values
       WORD_PROG_FIELDS.forEach(f => { if(!_eq(f)) changed = true; });
     } else {
-    // ── 同世代（含双方都从未重置）──
-    // design/84（9/22）：任一侧带 lastPracticeAt（练习写点戳的「最后练习时间」毫秒）→ 整组进度字段
-    // （WORD_PROG_FIELDS 含 level/nextReview/okStreak/dh/dd/hist 等）按「最后练习者胜」，取代逐字段
-    // max/later——答错造成的退步（okStreak 归零、nextReview 提前到明天、dh 缩短）才能传到另一端，
-    // 复习调度不再偏乐观。双方都没有 lastPracticeAt（两台设备都从未在新版练过该词）→ 回退原口径。
+    // ── Same generation (including both sides never resetting) ──
+    // design/84 (9/22): if either side has lastPracticeAt (the "last practice time" in milliseconds written by practice) → the whole group of progress fields
+    // (WORD_PROG_FIELDS includes level/nextReview/okStreak/dh/dd/hist, etc.) uses "last practicer wins" instead of field-by-field
+    // max/later — so regressions caused by wrong answers (okStreak reset to zero, nextReview pulled forward to tomorrow, dh shortened) can propagate to the other side,
+    // Review scheduling is no longer over-optimistic. If neither side has lastPracticeAt (neither device has ever practiced that word in the new version) → fall back to the original rule.
     const _lpa = Number(w.lastPracticeAt) || 0, _epa = Number(ex.lastPracticeAt) || 0;
     if(_lpa || _epa){
-      const winIsLocal = _lpa >= _epa;   // 最后练习者胜；相等=同一动作已同步，逐字段判变保幂等
+      const winIsLocal = _lpa >= _epa;   // Last practicer wins; equal values = the same action was already synced, so judge changes field-by-field to keep idempotence
       if(winIsLocal){
         WORD_PROG_FIELDS.forEach(f => { if(!_eq(f)){ ex[f] = w[f]; changed = true; } });
         if(!_eq('lastPracticeAt')){ ex.lastPracticeAt = w.lastPracticeAt; changed = true; }
       }
-      // 云端更新：ex 本就是云端副本，勿用本机旧值回填（同 resetEpoch 分支口径）
+      // Cloud update: ex is already the cloud copy; don't backfill with local stale values (same rule as the resetEpoch branch)
     } else {
-    // ── 原「单向取优」口径（老数据兜底：双方都无 lastPracticeAt）──
+    // ── Original "take the better in one direction" rule (legacy fallback: neither side has lastPracticeAt) ──
     const ns = Math.max(_num(ex.mcStreak), _num(w.mcStreak)); if(ns !== _num(ex.mcStreak)){ ex.mcStreak = ns; changed = true; }
     const ni = Math.max(_num(ex.mcInterval), _num(w.mcInterval)); if(ni !== _num(ex.mcInterval)){ ex.mcInterval = ni; changed = true; }
     const ne = Math.max(_num(ex.mcEase), _num(w.mcEase)); if(ne !== _num(ex.mcEase)){ ex.mcEase = ne; changed = true; }
     const nd = Math.min(_num(ex.mcDiff), _num(w.mcDiff)); if(nd !== _num(ex.mcDiff)){ ex.mcDiff = nd; changed = true; }
     const ndue = _later(ex.mcDue, w.mcDue); if(ndue !== (ex.mcDue||'')){ ex.mcDue = ndue; changed = true; }
-    // ── v1.2 字段合并：level 取更高、间隔日期取更晚、计数取更大、布尔取或 ──
+    // ── v1.2 field merge: take the higher level, the later interval date, the larger count, and OR for booleans ──
     const nl = Math.max(_num(ex.level)||0, _num(w.level)||0); if(nl !== (_num(ex.level)||0)){ ex.level = nl; changed = true; }
     const nrev = _later(ex.nextReview, w.nextReview); if(nrev !== (ex.nextReview||'')){ ex.nextReview = nrev; changed = true; }
     const nlrev = _later(ex.lastReview, w.lastReview); if(nlrev !== (ex.lastReview||'')){ ex.lastReview = nlrev; changed = true; }
@@ -56,12 +56,12 @@ function _mergeWords(local, cloud){
     const nfs = Math.max(_num(ex.fuzzyStreak)||0, _num(w.fuzzyStreak)||0); if(nfs !== (_num(ex.fuzzyStreak)||0)){ ex.fuzzyStreak = nfs; changed = true; }
     const nos = Math.max(_num(ex.okStreak)||0, _num(w.okStreak)||0); if(nos !== (_num(ex.okStreak)||0)){ ex.okStreak = nos; changed = true; }
     const ncleared = !!(ex.cleared || w.cleared); if(ncleared !== !!ex.cleared){ ex.cleared = ncleared; changed = true; }
-    // 短线分散进度字段：必须随单词同步，否则另一端/云端旧数据会把本机刚积累的 shortCount 清零
+    // Short-term spaced-progress field: must sync with the word, otherwise the other side / stale cloud data will zero out the locally accumulated shortCount
     const nsc = Math.max(_num(ex.shortCount)||0, _num(w.shortCount)||0); if(nsc !== (_num(ex.shortCount)||0)){ ex.shortCount = nsc; changed = true; }
     const ncr = Math.max(_num(ex.cleanRounds)||0, _num(w.cleanRounds)||0); if(ncr !== (_num(ex.cleanRounds)||0)){ ex.cleanRounds = ncr; changed = true; }
     const nlst = _later(ex.lastShortTouch, w.lastShortTouch); if(nlst !== (ex.lastShortTouch||'')){ ex.lastShortTouch = nlst; changed = true; }
-    // design/77 DHP：(dh,dd) 成对合并，整对取 dh 更大一侧（记忆更强侧）胜出；dh 相等 dd 取大。
-    // 判变全走 (_num(x)||0) 口径防 undefined↔0 幻影（9/19 幻影物化教训）。
+    // design/77 DHP: merge (dh,dd) as a pair; the side with the larger dh wins the whole pair (stronger memory); if dh is equal, take the larger dd.
+    // All change detection uses the (_num(x)||0) rule to prevent undefined↔0 phantoms (the 9/19 lesson on phantoms materializing).
     const adh = _num(ex.dh)||0, bdh = _num(w.dh)||0;
     if(adh !== bdh){
       const win = (bdh > adh) ? w : ex;
@@ -70,19 +70,19 @@ function _mergeWords(local, cloud){
     } else if((_num(ex.dd)||0) !== (_num(w.dd)||0)){
       ex.dd = Math.max(_num(ex.dd)||0, _num(w.dd)||0); changed = true;
     }
-    // design/59 hist：同世代取「长者胜」，等长不动（幂等）；epoch 差异已由 WORD_PROG_FIELDS 整组覆盖
+    // design/59 hist: within the same generation take "the longer one wins"; equal lengths leave it alone (idempotent); epoch differences are already covered wholesale by WORD_PROG_FIELDS
     const _wh = Array.isArray(w.hist) ? w.hist : null, _eh = Array.isArray(ex.hist) ? ex.hist : null;
     if(_wh && (!_eh || _wh.length > _eh.length)){ ex.hist = _wh.slice(); changed = true; }
-    }   // 内层 else（老数据回退口径）闭合
+    }   // Close the inner else (legacy data fallback rule)
     }
-    // 主观标注：与「重置」无关（resetWordProgress 明确保留这两个），永远取「或」
+    // Subjective flags: unrelated to "reset" (resetWordProgress explicitly keeps these two), always OR them together
     const nh = !!(ex.hardWord || w.hardWord); if(nh !== !!ex.hardWord){ ex.hardWord = nh; changed = true; }
     const nkey = !!(ex.keyWord || w.keyWord); if(nkey !== !!ex.keyWord){ ex.keyWord = nkey; changed = true; }
-    // 内容字段：无论哪侧重置过都按取优规则合并——重置进度不应该连带回退刚补全好的释义/词性/音标
+    // Content fields: regardless of which side reset, merge by the "take the better one" rule — resetting progress should not roll back just-completed definitions/parts of speech/IPAs
     const cn1 = (ex.cn||'').trim(), cn2 = (w.cn||'').trim();
     const ncn = (cn1 && cn2) ? (cn1.length >= cn2.length ? cn1 : cn2) : (cn1 || cn2);
-    if(ncn !== (ex.cn||'').trim()){ ex.cn = ncn; changed = true; }   // 与 trim 后比较，避免首尾空格造成每次误判"更新"
-    // pos/ipa 合并：本机刚 AI 补全的字段必须被保留，不能被云端空值覆盖
+    if(ncn !== (ex.cn||'').trim()){ ex.cn = ncn; changed = true; }   // Compare after trim to avoid leading/trailing whitespace causing a false "update" every time
+    // pos/ipa merge: fields just AI-completed locally must be kept, not overwritten by empty cloud values
     const pos1 = (ex.pos||'').trim(), pos2 = (w.pos||'').trim();
     const npos = (pos1 && pos2) ? pos2 : (pos1 || pos2);
     if(npos !== (ex.pos||'').trim()){ ex.pos = npos; changed = true; }
@@ -91,13 +91,13 @@ function _mergeWords(local, cloud){
     if(nipa !== (ex.ipa||'').trim()){ ex.ipa = nipa; changed = true; }
     if(changed) changes++;
   }
-  // 云端独有词 = 真正新增
+  // Cloud-only words = genuinely new additions
   for(const w of (cloud||[])){ if(w && w.en && !localSeen.has(String(w.en).toLowerCase())) changes++; }
-  // ── 出口统一清洗（2026-09-06 晚）：cn 合并取「较长者」，而云端老脏 cn（混音标/词频/时间戳/例句）
-  // 比本机洗净后的短 cn 长 → 每次拉云端合并都会把清洗结果回滚成脏数据（之之「叫你删你删了吗」根因）。
-  // 在合并出口对全部词统一过 salvageWordCn（幂等，与 _cnCleanV1/V2 迁移同口径）：
-  // 脏的洗净（音标抢救进 ipa、噪声丢弃），已干净的零改动；不碰 pos（词组 phrase. 由补全统一，别打架）。
-  // data.js 未加载的页面自动跳过（typeof 守卫）。
+  // ── Unified cleanup at the exit (evening of 2026-09-06): cn merges take the "longer one", while old dirty cloud cn (mixed with IPA/word frequency/timestamps/example sentences)
+  // is longer than the short cn cleaned locally → every cloud pull-and-merge rolls the cleaned result back to dirty data (root cause of Zhizhi's "I told you to delete it, did you delete it?").
+  // Pass all words through salvageWordCn uniformly at the merge exit (idempotent, same convention as the _cnCleanV1/V2 migration):
+  // Clean the dirty ones (rescue IPA into ipa, drop noise), leave already-clean ones untouched; don't touch pos (phrase entries' phrase. is handled uniformly by completion, don't fight it).
+  // Pages where data.js isn't loaded are skipped automatically (typeof guard).
   if(typeof window !== 'undefined' && typeof window.salvageWordCn === 'function'){
     for(const mw of map.values()){
       const cn0 = (typeof mw.cn === 'string') ? mw.cn : '';
@@ -111,8 +111,8 @@ function _mergeWords(local, cloud){
   }
   return { arr: Array.from(map.values()), changes };
 }
-/* 其他数组：按 id/ts 去重，冲突取较新；保留本机独有条目（不删）。
-   返回 {arr, changes}：changes = 云端新增/更新的条目数 */
+/* Other arrays: dedupe by id/ts, newer wins on conflict; keep local-only entries (don't delete).
+   Return {arr, changes}: changes = number of cloud-added/updated entries */
 function _mergeArray(local, cloud){
   local = Array.isArray(local) ? local : [];
   cloud = Array.isArray(cloud) ? cloud : [];
@@ -122,18 +122,18 @@ function _mergeArray(local, cloud){
   let changes = 0;
   for(const it of local){ const k = keyOf(it); if(k) byKey.set(k, it); }
   for(const it of cloud){
-    if(it == null) continue; // null 元素无同步价值：跳过，避免每次计为新增导致数组无限膨胀
+    if(it == null) continue; // null elements have no sync value: skip them, to avoid being counted as new every time and making the array grow without bound
     const k = keyOf(it);
-    if(!k){ byKey.set('__nk_'+(byKey.size), it); changes++; continue; } // 无 key：各自保留，计为新增
+    if(!k){ byKey.set('__nk_'+(byKey.size), it); changes++; continue; } // No key: keep both sides, count as a new addition
     const ex = byKey.get(k);
-    if(!ex){ byKey.set(k, it); changes++; }                  // 云端新增
-    else if(tsOf(it) > tsOf(ex)){ byKey.set(k, it); changes++; } // 云端更新（较新者胜）
-    // 否则保留本机（非云端更新），不计 changes
+    if(!ex){ byKey.set(k, it); changes++; }                  // Cloud addition
+    else if(tsOf(it) > tsOf(ex)){ byKey.set(k, it); changes++; } // Cloud update (newer wins)
+    // Otherwise keep local (not a cloud update), don't count in changes
   }
   return { arr: Array.from(byKey.values()), changes };
 }
-/* 路线合并：草稿永不参与；当前路线按保存时间取新，记录按 id 并集。
-   版本号与同步标记跟随胜出的当前路线，避免只搬 current 却把版本留成旧值。 */
+/* Route merge: drafts never participate; current route uses the newer saved time, records are unioned by id.
+   Version number and sync flag follow the winning current route, to avoid moving only current while leaving the version at an old value. */
 function _mergeRoute(local, cloud){
   const base = (local && typeof local === 'object') ? local : { current:null, taskSources:[], syncRecords:[], version:0, updatedAt:0, lastSyncedRouteVersion:null };
   const out = Object.assign({}, base);
@@ -156,41 +156,41 @@ function _mergeRoute(local, cloud){
   return { data: out, changes };
 }
 
-/* 整体合并：以本机为基准，云端增量并入；不覆盖本机设置与任何独有数据。
-   返回 {data, changes}：changes = 实际应用的合并处数（新增 + 更新），用于决定是否写盘/提示 */
-/* 口语题库跨设备合并：以官方 SPEAKING_BANK 为基准（当前 9-12 月版 79 题），本机答案优先、云端补缺。
-   1) 先用 mergeSpeakingKeepAnswers(local) 得到官方基准+本机答案（丢弃非官方题）
-   2) 再按 id 把云端 speaking 的 answers 回填（云端有答案且本机无 → 取云端；都有 → 保留本机较新端）
-   保证：跨设备恢复串题答案/练习记录，且不复活旧脏题库。 */
-/* 口语答案按「小题」粒度合并。
-   ⚠️ 9/18 之前这里的写法是「整份单向取本机」：
+/* Overall merge: local as the base, cloud deltas merged in; never overwrite local settings or any local-only data.
+   Return {data, changes}: changes = number of merge applications actually made (additions + updates), used to decide whether to write to disk / show a prompt */
+/* Speaking bank cross-device merge: use the official SPEAKING_BANK as the baseline (currently the 9-12 month version, 79 questions), local answers take priority, cloud fills gaps.
+   1) First call mergeSpeakingKeepAnswers(local) to get the official baseline + local answers (discard non-official questions)
+   2) Then fill in answers from cloud speaking by id (cloud has an answer and local doesn't → take cloud; both have → keep the newer side)
+   Guarantees: cross-device restore of linked-question answers/practice records, without reviving an old dirty question bank. */
+/* Merge speaking answers at the granularity of individual sub-questions.
+   ⚠️ Before 9/18 this was written as "take the whole set from local, one-way":
        if(official.answers) keep.answers = official.answers; else if(cloud.answers) keep.answers = cloud.answers;
-     answers 的结构是 { 0:{text,ts,…}, 1:{…}, p2:{text,ts,p3:{…}} }，每个 key 是一条彼此独立的答案。
-     于是「本机只要在任何一小题上写过一个字」就把整份 answers 判成「本机较新」，导致：
-       ① 另一端在同一话题下的其它小题答案 / P2 答案 / P3 追问全被静默丢弃；
-       ② 本机已有的小题永远收不到云端的更新（A 改了 q0 文本，B 永远停在旧值）。
-     注意 speaking.js 的 spDraftSave 一直有在写 s.answers[qi].ts，合并函数却从没用过它。
-   现在：两端独有的小题各自保留；同 key 比 ts，大者胜（ts 相同且内容不同 → 操作端优先）。 */
+     The structure of answers is { 0:{text,ts,…}, 1:{…}, p2:{text,ts,p3:{…}} } — each key is an independent answer.
+     So "local wrote even one character on any sub-question" judged the whole answers as "local newer", causing:
+       ① the other end's answers to other sub-questions / P2 answer / P3 follow-ups under the same topic were all silently discarded;
+       ② sub-questions already present locally never received cloud updates (A changed q0 text, B stayed stuck on the old value forever).
+     Note speaking.js's spDraftSave has always been writing s.answers[qi].ts, but the merge function never used it.
+   Now: sub-questions unique to either side are kept; for the same key compare ts, larger wins (same ts but different content → the operating side wins). */
 function _spAnsTs(a){ return Number(a && (a.ts || a.updatedAt || a.lastTs)) || 0; }
 function _mergeSpeakingAnswers(localAns, cloudAns){
   const isObj = v => v && typeof v === 'object';
   if(!isObj(localAns)) return isObj(cloudAns) ? Object.assign({}, cloudAns) : undefined;
   if(!isObj(cloudAns)) return localAns;
-  const out = Object.assign({}, cloudAns);        // 起点=云端：保证云端独有的小题不丢
+  const out = Object.assign({}, cloudAns);        // Start from cloud: guarantees cloud-only sub-questions aren't lost
   Object.keys(localAns).forEach(k => {
     const l = localAns[k], c = out[k];
     if(!isObj(l)) return;
-    if(!isObj(c)){ out[k] = l; return; }          // 本机独有该小题
+    if(!isObj(c)){ out[k] = l; return; }          // Local-only sub-question
     const lt = _spAnsTs(l), ct = _spAnsTs(c);
-    if(lt > ct) out[k] = l;                                                     // 本机较新
-    else if(lt === ct && JSON.stringify(l) !== JSON.stringify(c)) out[k] = l;   // ts 相同内容不同：操作端优先
-    // lt < ct：保留云端的较新版本（原实现这里会永久停在旧值）
+    if(lt > ct) out[k] = l;                                                     // Local is newer
+    else if(lt === ct && JSON.stringify(l) !== JSON.stringify(c)) out[k] = l;   // Same ts but different content: operating side takes priority
+    // lt < ct: keep the cloud's newer version (the old implementation would stay stuck on the stale value here)
   });
   return out;
 }
 function _mergeSpeaking(localSp, cloudSp){
   if(!Array.isArray(localSp) && !Array.isArray(cloudSp)) return { arr: [], changes: 0 };
-  // 基准：官方题 + 本机答案
+  // Baseline: official questions + local answers
   let base = (typeof mergeSpeakingKeepAnswers === 'function')
     ? mergeSpeakingKeepAnswers(localSp || [])
     : (localSp || []);
@@ -201,12 +201,12 @@ function _mergeSpeaking(localSp, cloudSp){
     const cloud = cloudById[official.id];
     if(!cloud) return official;
     const keep = Object.assign({}, official);
-    // answers：按小题 key 粒度合并（原来是整份覆盖，会把另一端的答案整片抹掉）
+    // answers: merge at sub-question key granularity (previously the whole set was overwritten, wiping out the other end's answers wholesale)
     const beforeAns = JSON.stringify(keep.answers || null);
     const mergedAns = _mergeSpeakingAnswers(keep.answers, cloud.answers);
     if(mergedAns !== undefined) keep.answers = mergedAns;
     if(beforeAns !== JSON.stringify(keep.answers || null)) changes++;
-    // 素材：按 id + ts 合并（原来也是「本机有就整份用本机」，另一端新建的素材一样收不到）
+    // Materials: merge by id + ts (previously it was also "if local has it, use local wholesale", so materials newly created on the other end were never received)
     const ls = Array.isArray(official.speakingStories) ? official.speakingStories : [];
     const cs = Array.isArray(cloud.speakingStories) ? cloud.speakingStories : [];
     if(ls.length || cs.length){
@@ -219,8 +219,8 @@ function _mergeSpeaking(localSp, cloudSp){
   return { arr: base, changes };
 }
 
-/* 阶段 5（design/11 §2.2）：weakness.daily 按日期 sum 合并（跨设备收敛到各设备当日之和，幂等）。
-   键排序输出保证稳定，避免 JSON 比较抖动引发重复同步。 */
+/* Phase 5 (design/11 §2.2): weakness.daily merges by summing per date (converges across devices to the sum of each device's daily values, idempotent).
+   Sorted-key output ensures stability, avoiding duplicate syncs caused by JSON comparison jitter. */
 function _sdMergeDaily(a, b){
   var out = {};
   var seen = {};
@@ -233,11 +233,11 @@ function _sdMergeDaily(a, b){
   return out;
 }
 
-/* 背词「当日 session」合并（10/1 从 mergeData 内联块抽取：DATA.dailySession 与官方词库
-   DATA.obank[bid].session 共用一套口径，防两边漂移）。
-   返回 { v, changed }：changed = 云端带来变化（本机视角）。
-   同 date 时取 passed 并集、queueOrder/planEn 以本机为准、total/stats/lastTouch 取较大者，
-   保证在 A 设备背的词在 B 设备合并后仍然保留，而不是被 B 刚打开页面时产生的空 session 冲掉。 */
+/* Vocabulary "daily session" merge (extracted 10/1 from an inline block in mergeData: DATA.dailySession and the official word bank's
+   DATA.obank[bid].session share one convention, to prevent the two from drifting apart).
+   Return { v, changed }: changed = cloud brought a change (from the local perspective).
+   For the same date, union passed, queueOrder/planEn follow local, total/stats/lastTouch take the larger value,
+   ensuring words studied on device A remain after a merge on device B, rather than being washed out by an empty session created when B just opened the page. */
 function _mergeWbSession(_ld, _cd){
   if(_ld && _cd){
     if(_ld.date !== _cd.date){
@@ -245,8 +245,8 @@ function _mergeWbSession(_ld, _cd){
       return { v: _win, changed: _win !== _ld };
     }
     const mergedSession = Object.assign({}, _ld);
-    // 只有两端锁定的是同一轮词表（planEn 完全一致）时，才合并 passed 实现续背；
-    // planEn 不同意味着不是同一轮，合并 passed 会把本机未背的词标记为已背，导致一打开就是 20/20。
+    // Only when both sides are locked to the same round of the word list (planEn exactly identical) do we merge passed to enable resuming;
+    // Different planEn means it's not the same round; merging passed would mark locally unstudied words as studied, resulting in 20/20 right on open.
     const _normPlan = arr => (arr || []).map(e => String(e).trim().toLowerCase()).sort().join('\u0001');
     const _samePlan = _normPlan(_ld.planEn) && _normPlan(_ld.planEn) === _normPlan(_cd.planEn);
     const passedSet = _samePlan
@@ -260,12 +260,12 @@ function _mergeWbSession(_ld, _cd){
     };
     mergedSession.lastTouch = Math.max(_ld.lastTouch || 0, _cd.lastTouch || 0);
     mergedSession.sessionStart = Math.min(_ld.sessionStart || Date.now(), _cd.sessionStart || Date.now());
-    // planEn / queueOrder：本机已锁定的轮次计划优先；本机没有才取云端
+    // planEn / queueOrder: the locally locked round plan takes priority; only take cloud when local has none
     mergedSession.planEn = (_ld.planEn && _ld.planEn.length) ? _ld.planEn : (_cd.planEn || []);
     mergedSession.queueOrder = (_ld.queueOrder && _ld.queueOrder.length) ? _ld.queueOrder : (_cd.queueOrder || []);
-    // currentEn：取 lastTouch 较新的一侧；都不新则保持本机
+    // currentEn: take the side with newer lastTouch; if neither is newer, keep local
     mergedSession.currentEn = (_ld.lastTouch || 0) >= (_cd.lastTouch || 0) ? _ld.currentEn : _cd.currentEn;
-    // finished：仅当两端都结束才算结束，避免一端空 session 让本轮提前结束
+    // finished: only finished when both sides are finished, to avoid an empty session on one side ending the round early
     mergedSession.finished = !!_ld.finished && !!_cd.finished;
     return { v: mergedSession, changed: JSON.stringify(mergedSession) !== JSON.stringify(_ld) };
   }
@@ -273,8 +273,8 @@ function _mergeWbSession(_ld, _cd){
   return { v: _ld || null, changed: false };
 }
 
-/* 错词墓碑按时间戳合并：移出（wrongRemoved）与恢复（wrongRestored）取较晚动作。
-   只做并集会让「一端移出、另一端重新答错」永久卡死，所以必须逐 key 比时间。 */
+/* Wrong-word tombstones merge by timestamp: removal (wrongRemoved) and restoration (wrongRestored) take the later action.
+   A simple union would permanently deadlock "one side removed, the other answered wrong again", so we must compare times key by key. */
 function _mergeWrongTombstones(local, cloud){
   const _maxMap = (a, b) => {
     const out = {};
@@ -302,38 +302,38 @@ function _mergeWrongTombstones(local, cloud){
 
 function mergeData(local, cloud){
   cloud = cloud || {};
-  // 写作模板(writing)是官方共享题集，不进同步，合并时强制忽略云端版本，永远以本机默认模板为准。
-  // 口语题库(speaking)【已纳入同步】：不在此删除，函数末尾按 id 双向合并 answers（见下方 _mergeSpeaking）。
+  // Writing templates (writing) are an official shared question set and are not synced; during merge, forcibly ignore the cloud version and always use the local default templates.
+  // Speaking bank (speaking) [now included in sync]: don't delete it here; at the end of the function, bidirectionally merge answers by id (see _mergeSpeaking below).
   cloud = Object.assign({}, cloud);
   delete cloud.writing;
   const out = Object.assign({}, local);
   const deleted = new Set([...(local.deletedIds||[]), ...(cloud.deletedIds||[])]);
-  // 单词「加回来」的反向墓碑：deleted \ revived（见 clearWordTombstone 说明）
+  // Reverse tombstone for words "added back": deleted \ revived (see the clearWordTombstone note)
   const revivedWords = new Set([...(local.revivedIds||[]), ...(cloud.revivedIds||[])]);
   revivedWords.forEach(k => deleted.delete(k));
-  const deletedWrong = new Set([...(local.deletedWrongKeys||[]), ...(cloud.deletedWrongKeys||[])]);  // 错句级墓碑（合并传播）
+  const deletedWrong = new Set([...(local.deletedWrongKeys||[]), ...(cloud.deletedWrongKeys||[])]);  // Mistake-sentence-level tombstone (propagated on merge)
   const delKey = it => (it && it.id != null) ? it.id : (it && it.ts != null) ? it.ts : null;
   let changes = 0;
   const w = _mergeWords(local.words, cloud.words);
-  out.words = w.arr.filter(x => !deleted.has('en:'+(String(x.en||'').toLowerCase()))); // 单词按 en 过滤
+  out.words = w.arr.filter(x => !deleted.has('en:'+(String(x.en||'').toLowerCase()))); // Filter words by en
   changes += w.changes;
-  // plans：嵌套结构按 date 合并（同一天 items 按 id 并集、done 取或），合并后按墓碑过滤被删 item
+  // plans: nested structure merged by date (same day items unioned by id, done ORed), after merge filter out deleted items by tombstone
   const pl = _mergePlans(local.plans, cloud.plans, deleted); out.plans = pl.arr; changes += pl.changes;
-  // 路线：草稿只留本机；当前路线按保存时间取新，记录按 id 并集。
+  // Routes: drafts are kept only locally; current route takes the newer saved time, records unioned by id.
   const rt = _mergeRoute(local.route, cloud.route);
   if(rt.changes){ out.route = rt.data; changes += rt.changes; }
-  // checkins：日期字符串数组，Set 去重并集
+  // checkins: array of date strings, dedupe and union via Set
   const ci = Array.from(new Set([...(local.checkins||[]), ...(cloud.checkins||[])]));
   if(ci.length !== (local.checkins||[]).length){ changes += ci.length - (local.checkins||[]).length; }
   out.checkins = ci;
-  // 其余对象数组按原逻辑，合并后按墓碑过滤
+  // Other object arrays follow the original logic, filtered by tombstone after merge
   for(const f of SYNC_ARRAY_FIELDS){
-    /* 2026-10-17：出厂内容未就绪（如本机起步语料还没加载）时跳过该字段的合并，
-       避免把「本机空数组」当成用户真实状态参与合并；下次就绪后的合并会自然补齐。 */
+    /* 2026-10-17: when factory content isn't ready (e.g. local starter corpus hasn't loaded yet), skip merging that field,
+       to avoid treating "local empty array" as the user's real state in the merge; the next merge once ready will fill it in naturally. */
     if(typeof HUB_FACTORY !== 'undefined' && !HUB_FACTORY.fieldReady(f)) continue;
     if(Array.isArray(cloud[f])){ const r = _mergeArray(local[f], cloud[f]); out[f] = r.arr.filter(x => !deleted.has(delKey(x))); changes += r.changes; }
   }
-  // 错句级墓碑落地：合并 dictationLogs 后，真正移除属于墓碑的 mistake 子项（含云端带回的旧 mistake），并丢弃变空的 log，使数据自洽
+  // Apply mistake-sentence-level tombstones: after merging dictationLogs, actually remove mistake sub-items covered by tombstones (including old mistakes brought back by cloud), and drop logs that become empty, keeping data self-consistent
   if(out.dictationLogs && deletedWrong.size){
     out.dictationLogs = out.dictationLogs.map(log => {
       if(!Array.isArray(log.mistakes)) return log;
@@ -342,35 +342,35 @@ function mergeData(local, cloud){
       return log;
     }).filter(log => (log.mistakes||[]).length > 0);
   }
-  // 万能素材：素材卡按 id 并集；persona/gaps/answers 云端非空取云端（素材自有 deletedIds 墓碑，不叠加全局过滤）
+  // Universal materials: material cards unioned by id; for persona/gaps/answers, take cloud when non-empty (materials have their own deletedIds tombstone; don't stack global filtering on top)
   const mt = _mergeMaterials(local.materials, cloud.materials); out.materials = mt.data; changes += mt.changes;
-  // 进行中计时（单一可信源合并）：以 timerId 为生命周期锚点
-  //   规则：ended 优先（任一侧 ended → 结果 ended，防双端各自结束叠加）；
-  //        同 timerId 进行中 → 心跳 lastBeat 较新者胜（owner 在线续租，另一端看到最新）；
-  //        不同 timerId（一端开新计时、另一端旧计时）→ 进行中且未 ended 者优先，都进行中则 lastBeat 新者胜。
+  // In-progress timer (single source of truth merge): use timerId as the lifecycle anchor
+  //   Rules: ended takes priority (either side ended → result ended, preventing the two sides' separate endings from stacking);
+  //        in progress with the same timerId → newer heartbeat lastBeat wins (owner renews the lease online, the other side sees the latest);
+  //        different timerIds (one side started a new timer, the other has an old one) → prefer the one in progress and not ended; if both in progress, newer lastBeat wins.
   const at = _mergeActiveTimer(local.activeTimer, cloud.activeTimer);
   if(JSON.stringify(at) !== JSON.stringify(local.activeTimer || null)){ out.activeTimer = at; changes++; }
-  // 设置白名单：字段级「较新者胜」——对比本机与云端各自的 _fieldTs 时间戳，取更晚保存的一侧。
-  // 根治经典 bug：本机刚填的发音分等同步字段，被 10 秒轮询拉到的云端旧值覆盖（"去别的模块回来设置又没了"）。
-  // 注：relayToken（AI Key）自 design/62 起已彻底不进同步（上传剥离 + 服务端剥离 + 不在下方白名单），
-  //     它只存本机并由 CREDS_KEY 凭证镜像兜底恢复，这里的字段级合并与它无关。
-  // 时间戳缺失时回退旧逻辑：云端非空且不同→取云端（兼容早期无 _fieldTs 的云端数据）。
+  // Settings whitelist: field-level "newer wins" — compare the local and cloud _fieldTs timestamps, take the side saved later.
+  // Fixes the classic bug: a sync field just filled in locally (e.g. pronunciation score) gets overwritten by an old cloud value pulled in by the 10-second poll ("go to another module, come back, and the setting is gone").
+  // Note: relayToken (AI Key) has been completely excluded from sync since design/62 (stripped on upload + stripped server-side + not in the whitelist below),
+  //     it's stored locally only and recovered via the CREDS_KEY credential mirror as a fallback; the field-level merge here has nothing to do with it.
+  // When the timestamp is missing, fall back to the old logic: cloud non-empty and different → take cloud (compatible with early cloud data without _fieldTs).
   const ls = local.settings || {}; const cs = cloud.settings || {};
   out.settings = Object.assign({}, ls);
   const lTs = ls._fieldTs || {}; const cTs = cs._fieldTs || {};
   out.settings._fieldTs = Object.assign({}, lTs);
-  // 空值判定：null/undefined/空串/空数组/空对象 视为「未填」；未填值绝不覆盖另一侧已填值。
-  // 这是「几分钟就清空 Key」死亡循环的关键防御：云端哪怕带更新的时间戳，只要是空值就永不冲掉本机已填的 Key/分数。
+  // Empty-value check: null/undefined/empty string/empty array/empty object count as "not filled"; an unfilled value never overwrites a filled value on the other side.
+  // This is the key defense against the "Key wiped clean within minutes" death loop: even with a newer timestamp, an empty cloud value never wipes out a locally filled Key/score.
   const _isEmpty = v => v == null || v === '' ||
     (Array.isArray(v) && v.length === 0) ||
     (typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0);
-  // targets 全 0 = 语义上的「未设置」（默认值就是全 0，表单留空保存出来就是全 0）：
-  // 绝不能凭「本机时间戳较新」压过云端真值，否则换设备登录目标分必丢（之之 9/6 反馈，S2 复现）。
+  // targets all zeros = semantically "not set" (the default is all zeros, and saving the form blank yields all zeros):
+  // Never let "local timestamp is newer" override the real cloud value, or target scores are guaranteed to be lost when logging in on another device (reported by Zhizhi 9/6, reproduced in S2).
   const _fieldEmpty = (f, v) => {
     if(_isEmpty(v)) return true;
     if(f === 'targets' && v && typeof v === 'object' && !Array.isArray(v)){
       const ks = Object.keys(v);
-      return ks.length === 0 || ks.every(k => !_num(v[k]));   // 全 0 / 全空
+      return ks.length === 0 || ks.every(k => !_num(v[k]));   // All zeros / all empty
     }
     return false;
   };
@@ -379,27 +379,27 @@ function mergeData(local, cloud){
     const cEmpty = _fieldEmpty(f, cs[f]);
     const cl = (lTs[f] != null) ? lTs[f] : 0;
     const cc = (cTs[f] != null) ? cTs[f] : 0;
-    if(cEmpty) continue;                       // 云端未填：永不覆盖本机（无论本机是否填写）
-    if(lEmpty){                                 // 本机已清空、云端有值：只有云端清空时间更晚才恢复
+    if(cEmpty) continue;                       // Cloud not filled: never overwrite local (regardless of whether local is filled)
+    if(lEmpty){                                 // Locally cleared, cloud has a value: restore only if the cloud clear time is later
       if(cc > cl){
         out.settings[f] = cs[f]; out.settings._fieldTs[f] = cc; changes++;
       }
       continue;
     }
-    // 两端都已填：较新者胜；时间戳相同则取云端（保留恢复能力），仅值不同才计为合并应用
+    // Both filled: newer wins; equal timestamps take cloud (preserves restore capability); count as a merge application only when values actually differ
     if(cc > cl){ out.settings[f] = cs[f]; out.settings._fieldTs[f] = cc; changes++; }
-    else if(cl > cc){ /* 本机较新：保持本机，无需操作 */ }
+    else if(cl > cc){ /* Local newer: keep local, no action needed */ }
     else if(JSON.stringify(cs[f]) !== JSON.stringify(ls[f])){ out.settings[f] = cs[f]; out.settings._fieldTs[f] = cc; changes++; }
   }
-  // 口语题库(speaking)按 id 双向合并：以官方 SPEAKING_BANK 为基准建库（题数以数组实际为准），
-  // 本机与云端同 id 题的 answers/练习记录取「较新一侧」（按 _lastSaved 时间戳或内容非空判断），题干永远用官方。
-  // 这样既跨设备恢复串题答案，又不会因早期脏题库复活成 100+ 题（mergeSpeakingKeepAnswers 已保证非官方题丢弃）。
+  // Speaking bank (speaking) bidirectionally merged by id: build the bank on the official SPEAKING_BANK baseline (question count follows the actual array),
+  // For answers/practice records of the same id on local and cloud, take the "newer side" (judged by _lastSaved timestamp or non-empty content); question stems always use the official ones.
+  // This restores linked-question answers across devices without reviving an early dirty bank into 100+ questions (mergeSpeakingKeepAnswers already guarantees non-official questions are discarded).
   if(Array.isArray(cloud.speaking) || Array.isArray(local.speaking)){
-    /* 🔴 DATA-1（10-26）：口语题库未就位时**跳过 speaking 的合并**。
-       为什么必须跳：题库搬到 js/data-static.js 后，未就绪页面的本机 speaking 可能是空的，
-       拿它当「用户真实状态」参与合会算出空数组 → out.speaking=[] → 随后上传就把云端题库清空。
-       跳过 = 本轮 speaking 保持本机原样（本机那份本来就是完整的题库+答案），
-       等题库到位（speaking.html 直接引 / 其余页 loadStatic 拉）之后的下一次合并自然补齐。 */
+    /* 🔴 DATA-1 (10-26): if the speaking bank isn't ready, **skip the speaking merge**.
+       Why it must skip: after the bank moved to js/data-static.js, local speaking on an unready page may be empty;
+       treating it as "the user's real state" in the merge computes an empty array → out.speaking=[] → the subsequent upload clears the cloud bank.
+       Skipping = this round leaves speaking as-is locally (that local copy is already the full bank + answers),
+       and the next merge after the bank is ready (speaking.html imports it directly / other pages pull it via loadStatic) fills in naturally. */
     if(typeof HUB_FACTORY === 'undefined' || HUB_FACTORY.fieldReady('speaking')){
       const ms = _mergeSpeaking(local.speaking, cloud.speaking);
       out.speaking = ms.arr;
@@ -407,15 +407,15 @@ function mergeData(local, cloud){
     }
   }
   out.deletedIds = Array.from(deleted);
-  out.revivedIds = Array.from(revivedWords);   // 反向墓碑随合并传播（与 deletedIds 同口径 union）
-  out.deletedWrongKeys = Array.from(deletedWrong);   // 错句级墓碑随合并传播
+  out.revivedIds = Array.from(revivedWords);   // Reverse tombstones propagate with the merge (union, same convention as deletedIds)
+  out.deletedWrongKeys = Array.from(deletedWrong);   // Mistake-sentence-level tombstones propagate with the merge
   {
     const wt = _mergeWrongTombstones(local, cloud);
     out.wrongRemoved = wt.removed;
     out.wrongRestored = wt.restored;
   }
-  // 10/3 AI 陪练长期记忆 coachMem：跨设备按 text 并集（同文本保留较新 t），按时间升序、上限 40。
-  // 不用 settings 字段级「较新整份胜」——两端各自追加事实时并集才不丢（e02adc05 铁律：新字段必须在此登记，否则云端那份被整份丢弃）。
+  // 10/3 AI sparring long-term memory coachMem: union across devices by text (keep newer t for the same text), sorted ascending by time, cap 40.
+  // Don't use the settings field-level "whole newer set wins" — union is what keeps facts appended on each side from being lost (e02adc05 iron rule: new fields must be registered here, or the cloud copy is discarded wholesale).
   if(Array.isArray(cloud.coachMem)){
     const _normMem = x => (x && typeof x.text === 'string' && x.text.trim())
       ? { t: Number(x.t) || 0, text: String(x.text).trim().slice(0, 80) } : null;
@@ -426,20 +426,20 @@ function mergeData(local, cloud){
     const _merged = Array.from(_by.values()).sort((a, b) => a.t - b.t).slice(-40);
     if(JSON.stringify(_merged) !== JSON.stringify(_lm)){ out.coachMem = _merged; changes++; }
   }
-  // 当日背词会话（dailySession）：跨设备合并，杜绝云端旧/空会话覆盖本地新进度。
-  // 10/1：逻辑抽到 _mergeWbSession（官方词库 obank session 共用同一套），行为逐字保留。
+  // Today's vocabulary session (dailySession): merged across devices, to stop an old/empty cloud session from overwriting newer local progress.
+  // 10/1: logic extracted to _mergeWbSession (the official word bank's obank session shares the same set), behavior preserved verbatim.
   const _msess = _mergeWbSession(local.dailySession, cloud.dailySession);
   if(_msess.changed && JSON.stringify(_msess.v) !== JSON.stringify(local.dailySession || null)){
     out.dailySession = _msess.v; changes++;
   }
-  // 今日背词进度跨设备合并（修复：网页端练了 50 个，手机端「今日已练」仍显示 0）
-  // wordSeenToday / wordPracticedToday：同日取 unique 词集合并集（该集合长度即展示值）；wordDayStats：按天取 max
+  // Today's vocabulary progress merged across devices (fix: practiced 50 on web, but mobile still showed 0 for "practiced today")
+  // wordSeenToday / wordPracticedToday: for the same day, union the unique word sets (the set length is the displayed value); wordDayStats: take max per day
   {
     const _tk = todayKey();
-    // ⭐ 9/26 修：wordPracticedToday（9/25 新增的「答一个记一个」，就是首页/背词页的「今日已背」）
-    // 此前根本没进合并分支，而 mergeData 的语义是「未显式处理的字段一律以本机为准」→ 云端那份
-    // 被整份丢弃、本机永远赢 → 两端各自守着自己的数字互不收敛（实测同时刻 26 vs 200，差的就是它）。
-    // 抽成闭包两处共用，避免以后再加「当日 xxx 词集合」时又漏一次。
+    // ⭐ 9/26 fix: wordPracticedToday (added 9/25 as "count one per answer", i.e. the home/vocabulary page's "studied today")
+    // Previously it never entered a merge branch, and mergeData's semantics are "fields not explicitly handled always follow local" → the cloud copy
+    // was discarded wholesale and local always won → each side stuck with its own number, never converging (measured at the same moment: 26 vs 200, and that was the difference).
+    // Extracted into a closure shared by both places, so adding another "today's xxx word set" later doesn't miss it again.
     const _mergeTodayWordSet = (key) => {
       const lt = local[key], ct = cloud[key];
       let merged = null;
@@ -450,7 +450,7 @@ function mergeData(local, cloud){
         else if(ct.date === _tk){ merged = ct; }
       } else if(lt || ct){
         const _only = lt || ct;
-        merged = (_only.date === _tk) ? _only : null;   // 非今日的旧记录不回填（本机下次 getTodaySeen 会重置）
+        merged = (_only.date === _tk) ? _only : null;   // Old records from other days are not backfilled (local resets them on the next getTodaySeen call)
       }
       if(merged && JSON.stringify(merged) !== JSON.stringify(local[key] || null)){
         out[key] = merged; changes++;
@@ -458,9 +458,9 @@ function mergeData(local, cloud){
     };
     _mergeTodayWordSet('wordSeenToday');
     _mergeTodayWordSet('wordPracticedToday');
-    /* 当日错词 dailyWrong = { [dateKey]: [en] }：同上也从未进过合并分支
-       （9/26 补）——另一端今天答错的词在「今日错词/重练」里永远不出现。
-       按天逐 key 取 unique 并集；空的日期不写，避免往云端塞空对象。 */
+    /* Today's wrong words dailyWrong = { [dateKey]: [en] }: likewise never entered a merge branch
+       (added 9/26) — words answered wrong today on the other end never appeared in "today's wrong words / re-practice".
+       Union unique values per day by key; don't write empty dates, to avoid stuffing empty objects into cloud. */
     {
       const lw = (local.dailyWrong && typeof local.dailyWrong === 'object') ? local.dailyWrong : {};
       const cw = (cloud.dailyWrong && typeof cloud.dailyWrong === 'object') ? cloud.dailyWrong : {};
@@ -478,9 +478,9 @@ function mergeData(local, cloud){
     for(const _k of _allKeys){
       const _a = lds[_k] || { totalWords:0, totalMs:0, sessions:0 };
       const _b = cds[_k] || { totalWords:0, totalMs:0, sessions:0 };
-      // 关键：用 max 而非 sum —— 云端已含本机上次上传的贡献，重复同步若求和会把本机部分再加一遍导致虚高；
-      // max 幂等（max(max(a,b),a)=max(a,b)），永不重复累加，跨设备收敛到「单设备当日最大值」。
-      // 「今日已练」主数字走 wordSeenToday 并集（已正确），此处 dayStats 为次级明细，取 max 最稳妥。
+      // Key: use max, not sum — the cloud already includes the local contribution from the last upload; summing on a repeat sync would add the local part again and inflate the value;
+      // max is idempotent (max(max(a,b),a)=max(a,b)), never accumulates twice, converging across devices to "the single device's daily maximum".
+      // The main "practiced today" number goes through the wordSeenToday union (already correct); here dayStats is secondary detail, so max is safest.
       _mergedStats[_k] = {
         totalWords: Math.max(_a.totalWords || 0, _b.totalWords || 0),
         totalMs: Math.max(_a.totalMs || 0, _b.totalMs || 0),
@@ -491,15 +491,15 @@ function mergeData(local, cloud){
       out.wordDayStats = _mergedStats; changes++;
     }
   }
-  /* ── 官方词库进度云同步（10/1 她拍板「背词进度纳入云同步」，Task #25）──
-     DATA.obank = { [bankId]: { prog, session, seen, practiced } }，镜像自 wordbank.js 的独立
-     localStorage（ielts_hub_obank_v1）。只同步进度四件套；词库本体（静态 json / wrong / dayStats）
-     永不上云。合并口径：
-     - prog：逐词取 (lastPracticeAt || ts) 更晚一侧（与 _mergeWords design/84「最后练习者胜」同源；
-       词库页重置进度会给每个词打新 ts 基准 → 重置结果不会被另一端旧进度复活）；
-       同刻视为同一动作已同步，内容相同不计变化（幂等）。
-     - seen / practiced：{date,words} 同日 unique 并集、异日取晚（与 wordSeenToday 同思路）。
-     - session：_mergeWbSession（与 dailySession 同一套口径）。 */
+  /* ── Official word bank progress cloud sync (10/1 she approved "vocabulary progress joins cloud sync", Task #25) ──
+     DATA.obank = { [bankId]: { prog, session, seen, practiced } } mirrors an independent
+     localStorage in wordbank.js (ielts_hub_obank_v1). Only the four progress items sync; the word bank itself (static json / wrong / dayStats)
+     never goes to the cloud. Merge conventions:
+     - prog: per word, take the side with the later (lastPracticeAt || ts) (same source as _mergeWords design/84 "last practitioner wins";
+       resetting progress on the bank page stamps a new ts baseline on every word → the reset can't be revived by the other end's old progress);
+       the same instant is treated as the same action already synced, and identical content doesn't count as a change (idempotent).
+     - seen / practiced: {date,words} union unique values for the same day, take the later day for different days (same idea as wordSeenToday).
+     - session: _mergeWbSession (same convention as dailySession). */
   {
     const lob = (local.obank && typeof local.obank === 'object') ? local.obank : {};
     const cob = (cloud.obank && typeof cloud.obank === 'object') ? cloud.obank : {};
@@ -519,13 +519,13 @@ function mergeData(local, cloud){
         const cb = (cob[bid] && typeof cob[bid] === 'object') ? cob[bid] : {};
         const lp = (lb.prog && typeof lb.prog === 'object') ? lb.prog : {};
         const cp = (cb.prog && typeof cb.prog === 'object') ? cb.prog : {};
-        const mp = Object.assign({}, cp);   // 起点云端副本：云端独有词天然保留
+        const mp = Object.assign({}, cp);   // Start from the cloud copy: cloud-only words are naturally preserved
         for(const k in lp){
           if(!Object.prototype.hasOwnProperty.call(lp, k)) continue;
           const a = lp[k], b = mp[k];
-          if(!b || typeof b !== 'object'){ mp[k] = a; _obCh++; continue; }   // 本机独有词条
+          if(!b || typeof b !== 'object'){ mp[k] = a; _obCh++; continue; }   // Local-only word entries
           const ka = _pk(a), kb = _pk(b);
-          if(ka > kb){ mp[k] = a; _obCh++; }   // 本机练习得更晚：本机胜（含答错造成的退步）
+          if(ka > kb){ mp[k] = a; _obCh++; }   // Practiced later locally: local wins (including regressions caused by wrong answers)
         }
         const _s = _daySet(lb.seen, cb.seen);
         const _pr = _daySet(lb.practiced, cb.practiced);
@@ -536,25 +536,25 @@ function mergeData(local, cloud){
         if(_sess.changed) _obCh++;
         _obOut[bid] = mb;
       }
-      // 终闸：合并结果与本机完全一致就不写（防自回声噪音与无谓 PUT）
+      // Final gate: if the merge result is exactly identical to local, don't write (avoids self-echo noise and needless PUTs)
       if(JSON.stringify(_obOut) !== JSON.stringify(lob)){ out.obank = _obOut; changes += _obCh; }
     }
   }
-  /* patternDrill 跨设备合并（2026-09-09 立；10-22 老引擎下线后收窄）。
-     ⚠️ 字段归属务必分清（10-22 她要求删「句型闯关」老引擎时逐个核过）：
-       · 仍在用 → 本块只保留这两样：
-         - sentences.status / sentences.replay → 「句型练习」sentence-drill.js 写（她日常在用）
-         - weakness → 场景闯关 scene-drill.js 写（错题薄弱条）
-       · 老引擎专用、已随 js/pattern-drill.js 一起下线 → items（自动导入句型）、
-         custom（我的句型库；10/1 起 sentences.custom 已强制清空）、mockSynced（模考同步去重）。
-         这三样的合并分支连同老引擎一起删掉了；**存量数据不主动清**（不写任何删除逻辑，
-         留在用户 DATA 里不读不写，随云同步原样带着，避免动到不该动的数据）。 */
+  /* patternDrill cross-device merge (established 2026-09-09; narrowed after the old engine went offline on 10-22).
+     ⚠️ Be sure to distinguish field ownership (checked one by one on 10-22 when she asked to delete the old "sentence challenge" engine):
+       · Still in use → this block keeps only these two:
+         - sentences.status / sentences.replay → written by the "sentence practice" sentence-drill.js (she uses it daily)
+         - weakness → written by scene challenge scene-drill.js (weakness bar from wrong answers)
+       · Old-engine-only, already taken offline together with js/pattern-drill.js → items (auto-imported sentences),
+         custom (my sentence bank; sentences.custom has been forcibly cleared since 10/1), mockSynced (mock-exam sync dedupe).
+         The merge branches for these three were deleted along with the old engine; **existing data is not proactively cleared** (no deletion logic is written,
+         it stays in the user's DATA unread and unwritten, carried along as-is by cloud sync, to avoid touching data that shouldn't be touched). */
   if(cloud.patternDrill && typeof cloud.patternDrill === 'object'){
     let _pdCh = 0;
     const _pdOut = Object.assign({}, local.patternDrill || {});
-    /* design/16：句型页进度 patternDrill.sentences = { status: { [句型id]: {st, ts} } }——
-       按 ts 新者胜（两端同 id 各有状态时取 ts 大的一侧；单侧有则取有的一侧），幂等不累加。
-       design/17：sentences.replay = { [catId]: ts }（拼接验证已做标记）同款按 ts 新者胜。 */
+    /* design/16: sentence page progress patternDrill.sentences = { status: { [sentence id]: {st, ts} } } —
+       newer ts wins (when both ends have state for the same id, take the one with larger ts; if only one side has it, take that side), idempotent, not additive.
+       design/17: sentences.replay = { [catId]: ts } (markers that concatenation verification was done) uses the same newer-ts-wins rule. */
     const _lss = (local.patternDrill && local.patternDrill.sentences && local.patternDrill.sentences.status) || {};
     const _css = (cloud.patternDrill && cloud.patternDrill.sentences && cloud.patternDrill.sentences.status) || {};
     const _mss = {};
@@ -570,9 +570,9 @@ function mergeData(local, cloud){
       const a = _lsr[id], b = _csr[id];
       _msr[id] = (a && b) ? Math.max(Number(a) || 0, Number(b) || 0) : (a || b);
     });
-    /* 10/1 她拍板：「我的语法错题」整模块下线（诊断收录按钮 + 练习分组 + 数据读写全删）。
-       sentences.custom 不再参与合并，且合并时强制清空——本地与云端的存量错题随下一次同步整体洗掉。
-       （10-22 老引擎进一步整体删除，这条清理规则保留：它清的是 sentences.custom） */
+    /* 10/1 she approved: the entire "my grammar mistakes" module was retired (diagnosis capture button + practice grouping + all data reads/writes deleted).
+       sentences.custom no longer participates in merging, and is forcibly cleared on merge — existing local and cloud mistakes are washed out together on the next sync.
+       (On 10-22 the old engine was further deleted wholesale; this cleanup rule remains: what it clears is sentences.custom) */
     const _hadCustom = ((local.patternDrill && local.patternDrill.sentences && local.patternDrill.sentences.custom) || []).length;
     if(JSON.stringify(_mss) !== JSON.stringify(_lss) || JSON.stringify(_msr) !== JSON.stringify(_lsr)
        || _hadCustom){
@@ -580,8 +580,8 @@ function mergeData(local, cloud){
         { status: _mss, replay: _msr, custom: [] });
       _pdCh++;
     }
-    /* weakness（design/07 §5.4）：按 focus 合并；wrongCount 取 max 不取 sum（幂等——云端已含本机
-       上次上传的贡献，sum 在重复同步时反复累加虚高），lastWrongAt 取较新。 */
+    /* weakness (design/07 §5.4): merge by focus; wrongCount takes max not sum (idempotent — the cloud already includes the local
+       contribution from the last upload, summing on repeat syncs inflates it repeatedly), lastWrongAt takes the newer one. */
     const _lw = (local.patternDrill && local.patternDrill.weakness) || {};
     const _cw = (cloud.patternDrill && cloud.patternDrill.weakness) || {};
     const _mw = {};
@@ -593,18 +593,18 @@ function mergeData(local, cloud){
       const md = _sdMergeDaily(a.daily, b.daily);
       _mw[k] = { wrongCount: wc, lastWrongAt: lwa, daily: md };
       if((Number(a.wrongCount) || 0) !== wc || String(a.lastWrongAt || '') !== lwa) _wCh++;
-      // daily 跨设备收敛：合并结果任一侧不等 → 计变化并上传，否则下次同步仍不一致
+      // daily converges across devices: if either side differs from the merge result → count a change and upload; otherwise the next sync would still be inconsistent
       if(JSON.stringify(md) !== JSON.stringify(a.daily || {}) || JSON.stringify(md) !== JSON.stringify(b.daily || {})) _wCh++;
     });
     if(Object.keys(_lw).length !== Object.keys(_mw).length) _wCh++;
     if(_wCh){ _pdOut.weakness = _mw; _pdCh += _wCh; }
     if(_pdCh){ out.patternDrill = _pdOut; changes += _pdCh; }
   }
-  /* design/19：素材集配置 materialSets = { active, topic, enabled, sets:{ [setId]:{topics:[...]} }, updatedAt }
-     规则（与 patternDrill.sentences 同款思路，幂等不累加）：
-     ① 整体按 updatedAt 新者胜；② sets 逐 id 合并（同 id 时集内 topics 再逐 id 合并：
-        lastPracticedAt 取较大、slots 取并集「后者补缺」）；③ 内置集(builtin)永远由本地 JSON 播种，
-        合并只是补 lastPracticedAt，不让云端旧快照把本机内置集改回旧版。 */
+  /* design/19: material set config materialSets = { active, topic, enabled, sets:{ [setId]:{topics:[...]} }, updatedAt }
+     Rules (same idea as patternDrill.sentences, idempotent and not additive):
+     ① overall, newer updatedAt wins; ② sets merged id by id (for the same id, the inner topics are also merged id by id:
+        take the larger lastPracticedAt, union slots "the latter fills gaps"); ③ built-in sets (builtin) are always seeded from local JSON,
+        merging only fills in lastPracticedAt, so an old cloud snapshot can't revert local built-in sets to an older version. */
   if(cloud.materialSets && typeof cloud.materialSets === 'object'){
     const _lm = (local.materialSets && typeof local.materialSets === 'object') ? local.materialSets : {};
     const _cm = cloud.materialSets;
@@ -638,23 +638,23 @@ function mergeData(local, cloud){
     };
     if(JSON.stringify(_outMs) !== JSON.stringify(_lm)){ out.materialSets = _outMs; changes++; }
   }
-  // 合并后同步镜像账号凭证到隔离键（云端可能带来/更新 Key/账号/发音分，务必落盘镜像）
+  // After merge, mirror account credentials to the isolated key (cloud may bring/update Key/account/pronunciation score — be sure to persist the mirror)
   if(typeof saveCredsMirror === 'function') saveCredsMirror();
   return { data: out, changes };
 }
 
-/* plans 嵌套合并：外层按 date，内层 items 按 id 并集、done 冲突取 true */
-/* design/84 任务同步修正（9/22）：
-   ① 同 id item：双方都有 updatedAt（毫秒，勾选/取消/改名/新增时由 plans.js 写点统一戳）→ 新者整项胜，
-      修复「勾选只能 true 永远回不去 false」「编辑任务名不同步」两个单向合并硬伤；
-      任一侧缺 updatedAt（老数据）→ 回退旧口径（done 单向或、text 不动），保证旧快照平滑过渡。
-   ② 同 date 内 text 归一去重 + fromId 归并：两台设备同一天各自「自动延续」（各发新 uid）/各自 fillDay
-      /各自 AI 安排产生的重复条目，合并时按 fromId（延续来源 id）或归一 text 去重，保留 updatedAt 新者。 */
+/* Nested plans merge: outer level by date, inner items unioned by id, done conflict resolves to true */
+/* design/84 task sync fix (9/22):
+   ① Same-id item: both sides have updatedAt (milliseconds, stamped uniformly by the plans.js write point on check/uncheck/rename/add) → newer whole item wins,
+      fixing two hard flaws of one-way merging: "checked can only become true and never go back to false" and "edited task names don't sync";
+      if either side lacks updatedAt (old data) → fall back to the old convention (done one-way OR, text untouched), ensuring old snapshots transition smoothly.
+   ② Within the same date, dedupe normalized text + merge by fromId: duplicate entries produced when two devices each "auto-continue" on the same day (each issuing a new uid), each fillDay,
+      or each AI-schedule, are deduped at merge time by fromId (the source id of the continuation) or normalized text, keeping the one with newer updatedAt. */
 function _mergePlans(local, cloud, deleted){
   local = Array.isArray(local) ? local : []; cloud = Array.isArray(cloud) ? cloud : [];
   const byDate = new Map(); let changes = 0;
-  // 9/25 修：本机同日双对象不再「后者整吞前者」——原 byDate.set 后写覆盖前写，
-  // 会把先到对象（可能含用户刚勾的条目）连壳丢掉。现条目并入先到对象（按 id 去重）。
+  // 9/25 fix: two local objects for the same day no longer "the latter swallows the former whole" — previously byDate.set overwrote the earlier write with the later one,
+  // which discarded the earlier object shell and all (possibly containing items the user just checked). Now items are merged into the earlier object (deduped by id).
   local.forEach(p => {
     if(!p || !p.date) return;
     const ex = byDate.get(p.date);
@@ -675,20 +675,20 @@ function _mergePlans(local, cloud, deleted){
       const mine = ex.items.find(i => i.id === it.id);
       const mt = Number(mine.updatedAt) || 0, ct = Number(it.updatedAt) || 0;
       if(mt && ct){
-        // 双方都有时间戳：新者整项胜（含 done/text/updatedAt 全字段）；相等 = 同一动作已同步，不动（幂等）
+        // Both have timestamps: newer whole item wins (all fields including done/text/updatedAt); equal = same action already synced, no change (idempotent)
         if(ct > mt){ ex.items[ex.items.indexOf(mine)] = it; changes++; }
       } else if(!mt && ct){
-        // 9/25 修：本机已勾选但条目无时间戳（老数据/旧版首页勾选）时，绝不被云端「未勾版」冲掉——
-        // 勾选是用户动作，进度不因合并倒退；其余字段仍以云端（另一端更新过）为准。
+        // 9/25 fix: when local has checked items but the entry has no timestamp (old data / checked from an older home page), it must never be wiped out by the cloud's "unchecked version" —
+        // Checking is a user action, progress never regresses due to a merge; other fields still follow cloud (updated by the other end).
         if(!(mine.done && !it.done)){
-          ex.items[ex.items.indexOf(mine)] = it;       // 仅云端有：云端是更新过的客户端，胜
+          ex.items[ex.items.indexOf(mine)] = it;       // Cloud only: cloud is the updated client, it wins
           changes++;
         }
       } else if(!mt && !ct){
-        // 双方都是老数据（从未被新写点动过）：回退旧口径（done 单向或、text 不动）
+        // Both are old data (never touched by the new write point): fall back to the old convention (done one-way OR, text untouched)
         if(it.done && !mine.done){ mine.done = true; changes++; }
       }
-      // mt && !ct：仅本机有 → 本机胜，不动
+      // mt && !ct: local only → local wins, no change
     });
   });
   for(const p of byDate.values()){
@@ -697,11 +697,11 @@ function _mergePlans(local, cloud, deleted){
       const seen = new Map(); const kept = []; let deduped = false;
       p.items.forEach(it => {
         if(!it) return;
-        // 9/23 她拍板：同名任务她就是要重复做（同一天排两条「听力 第2篇」），text 去重会把
-        // 手动/AI 加的重复条目在跨端同步时吞掉 → 去掉 text 去重，只保留 fromId 去重——
-        // 9/25 修：fromId 去重键不再含 done 态。原「f:id+d/o 分键」会让同一来源的两个副本
-        // 在勾选态分歧后永久共存（两端各留一条，越合越多）；现统一收敛为 1 条，
-        // updatedAt 新者胜；等值时勾选态优先（进度不倒退）。
+        // 9/23 she decided: she wants to repeat same-named tasks on purpose (two "Listening Part 2" entries on the same day), text dedupe would
+        // swallow duplicate entries added manually/by AI during cross-device sync → remove text dedupe, keep only fromId dedupe —
+        // 9/25 fix: the fromId dedupe key no longer includes the done state. The old "f:id+d/o split keys" let two copies from the same source
+        // coexist permanently once check states diverged (one on each side, growing with every merge); now converges to a single entry,
+        // newer updatedAt wins; on a tie, checked state takes priority (progress never regresses).
         const k1 = (it.fromId != null) ? 'f:' + it.fromId : null;
         const hit = (k1 && seen.has(k1)) ? seen.get(k1) : null;
         if(hit){
@@ -719,14 +719,14 @@ function _mergePlans(local, cloud, deleted){
   return { arr: Array.from(byDate.values()), changes };
 }
 
-/* 万能素材合并：素材卡按 id 去重并集（同 id 留本机），已删除 id（deletedIds 墓碑）过滤，使删除能跨同步传播；
-   persona/gaps/answers 云端非空取云端。无 id 的旧卡就地补稳定 hash id，保证墓碑与去重可用。
-   若任一侧重新生成过（materialsEpoch 更新），则以较新一侧的素材整体替换另一侧，避免旧卡片被并集回残留成重复 */
+/* Universal materials merge: material cards deduped and unioned by id (same id keeps local), deleted ids (deletedIds tombstones) filtered out so deletions propagate across syncs;
+   persona/gaps/answers take cloud when non-empty. Old cards without an id get a stable hash id in place, so tombstones and dedupe work.
+   If either side has regenerated (materialsEpoch updated), replace the other side's materials wholesale with the newer side's, to avoid old cards being unioned back in as duplicates */
 function _mergeMaterials(local, cloud){
   local = local || {}; cloud = cloud || {};
   const le = _num(local.materialsEpoch), ce = _num(cloud.materialsEpoch);
   if(le || ce){
-    // 重新生成优先：以较新批次整体替换，旧素材不再并集进来
+    // Regeneration takes priority: replace wholesale with the newer batch, old materials are no longer unioned in
     const winner = (le >= ce) ? local : cloud;
     const deleted = new Set([...(local.deletedIds||[]), ...(cloud.deletedIds||[])]);
     const data = (winner.materials||[]).filter(m => m && m.id != null && !deleted.has(m.id));
@@ -735,14 +735,14 @@ function _mergeMaterials(local, cloud){
     out.deletedIds = Array.from(deleted);
     if(cloud.persona && JSON.stringify(cloud.persona) !== JSON.stringify(local.persona)) out.persona = cloud.persona;
     if(Array.isArray(cloud.gaps) && cloud.gaps.length && JSON.stringify(cloud.gaps) !== JSON.stringify(local.gaps)) out.gaps = cloud.gaps;
-    out.answers = Object.assign({}, cloud.answers||{}, local.answers||{});   // 答案本机优先，避免云端旧快照覆盖用户刚改的内容
-    _mergeDetailBitsInto(local, cloud, out);   // v7.2：细节碎片库跨设备并集（epoch 重生成也不丢碎片）
+    out.answers = Object.assign({}, cloud.answers||{}, local.answers||{});   // Local answers take priority, so an old cloud snapshot can't overwrite content the user just changed
+    _mergeDetailBitsInto(local, cloud, out);   // v7.2: detail bits library unioned across devices (fragments survive epoch regeneration)
     const pin = _unionPins(local.materials, cloud.materials, out.materials);
     out.materials = pin.data;
     const changes = Math.max(0, data.length - (local.materials||[]).length) + pin.changes;
     return { data: out, changes };
   }
-  // 旧数据（无 epoch）：维持原按 id 并集去重逻辑
+  // Old data (no epoch): keep the original dedupe-by-id union logic
   const out = Object.assign({}, local);
   const ensureId = m => { if(m && m.id == null){ try{ m.id = 'h' + hashStr(JSON.stringify(m)); }catch(_){ m.id = 'h' + Math.random().toString(36).slice(2,9); } } };
   (local.materials||[]).forEach(ensureId);
@@ -756,19 +756,19 @@ function _mergeMaterials(local, cloud){
   out.deletedIds = Array.from(deleted);
   if(cloud.persona && JSON.stringify(cloud.persona) !== JSON.stringify(local.persona)){ out.persona = cloud.persona; }
   if(Array.isArray(cloud.gaps) && cloud.gaps.length && JSON.stringify(cloud.gaps) !== JSON.stringify(local.gaps)){ out.gaps = cloud.gaps; }
-  // 答案本机优先（与上方 epoch 分支对齐）：云端旧快照不应覆盖用户刚在本机改的内容
+  // Local answers take priority (aligned with the epoch branch above): an old cloud snapshot shouldn't overwrite content the user just changed locally
   out.answers = Object.assign({}, cloud.answers||{}, local.answers||{});
-  _mergeDetailBitsInto(local, cloud, out);   // v7.2：细节碎片库跨设备并集
+  _mergeDetailBitsInto(local, cloud, out);   // v7.2: detail bits library unioned across devices
   const pin = _unionPins(local.materials, cloud.materials, out.materials);
   out.materials = pin.data;
   const changes = Math.max(0, out.materials.length - (local.materials||[]).length) + pin.changes;
   return { data: out, changes };
 }
-/* PIN-SYNC-1118（11-18）：置顶（pinned）是她的「最熟」标记，跨设备必须同向传播。
-   旧口径同 id 一律留本机 → 在另一台设备上置的顶，拉回来时被本机无 pin 的同 id 卡静默覆盖，
-   表现为「置顶不云同步」。这里改成按 id 取并集：任一侧置顶即置顶，并把置顶卡挪到最前
-   （与 js/materials.js 置顶后 filter(pinned).concat(其余) 的重排口径一致）；
-   changes 只在「钉位真的变了 / 顺序真的变了」时 +1，避免每次轮询都报已合并。 */
+/* PIN-SYNC-1118 (11-18): pinning (pinned) is her "most familiar" marker and must propagate across devices in the same direction.
+   Old convention always kept local for the same id → a card pinned on another device was silently overwritten on pull by the local same-id card without a pin,
+   showing up as "pinned state doesn't sync to cloud". Changed here to union by id: pinned on either side means pinned, and pinned cards are moved to the front
+   (consistent with js/materials.js's reordering on pin: filter(pinned).concat(rest));
+   changes only increments +1 when "pin state really changed / order really changed", so every poll doesn't report a merge. */
 function _unionPins(localList, cloudList, data){
   const pinnedById = new Map();
   [localList, cloudList].forEach(list => (list||[]).forEach(m => {
@@ -783,11 +783,11 @@ function _unionPins(localList, cloudList, data){
     if((m.pinned === true) !== want){ m.pinned = want; n++; }
   });
   const ordered = arr.filter(m => m && m.pinned === true).concat(arr.filter(m => !m || m.pinned !== true));
-  if(ordered.some((m, i) => m !== arr[i])) n++;   // 置顶卡前移本身也是用户可见变化
+  if(ordered.some((m, i) => m !== arr[i])) n++;   // Moving pinned cards to the front is itself a user-visible change
   return { data: ordered, changes: n };
 }
-/* v7.2 细节碎片库（DATA.materials.detailBits）跨设备合并：按 id 并集（无 id 用内容哈希），
-   同 id 取 ts 较新者；单侧缺失照常并另一侧——她补的/AI 代补的细节不因重生成或换设备丢失 */
+/* v7.2 detail bits library (DATA.materials.detailBits) cross-device merge: union by id (content hash when no id),
+   newer ts wins for the same id; when one side is missing, union in the other as usual — details she added / AI helped add aren't lost due to regeneration or device switching */
 function _mergeDetailBitsInto(local, cloud, out){
   const dbL = Array.isArray(local.detailBits) ? local.detailBits : [];
   const dbC = Array.isArray(cloud.detailBits) ? cloud.detailBits : [];
@@ -802,39 +802,39 @@ function _mergeDetailBitsInto(local, cloud, out){
   dbL.forEach(put); dbC.forEach(put);
   out.detailBits = Array.from(map.values());
 }
-/* 分类名防御性清洗：去掉「（xxx）」「(xxx)」等括号及括号内后缀（如「观点型（第一优先级）」→「观点型」）。
-   上移到 common.js：错句本（T-015 后只剩写作页附属模块）等不引入 writing.js 的页面
-   也需要用到，避免 ReferenceError 导致整页渲染中断。 */
+/* Defensive cleanup of category names: strip parenthetical suffixes like "(xxx)" (fullwidth or halfwidth) (e.g. "Argument type (top priority)" → "Argument type").
+   Moved up to common.js: pages that don't import writing.js (e.g. the mistake notebook, which after T-015 is only an adjunct module of the writing page)
+   also need it, to avoid a ReferenceError interrupting whole-page rendering. */
 function cleanCatName(c){
   if(!c) return c;
   return c.replace(/[（(][^）)]*[）)]/g, '').trim();
 }
-/* 稳定短哈希（用于给无 id 的旧素材卡补 id，内容相同→同 id 自动去重） */
+/* Stable short hash (used to assign an id to old material cards without one; identical content → same id, auto-deduped) */
 function hashStr(s){ let h = 0; s = String(s||''); for(let i=0;i<s.length;i++){ h = (h*31 + s.charCodeAt(i)) | 0; } return (h >>> 0).toString(36); }
-/* 进行中计时的单一可信源合并：以 timerId 为生命周期锚点，杜绝「双端同时计时 + 结束累加」。
-   入参 a/b 为 {timerId, ownerDevice, startTs, ..., lastBeat, ended} 或 null。
-   规则：
-     1) 任一侧 ended 且带 timerId → 结果标记 ended（同 timerId 优先；无 timerId 的 ended 仅当另一侧也空/ended 时采用），
-        确保「一端结束」后另一端合并得到 ended、清除本地活跃态，不再续租/恢复/二次入库。
-     2) 两侧同 timerId 进行中（都未 ended）→ lastBeat 较新者胜（owner 续租始终是更新鲜的真相）。
-     3) 两侧不同 timerId（一侧开新、另一侧旧计时）→ 都进行中取 lastBeat 新者；一侧 ended 则取未 ended 侧。
-     4) 仅一侧有时直接取该侧；都为空返回 null。 */
+/* Single-source-of-truth merge for in-progress timers: timerId is the lifecycle anchor, to eliminate "both ends timing at once + double-count on end".
+   Inputs a/b are {timerId, ownerDevice, startTs, ..., lastBeat, ended} or null.
+   Rules:
+     1) Either side ended with a timerId → result marked ended (same timerId takes priority; an ended without timerId is used only when the other side is also empty/ended),
+        ensuring that after "one side ended", the other side's merge yields ended, clearing local active state with no more lease renewal/resumption/second persistence.
+     2) Both in progress with the same timerId (neither ended) → newer lastBeat wins (the owner's lease renewal is always the fresher truth).
+     3) Different timerIds on the two sides (one started new, the other has an old timer) → if both in progress take the newer lastBeat; if one is ended take the not-ended side.
+     4) If only one side has a value, take it directly; if both are empty return null. */
 function _mergeActiveTimer(a, b){
   const na = a || null, nb = b || null;
   const aEnded = !!(na && na.ended), bEnded = !!(nb && nb.ended);
   const aId = na && na.timerId, bId = nb && nb.timerId;
-  // 规则1：ended 优先
+  // Rule 1: ended takes priority
   if(aEnded && bEnded) return { timerId: (aId||bId||null), ended: true, updatedAt: Math.max(_num(na.updatedAt), _num(nb.updatedAt)) };
-  if(aEnded){ // a 已结束；若 b 是同 timerId 进行中，仍判 ended（该次计时已收尾）
+  if(aEnded){ // a has ended; if b is in progress with the same timerId, still judge ended (that timer run has been wrapped up)
     return { timerId: (aId || bId || null), ended: true, updatedAt: _num(na.updatedAt) || _num(nb.updatedAt) };
   }
   if(bEnded){
     return { timerId: (bId || aId || null), ended: true, updatedAt: _num(nb.updatedAt) || _num(na.updatedAt) };
   }
-  // 两侧都未 ended
+  // Neither side is ended
   if(na && nb){
-    if(aId && bId && aId === bId) return (_num(nb.lastBeat) >= _num(na.lastBeat)) ? nb : na;  // 规则2
-    return (_num(nb.lastBeat) >= _num(na.lastBeat)) ? nb : na;                                  // 规则3（lastBeat 新者胜）
+    if(aId && bId && aId === bId) return (_num(nb.lastBeat) >= _num(na.lastBeat)) ? nb : na;  // Rule 2
+    return (_num(nb.lastBeat) >= _num(na.lastBeat)) ? nb : na;                                  // Rule 3 (newer lastBeat wins)
   }
-  return na || nb;   // 规则4
+  return na || nb;   // Rule 4
 }

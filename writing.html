@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.deepseek.com; object-src 'none'; base-uri 'none'" />
-<!-- frame-ancestors 只由 HTTP 响应头下发（CF Pages 根目录 _headers）：按 CSP 规范它写在 meta 里会被浏览器忽略，本页 meta CSP 不再包含该指令 -->
+<!-- frame-ancestors is delivered only via the HTTP response header (CF Pages root _headers): per the CSP spec, writing it in a meta tag is ignored by browsers, so this page's meta CSP no longer includes that directive -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
@@ -16,8 +16,8 @@
     if(!raw) return;
     var parsed = JSON.parse(raw);
     if(!parsed || !Array.isArray(parsed.speaking)) return;
-    // ⚠️ sb_p1_home 已于 9/19 移出剔除名单：它现在是官方题库 v10 的合法 P1 题
-    // （Home/accommodation，9 小问）。继续剔除会导致每次刷新永久丢 1 题（83→82）。
+    // ⚠️ sb_p1_home was removed from the exclusion list on 9/19: it is now a legitimate P1 topic in the official question bank v10
+    // (Home/accommodation, 9 sub-questions). Continuing to exclude it permanently loses 1 question on every refresh (83→82).
     var dirtyIds = ['sb_p2_travel','sb_p2_earlymorning'];
     var before = parsed.speaking.length;
     var kept = parsed.speaking.filter(function(s){ return !(s && dirtyIds.indexOf(s.id) >= 0); });
@@ -55,44 +55,44 @@
   <script defer src="js/writing.js?v=20261216a"></script>
 <style>
 
-  /* ===== 10-23 W-1：撤左栏 → 单列 + 横向筛选带（方案 §二）
-     改前：.write-layout 是 flex（左 160px 分类栏 + 右主区），1440 首屏只露 5 张卡，
-     手机上左栏整块堆在顶部，滑 1.5 屏才见第一张卡。
-     改后：单列块，15 项筛选搬进标题下一条带（不换行、横向可滚、两端渐隐）。
-     🔴 42 套模板数据一个字没动；两个视图（网格/列表）都保留。 */
+  /* ===== 10-23 W-1: remove the left column → single column + horizontal filter strip (plan §II)
+     Before: .write-layout was flex (left 160px category column + right main area); only 5 cards visible in the 1440 first screen,
+     and on mobile the whole left column stacked at the top, requiring 1.5 screens of scrolling to see the first card.
+     After: single-column block, 15 filters moved into a strip below the title (no wrapping, horizontally scrollable, faded edges).
+     🔴 The 42 template datasets were not changed at all; both views (grid/list) are retained. */
   .write-layout{display:block}
   .write-main{min-width:0}
 
-  /* 列表标题行：标题 + 套数 + 视图切换（搜索框属 W-3，本批不做） */
+  /* List header row: title + count + view switch (the search box belongs to W-3, not done in this batch) */
   .lst-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .lst-hd h3{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em}
   .lst-cnt{font-size:12px;color:var(--muted)}
 
-  /* ===== S-2a（10-24）：搜索框从标题行拿出来，单独占一行 =====
-     病根（B 窗口真机实测）：原来塞在 .lst-hd 里，同行还有标题 + 套数 + 网格/列表切换，
-     四组东西抢一行 → 框被压到只剩 167px，placeholder 11 个字比框还宽，
-     一进去只看得见「搜模板名、」。改后：单独一行、宽度放开到 420、
-     placeholder 缩成「搜模板名…」，筛选范围的说明挪到框下一行小字。
-     样式一律走 S-1 统一类 .ui-field-search（高 36 / 圆角 10 / token 配色），本页不再自造。 */
+  /* ===== S-2a (10-24): the search box is taken out of the header row and given its own row =====
+     Root cause (verified on a real device in the B window): it was originally crammed into .lst-hd, sharing the row with the title + count + grid/list switch,
+     four groups of things competing for one line → the box was squeezed down to just 167px, the 11-character placeholder was wider than the box,
+     and on entry you could only see "搜模板名、" ("search template name,"). Now: its own row, width opened up to 420,
+     placeholder shortened to "搜模板名…" ("search template name…"), and the filter-scope note moved to a small line below the box.
+     Styles all use the S-1 unified class .ui-field-search (height 36 / radius 10 / token colors); this page no longer rolls its own. */
   .tpl-search-row{margin:12px 0 0}
   .tpl-search-row .ui-field-search{max-width:420px}
-  /* 说明文字：告诉她在搜什么范围（替代原来挤在 placeholder 里的 11 个字） */
+  /* Help text: tells her what range is being searched (replacing the 11 characters previously crammed into the placeholder) */
   .tpl-search-tip{font-size:11.5px;color:var(--muted);margin:6px 0 0 2px}
   @media (max-width:860px){
     .tpl-search-row{margin-top:10px}
     .tpl-search-row .ui-field-search{max-width:none}
   }
-  /* S-2a 补丁：清空按钮的「初值同步」缺口（纯 CSS 兜底，不碰共享层、不写内联脚本）
-     时序：common-pwa.js:38 的 initSearchClear() 先跑（此刻框是空的 → ✕ 隐藏），
-          之后 js/writing.js 才把 localStorage 里记住的关键词回填进框 → ✕ 永远不出现。
-     改前那版用的是浏览器原生 ✕（跟随 value 自己变），换成统一类的自定义 ✕ 才暴露。
-     解法：placeholder 可见 ⇔ 框为空，用 :placeholder-shown 反推「有值」直接把按钮显出来。
-     点 ✕ 后 JS 会清空值 → placeholder 重新可见 → 本规则失效 → 回落到 [hidden]{display:none}，正确隐藏。
-     ⚠️ 必须带 !important：css/common.css:213 有一条全局 [hidden]{display:none !important}
-        （防 display:flex 的类压掉 UA 的 [hidden]），不带就压不过它 —— 实测第一次加了规则仍不显示就是这个原因。 */
+  /* S-2a patch: the "initial value sync" gap of the clear button (pure CSS fallback, no shared layer touched, no inline script written)
+     Timing: common-pwa.js:38's initSearchClear() runs first (box is empty at that moment → ✕ hidden),
+            then js/writing.js backfills the remembered keyword from localStorage into the box → ✕ never appears.
+     The earlier version used the browser's native ✕ (which follows value changes on its own); switching to the unified class's custom ✕ exposed this.
+     Solution: placeholder visible ⇔ box empty, so :placeholder-shown is used to infer "has value" and show the button directly.
+     After clicking ✕, JS clears the value → placeholder becomes visible again → this rule stops applying → falls back to [hidden]{display:none}, hiding it correctly.
+     ⚠️ Must include !important: css/common.css:213 has a global [hidden]{display:none !important}
+        (to prevent display:flex classes from overriding the UA's [hidden]); without it the rule cannot win — this was exactly why the first attempt at adding the rule still did not show the button in testing. */
   .tpl-search-row .ui-field-search:has(.ui-field-search-in:not(:placeholder-shown)) .ui-field-clear{display:flex !important}
 
-  /* 横向筛选带：三段（目标分 | Task 2 | Task 1），段间 1px 竖线，不换行、可横滚 */
+  /* Horizontal filter strip: three segments (target band | Task 2 | Task 1), 1px vertical dividers between segments, no wrapping, horizontally scrollable */
   .wb-filters{display:flex;align-items:center;gap:7px;margin:11px 0 0;padding:0 0 11px;
     border-bottom:1px solid var(--line);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .wb-filters::-webkit-scrollbar{display:none}
@@ -105,12 +105,12 @@
   .fchip.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary);font-weight:700}
   .fchip .lv-cnt{font-size:10.5px;font-weight:600;margin-left:4px;opacity:.75}
 
-  /* ===== 10-23 W-2：详情页头部一行（方案 §三.1）===== */
+  /* ===== 10-23 W-2: detail page header in one row (plan §3.1) ===== */
   .dtl-hd{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--line)}
-  /* BACK-BTN-PAGES-1（10-31）：原 .dtl-back（26×26、圆角 8、14px 箭头）已换成统一基类
-     .site-back--icon（36×36、圆角 10、16px 箭头）。旧规则删掉 —— 留着会把它压回 26×26，
-     与「全站同一外形」直接打架。
-     下面两条是基类不管的、这一行特有的：① 不许被 flex 压缩 ② 与本行其它元素垂直居中对齐。 */
+  /* BACK-BTN-PAGES-1 (10-31): the original .dtl-back (26×26, radius 8, 14px arrow) has been replaced by the shared base class
+     .site-back--icon (36×36, radius 10, 16px arrow). The old rules were deleted — leaving them would force it back to 26×26,
+     directly conflicting with "one uniform look site-wide".
+     The two rules below cover what the base class does not handle, specific to this row: ① do not let flex shrink it ② vertically center-align with the other elements in the row. */
   #backBtn.site-back{flex:none}
   .dtl-hd .site-back{margin:0}
   .dtl-nm{margin:0;font-size:15px;font-weight:800;letter-spacing:-.01em;min-width:0}
@@ -119,9 +119,9 @@
   .dtl-meta{font-size:11.5px;color:var(--muted);white-space:nowrap}
   .dtl-dict{margin-left:auto;flex:none;padding:6px 14px;min-height:32px;font-size:12.5px;font-weight:700}
 
-  /* ===== 10-23 W-2：填空练习按段切卡（方案 §三.3-4） =====
-     一段一张 .psec 卡（不是一句一张 —— 她 15:0x「不能单句单句分开，但可以单段单段分开」）。
-     段内正文仍是一整段连续英文，跟原模板读起来一样。 */
+  /* ===== 10-23 W-2: fill-in exercises split into cards by paragraph (plan §3.3-4) =====
+     One .psec card per paragraph (not one per sentence — she said at 15:0x "don't split it sentence by sentence, but splitting paragraph by paragraph is fine").
+     The body inside a paragraph is still one continuous piece of English, reading the same as the original template. */
   #practice .psec{border:1px solid var(--line);border-radius:11px;margin-bottom:9px;
     overflow:hidden;background:var(--surface);transition:border-color .15s,box-shadow .15s}
   #practice .psec:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-50)}
@@ -132,19 +132,19 @@
   #practice .psec-nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #practice .psec-meta{margin-left:auto;font-size:10.5px;font-weight:600;color:var(--n-400);white-space:nowrap;flex:none}
   #practice .psec-b{padding:11px 13px;font-size:13.5px;line-height:2.05;color:var(--ink)}
-  /* 填空位两态（方案 §三.4）：未填 = 虚线底边 + 主色文字；已填 = 实线 + 浅绿底 + 深绿字 */
+  /* Two states of a blank (plan §3.4): unfilled = dashed bottom border + primary-color text; filled = solid border + light green background + dark green text */
   #practice .ph-input{transition:background .15s,border-color .15s,color .15s}
   #practice .ph-input.filled{border-bottom:2px solid var(--primary);
     background:var(--primary-50);color:var(--primary-900);border-radius:4px 4px 0 0}
-  /* 顶部总进度（#tplProgress 由 HTML 提供，写入在 updatePreview） */
+  /* Overall progress at the top (#tplProgress is provided by HTML, written in updatePreview) */
   .fill-prog{font-size:12px;font-weight:700;color:var(--primary-700);margin-left:auto;white-space:nowrap}
 
-  /* 卡片网格：≥1200 三列 / 1024–1199 两列 / <768 一列（方案 §二.3） */
+  /* Card grid: ≥1200 three columns / 1024–1199 two columns / <768 one column (plan §2.3) */
   #tplList.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
   @media(max-width:1199px){ #tplList.grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
   @media(max-width:767px){ #tplList.grid{grid-template-columns:minmax(0,1fr)} }
 
-  /* 卡内四段固定高度（方案 §二.4-5）：提示区 38px、骨架区 52px，卡片高度齐平 */
+  /* Fixed heights for the four sections inside a card (plan §2.4-5): hint area 38px, skeleton area 52px, card heights aligned */
   .tpl-card{cursor:pointer}
   .tpl-tip{font-size:11.5px;color:var(--ink-2);line-height:1.68;margin-top:8px;height:38px;
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -155,8 +155,8 @@
   .tpl-sk::after{content:"";position:absolute;left:0;right:0;bottom:0;height:16px;
     background:linear-gradient(transparent,var(--n-50));pointer-events:none}
 
-  /* 10/10 模板分档：目标分档位徽章（左栏那套 .lv-bar/.lv-chip 已随 W-1 撤栏退役，
-     筛选改由上面的 .wb-filters/.fchip 承担） */
+  /* 10/10 template tiering: target-band badge (the old .lv-bar/.lv-chip set in the left column retired when W-1 removed that column,
+     filtering is now handled by .wb-filters/.fchip above) */
   .tpl-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:5px}
   .tpl-lv{font-size:11px;font-weight:700;color:var(--primary-text);background:var(--primary-50);
     border:1px solid var(--primary-200);border-radius:999px;padding:1px 8px;white-space:nowrap}
@@ -165,28 +165,28 @@
   .write-layout.detail-open{display:block}
   .write-layout.detail-open .cat-nav{display:none}
   .tpl-card{cursor:pointer}
-  /* 10/21（她拍板 design/112 两条）：① 模板卡直接露「结构提示 + 骨架首句」；② 列表视图。
-     10-23 W-1：这两条的尺寸改到上面的新块（38px / 52px 固定高 + 骨架底部渐隐），此处不再重复定义。
-     骨架首句的「取第一句」在 js/writing.js 的 skeletonFirstLine()。 */
+  /* 10/21 (she approved the two design/112 items): ① template cards directly show "structure hint + first skeleton sentence"; ② list view.
+     10-23 W-1: the dimensions of these two were moved to the new blocks above (38px / 52px fixed heights + skeleton bottom fade); no duplicate definitions here.
+     Taking the "first sentence" of the skeleton is done by skeletonFirstLine() in js/writing.js. */
   .tpl-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;
     margin-top:10px;font-size:11.5px;color:var(--muted)}
   .tpl-go{font-size:12px;font-weight:700;color:var(--primary-text);white-space:nowrap}
-  /* 视图切换（网格 / 列表）—— B-1c 小步2：自建按钮收敛到全站 pill 家族
-     （容器 = .pill-tabs，按钮 = .pill-tab，与顶部「模板/语料/评分」同一套组件）。
-     与 .write-tabs .pill-tab 同款做法：只覆盖尺寸，视觉语言（选中=实心主色+白字）一律沿用全局定义，
-     不再各写一套底色/边框。⚠️ JS 只读 data-view + 切 .active 类，换类名对它是透明的。 */
+  /* View switch (grid / list) — B-1c small step 2: self-built buttons converged onto the site-wide pill family
+     (container = .pill-tabs, buttons = .pill-tab, the same component as the top "Templates/Corpus/Scoring" tabs).
+     Same approach as .write-tabs .pill-tab: only dimensions are overridden; the visual language (selected = solid primary + white text) follows the global definition,
+     no more separate background/border sets. ⚠️ JS only reads data-view and toggles the .active class, so renaming classes is transparent to it. */
   .tpl-view{margin-left:auto;padding:2px}
   .tpl-view .pill-tab{padding:5px 11px;font-size:12px;font-weight:600;gap:0;border-radius:999px}
-  /* 列表视图：目标分 / 模板+结构提示 / 题型 / 段数 / 打开 */
+  /* List view: target band / template + structure hint / question type / paragraph count / open */
   #tplList.tpl-list{display:block;background:var(--surface);border:1px solid var(--line);
     border-radius:var(--radius);overflow:hidden}
   #tplList.tpl-list .tl-row{display:grid;grid-template-columns:64px minmax(0,1fr) 96px 52px 74px;gap:10px;
     align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .15s}
   #tplList.tpl-list .tl-row:last-child{border-bottom:0}
   #tplList.tpl-list .tl-row:hover{background:var(--bg)}
-  /* 10-22 换顶栏·实测更正：#tplList.tpl-list 自己有 overflow:hidden —— 它是表头的粘附容器（不是页面），
-     top 值量的是「距列表上沿多远」。改成 44px 会把表头压到列表内部 44px 处、盖住第一行数据（实测偏移 45px）。
-     表头本来就不会被顶栏压住（列表整块在顶栏下面），所以这里保持 0。 */
+  /* 10-22 header-bar swap · measurement correction: #tplList.tpl-list itself has overflow:hidden — it is the sticky container for the table header (not the page),
+     so the top value measures "how far from the top edge of the list". Changing it to 44px would push the header to 44px inside the list and cover the first data row (measured offset 45px).
+     The header is not covered by the top bar in the first place (the whole list sits below it), so keep this at 0. */
   #tplList.tpl-list .tl-row.th{position:sticky;top:0;z-index:1;background:var(--bg);cursor:default;
     font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.04em;padding:8px 14px}
   #tplList.tpl-list .tl-row.th:hover{background:var(--bg)}
@@ -199,31 +199,31 @@
   .tl-go{font-size:12px;font-weight:700;color:var(--primary-text);text-align:right;white-space:nowrap}
   .tl-lock{margin-right:3px}
   .ph{background:var(--warn);color:#fff;padding:0 4px;border-radius:4px;font-weight:600}
-  /* 10-23 W-2：填空位未填态 = 虚线底边 2px + 主色文字（方案 §三.4）；已填态见上方 .filled */
+  /* 10-23 W-2: unfilled blank state = 2px dashed bottom border + primary-color text (plan §3.4); filled state see .filled above */
   #practice .ph-input{border:none;border-bottom:2px dashed var(--primary);background:transparent;padding:2px 4px;font:inherit;font-size:15px;line-height:1.2;color:var(--primary-700);margin:0 2px;min-width:2ch;max-width:none;height:30px;box-sizing:border-box;vertical-align:middle}
-  /* 10/8 晚她反馈四修（模板 tab）：
-     ① 填空框长度跟灰色提示差不多、随输入增长（fitInput 里 min 60→34、上限 240、按可见占位符量宽）；
-     ② 超长提示（含例句的）改成框上方小字 caption，不再把输入框撑到 500px 宽；
-     ③ 「完整句（实时）」预告框不再整行铺满（限宽 600px）；
-     ④ AI 灯泡钮与复制钮不再被 .form-row > *{flex:1} 拉伸变形（实测曾被拉成 306px 椭圆）。 */
+  /* 10/8 evening, four fixes she requested (template tab):
+     ① fill-in box length roughly matches the grey hint and grows with input (fitInput: min 60→34, max 240, width measured by visible placeholder);
+     ② overlong hints (including example sentences) become small captions above the box instead of stretching the input to 500px wide;
+     ③ the "Full sentence (live)" preview box no longer spans the entire row (width capped at 600px);
+     ④ the AI lightbulb button and copy button are no longer stretched out of shape by .form-row > *{flex:1} (in testing they had been stretched into a 306px ellipse). */
   .ph-wrap-long{display:inline-flex;flex-direction:column;align-items:flex-start;vertical-align:bottom;margin:0 2px}
   .ph-label{font-size:12px;color:var(--muted);line-height:1.35;max-width:260px;white-space:normal;text-align:left}
-  #practice .ph-wrap-long .ph-input{min-width:120px}   /* 必须带 #practice 前缀：基础规则用 ID 选择器压住了纯类名 */
+  #practice .ph-wrap-long .ph-input{min-width:120px}   /* Must include the #practice prefix: the base rule uses an ID selector to override plain class selectors */
   .preview-box{max-width:640px;max-height:280px;overflow:auto}
   .tpl-text .form-row > .ai-btn{flex:0 0 auto;min-width:0}
-  /* 🔴 WRT-AIBTN-1（10-27 她：「你们干了什么我写作整个功能用不了了」）：
-     上面那条只挡了 .tpl-text 里的 AI 钮，**评分页那个没挡** ——
-     它落在普通 .form-row 里，被 flex:1 拉成 1082×48 的一整条横杠，
-     图标和「AI」字样全被撑变形、颜色也看不清，看着就像功能坏了。
-     这里统一兜住所有 .form-row 里的 AI 钮：不拉伸、保持 48×48 方形。 */
+  /* 🔴 WRT-AIBTN-1 (10-27 she said: "what did you do, I can't use the whole writing feature anymore"):
+     the rule above only blocked the AI button inside .tpl-text, **the one on the scoring page was not blocked** —
+     it sits in a plain .form-row and was stretched by flex:1 into a full-width 1082×48 bar,
+     with the icon and the "AI" label distorted and the colors hard to read, making the feature look broken.
+     Here we uniformly catch all AI buttons inside .form-row: no stretching, keep a 48×48 square. */
   .form-row > .ai-btn{flex:0 0 auto;min-width:0;width:48px}
   #tplCopyBtn{flex:0 0 auto;min-width:0}
   #practice .ph-input:focus{outline:none;border-bottom-color:var(--primary)}
   .preview-box{white-space:pre-wrap;line-height:1.9;font-size:15px;border:1px dashed var(--primary);border-radius:var(--radius);padding:14px;margin-top:8px}
   .preview-box u{text-decoration:underline;color:var(--primary-d);font-weight:600}
   .tips-box{margin-top:10px;font-size:13px;color:var(--muted);line-height:1.7}
-  /* 10/10 模板用法说明：进模板先教怎么用，练熟了可收起（收起状态记在 localStorage）。
-     注：#tips 自带 .tips-box，靠下面的 .tpl-guide 覆盖它的 margin（同特异性、后定义者胜）。 */
+  /* 10/10 template usage guide: teach users how to use a template on entry; can be collapsed once familiar (collapsed state remembered in localStorage).
+     Note: #tips already has .tips-box; the .tpl-guide below overrides its margin (same specificity, later definition wins). */
   .tpl-guide{margin:0 0 16px;padding:0;border:1px solid var(--primary-200);background:var(--primary-50);
     border-radius:12px;overflow:hidden;font-size:13.5px;color:var(--ink-2);line-height:1.75}
   .tpl-guide .tg-head{display:flex;align-items:center;gap:10px;padding:11px 14px}
@@ -235,23 +235,23 @@
   .tpl-guide.collapsed .tg-body{display:none}
   .tpl-guide.collapsed .tg-head{padding-bottom:11px}
   @media(max-width:860px){ .write-layout{flex-direction:column} }
-  /* 10/2（她反馈）：手机端四枚 Tab 挤在一起——照口语页已验证口径，窄屏平分一行不挤压 */
+  /* 10/2 (she reported): the four tabs were cramped together on mobile — following the already-verified convention from the speaking page, split a row evenly on narrow screens without squeezing */
   @media(max-width:560px){
     .write-tabs{display:flex;width:100%}
     .write-tabs .pill-tab{flex:1;justify-content:center;padding:9px 6px;font-size:13.5px}
-    /* 10/4：模板分类按钮手机端收紧 —— 9 个类型原本绕成 3 行、每颗又高又宽，很占竖向空间；
-       分组标签强制独占一行，避免和按钮挤在同一行。 */
+    /* 10/4: template category buttons tightened up on mobile — the 9 types originally wrapped into 3 rows, each tall and wide, taking a lot of vertical space;
+       the group label is forced onto its own row to avoid competing with the buttons. */
     .cat-nav{gap:6px}
     .cat-nav button{min-height:38px;padding:0 12px;font-size:13px;border-radius:9px}
     .cat-group-label{flex:0 0 100%;margin:8px 2px 0}
     .tpl-card{padding:14px 16px}
-    /* 10/21：列表视图手机端只留「目标分 / 模板+结构提示 / 打开」三列（题型、段数藏掉） */
+    /* 10/21: list view on mobile keeps only three columns "target band / template + structure hint / open" (question type and paragraph count hidden) */
     #tplList.tpl-list .tl-row{grid-template-columns:56px minmax(0,1fr) 60px;gap:8px;padding:9px 11px}
     #tplList.tpl-list .tl-row .tl-cat,#tplList.tpl-list .tl-row .tl-pa{display:none}
   }
 
-  /* AI 评分 */
-  /* AI 作文评分 · 粘贴作文框（9/10 之之反馈「不要黑底」→ 恢复浅色：var(--bg) 底 + var(--line) 边框） */
+  /* AI scoring */
+  /* AI essay scoring · paste-essay box (9/10 Zhizhi feedback "no dark background" → restored to light: var(--bg) background + var(--line) border) */
   .score-essay{width:100%;min-height:200px;padding:14px 16px;font:inherit;font-size:15px;line-height:1.8;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;outline:none;resize:vertical;box-sizing:border-box;transition:border-color .15s}
   .score-essay:focus{border-color:var(--primary)}
   .score-essay::placeholder{color:var(--muted)}
@@ -262,7 +262,7 @@
   .score-section ul{margin:0;padding-left:20px;line-height:1.8;font-size:14px}
   .score-section li{margin-bottom:4px}
 
-  /* 评分记录（A1，仿 27-mockup） */
+  /* Scoring history (A1, modelled on 27-mockup) */
   .hist{display:flex;flex-direction:column;gap:6px;margin-top:8px}
   .hist-row{border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden}
   .hist-h{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;transition:background .15s;flex-wrap:wrap}
@@ -277,20 +277,20 @@
   .hist-row.open .hist-body{display:block}
   .hist-empty{font-size:13px;color:var(--muted);padding:18px 10px;text-align:center;border:1px dashed var(--line);border-radius:var(--radius-sm)}
 
-  /* 模板填空 → AI 评分（紧凑版） */
+  /* Template fill-in → AI scoring (compact version) */
   .tpl-score{margin-top:12px;border:1px solid var(--line);border-radius:var(--radius);padding:14px;background:var(--surface)}
   .tpl-score .ts-load{color:var(--muted);font-size:14px}
-  /* WRT-PENDANT-1（10-27 她：「点击提交之后最好有一个 AI 正在批改中的交互动画」）：
-     三处提交点共用的占位态 —— 一行「AI 正在批改中」+ 三点依次跳动。
-     只做微动效，不承诺秒数、不放进度条（进度条会变成假承诺）。
-     全部走站内 token，深浅/三套外观自动跟随。 */
+  /* WRT-PENDANT-1 (10-27 she said: "after clicking submit it would be nice to have an interaction animation showing AI is grading"):
+     a shared pending state for three submit points — a line "AI is grading" plus three dots bouncing in sequence.
+     Only micro-motion: no promised number of seconds, no progress bar (a progress bar becomes a false promise).
+     All via site tokens, automatically following light/dark and the three appearance sets. */
   .wt-scoring{display:flex;align-items:center;gap:10px;padding:14px 4px;color:var(--muted);font-size:14px}
   .wt-scoring-dots{display:inline-flex;gap:5px;align-items:center;flex:0 0 auto}
   .wt-scoring-dots i{width:6px;height:6px;border-radius:50%;background:var(--primary,#3a9a93);opacity:.35;animation:wtDot 1.2s ease-in-out infinite}
   .wt-scoring-dots i:nth-child(2){animation-delay:.15s}
   .wt-scoring-dots i:nth-child(3){animation-delay:.3s}
   @keyframes wtDot{0%,80%,100%{opacity:.35;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
-  /* 尊重系统「减少动态效果」：关掉跳动，只保留文字（无障碍底线） */
+  /* Respect the system's "reduce motion" setting: turn off the bouncing, keep only the text (accessibility baseline) */
   @media (prefers-reduced-motion: reduce){
     .wt-scoring-dots i{animation:none;opacity:.6}
   }
@@ -307,7 +307,7 @@
   .ts-gram s{color:var(--muted)}
   .ts-gram b{color:var(--primary-d)}
   .ts-fix{border-left:3px solid var(--primary);background:var(--primary-soft);border-radius:8px;padding:8px 11px;font-size:13.5px;line-height:1.7}
-  /* 10/2 P0 含金量：正反馈卡 / 考官锚点卡 / gap 卡 */
+  /* 10/2 P0 substance: positive-feedback card / examiner-anchor card / gap card */
   .ts-good{border-left:3px solid #0f766e;background:rgba(15,118,110,.07);border-radius:8px;padding:8px 11px;margin-bottom:6px;font-size:13.5px;line-height:1.7;color:var(--ink)}
   .ts-anchor{margin-top:6px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:12.5px;color:var(--muted);line-height:1.7}
   .ts-anchor em{color:var(--primary-d)}
@@ -323,7 +323,7 @@
   .hist-top{display:flex;gap:6px;flex-wrap:wrap}
   .hist-tagchip{font-size:11px;padding:1px 8px;border-radius:10px;background:var(--primary-soft);color:var(--med);border:1px solid var(--line);white-space:nowrap}
 
-  /* 10/8 晚 她要求（仿爱听写）：四个维度可点开的手风琴，点开看该维度分项明细 */
+  /* 10/8 evening she requested (modelled on the Aitingxie dictation app): an accordion for the four dimensions, expandable to see the per-dimension breakdown */
   .sc-dim{border:1px solid var(--line);border-radius:10px;margin:8px 0;background:var(--surface);overflow:hidden}
   .sc-dim > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:11px 14px;user-select:none}
   .sc-dim > summary::-webkit-details-marker{display:none}
@@ -339,7 +339,7 @@
   .sc-dim-item-name{font-size:13.5px;font-weight:700;color:var(--ink)}
   .sc-dim-item-note{font-size:12.5px;color:var(--muted);line-height:1.65;margin-top:2px}
 
-  /* ===== 10/10 批③：评分结果「左作文 / 右批改」（她点头的样子稿 → design/95）===== */
+  /* ===== 10/10 batch ③: scoring result "essay on the left / corrections on the right" (the look she approved → design/95) ===== */
   .sr-wrap{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);gap:14px;align-items:start}
   .sr-left, .sr-right{min-width:0}
   .sr-left{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
@@ -350,23 +350,23 @@
   .sr-legend .sw{width:20px;height:0;border-top-width:1.5px;border-top-style:solid}
   .sr-legend .sw.bad{border-color:var(--danger);border-top-style:wavy}
   .sr-legend .sw.good{border-color:var(--ok)}
-  /* 内联标注：覆盖全局 mark 底色（.exam-essay-orig mark, mark 有 teal 底） */
+  /* Inline annotations: override the global mark background (.exam-essay-orig mark, mark has a teal background) */
   mark.mk{background:none;padding:0 .5px;border-radius:0;cursor:help;position:relative}
   mark.mk-bad{text-decoration:underline wavy var(--danger);text-underline-offset:4px;text-decoration-thickness:1.5px}
   mark.mk-good{text-decoration:underline solid var(--ok);text-underline-offset:4px;text-decoration-thickness:1.5px}
-  /* B-1c 小步1（P0 bug①）：原 background:var(--n-900) —— --n-900 在深色主题下**翻成近白**
-     （#f7f7f9），而这里 color 写死 #fff → 亮底白字，提示完全看不见。
-     ⚠️ 方案原建议改 --primary-700 同样会翻（深色下是 #7ccac2 亮青）+ 白字 → 一样白底白字，
-     实测复现后改用 --primary-800：深浅两套主题**都没有重定义这一档**（深色只重定义
-     50/100/500/700），永远是不透明深青 #235e5a，配白字 7.4:1，两套主题都成立。 */
+  /* B-1c small step 1 (P0 bug①): originally background:var(--n-900) — in the dark theme --n-900 **flips to near-white**
+     (#f7f7f9), while color was hardcoded #fff → white text on a light background, note completely invisible.
+     ⚠️ The plan's suggested change to --primary-700 would flip too (in dark mode it is #7ccac2 bright cyan) + white text → equally white on white,
+     so after reproducing it in testing we switched to --primary-800: neither light nor dark theme **redefines this shade** (dark only redefines
+     50/100/500/700), so it is always opaque deep teal #235e5a, with white text at 7.4:1, valid in both themes. */
   mark.mk::after{content:attr(data-tip);position:absolute;left:0;bottom:calc(100% + 8px);z-index:30;width:max-content;max-width:280px;background:var(--primary-800);color:#fff;font-size:12.5px;line-height:1.6;padding:8px 10px;border-radius:8px;opacity:0;pointer-events:none;transform:translateY(4px);transition:.14s;box-shadow:0 8px 24px rgba(0,0,0,.18);font-weight:400;text-align:left;white-space:normal}
   mark.mk:hover::after{opacity:1;transform:none}
-  /* WRT-TIP-1（10-27）：绿块 hover 气泡被右栏裁切 → 空间不够时翻到下方 */
+  /* WRT-TIP-1 (10-27): green-block hover tooltip clipped by the right column → flip below when there is not enough space */
   mark.mk[data-flip="1"]::after{bottom:auto;top:calc(100% + 8px);transform:translateY(-4px)}
-  /* WRT-TIP-1b（10-27 返工）：横向锚右——气泡向右铺 280px 探进右栏时锚到 mark 右缘 */
+  /* WRT-TIP-1b (10-27 rework): horizontal anchor to the right — when the tooltip extends 280px right into the right column, anchor it to the mark's right edge */
   mark.mk[data-flipx="1"]::after{left:auto;right:0}
   mark.mk[data-flip="1"][data-flipx="1"]::after{bottom:auto;top:calc(100% + 8px);left:auto;right:0;transform:translateY(-4px)}
-  /* 总分 + 四项方阵 */
+  /* Total score + four-item matrix */
   .sr-scorehead{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:10px}
   .sr-overall{font-size:26px;font-weight:800;color:var(--primary-d);line-height:1;font-variant-numeric:tabular-nums}
   .sr-overall-u{font-size:12.5px;color:var(--muted)}
@@ -380,7 +380,7 @@
   .sr-sec h2{font-size:13px;margin:0 0 8px;color:var(--muted);font-weight:700}
   .sr-ul{margin:0;padding-left:20px;line-height:1.8;font-size:14px}
   .sr-ul li{margin-bottom:4px}
-  /* 切题度条 */
+  /* Task achievement bar */
   .sr-topic{padding:11px 13px;border-radius:10px;background:var(--primary-soft-2);border-left:3px solid var(--primary);margin-bottom:12px}
   .sr-topic.bad{background:var(--danger-soft);border-left-color:var(--danger)}
   .sr-topic.warn{background:var(--warn-soft);border-left-color:var(--warn)}
@@ -389,7 +389,7 @@
   .sr-topic.warn b{color:var(--warn-ink)}
   .sr-topic p{margin:5px 0 0;font-size:12.5px;line-height:1.7;color:var(--n-700)}
   .sr-topic ul{margin:2px 0 0;padding-left:18px;font-size:12.5px;line-height:1.75;color:var(--n-700)}
-  /* 逐句修改（diff 形态） */
+  /* Sentence-by-sentence revision (diff form) */
   .fx{padding:10px 0;border-bottom:1px dashed var(--line)}
   .fx:last-child{border-bottom:none}
   .fx-row{display:flex;gap:7px;align-items:flex-start;font-size:13.5px;line-height:1.75}
@@ -403,15 +403,15 @@
     .sr-wrap{grid-template-columns:1fr}
     .sr-grid{grid-template-columns:repeat(2,1fr)}
   }
-  /* B-1c 小步1（P0 bug③）：原断点 1000px 太宽 —— 平板也看不到标记含义。
-     收到 640px（真手机才隐藏）；640-1000 区间恢复显示。
-     ⚠️ 不恢复 ::after 显示的手机兜底另有其法：JS 生成 mark 时已带 data-tip，
-     小步1 同时给它补 title/aria-label（见 js/writing.js:1062 一带）。 */
+  /* B-1c small step 1 (P0 bug③): the original 1000px breakpoint was too wide — tablet users still could not see what the marks meant.
+     Narrowed to 640px (hide only on real phones); visibility restored in the 640–1000 range.
+     ⚠️ There is a separate approach for not restoring ::after display on mobile: when JS generates marks they already carry data-tip,
+     and small step 1 also added title/aria-label to them (see around js/writing.js:1062). */
   @media (max-width:640px){
     mark.mk::after{display:none}
   }
 
-  /* 填空 AI 按需提示 */
+  /* Fill-in AI on-demand hints */
   .ph-wrap{position:relative;display:inline-block}
   .ph-hint{border:none;background:none;cursor:pointer;font-size:13px;padding:0 2px;color:var(--muted);vertical-align:middle}
   .ph-hint:hover{color:var(--primary)}
@@ -420,7 +420,7 @@
   .ph-why{color:var(--muted);font-size:12px}
   .ph-use{border:1px solid var(--line);background:var(--surface);color:var(--primary);border-radius:6px;padding:1px 8px;cursor:pointer;font-size:12px}
 
-  /* 万能语料库（表格） */
+  /* Universal corpus bank (table) */
   .bank-table{width:100%;border-collapse:collapse;font-size:14px}
   .bank-table th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);font-weight:600}
   .bank-table td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -433,7 +433,7 @@
   .bank-td-actions .bank-del{padding:3px 10px;border:1px solid var(--line);background:var(--bg);border-radius:6px;cursor:pointer;font-size:12.5px;color:var(--muted)}
   .bank-td-actions .bank-del:hover{color:var(--danger);border-color:var(--danger)}
 
-  /* 写作真题 */
+  /* Real writing exam questions */
   .exam-filter-bar{display:flex;gap:8px;align-items:center;flex-wrap:nowrap;flex:1;min-width:0}
   .exam-filter-bar select{flex:1 1 0;min-width:0;max-width:200px;padding:6px 10px;border:1px solid var(--line);border-radius:var(--radius);font:inherit;background:var(--bg);color:var(--ink)}
   @media(max-width:640px){
@@ -467,15 +467,15 @@
   .eq-charts img{max-width:100%;border-radius:var(--radius);border:1px solid var(--line);background:#fff}
   .exam-timer{position:absolute;right:10px;bottom:8px;display:inline-flex;align-items:center;gap:4px;background:var(--primary);color:#fff;border-radius:20px;padding:4px 12px;font-weight:700;font-size:14px;box-shadow:0 2px 8px rgba(58,154,147,.25)}
   .exam-timer #examTimerBtn{color:#fff}
-  /* 9/30 考场模式：底部栏改为「词数 | 考场模式开关 | 计时」。计时器原本只有 CSS 没有 DOM（点了开始却看不见），一并补回。 */
+  /* 9/30 exam mode: bottom bar changed to "word count | exam-mode toggle | timer". The timer previously had CSS only, no DOM (clicking Start showed nothing) — added back at the same time. */
   .exam-a-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-start;padding:10px 2px 14px}
-  /* 10/14 字数不足时醒目（暖色）——与 bank.html 同款同口径 */
+  /* 10/14 make low word count conspicuous (warm color) — same look and convention as bank.html */
 .exam-wc.low{color:#b45309;font-weight:600}
   .exam-timer-inline.warn{background:var(--danger);color:#fff}
   .exam-timer-inline.over{background:var(--danger-text);color:#fff}
-  /* 官方三档字号（Regular 20 / Large 23 / Extra large 27，IDP 官方口径）。
-     10/8 晚她反馈：三档必须覆盖左右两栏全部文字（深色顶栏/底栏不管），否则题目面板里「一些大一些小」。
-     层级保持：Part 标题 > 正文 > 引导行/指令 > 词数。 */
+  /* Official three font sizes (Regular 20 / Large 23 / Extra large 27, IDP official convention).
+     10/8 evening she reported: the three sizes must cover all text in both columns (dark top/bottom bars excluded), otherwise the question panel has "some big, some small".
+     Hierarchy preserved: Part heading > body > guidance line/instructions > word count. */
   #examPractice.exam-fs-0 .exam-part{font-size:24px}
   #examPractice.exam-fs-0 .exam-instr{font-size:15.5px}
   #examPractice.exam-fs-0 .exam-q-lead{font-size:17px}
@@ -503,25 +503,25 @@
   #examPractice.exam-fs-2 .exam-essay-orig{font-size:26px}
   #examPractice.exam-fs-2 .exam-textarea{font-size:27px}
   #examPractice.exam-fs-2 .exam-wc{font-size:19px}
-  /* Part 标题与指令移进左栏顶部（官方：指令框在题目面板顶部） */
+  /* Part heading and instructions moved into the top of the left column (official: the instruction box is at the top of the question panel) */
   .exam-q-body-wrap .exam-part{margin:0 0 6px;font-size:20px;font-weight:800;color:var(--ink)}
   .exam-q-body-wrap .exam-instr{margin:0 0 18px;font-size:13.5px;color:var(--muted);line-height:1.5}
-  /* 底部导航栏（官方深色 nav bar；按钮换白描边保持可读，功能不变） */
+  /* Bottom navigation bar (official dark nav bar; buttons changed to white outlines to stay readable, functionality unchanged) */
   .exam-bar{background:#3D4A54;border-top:none}
   .exam-bar .exam-step{background:#fff;color:#26343C}
   .exam-bar .exam-step-label{color:#fff}
   .exam-bar .btn-exam-ghost{border-color:rgba(255,255,255,.5);background:transparent;color:#fff}
   .exam-bar .btn-exam-ghost:hover{background:rgba(255,255,255,.12);background-clip:padding-box}
-  /* 10/8 晚她反馈三修（截图实抓）：①往下滑整页在滚、底栏跑到内容中间（整页滚动漏出）；
-     ②AI 评分结果没占满右栏、右边留白一大块；③写作时留白也偏大。
-     修法 = 全屏钉成「顶栏 / 内容 / 底栏」三段（flex 列 + overflow hidden），左右栏各自内部滚；
-     #examResult flex:1 占满右栏且内部滚（考官对照等长内容不再把整页撑破）；
-     写作/题目两栏 padding 收小让正文多用空间。 */
-  /* 🔴 WRT-SPACE-1（10-27 她：「这个写作的练习页面不够精致，尺寸方面有问题，间距之类的都很奇怪」）：
-     上面这条只给了 flex，**没把它钉成覆盖层** —— #examPanel 仍留在普通文档流里，
-     于是进考试后模板列表还露在上面、考试内容被挤在下面只剩一截、底栏跑到中间，
-     她看到的就是「尺寸乱、间距怪」。补 position:fixed + inset:0 + z-index，
-     跟 bank.html 的 #examRoot 同一套做法（那里本来就是 fixed 覆盖层）。 */
+  /* 10/8 evening she reported three issues from screenshots: ① scrolling down scrolled the whole page and the bottom bar landed in the middle of the content (whole-page scrolling leaked out);
+     ② AI scoring results did not fill the right column, leaving a large blank area on the right; ③ too much whitespace while writing.
+     Fix = pin the full screen into three segments "top bar / content / bottom bar" (flex column + overflow hidden), each column scrolls internally;
+     #examResult flex:1 fills the right column and scrolls internally (long content such as examiner comparisons no longer bursts the whole page);
+     padding reduced in the writing/question columns to give the body more room. */
+  /* 🔴 WRT-SPACE-1 (10-27 she said: "this writing practice page isn't refined enough, there are size problems, the spacing and everything are odd"):
+     the rule above only set flex, **it did not pin it as an overlay** — #examPanel was still in the normal document flow,
+     so after entering the exam the template list still showed above, the exam content was squeezed into a short stub below, and the bottom bar landed in the middle,
+     which is what she saw as "weird sizes, odd spacing". Added position:fixed + inset:0 + z-index,
+     the same approach as #examRoot in bank.html (which was already a fixed overlay). */
   body.exam-fullscreen #examPanel{display:flex;flex-direction:column;overflow:hidden;
     position:fixed;inset:0;z-index:900;background:var(--bg,#fff)}
   body.exam-fullscreen #examPanel > #examPractice{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
@@ -529,7 +529,7 @@
   .exam-a{padding:16px 20px 0}
   .exam-q .exam-q-body-wrap{padding:20px 22px 26px}
   .exam-textarea{padding:14px 16px}
-  /* 10/8 到点弹框（替代强制停笔红条）：遮罩 + 白卡，英文沉浸 */
+  /* 10/8 time-up dialog (replacing the forced stop red bar): overlay + white card, English immersion */
   .exam-tu-overlay{position:fixed;inset:0;z-index:60;background:rgba(10,20,24,.5);display:flex;align-items:center;justify-content:center;padding:20px}
   .exam-tu-overlay[hidden]{display:none}
   .exam-tu-card{background:var(--surface);border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.28);padding:26px 30px;max-width:380px;width:100%;text-align:center}
@@ -538,9 +538,9 @@
   .exam-tu-actions{display:flex;gap:10px;justify-content:center}
   .exam-textarea:read-only{background:var(--danger-soft);border-color:var(--danger)}
 
-  /* ===== 10/15 写作模考：底栏 Task 1/2 切换器 + Option 面板（☰）+ 配色三档 =====
-     形态对标阅读/听力的做题壳（她 10/15 上午两条要求：作文模考要能两篇切来切去写 + 写作框架也要有 Option）。 */
-  /* 底栏切换器：底栏是深色（#3D4A54）→ 胶囊走白色描边，当前篇白底高亮 */
+  /* ===== 10/15 writing mock exam: bottom-bar Task 1/2 switcher + Option panel (☰) + three colour themes =====
+     Form modelled on the reading/listening exam shell (her two requests on the morning of 10/15: the writing mock should let you switch between the two essays and write, and the writing framework should have an Option too). */
+  /* Bottom-bar switcher: the bottom bar is dark (#3D4A54) → the pill uses a white outline, current essay highlighted with a white background */
   .ex-nav.wrt-nav{display:flex;align-items:center;gap:8px;min-width:0}
   .ex-pgs{display:flex;align-items:center;gap:6px}
   .ex-pg{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border:1px solid rgba(255,255,255,.32);
@@ -551,9 +551,9 @@
   .ex-pg[disabled]{opacity:.42;cursor:default}
   @media(max-width:860px){.ex-pg{padding:0 9px;font-size:12px}}
 
-  /* Option 面板（☰）：铺满考试壳的覆盖层，形态与阅读/听力一致（写作无 Audio 项） */
+  /* Option panel (☰): an overlay covering the exam shell, form consistent with reading/listening (writing has no Audio item) */
   .ex-menubtn{font-size:16px}
-  /* 10/15 自动保存指示（对标爱听写顶栏「Saved」） */
+  /* 10/15 autosave indicator (modelled on the Aitingxie dictation app's top-bar "Saved") */
   .ex-saved{font-size:12px;color:var(--muted);opacity:0;transition:opacity .2s;white-space:nowrap;margin-right:2px}
   .ex-saved.on{opacity:1}
   #examPractice.ct-dark .ex-saved{color:#9aa0a6}
@@ -574,7 +574,7 @@
   #examPractice .ex-opback{max-width:560px;margin:14px auto 0;text-align:center}
   #examPractice .ex-opback button{border:1px solid #c6ccd4;background:#fff;border-radius:7px;padding:7px 18px;font:inherit;font-size:13.5px;cursor:pointer}
 
-  /* 配色三档（Option → Colour）：白底 / 黑底白字 / 黄底黑字；作用范围 = 考试壳 */
+  /* Three colour themes (Option → Colour): white background / black background with white text / yellow background with black text; scope = exam shell */
   #examPractice.ct-dark, #examPractice.ct-dark .exam-split, #examPractice.ct-dark .exam-a{background:#1b1b1b}
   #examPractice.ct-dark .exam-head{background:#111;border-bottom-color:#3a3f45}
   #examPractice.ct-dark .exam-part, #examPractice.ct-dark .exam-instr, #examPractice.ct-dark .exam-q-lead, #examPractice.ct-dark .exam-q-body, #examPractice.ct-dark .exam-q-body .ei-en, #examPractice.ct-dark .exam-q-body .ei-zh, #examPractice.ct-dark .exam-q-note, #examPractice.ct-dark .exam-group-title{color:#e8eaed}
@@ -598,18 +598,18 @@
   #examPractice.ct-yellow .ex-oprow:hover{background:#252317}
   #examPractice.ct-yellow .ex-opback button{background:#1b1b1b;border-color:#6a6132;color:#f0e3a8}
 
-/* 10-22 第 4 批换顶栏：写作机考全屏（body.exam-fullscreen）是把整屏钉死的 flex 链，
-   顶栏壳留着会盖住考试头，body 的 44px 让位还会把机考底栏挤出视口 → 全屏态一并收掉 */
+/* 10-22 batch 4 top-bar swap: writing exam fullscreen (body.exam-fullscreen) is a flex chain pinning the whole screen,
+   keeping the top-bar shell would cover the exam header, and the body's 44px offset would push the exam bottom bar out of the viewport → removed together in fullscreen mode */
 body.exam-fullscreen[data-shell="top"]{padding-top:0 !important}
 body.exam-fullscreen .hub-topbar{display:none !important}
 
-/* ===== 10-23 2-1d 批 B：撤页内小 tab（桌面 ≥861）。手机 ≤860 保留（顶栏隐藏时的唯一入口）。
-   依据：交接\方案\T-001c-下拉重做与撤小tab-2026-10-23.md §三。不删 DOM：JS 靠 data-* 认分栏，
-   sub= 交接（tbSubPending）照常工作；页内二级筛选控件不受影响。 ===== */
+/* ===== 10-23 batch 2-1d B: remove the in-page small tabs (desktop ≥861). Kept on mobile ≤860 (the only entry when the top bar is hidden).
+   Basis: handoff\plan\T-001c-dropdown-rework-and-remove-small-tab-2026-10-23.md §3. DOM is not deleted: JS identifies sections via data-*,
+   sub= handoff (tbSubPending) keeps working; the in-page secondary filters are unaffected. ===== */
 @media (min-width:861px){ #writeTabs{display:none} }
-/* ===== WRITING-TABS-1 任务1（11-08）：写作页 5 tab 壳 + 总览页精致皮肤 =====
-   她「开始做写作的设计稿页面，最好还原一些」。复用已点头设计稿 WRITING-TABS-1 那套皮肤，
-   用站点变量跟随深色主题；既有 .write-* / #tplPanel 等样式一字不动，新组件全用 .wr-* 独立类名。 */
+/* ===== WRITING-TABS-1 task 1 (11-08): writing page 5-tab shell + refined skin for the overview page =====
+   She said "start making the design mockup page for writing, try to reproduce it a bit more". Reuse the already-approved WRITING-TABS-1 design skin,
+   using site variables to follow the dark theme; existing .write-* / #tplPanel styles are untouched, new components all use independent .wr-* class names. */
 .wr-pane, .wr-mobile-tabs{--wt-teal:var(--primary,#5cb3ab);--wt-teal-700:var(--primary-700,#2f7d76);
   --wt-teal-50:var(--primary-50,#e8f3f1);--wt-ink:var(--ink,#1f2328);
   --wt-ink-2:var(--ink-2,#3f464d);--wt-muted:var(--muted,#71767e);
@@ -691,7 +691,7 @@ body.exam-fullscreen .wr-pane{display:none!important}
   .wr-vhead h1{font-size:18px}
 }
 
-/* MODULE-MOVE-1（11-08）：从机经搬来的「完整模考 / 完整写作」入口卡皮肤，类名原样。 */
+/* MODULE-MOVE-1 (11-08): skin for the "full mock exam / full writing" entry cards moved from the question-bank page; class names kept as-is. */
 .full-card{background:var(--primary-900);color:#fff;border-radius:14px;padding:16px 20px;display:flex;align-items:center;gap:18px;margin:0 0 16px}
 .full-card .fc-num{font-size:30px;font-weight:800;line-height:1;opacity:.92;flex:none;font-variant-numeric:tabular-nums}
 .full-card .fc-body{flex:1;min-width:0}
@@ -717,9 +717,9 @@ body.exam-fullscreen .wr-pane{display:none!important}
 @media (max-width:560px){.wrt-chip{font-size:12.5px;padding:6px 9px}}
 
 
-/* WRITING-VIEWS-2（11-09 她「其他页面只改了骨架，把里面的内容也改成设计稿的样式」）：
-   把 WRITING-TABS-1 稿子的组件样式就地套到三个既有功能面板上，只改外观，
-   DOM / ID / 数据落点 / 事件绑定一个不删不改；练习记录栏另在 wr-tabs.js 按稿补足内容。 */
+/* WRITING-VIEWS-2 (11-09 she said "other pages only changed the skeleton, change the content inside to the design style too"):
+   apply the WRITING-TABS-1 mockup's component styles in place onto three existing functional panels, appearance only,
+   not a single DOM node / ID / data landing point / event binding deleted or changed; the practice-history bar is separately filled out in wr-tabs.js per the mockup. */
 .wrv-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:2px 0 16px}
 .wrv-head h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;color:var(--ink,#1f2328)}
 .wrv-hint{font-size:12.5px;color:var(--muted,#71767e)}
@@ -769,35 +769,35 @@ body.exam-fullscreen .wr-pane{display:none!important}
 .wr-gram-row .d{font-size:11.5px;color:var(--wt-muted)}
 @media(max-width:860px){.wrv-stat{margin-left:0}.wrv-head h1{font-size:18px}}
 
-/* WRITING-VIEWS-CLEAN-1（v836）：AI 评分栏残留的原生下拉与旧「评分记录」卡统一到
-   WRITING-TABS-1 稿组件（圆角时间选择 / 14px 卡片）；只改可见样式，
-   DOM、ID、数据落点、事件绑定一个不删不改，清空记录功能照旧。 */
+/* WRITING-VIEWS-CLEAN-1 (v836): the leftover native dropdown and the old "Scoring history" card in the AI scoring bar are unified into
+   WRITING-TABS-1 mockup components (rounded time picker / 14px cards); visible styles only,
+   DOM, IDs, data landing points and event bindings are neither deleted nor changed, and the clear-history function works as before. */
 #scorePanel #scoreType{height:36px;padding:0 30px 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:650;appearance:none;-webkit-appearance:none;cursor:pointer;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371767e' stroke-width='2.4' stroke-linecap='round'><path d='M6 9l6 6 6-6'/></svg>");background-repeat:no-repeat;background-position:right 10px center}
 #scorePanel #scoreHistCard{border-radius:14px}
 @media(max-width:860px){#scorePanel #scoreType{width:100%}}
 
-/* ===== WR-COMMENT-1118：她 11-18 写作页 7 条批注 · 覆盖样式 =====
-   只动可见样式/间距，DOM/ID/数据/事件一个不删不改。 */
-/* 批注 2：模板预览框「怎么还窄一些的」——取消 640px 限宽，占满可用宽度，略提可读高度。 */
+/* ===== WR-COMMENT-1118: her 11-18 notes on the writing page, 7 items · override styles =====
+   Only visible styles/spacing changed, not a single DOM/ID/data/event deleted or changed. */
+/* Note 2: template preview box "why is it narrower again" — remove the 640px width cap, fill available width, slightly increase readable height. */
 #detailCard .preview-box{max-width:none;max-height:340px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);padding:16px 18px}
-/* 批注 4：模板详情头「歪七扭八不对齐」——各元素统一中心对齐，圆角按钮与徽章同高、基线对齐。 */
+/* Note 4: template detail header "crooked and misaligned" — center-align all elements uniformly, round buttons and badges same height and baseline-aligned. */
 .dtl-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .dtl-hd .site-back{flex:none;align-self:center}
 .dtl-hd .dtl-nm{display:inline-flex;align-items:center;line-height:1.4}
 .dtl-hd .dtl-lv{display:inline-flex;align-items:center;line-height:1;padding:3px 9px}
 .dtl-hd .dtl-meta{display:inline-flex;align-items:center;line-height:1.4}
 .dtl-hd .dtl-dict{display:inline-flex;align-items:center;justify-content:center;gap:5px;line-height:1;min-height:34px}
-/* 批注 6：语料表英文列「可以窄一点」——英文列收窄，中文/例句列获得更多空间。 */
+/* Note 6: corpus table's English column "could be narrower" — narrow the English column, giving more room to the Chinese/example-sentence columns. */
 #bankPanel .bank-table{table-layout:fixed}
 #bankPanel .bank-table col.col-en{width:30%}
 #bankPanel .bank-table .bank-td-en{overflow-wrap:break-word}
-/* 批注 1：评分面板「太普通没有成品级感」——首卡质感统一 + 输入区更精致。 */
+/* Note 1: scoring panel "too plain, doesn't look finished" — unify the first card's texture and refine the input area. */
 #scorePanel > section.card:first-of-type{border:1px solid var(--line);background:var(--surface)}
 #scorePanel #scoreEssay{border:1px solid var(--line);border-radius:12px;background:var(--bg);transition:border-color .15s,box-shadow .15s}
 #scorePanel #scoreEssay:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);outline:none}
 #scorePanel #scoreTopic{border:1px solid var(--line);border-radius:12px;background:var(--bg);transition:border-color .15s,box-shadow .15s}
 #scorePanel #scoreTopic:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);outline:none}
-/* 批注 5：默写页「UI 得整体优化」——头部对齐 + 卡片质感 + 输入区精致。 */
+/* Note 5: dictation page "the UI needs overall optimization" — header alignment + card texture + refined input area. */
 #dictationPanel > section.card{border:1px solid var(--line);background:var(--surface)}
 #dictationPanel .card-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #dictationPanel .card-head .site-back{flex:none;align-self:center}
@@ -813,55 +813,55 @@ body.exam-fullscreen .wr-pane{display:none!important}
 @media (prefers-reduced-motion: reduce){#bootLoader .ui-loader-dot, #bootLoader .ui-loader-shadow{animation:none}#bootLoader .ui-loader-dot{top:20px;height:20px;border-radius:50%;transform:none}#bootLoader .ui-loader-shadow{opacity:.5;transform:scaleX(1)}}
 
 /* ══════════════════════════════════════════════════════════════════════
-   COLOR-LAYER-1 第 7 单 第二笔（11-05）作文页配色层次
+   COLOR-LAYER-1 order 7, second installment (11-05) writing page color layering
    ══════════════════════════════════════════════════════════════════════
-   定版《配色层次-示意图-1104.html》口径 + ssr 施工要点单第 5 条（领头牛审过转施工）。
-   只加颜色、零结构改动、零新增节点、js 一行未改。
+   Follows the finalized "color-layering-diagram-1104.html" convention and item 5 of the ssr construction notes (approved by the lead and handed to construction).
+   Colors only, zero structural changes, zero new nodes, not a single line of js changed.
 
-   ① 三枚分栏 tab（模板 / 语料 / 评分）各配一条既有令牌色的底条。
-   ⚠️ 落点事实：writing.html 主块末尾有 @media (min-width:861px){#writeTabs{display:none}} ——
-   桌面端这三枚 tab 本来就不显示（10-23 批 B「撤页内小 tab」：桌面走顶栏二级，页内 tab 只留手机），
-   所以本组规则只在窄档 ≤860 可见。这是既有结构决定的，不是本笔漏做，记档。
-   实现用 ::after 伪元素，不用 border-bottom、也不用 box-shadow：
-   - border-bottom 会让选中的那枚比另两枚高 3px、文字中心相对上移，三枚不齐（B2 实测 35 vs 32）；
-   - box-shadow 会顶掉 .pill-tab.active 全局自带的外投影（common.css:965）。
-   ::after 不动盒模型、不碰投影，三枚高度恒等。
-   模板那枚底条用 --primary-900 而不是 --primary：active 态本身是实心主青底（common.css:965），
-   底条若也取 --primary 就是同色同底、整条看不见（B2 截图确认）。--primary-900 同色系深一档，
-   在实心主青底上看得见，也不引入新色。 */
+   ① The three section tabs (Templates / Corpus / Scoring) each get a bottom bar using an existing token color.
+   ⚠️ Placement fact: at the end of writing.html's main block there is @media (min-width:861px){#writeTabs{display:none}} —
+   on desktop these three tabs are not displayed at all (10-23 batch B "remove in-page small tabs": desktop uses the top-bar secondary level, in-page tabs kept only on mobile),
+   so this group of rules is visible only at narrow widths ≤860. This follows from the existing structure and is not a missed item in this installment; recorded for the record.
+   Implemented with a ::after pseudo-element, not border-bottom and not box-shadow:
+   - border-bottom would make the selected tab 3px taller than the other two and shift its text center upward, leaving the three misaligned (B2 measured 35 vs 32);
+   - box-shadow would override the global inset shadow that .pill-tab.active already has (common.css:965).
+   ::after does not touch the box model or the shadow, so all three tabs stay exactly the same height.
+   The Templates bottom bar uses --primary-900 rather than --primary: the active state itself is a solid primary-teal background (common.css:965),
+   so a bottom bar in --primary would be the same color on the same background and completely invisible (confirmed in B2 screenshots). --primary-900 is one shade darker in the same color family,
+   visible against the solid teal background, and introduces no new color. */
 #writeTabs .pill-tab{position:relative}
 #writeTabs .pill-tab.active::after{content:"";position:absolute;left:9px;right:9px;bottom:3px;height:3px;border-radius:2px;background:var(--primary-900)}
 #writeTabs .pill-tab[data-tab="bank"].active::after{background:var(--corpus)}
 #writeTabs .pill-tab[data-tab="score"].active::after{background:var(--warn)}
-/* ③c 深色档底条另给一个跳得开的值（B1 实测：浅色档的 --primary-900 在深色档翻成浅青
-   rgb(197,230,225)，压在深色档实心青底 rgb(92,179,171) 上对比度只有 1.86，几乎看不见；
-   浅色档同一枚是 3.15，勉强够 3:1）。深色档改取 --bg（近黑），在实心青底上形成挖空感、跳得开。
-   🔴 11-05 更正（B2 抓）：第一版选择器写成 [data-theme="dark"] #writeTabs .pill-tab.active::after，
-   特异度 (1,3,0) 与语料/评分那两条 (1,3,0) 相等、又写在最后，于是把这两枚的底条也一起改成了近黑
-   —— 三枚全黑，「你在哪一栏」的提示就没了。收窄成 [data-tab="tpl"]（(1,4,0)）后只作用于模板那枚，
-   语料仍是靛 rgb(125,122,255)、评分仍是橙 rgb(255,149,0)。
-   教训：写深色/状态覆盖时必须把同族每一条都实测一遍，不能只看选择器「以为」只命中一个。 */
+/* ③c The dark-theme bottom bar is given a value that stands apart separately (B1 measurement: the light theme's --primary-900 flips to light cyan
+   rgb(197,230,225) in dark mode, giving only 1.86 contrast against the dark theme's solid teal rgb(92,179,171), nearly invisible;
+   the same tab in the light theme is 3.15, barely meeting 3:1). Dark theme now uses --bg (near black), creating a cut-out effect against the solid teal background and standing apart.
+   🔴 11-05 correction (caught by B2): the first version's selector was written as [data-theme="dark"] #writeTabs .pill-tab.active::after,
+   with specificity (1,3,0) equal to the Corpus/Scoring rules and written last, so it changed those two tabs' bottom bars to near-black too
+   — all three black, and the "which section you are in" cue was gone. Narrowing to [data-tab="tpl"] ((1,4,0)) restricts it to the Templates tab only;
+   Corpus stays indigo rgb(125,122,255) and Scoring stays orange rgb(255,149,0).
+   Lesson: when writing dark/state overrides, every rule in the same family must be measured in practice; do not just assume from the selector that it hits only one. */
 [data-theme="dark"] #writeTabs .pill-tab[data-tab="tpl"].active::after{background:var(--bg)}
 
-/* ② 模板卡统一主青左条（原来只有 1px 灰边）。
-   卡的外壳来自全局 .card（common.css:466：1px 边框 + 圆角 + 外投影），
-   所以直接把左边框由 1px 灰加粗成 3px 主青 —— box-sizing:border-box 下卡片外宽不变、内容左移 2px，
-   不动 box-shadow，投影 / hover 过渡 / 圆角都不受影响。
-   注：这里用 border-left 而不是像机经页那样用 inset box-shadow —— 机经页的行本来没有边框、
-   加边框会挤内容，所以走 inset；卡片本来就有 1px 边框，直接加粗这条边框才是最小改动。 */
+/* ② Templates cards unified with a primary-teal left bar (previously only a 1px grey border).
+   The card shell comes from the global .card (common.css:466: 1px border + radius + outer shadow),
+   so we simply thicken the left border from 1px grey to 3px primary teal — under box-sizing:border-box the card's outer width is unchanged, content shifts 2px left,
+   box-shadow is untouched, and the shadow / hover transition / radius are all unaffected.
+   Note: border-left is used here instead of an inset box-shadow as on the question-bank page — rows there originally had no border,
+   so adding one would squeeze content and inset was used; cards already have a 1px border, so thickening that border is the minimal change. */
 .tpl-card, .tpl-card:hover{border-left:3px solid var(--primary)}
 
-/* ③ 筛选 chip 选中态改浅青底（原来是实心主青 + 白字，按定版口径收成浅底深字）。
-   chip 由 js/writing.js:452/455 渲染、只切 .on 类，这里纯 CSS 覆盖；font-weight:700 等其余声明保留。 */
+/* ③ Filter chip selected state changed to a light teal background (previously solid primary teal + white text, tightened to a light background with dark text per the finalized convention).
+   Chips are rendered by js/writing.js:452/455 and only toggle the .on class; this is a pure CSS override; font-weight:700 and the other declarations are retained. */
 #wbFilters .fchip.on{background:var(--primary-50);border-color:var(--primary-200);color:var(--primary-700)}
 
-/* ③b 计数小字对比度：.lv-cnt 原本 opacity:.75，在浅青底上合成后只有 3.02（不足 AA 4.5）。
-   改前（实心青底白字）是 2.58，本笔已提升到 3.02；这里再收到 opacity 1 → 与 chip 文字同色 4.77 达标。
-   作用域限定在筛选带内，不碰别处可能也用到的 .lv-cnt。 */
+/* ③b Contrast of the small count text: .lv-cnt originally had opacity:.75, which after compositing on the light teal background was only 3.02 (below AA 4.5).
+   Before this installment (white text on solid teal) it was 2.58, already raised to 3.02 here; now reduced to opacity 1 → same color as the chip text at 4.77, passing.
+   Scope limited to inside the filter strip; .lv-cnt possibly used elsewhere is untouched. */
 #wbFilters .lv-cnt{opacity:1}
 
-/* ④ 模板分档徽章 .tpl-lv 现状已是 --primary-50 浅底 + --primary-200 边 + --primary-text 字（writing.html:161），
-   与定版口径一致，本笔不动。 */
+/* ④ The template tier badge .tpl-lv is already --primary-50 light background + --primary-200 border + --primary-text text (writing.html:161),
+   matching the finalized convention; no change in this installment. */
 </style>
 <meta name="description" content="写作练习：模板填空、骨架默写练习与 AI 评分。" />
 <link rel="canonical" href="https://yasihub.com/writing" />
@@ -871,7 +871,7 @@ body.exam-fullscreen .wr-pane{display:none!important}
 <meta property="og:url" content="https://yasihub.com/writing" />
 <meta name="twitter:card" content="summary" />
 <style>
-/* P0 装饰符号 B（她 11-12 点头的定版）：表情换线性小图标、四条警示收成「注意」标签、锁收进浅色圆底。颜色全走站点 token，深浅两档自动跟随，零写死色值。 */
+/* P0 decorative symbols B (the final version she approved on 11-12): emoji replaced with linear small icons, the four warning messages condensed into a "Note" tag, the lock placed in a light circular background. All colors use site tokens, automatically following light/dark themes, with zero hardcoded color values. */
 .p0-ic{vertical-align:middle;flex:0 0 auto;color:var(--primary-600)}
 .p0-tag{display:inline-block;font-size:11px;font-weight:700;color:var(--warn-ink);background:var(--warn-soft);border:1px solid var(--line);border-radius:6px;padding:2px 8px;letter-spacing:.02em}
 .p0-tip-b .p0-tag{margin-right:2px}
@@ -969,30 +969,30 @@ body.exam-fullscreen .wr-pane{display:none!important}
       <button data-tab="tpl" class="pill-tab active">模板</button>
       <button data-tab="bank" class="pill-tab">语料</button>
       <button data-tab="score" class="pill-tab">评分</button>
-      <!-- 10/11 第 7 项（她拍板「整块删掉」）：真题 tab 已下线 —— 写作真题搬进「模考」大 tab（bank.html → 写作 pane），
-           题目/练习记录/打勾都不变，只是换了入口位置。写作页自身模板/语料/评分三 tab 不动。 -->
+      <!-- Item 7 on 10/11 (she decided "delete the whole block"): the real-exam-questions tab has been retired — real questions moved into the big "Mock exam" tab (bank.html → writing pane),
+           the questions/practice history/checkmarks are unchanged, only the entry location changed. The writing page's own three tabs (Templates/Corpus/Scoring) are untouched. -->
     </div>
   </div>
 
-  <!-- 模板库面板 -->
+  <!-- Template library panel -->
   <div id="tplPanel">
     <div class="wrv-head" data-wrv-head="tpl"><h1>模板库</h1><span class="wrv-hint">按题型和目标分挑一套，先背骨架再默写</span><span class="wrv-stat" data-wrv-stat="tpl"></span></div>
     <div class="write-layout">
       <div class="write-main">
         <section class="card" id="listCard">
-          <!-- 10-23 W-1：标题行 = 标题 + 套数 + 视图切换（左栏已撤，分类/分档筛选搬到下面一条带） -->
+          <!-- 10-23 W-1: header row = title + count + view switch (left column removed, category/tier filters moved to a strip below) -->
           <div class="lst-hd">
             <h3>模板</h3>
             <span class="lst-cnt" id="tplCountText"></span>
-            <!-- B-1c 小步2：收敛到全站 pill 家族（与顶部 tab 同组件，只覆盖尺寸） -->
+            <!-- B-1c small step 2: converged onto the site-wide pill family (same component as the top tabs, only dimensions overridden) -->
             <div class="tpl-view pill-tabs" id="tplView" style="margin-left:auto">
               <button type="button" data-view="grid" class="pill-tab active" aria-pressed="true">网格</button>
               <button type="button" data-view="list" class="pill-tab" aria-pressed="false">列表</button>
             </div>
           </div>
-          <!-- S-2a（10-24）：搜索框单独占一行（原来挤在标题行里被压到 167px，11 字 placeholder 只露出 6 个字）。
-               接入 S-1 统一类 .ui-field-search；筛选范围写进框下一行小字，不再塞进 placeholder。
-               10-23 W-3 语义不变：按模板名 / 分类 / 骨架首句关键词过滤，300ms 防抖。 -->
+          <!-- S-2a (10-24): search box gets its own row (previously crammed into the header row and squeezed to 167px, only 6 of the 11 placeholder characters visible).
+               Connected to the S-1 unified class .ui-field-search; filter scope written in small text below the box instead of crammed into the placeholder.
+               10-23 W-3 semantics unchanged: filter by template name / category / skeleton first-line keyword, 300ms debounce. -->
           <div class="tpl-search-row">
             <label class="ui-field-search" for="tplSearch">
               <svg class="ui-field-search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -1006,20 +1006,20 @@ body.exam-fullscreen .wr-pane{display:none!important}
             <label><select id="wrTplCat" aria-label="题型"><option value="all">题型</option></select></label>
             <label><select id="wrTplLevel" aria-label="目标分"><option value="all">目标分</option></select></label>
           </div>
-          <!-- 10-23 W-1：横向筛选带（15 项，三段分组）。内容由 js/writing.js 的 renderFilters() 渲染 -->
+          <!-- 10-23 W-1: horizontal filter strip (15 items, grouped into three segments). Content rendered by renderFilters() in js/writing.js -->
           <div class="wb-filters" id="wbFilters" role="group" aria-label="模板筛选"></div>
           <div id="tplList" class="grid"></div>
           <div id="empty" class="empty" hidden>还没有模板。点「+ 新增模板」添加。</div>
         </section>
 
         <section class="card" id="detailCard" hidden>
-          <!-- 10-23 W-2：头部一行收齐（方案 §三.1）—— 返回小方框 · 标题 · 目标分徽章 · 大作文/段数/词数 ·
-               右侧「开始默写」（不再通栏；原来两个按钮各占一整行，首屏吃掉约 110px） -->
+          <!-- 10-23 W-2: header gathered into one row (plan §3.1) — small back square · title · target-band badge · big essay/paragraph count/word count ·
+               "Start dictation" on the right (no longer full width; previously two buttons each took a whole row, eating about 110px of the first screen) -->
           <div class="dtl-hd">
-            <!-- BACK-BTN-PAGES-1（10-31）：接线统一基类 .site-back 的紧凑变体 --icon。
-                 为什么用 --icon 不用常态：这颗在详情头部那一行里（标题 · 目标分 · 字数 · 开始默写 全挤一行），
-                 常态按钮宽 125px 会把标题挤到换行。规范稿对窄栏的处置就是「只留箭头，title 与 aria-label 必须写全去向」，
-                 这里 title/aria-label 都已是「返回列表」。id="backBtn" 与 js/writing.js:262 的监听一字未改。 -->
+            <!-- BACK-BTN-PAGES-1 (10-31): wired to the compact variant --icon of the shared base class .site-back.
+                 Why --icon instead of the normal state: this one sits in the detail header row (title · target band · word count · start dictation all crammed into one line),
+                 a normal button 125px wide would push the title onto a second line. The spec's treatment for narrow columns is "arrow only, title and aria-label must state the full destination",
+                 and here title/aria-label are already "返回列表" ("back to list"). The id="backBtn" and the listener at js/writing.js:262 are unchanged. -->
             <button class="site-back site-back--icon" id="backBtn" type="button" title="返回列表" aria-label="返回列表">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>
               <span class="site-back-txt">返回模板列表</span>
@@ -1030,20 +1030,20 @@ body.exam-fullscreen .wr-pane{display:none!important}
             <button class="btn btn-primary dtl-dict" id="tplDictBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;vertical-align:-2px;margin-right:5px" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0M9 10h6M9 14h6"/></svg>开始默写</button>
           </div>
 
-          <!-- 10/2 她拍板：模板=会员专属。免费用户点开只显示此锁卡，内容区块由 writing.js 隐藏 -->
+          <!-- 10/2 she decided: templates = members only. Free users clicking in see only this lock card; the content block is hidden by writing.js -->
           <div id="tplLockCard" hidden style="text-align:center;padding:34px 16px">
             <div class="p0-lock-b" aria-hidden="true"><svg class="p0-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.4a4 4 0 0 1 8 0V11"/></svg></div>
             <h2 style="margin:12px 0 6px;font-size:19px">作文模板是会员专属</h2>
             <p class="muted" style="font-size:13.5px;line-height:1.8;margin:0 auto 14px;max-width:420px">两套背诵模板 + 全部类型的填空练习、默写、AI 评分，开通会员后写作批改不限篇。</p>
             <a class="btn btn-primary" href="vip.html" style="text-decoration:none;display:inline-block;min-height:44px;line-height:44px;padding:0 22px">开通会员 · 首购 ¥19 起</a>
-            <!-- 10/6 20:55 她报「明明是 VIP 号却给我锁了」：加一键自愈，不再让她去清缓存/换浏览器 -->
+            <!-- 10/6 20:55 she reported "I'm clearly a VIP account but you locked me out": added one-click self-healing, so she no longer has to clear cache/switch browsers -->
             <div style="margin-top:12px"><button class="btn" id="tplRecheckBtn" type="button">我是会员，重新检测一下</button></div>
             <p class="muted" style="font-size:12px;margin:12px 0 0">已开通会员？点上面的按钮即可重新检测（状态会自动刷新）。<br>仍显示未开通？请到「设置 → 云端同步」确认登录的是同一个账号。</p>
           </div>
 
           <div class="tpl-edit">
-            <!-- 10/10：模板用法说明——原空 div#tips 挪到「填空练习」之前（进模板先看怎么用，再动手练），
-                 并加标题栏 +「我记住了，收起」。整块仍挂在 #tips 上 → 锁态的 hideIds 名单不用动。 -->
+            <!-- 10/10: template usage guide — the original empty div#tips moved before "Fill-in practice" (see how to use a template on entry, then practise),
+                 and a title bar + "Got it, collapse" added. The whole block is still mounted on #tips → the locked-state hideIds list need not change. -->
             <div id="tips" class="tips-box tpl-guide">
               <div class="tg-head">
                 <span class="tg-title">怎么用这个模板</span>
@@ -1051,8 +1051,8 @@ body.exam-fullscreen .wr-pane{display:none!important}
               </div>
               <div class="tg-body" id="tipsBody"></div>
             </div>
-            <!-- 「作文骨架」原文块已删（她 10/1：和填空练习/完整句内容重复，三块连排像同一内容）。
-                 填空练习直接从骨架数据构建，不依赖原文展示。 -->
+            <!-- The "Essay skeleton" raw-text block was deleted (she said on 10/1: it duplicated the fill-in practice/full-sentence content, and three consecutive blocks looked like the same content).
+                 Fill-in practice is built directly from skeleton data and does not depend on displaying the raw text. -->
             <div class="fill-hd"><h3 style="margin:0">填空练习</h3><span class="fill-prog" id="tplProgress"></span></div>
             <div id="practice" style="margin-top:8px"></div>
           </div>
@@ -1069,8 +1069,8 @@ body.exam-fullscreen .wr-pane{display:none!important}
             <div id="tplScoreBox" class="tpl-score" hidden></div>
           </div>
 
-          <!-- 10-23 她要求删掉：「我内置进去的模板全部都是系统自带的，不能删」→ 模板详情页不再给删除入口。
-               delTpl() 函数与墓碑机制保留在 js/writing.js 里（数据兼容，不删代码），只是这里没有按钮可点。 -->
+          <!-- 10-23 she asked to remove it: "all templates I built in are system-provided, they can't be deleted" → no delete entry on the template detail page.
+               The delTpl() function and tombstone mechanism are kept in js/writing.js (for data compatibility, code not deleted); there is simply no button to click here. -->
         </section>
 
         <section class="card" id="addCard" hidden>
@@ -1091,13 +1091,13 @@ body.exam-fullscreen .wr-pane{display:none!important}
         </section>
       </div>
     </div>
-    <!-- 10-23 她要求删掉底部这个「+ 新增模板」通栏按钮（她说新增模板另有地方，不在这页）。
-         #addCard 表单与 addTpl() 一起留着：现在没有入口能打开它（点开它的是那个已删的按钮），
-         后续她要在别处做新增入口时直接复用，不用重写。 -->
+    <!-- 10-23 she asked to remove this bottom "+ Add template" full-width button (she said adding templates is done elsewhere, not on this page).
+         The #addCard form and addTpl() are kept together: there is currently no entry to open it (the deleted button was what opened it),
+         so she can reuse it directly when she sets up an add entry elsewhere later, without rewriting. -->
 
   </div>
 
-  <!-- 语料库面板 -->
+  <!-- Corpus bank panel -->
   <div id="bankPanel" hidden>
     <div class="wrv-head" data-wrv-head="bank"><h1>语料库</h1><span class="wrv-hint">万能词组与句式，点中文可自测背诵</span><span class="wrv-stat" data-wrv-stat="bank"></span></div>
     <section class="card">
@@ -1159,7 +1159,7 @@ body.exam-fullscreen .wr-pane{display:none!important}
     </section>
   </div>
 
-  <!-- AI 评分面板 -->
+  <!-- AI scoring panel -->
   <div id="scorePanel" hidden>
     <div class="wrv-head" data-wrv-head="score"><h1>AI 评分</h1><span class="wrv-hint">按官方四项标准估分，是预估分不是官方成绩</span><span class="wrv-stat" data-wrv-stat="score"></span></div>
     <section class="card">
@@ -1171,7 +1171,7 @@ body.exam-fullscreen .wr-pane{display:none!important}
           <option value="小作文">小作文（Task 1）</option>
         </select>
       </div>
-      <!-- 10/8 她要的「题目框」：粘题干 → 保存 → 下方开写 → AI 按题判切题度并给思路 -->
+      <!-- 10/8 the "question box" she wanted: paste prompt → save → write below → AI judges task achievement against the prompt and gives ideas -->
       <div id="scoreTopicBox" style="margin-bottom:10px">
         <textarea id="scoreTopic" rows="2" placeholder="（可选）把这道题的题干粘进来…AI 会按它判你有没有偏题，并给这道题的审题思路" style="width:100%;min-height:56px;padding:10px;border:1px dashed var(--line);border-radius:var(--radius);font:inherit;font-size:14px;line-height:1.6;background:var(--bg);color:var(--ink);resize:vertical;box-sizing:border-box"></textarea>
         <div class="form-row" style="margin-top:6px;align-items:center">
@@ -1205,25 +1205,25 @@ body.exam-fullscreen .wr-pane{display:none!important}
     </section>
   </div>
 
-  <!-- 10/11 第 7 项（她拍板「真题 tab 整块删掉」）：真题**列表**已搬到「模考」大 tab（bank.html 写作 pane）。
-       这里保留 #examPanel 空壳 —— 评分 tab 的「保存题目，开始练」(openExamCustom) 复用同一套机考界面，
-       靠的就是 #examPanel / #examHome / #examPractice 这三个元素。机考界面的 DOM 由 js/writing.js 的
-       ensureExamShell() 统一注入（两页共用一份源码，不各抄一份）。#examHome 在写作页永不出内容、只被置 hidden。 -->
+  <!-- Item 7 on 10/11 (she decided "delete the real-exam-questions tab entirely"): the real questions **list** has moved to the big "Mock exam" tab (bank.html writing pane).
+       The #examPanel empty shell is kept here — the Scoring tab's "Save question and start practising" (openExamCustom) reuses the same exam interface,
+       relying on exactly these three elements: #examPanel / #examHome / #examPractice. The exam interface DOM is injected uniformly by ensureExamShell() in js/writing.js
+       (both pages share one source file, not a copied version each). #examHome never shows content on the writing page and is only set hidden. -->
 
 
-  <!-- 模板内联默写面板（自包含，不依赖 dictation.js） -->
+  <!-- Inline template dictation panel (self-contained, does not depend on dictation.js) -->
   <div id="dictationPanel" hidden>
     <section class="card">
       <div class="card-head" style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
-        <!-- BACK-BTN-PAGES-1（10-31）：接线 .site-back 常态（箭头 + 去向文字）。去向从「返回模板」补成
-             「返回模板列表」——实际落点就是模板列表（js/writing.js:287 调 switchWriteTab('tpl')）。
-             id 保留，那个 addEventListener 一字未改。 -->
+        <!-- BACK-BTN-PAGES-1 (10-31): wired to .site-back in its normal state (arrow + destination text). Destination expanded from "返回模板" ("back to templates") to
+             "返回模板列表" ("back to template list") — the actual landing point is the template list (js/writing.js:287 calls switchWriteTab('tpl')).
+             The id is kept and that addEventListener is unchanged. -->
         <button class="site-back" id="wtDictBack" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg><span class="site-back-txt">返回模板列表</span></button>
         <h2 style="margin:0" id="wtDictTitle">模板默写</h2>
         <span class="muted" style="font-size:13px" id="wtDictHint"></span>
       </div>
 
-      <!-- 功能条：重默错句开关 + 偷看原文折叠 -->
+      <!-- Function bar: redo-wrong-sentences toggle + peek-at-original collapse -->
       <div class="dict-toolbar" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px">
         <label class="dict-switch" style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;cursor:pointer">
           <input type="checkbox" id="wtDictRedoWrong" />
@@ -1232,13 +1232,13 @@ body.exam-fullscreen .wr-pane{display:none!important}
         <button class="btn btn-sm" id="wtDictPeek" type="button" aria-expanded="false"><svg class="p0-ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 12s3.8-6.6 9.8-6.6 9.8 6.6 9.8 6.6-3.8 6.6-9.8 6.6S2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.9"/></svg> 偷看原文</button>
       </div>
 
-      <!-- 句子选择：勾选本次要默写的句子（默认全勾）。用 details 折叠，选好后收起，避免长模板一直占屏 -->
+      <!-- Sentence selection: check the sentences to dictate this time (all checked by default). Collapsed with details; collapse it after selecting so a long template does not keep taking up screen space -->
       <details class="dict-sent-pick-wrap" style="margin-bottom:12px">
         <summary class="dict-sent-pick-sum" style="cursor:pointer;padding:9px 12px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);font-size:13.5px;user-select:none">选择要默写的句子（<span id="wtDictSentCount">0</span> 句已选）</summary>
         <div id="wtDictSentPick" class="dict-sent-pick" style="background:var(--surface-2);border:1px solid var(--line);border-top:none;border-radius:0 0 var(--radius) var(--radius);padding:10px 12px;font-size:13.5px"></div>
       </details>
 
-      <!-- 原文（默认隐藏，点「偷看原文」展开/收起） -->
+      <!-- Original text (hidden by default, expand/collapse via "Peek at original") -->
       <div id="wtDictSrc" class="dict-src-box" hidden style="background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;font-size:14px;line-height:1.9;white-space:pre-wrap;margin-bottom:14px"></div>
 
       <label class="muted" style="font-size:13px;display:block;margin-bottom:6px">凭记忆默写（骨架里的 ____ 是填空位，整框留空不算错）：</label>

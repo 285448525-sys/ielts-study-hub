@@ -4,26 +4,26 @@ ready(() => {
   renderDays();
 });
 
-/* 🔴 R-5（10-24）：轨迹栏热力图上方那三个数。
-   全部复用现成口径，一个新算法都没写：
-     · 连续打卡     → calcStreak()（common.js，首页 #railStreakN 用的同一个函数）
-     · 近 30 天活跃 → 与下面 renderHeatmap 同一套按天聚合（byDay[date] += durationSec），
-                      数 durationSec>0 的天数。窗口必须与热力图一致（近 30 天），否则
-                      「活跃 23/30 天」和下面的格子对不上。
-     · 累计专注     → DATA.sessions 的 durationSec 求和（同 renderDays 里 total 的算法）。
-   为什么单独一个函数而不是塞进 renderHeatmap：热力图那块改过好几轮，
-   分开写以后动热力图不会顺手打翻这三个数。 */
+/* 🔴 R-5 (10-24): the three numbers above the rail heatmap.
+   All reuse existing rules; not a single new algorithm was written:
+     · Streak          → calcStreak() (common.js, the same function used by #railStreakN on the home page)
+     · Active in last 30 days → same per-day aggregation as renderHeatmap below (byDay[date] += durationSec),
+                      count days with durationSec>0. The window must match the heatmap (last 30 days), otherwise
+                      "active 23/30 days" won't line up with the cells below.
+     · Total focus     → sum of durationSec in DATA.sessions (same algorithm as total in renderDays).
+   Why a separate function instead of stuffing it into renderHeatmap: the heatmap block has been revised several times,
+   and keeping this separate means changing the heatmap won't accidentally knock over these three numbers. */
 function renderRecordStats(){
   const sessions = Array.isArray(DATA.sessions) ? DATA.sessions : [];
 
-  // 1) 连续打卡 —— 直接借 common.js 的，别重写（首页也是它，两处数字必须永远相等）
+  // 1) Streak — borrow it directly from common.js, don't rewrite (the home page uses it too; the two numbers must always be equal)
   const streakEl = document.getElementById('rvStatStreak');
   if(streakEl){
     const s = (typeof calcStreak === 'function') ? calcStreak() : 0;
     streakEl.textContent = String(s);
   }
 
-  // 2) 近 30 天活跃天数 —— 与热力图同一个 30 天窗口
+  // 2) Active days in the last 30 — same 30-day window as the heatmap
   const byDay = {};
   sessions.forEach(s => { if(s && s.date && Number.isFinite(s.durationSec)) byDay[s.date] = (byDay[s.date] || 0) + s.durationSec; });
   const activeEl = document.getElementById('rvStatActive');
@@ -36,7 +36,7 @@ function renderRecordStats(){
     activeEl.textContent = String(active);
   }
 
-  // 3) 累计专注时长 —— 全部会话求和，>1 小时才换「小时」，否则给「分钟」
+  // 3) Total focus time — sum all sessions; switch to "hours" only above 1 hour, otherwise give "minutes"
   const focusEl = document.getElementById('rvStatFocus');
   const unitEl = document.getElementById('rvStatFocusUnit');
   if(focusEl){
@@ -52,9 +52,9 @@ function renderRecordStats(){
 }
 
 function renderHeatmap(){
-  const sessions = Array.isArray(DATA.sessions) ? DATA.sessions : [];   // h 类：corrupt/legacy 数据缺 sessions 不再崩整页
+  const sessions = Array.isArray(DATA.sessions) ? DATA.sessions : [];   // h type: corrupt/legacy data missing sessions no longer crashes the whole page
   const byDay = {};
-  // 与 renderRecordStats:28 同一口径：云同步/旧版本可能带来 null 或坏记录，先挡再聚合
+  // Same rule as renderRecordStats:28: cloud sync/old versions may bring null or bad records; guard first, then aggregate
   sessions.forEach(s => { if(s && s.date && Number.isFinite(s.durationSec)) byDay[s.date] = (byDay[s.date]||0) + s.durationSec; });
   const days = [];
   for(let i=29;i>=0;i--){
@@ -97,10 +97,10 @@ function renderDays(){
     const total = arr.reduce((a,s) => a + s.durationSec, 0);
     const pause = arr.reduce((a,s) => a + (s.pauseSec||0), 0);
     const parts = {};
-    // HIST-SUBNAME-UNDEF-1（11-12 全站查 bug）：旧格式 / 云同步来的学习记录可能只有
-    // moduleName、没有 subName（rv-record.js 明确两套字段并存）。原来直接拿 s.subName
-    // 当键又拼进 chip-name，会渲染出字面量 undefined。这里按 subName → moduleName → 学习
-    // 兜底，聚合口径（按名字累加 durationSec）一字不动，也不写回任何数据。
+    // HIST-SUBNAME-UNDEF-1 (11-12 site-wide bug hunt): study records from the old format / cloud sync may only have
+    // moduleName and no subName (rv-record.js explicitly says both field sets coexist). Previously s.subName was used directly
+    // as the key and also concatenated into chip-name, rendering the literal undefined. Now it falls back subName → moduleName → "Study" (the study module label)
+    // as fallback; the aggregation rule (accumulate durationSec by name) is untouched, and no data is written back.
     const partName = s => {
       const sub = (s && s.subName != null && String(s.subName).trim() !== '') ? String(s.subName).trim() : '';
       const mod = (s && s.moduleName != null && String(s.moduleName).trim() !== '') ? String(s.moduleName).trim() : '';

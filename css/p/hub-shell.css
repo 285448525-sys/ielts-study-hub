@@ -1,7 +1,7 @@
-/* HUB-SIDE-SHELL-3（11-07）：上栏除首页外 6 页共用单侧栏壳。
-   从 bank.html 页内定版 CSS 抽出通用部分；bank 专属的 #bankRoot/order 规则留在 bank.html 不动。
-   ⚠️ 壳的 DOM 写在各页 <main> 内（软导航只换 main、样式随页换入换出，不注入 document.head）。
-   ⚠️ 靠 <link> 放在 </body> 前保证外链顺序压过各页 css/p/*.css；软导航 swapPageStyles 依 doc 顺序重插。 */
+/* HUB-SIDE-SHELL-3 (11-07): single-sidebar shell shared by 6 pages other than home in the top bar.
+   Common parts extracted from bank.html's page-specific final CSS; bank-only #bankRoot/order rules stay in bank.html untouched.
+   ⚠️ The shell's DOM is written inside each page's <main> (soft navigation only swaps main; styles swap in/out with the page, nothing is injected into document.head).
+   ⚠️ The <link> is placed before </body> so external stylesheet order overrides each page's css/p/*.css; soft navigation's swapPageStyles re-inserts them in document order. */
 main.container:has(> .hub-shell){
   max-width:none;margin:0;padding:0;
   flex:1 1 auto;height:auto;max-height:none;
@@ -15,20 +15,20 @@ main.container:has(> .hub-shell){
     flex:1 1 auto;height:auto;max-height:none;min-height:0;overflow:hidden;display:flex;flex-direction:column;
     max-width:none;margin:0;padding:0;
   }
-  /* hubFitPageScroll() 会写 inline overflowY；!important 兜住，保证只 .hub-main 滚 */
+  /* hubFitPageScroll() writes inline overflowY; !important backs it up so only .hub-main scrolls */
   main.container:has(> .hub-shell){overflow:hidden!important}
-  /* 各页原小 tab 条收进左栏后隐藏（DOM 保留，壳脚本靠它 .click() 转发）；手机 ≤860 仍可见 */
+  /* Each page's original small tab strip is hidden after being moved into the left column (DOM kept; the shell script forwards .click() through it); still visible on mobile ≤860 */
   #tabs,#writeTabs,#planTabs,#wordTabs{display:none!important}
   .page-head-row:has(> #tabs),.page-head-row:has(> #writeTabs),.plan-tabsbar{display:none}
-  /* 单词页：收掉原内侧栏与右栏，书架本身不动（她 11-06 开场承诺） */
+  /* Vocabulary page: original inner sidebar and right column collapsed, the bookcase itself untouched (her 11-06 opening promise) */
   #vMall .wm-side,#vMall .wm-right{display:none}
   #vMall .wm-shell{grid-template-columns:minmax(0,1fr);border-top:0}
-  /* ── 单词页套壳兼容（11-07 修「单词页前端 bug」）──
-     根因：practice.css:1428/1433 的整屏铺满规则要求 #bankView 是 main 直接子级，
-     套壳后它变成 .hub-main 的子级 → 整组失配；早先那两条 height:auto!important
-     又把 #vMall 的 height:100% 压掉，书架塌成内容高、底部一大片空（v808 实测 828 高 / v809 只剩 694）。
-     这里重建：.hub-main 满高 flex 列、#bankView 恢复 flex 列撑满、#vMall 继续 height:100%。
-     用 :has(#vMall:not([hidden])) 限定书架/学习两态；词书详情态（vMall hidden）保持普通滚动。 */
+  /* ── Vocabulary page shell compatibility (11-07 fix for the "vocabulary page front-end bug") ──
+     Root cause: the full-screen fill rules at practice.css:1428/1433 require #bankView to be a direct child of main,
+     but after shelling it becomes a child of .hub-main → the whole group stops matching; earlier height:auto!important rules
+     also zeroed #vMall's height:100%, collapsing the bookcase to content height with a big blank area at the bottom (v808 measured 828px tall / v809 only 694).
+     Rebuilt here: .hub-main as a full-height flex column, #bankView restored to a flex column that fills, #vMall keeps height:100%.
+     Use :has(#vMall:not([hidden])) to scope the bookcase/study states; the wordbook-detail state (vMall hidden) keeps normal scrolling. */
   main.container:has(> .hub-shell):has(#bankView:not([hidden])):has(#vMall:not([hidden])) .hub-main{
     padding:0;min-height:0;display:flex;flex-direction:column;
   }
@@ -38,7 +38,7 @@ main.container:has(> .hub-shell){
   main.container:has(> .hub-shell):has(#bankView:not([hidden])):has(#vMall:not([hidden])) #studyView{
     flex:1 1 auto;min-height:0;
   }
-  /* 全屏沉浸：别被共用壳的 height:auto + overflow:hidden 压成半屏灰带 */
+  /* Full-screen immersion: don't let the shared shell's height:auto + overflow:hidden squash it into a half-screen gray band */
   body.word-fullscreen main.container:has(> .hub-shell){
     height:100vh;min-height:100vh;overflow:visible!important;
   }
@@ -78,8 +78,8 @@ main.container:has(> .hub-shell){
 .hub-sub-n{flex:none;font-size:12px;color:var(--muted,#71767e);font-variant-numeric:tabular-nums}
 .hub-sub.on .hub-sub-n{color:var(--primary-700,#2f7d76);font-weight:700}
 .hub-side-div{height:1px;background:var(--line,#eef2f3);margin:10px 18px 0;flex:none}
-/* 今日任务卡（11-16 定版，样稿 design/UI-SURVEY-1115/统一骨架-1116.html）
-   位置在左栏分栏下面，勾选口径与计划页一致（DATA.plans 当天 items）。 */
+/* Today's task card (finalized 11-16, mockup design/UI-SURVEY-1115/unified-skeleton-1116.html (meaning unified skeleton - 1116))
+   Positioned below the left column's split sections; the check-off convention matches the plan page (DATA.plans today's items). */
 .hub-td{margin:12px 18px 0;padding:11px 12px 9px;border:1px solid var(--line,#e6e9ea);
   border-radius:12px;background:var(--surface-2,#fafbfc);flex:none}
 .hub-td-head{display:flex;align-items:center;justify-content:space-between;gap:8px;

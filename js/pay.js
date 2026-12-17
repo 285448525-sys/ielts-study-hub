@@ -1,23 +1,23 @@
-/* pay.html 业务脚本 · PAY-01 A 档人工收款订单闭环（2026-12-15）
-   流程：选套餐 → /api/order create（服务端定价）→ 展示订单号 / 应转金额 / 收款码
-        → 填付款备注 + 选微信/支付宝 → 我已转账 submit → 展示状态并轮询 get
-        → 站长在后台 admin_confirm 后自动开会员。
+/* pay.html business script · PAY-01 A-tier manual-payment order loop (2026-12-15)
+   Flow: choose a plan → /api/order create (server-side pricing) → show order number / amount due / payment QR code
+        → fill in the payment note + choose WeChat/Alipay → "I've transferred" submit → show status and poll get
+        → after the site owner does admin_confirm in the backend, membership activates automatically.
 
-   🔴 硬约束：
-   ① 零价格字面量：档名与价格全部读 js/pricing.js 的 VIP_PLANS（与会员页同一份），
-      本文件不出现任何 ¥ 数字 —— 改价只动 pricing.js 一处（服务端另有 functions/api/_vip.js PLANS）。
-   ② 金额与订单状态**只认服务端返回值**：下单传 amount 只用于校验（过期缓存页会被 422 挡住），
-      页面展示的订单金额 / 状态一律取 create / submit / get / my_orders 的 order 字段。
-   ③ token 沿用站内唯一口径 localStorage.hub_auth_token，走 X-Session 头（与 common-sync 一致）。
-   ④ 轮询保守：12 秒一次、页面不可见时停，只轮询未完成单（pending / submitted），终态即停。
+   🔴 Hard constraints:
+   ① Zero price literals: plan names and prices all read VIP_PLANS from js/pricing.js (the same copy as the membership page);
+      this file contains no ¥ numbers — changing prices touches only pricing.js in one place (the server has its own functions/api/_vip.js PLANS).
+   ② Amount and order status **trust only server return values**: the amount passed when creating an order is only for validation (a stale cached page gets rejected with 422);
+      the order amount / status shown on the page always come from the order field of create / submit / get / my_orders.
+   ③ token uses the site's single standard, localStorage.hub_auth_token, sent via the X-Session header (same as common-sync).
+   ④ Conservative polling: once every 12 seconds, stops when the page is not visible, polls only unfinished orders (pending / submitted), stops at a terminal state.
 
-   ⚠️ 与软导航的关系：本页会被软导航带进来，pay.html 自己引了 data-shell="top" 与整套共享外壳；
-      ready() 由 common.js 提供，脚本按 defer 顺序在 common-* 之后执行。软导航重进本页会重跑，
-      所以状态挂在 window.__payState 上、事件绑定判标记，避免重复定时器 / 重复监听。 */
+   ⚠️ Relationship with soft navigation: this page is brought in by soft navigation, and pay.html itself references data-shell="top" and the full shared shell;
+      ready() is provided by common.js, and scripts execute in defer order after common-*. Re-entering this page via soft navigation re-runs it,
+      so state hangs on window.__payState and event binding checks a flag, avoiding duplicate timers / duplicate listeners. */
 
-/* 档位兜底默认 = month（30 天，站内主推档）。真实数据一律来自 VIP_PLANS。 */
+/* Plan fallback default = month (30 days, the site's flagship plan). Real data always comes from VIP_PLANS. */
 var PAY_DEFAULT_PLAN = 'month';
-/* 轮询间隔：保守 12 秒，避免白烧 KV 读额度；页面不可见时停。 */
+/* Polling interval: a conservative 12 seconds to avoid burning KV read quota; stops when the page is not visible. */
 var PAY_POLL_MS = 12000;
 var PAY_ORDERS_SHOW = 8;
 
@@ -29,27 +29,27 @@ var PAY_STATUS = {
   canceled:  { t: '已取消',        c: 'st-canceled' }
 };
 
-/* 软导航重进时复用同一份状态（定时器/订单不丢），避免重复定时器叠加。 */
+/* Reuse the same state when re-entering via soft navigation (timers/orders aren't lost), avoiding stacked duplicate timers. */
 var payState = window.__payState || (window.__payState = {
-  token: null,         /* 当前展示数据对应的登录 token：换了账号/退出就清空旧订单 */
-  plan: null,          /* 当前选择档位（URL ?plan= 或未完成订单的档位） */
-  order: null,         /* 当前展示的订单（全部字段来自服务端） */
-  orders: [],          /* my_orders 最近订单 */
-  ordersLoaded: false, /* 订单列表是否已拿到服务端答案（没拿到前不显示“还没有订单”） */
-  ordersError: false,  /* 订单列表读取失败（显示重试而不是假空列表） */
-  vip: null,           /* my_orders / me 返回的会员状态 */
-  vipLoaded: false,    /* 会员状态是否已拿到服务端答案（没拿到前不显示“免费版”） */
-  vipError: false,     /* 会员状态读取失败（网络类错误），显示重试而不是假状态 */
-  me: null,            /* /api/auth action:'me' 返回的账号信息 */
+  token: null,         /* Login token corresponding to the currently displayed data: clear old orders when switching accounts / logging out */
+  plan: null,          /* Currently selected plan (from URL ?plan= or the plan of an unfinished order) */
+  order: null,         /* Currently displayed order (all fields come from the server) */
+  orders: [],          /* Most recent order from my_orders */
+  ordersLoaded: false, /* Whether the order list has a server answer yet (don't show "no orders yet" before it arrives) */
+  ordersError: false,  /* Failed to load the order list (show retry instead of a fake empty list) */
+  vip: null,           /* Membership status returned by my_orders / me */
+  vipLoaded: false,    /* Whether membership status has a server answer yet (don't show "Free plan" before it arrives) */
+  vipError: false,     /* Failed to load membership status (network-type error); show retry instead of a fake status */
+  me: null,            /* Account info returned by /api/auth action:'me' */
   creating: false,
   submitting: false,
   pollBusy: false,
   pollTimer: null,
-  channel: 'wechat_native',  /* wechat_native（自动扫码）| manual（人工转账） */
-  codeUrl: ''                /* 当前订单的微信 Native code_url，只存在内存 */
+  channel: 'wechat_native',  /* wechat_native (automatic QR scan) | manual (manual transfer) */
+  codeUrl: ''                /* WeChat Native code_url of the current order; lives in memory only */
 });
-/* 换号 / 退出 / 重新登录后 token 会变：旧账号的订单不能留在页面上。
-   （同一设备换账号是最容易漏的隐私口子，这里统一在入口和 401 时清。） */
+/* After switching accounts / logging out / re-login the token changes: the old account's orders must not remain on the page.
+   (Switching accounts on the same device is the easiest privacy leak to miss; cleared uniformly here at entry and on 401.) */
 function payResetAccountState(){
   payState.order = null;
   payState.orders = [];
@@ -64,7 +64,7 @@ function payResetAccountState(){
   payStopPoll();
 }
 
-/* ---------- 小工具 ---------- */
+/* ---------- Helpers ---------- */
 function payEsc(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
     return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
@@ -81,7 +81,7 @@ function payDate(ts){
   }catch(e){ return '—'; }
 }
 
-/* 取档数据：优先 VIP_PLANS（唯一前端真源）；缺失时返回 null。 */
+/* Get plan data: prefer VIP_PLANS (the single frontend source of truth); return null when missing. */
 function payPlanOf(key){
   try{
     if(typeof VIP_PLANS === 'undefined' || !Array.isArray(VIP_PLANS)) return null;
@@ -98,7 +98,7 @@ function payPlanOf(key){
     return hit;
   }catch(e){ return null; }
 }
-/* 读 URL 参数里的 plan（非法值一律回落默认档，不报错、不白屏） */
+/* Read plan from the URL parameter (invalid values fall back to the default plan; no error, no blank screen) */
 function payPlanKeyFromUrl(){
   try{
     var v = new URL(location.href).searchParams.get('plan');
@@ -108,7 +108,7 @@ function payPlanKeyFromUrl(){
 }
 function payCurrentPlanKey(){ return payState.plan || payPlanKeyFromUrl(); }
 
-/* 登录态：站内唯一口径 = localStorage.hub_auth_token（common-sync 的 authToken）。 */
+/* Login state: the site's single standard = localStorage.hub_auth_token (common-sync's authToken). */
 function payToken(){
   try{
     if(typeof authToken === 'function') return authToken() || '';
@@ -117,13 +117,13 @@ function payToken(){
 }
 function payIsLoggedIn(){ return !!payToken(); }
 
-/* 服务端订单是否还“未完成”（可提交/可轮询）。 */
+/* Whether the server-side order is still "unfinished" (submittable/pollable). */
 function payIsActive(o){ return !!(o && (o.status === 'pending' || o.status === 'submitted')); }
-/* 用户只能取消还没提交付款信息的单。submitted 之后钱可能已转出，
-   必须由站长核账处理，前端不再给「取消」入口（服务端同样 409 拦截）。 */
+/* Users can only cancel orders whose payment info hasn't been submitted yet. After submitted the money may already be transferred,
+   which must be handled by the site owner reconciling accounts; the frontend no longer offers a "Cancel" entry (the server likewise rejects with 409). */
 function payCanUserCancel(o){ return !!(o && o.status === 'pending'); }
 
-/* ---------- 接口封装 ---------- */
+/* ---------- API wrappers ---------- */
 function payApi(path, action, payload){
   var body = { action: action };
   if(payload){
@@ -156,7 +156,7 @@ function payErrText(res){
   return '操作没成功（HTTP ' + (res && res.status) + '），稍后再试。';
 }
 
-/* 页内消息条：kind = '' | 'bad' | 'good' */
+/* In-page message bar: kind = '' | 'bad' | 'good' */
 function payNotice(text, kind){
   var el = document.getElementById('payMsg');
   if(!el) return;
@@ -166,9 +166,9 @@ function payNotice(text, kind){
   el.className = 'pay-msg' + (kind === 'bad' ? ' bad' : kind === 'good' ? ' good' : '');
 }
 
-/* ---------- 登录 / 邮箱 ---------- */
-/* 已登录时取邮箱：优先 me / my_orders 的 acct，其次 common-cloud 已写入的 syncCode。
-   拿不到就显示中性提示，绝不编一个邮箱（备注填错站长认不到单）。 */
+/* ---------- Login / email ---------- */
+/* When logged in, get the email: prefer acct from me / my_orders, then the syncCode already written by common-cloud.
+   If unavailable, show a neutral hint and never make up an email (a wrong note means the site owner can't match the order). */
 function payKnownEmail(){
   try{
     if(payState.me && payState.me.acct && String(payState.me.acct).indexOf('@') > 0) return String(payState.me.acct);
@@ -197,7 +197,7 @@ function payFillEmail(){
   }
 }
 
-/* 登录分叉：未登录 = 提示条 + 主按钮置灰；已登录 = 显示邮箱条 + 读会员/订单。 */
+/* Login branch: logged out = hint bar + primary button greyed out; logged in = show email bar + load membership/orders. */
 function payRenderLoginBranch(){
   var logged = payIsLoggedIn();
   var hint = document.getElementById('loginHint');
@@ -215,7 +215,7 @@ function payRenderLoginBranch(){
   payRenderOrder();
 }
 
-/* 401：清 token（与 common-cloud 同口径），回到未登录态，给清晰指引。 */
+/* 401: clear the token (same standard as common-cloud), return to the logged-out state, and give clear guidance. */
 function payHandle401(){
   try{
     if(typeof setAuthToken === 'function') setAuthToken('');
@@ -227,7 +227,7 @@ function payHandle401(){
   payNotice('登录已过期，请重新登录后再付款。', 'bad');
 }
 
-/* ---------- 渲染：档位 / 会员 / 订单 ---------- */
+/* ---------- Rendering: plans / membership / orders ---------- */
 function payRenderSummary(){
   var key = payCurrentPlanKey();
   var p = payPlanOf(key);
@@ -301,7 +301,7 @@ function payStatusHtml(status){
   return '<span class="pay-statepill ' + s.c + '">' + payEsc(s.t) + '</span>';
 }
 
-/* 未完成单才能取消；已开通/退款/取消都只读。 */
+/* Only unfinished orders can be cancelled; activated/refunded/cancelled are all read-only. */
 function payRenderOrder(){
   var o = payState.order;
   var box = document.getElementById('orderBox');
@@ -324,7 +324,7 @@ function payRenderOrder(){
   payRefreshActions();
 }
 
-/* 微信 Native 二维码：只在本地由 code_url 生成 SVG，不把支付凭据发给第三方。 */
+/* WeChat Native QR code: generate the SVG locally from code_url only; never send payment credentials to third parties. */
 function payRenderNativeQr(){
   var el = document.getElementById('wxNativeQr');
   if(!el) return;
@@ -388,7 +388,7 @@ function payRenderReceived(o){
   }
 }
 
-/* 主按钮可见性 / 文案，全部按服务端订单状态决定。 */
+/* Primary button visibility / copy are all determined by the server-side order status. */
 function payRefreshActions(){
   var o = payState.order;
   var logged = payIsLoggedIn();
@@ -453,7 +453,7 @@ function payRenderOrders(){
   list.innerHTML = html;
 }
 
-/* ---------- 服务端数据加载 ---------- */
+/* ---------- Server data loading ---------- */
 function payLoadMe(){
   if(!payIsLoggedIn()) return Promise.resolve();
   return payApi('/api/auth', 'me').then(function(res){
@@ -490,10 +490,10 @@ function payLoadOrders(quiet){
     payRenderVip();
     payRenderOrders();
     payFillEmail();
-    /* 恢复最近一单未完成订单：只在当前没有未完成单时自动接管，避免把用户正在看的单切走。 */
+    /* Restore the most recent unfinished order: only take over automatically when there is no current unfinished order, avoiding switching away from the one the user is viewing. */
     var cur = payState.order;
     if(cur && payIsActive(cur)){
-      /* 用服务端最新版本覆盖当前单（例如已被站长确认）。 */
+      /* Overwrite the current order with the latest server version (e.g. already confirmed by the site owner). */
       var same = null;
       for(var i = 0; i < payState.orders.length; i++){
         if(payState.orders[i] && payState.orders[i].id === cur.id){ same = payState.orders[i]; break; }
@@ -531,19 +531,19 @@ function payApplyOrder(o, opts){
 function paySetOrder(o, opts){
   if(!o || !o.id) return;
   payApplyOrder(o, opts);
-  /* 新订单意味着当前档位就是这单的档位 */
+  /* A new order means the current plan is that order's plan */
   if(o.plan) payState.plan = o.plan;
   payRenderPlanPick();
 }
 
-/* ---------- 轮询（保守 12 秒；页面不可见停；终态停） ---------- */
+/* ---------- Polling (conservative 12 seconds; stops when page invisible; stops at terminal state) ---------- */
 function payStopPoll(){
   if(payState.pollTimer){
     clearTimeout(payState.pollTimer);
     payState.pollTimer = null;
   }
 }
-/* 软导航离开本页后 window 还在、DOM 已换掉 → 定时器必须自行退出，别在别的页面继续打接口。 */
+/* After soft navigation leaves this page, window still exists but the DOM has been replaced → the timer must exit on its own; don't keep hitting APIs on another page. */
 function payPageAlive(){ return !!document.getElementById('orderBox'); }
 function paySchedulePoll(){
   payStopPoll();
@@ -584,7 +584,7 @@ function payPollOnce(){
         payLoadOrders(true);
       }
     }else if(res.status === 404 || res.status === 403){
-      /* 订单被清理 / 换了账号：当前单已不可见，停止轮询并让用户刷新列表。 */
+      /* Order cleaned up / account switched: the current order is no longer visible; stop polling and let the user refresh the list. */
       payState.order = null;
       payStopPoll();
       payRenderSummary();
@@ -602,7 +602,7 @@ function payPollOnce(){
   });
 }
 
-/* ---------- 用户动作 ---------- */
+/* ---------- User actions ---------- */
 function payCreateOrder(){
   if(!payIsLoggedIn()){
     payNotice('请先登录。会员跟账号走，登录后再下单。', 'bad');
@@ -621,7 +621,7 @@ function payCreateOrder(){
   payNotice('');
   try{ if(window.__hubAnalytics) window.__hubAnalytics.track('pay_click'); }catch(e){}
   var payload = { plan: key, channel: payState.channel };
-  /* amount 只用于服务端校验（防过期缓存页显示旧价），服务端不采用前端金额。 */
+  /* amount is only used for server-side validation (to prevent a stale cached page from showing an old price); the server does not use the frontend amount. */
   var priceNum = Number(p.price);
   if(isFinite(priceNum) && priceNum > 0) payload.amount = priceNum;
   payApi('/api/order', 'create', payload).then(function(res){
@@ -783,7 +783,7 @@ function payChoosePlan(id){
   payRenderPlanPick();
 }
 
-/* ---------- 事件绑定 ---------- */
+/* ---------- Event binding ---------- */
 function payBindActs(){
   var createBtn = document.getElementById('createBtn');
   var doneBtn = document.getElementById('doneBtn');
@@ -836,7 +836,7 @@ function payBindActs(){
       for(var i = 0; i < payState.orders.length; i++){
         if(payState.orders[i] && payState.orders[i].id === id){
           var chosen = payState.orders[i];
-          /* 列表接口不含 code_url；重新拉一次详情，才能恢复历史 Native 订单的二维码。 */
+          /* The list API doesn't include code_url; fetch the detail again to restore the QR code for a historical Native order. */
           if(chosen.payChannel === 'wechat_native' && chosen.status === 'pending'){
             payApi('/api/order', 'get', { id: id }).then(function(res){
               if(res && res.ok && res.j && res.j.ok && res.j.order) paySetOrder(res.j.order, { scroll: true });
@@ -854,7 +854,7 @@ function payBindActs(){
   }
 }
 
-/* 支付方式切换：自动扫码 / 人工转账；同时切步骤说明与当前订单展示。 */
+/* Payment method switch: automatic QR scan / manual transfer; also switches the step instructions and current order display. */
 function payBindQrTabs(){
   var tabs = document.querySelectorAll('[data-pay-tab]');
   var panels = document.querySelectorAll('[data-qr-panel]');
@@ -883,7 +883,7 @@ function payBindQrTabs(){
   });
 }
 
-/* 页面不可见暂停轮询；回到前台立刻查一次（或刷新订单列表）。 */
+/* Pause polling while the page is invisible; check once immediately upon returning to the foreground (or refresh the order list). */
 function payBindVisibility(){
   if(window.__payVisBound) return;
   window.__payVisBound = 1;
@@ -895,12 +895,12 @@ function payBindVisibility(){
   });
 }
 
-/* 入口：ready() 在 common.js 里；软导航重进本页会重跑，所以状态复用 + 绑定判标记。 */
+/* Entry: ready() lives in common.js; re-entering this page via soft navigation re-runs it, so reuse state + check flags before binding. */
 ready(function(){
   payStopPoll();
   var tok = payToken();
   if(payState.token !== tok){
-    /* 换号 / 退出 / 重新登录：旧账号的订单和会员状态一律清掉，重新拉。 */
+    /* Switching accounts / logging out / re-login: always clear the old account's orders and membership status, then reload. */
     payState.token = tok;
     payResetAccountState();
   }
@@ -917,7 +917,7 @@ ready(function(){
     payLoadMe();
     payLoadOrders(false);
   }
-  /* 软导航进来时 URL 可能带新参数 → 再渲染一次（幂等，纯读） */
+  /* Arriving via soft navigation may bring new URL parameters → render once more (idempotent, read-only) */
   if(!window.__payPopBound){
     window.__payPopBound = 1;
     window.addEventListener('popstate', function(){

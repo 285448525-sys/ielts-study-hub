@@ -1,13 +1,13 @@
 /* =========================================================================
-   老师端「学生数据」页（三级权限第二批 · 2026-10-22）
-   设计依据：design/115-老师端学生数据_方案_2026-10-21.html（她 10-22 回「按推荐做」）
+   Teacher-side "Student data" page (second batch of three-level permissions · 2026-10-22)
+   Design basis: design/115-老师端学生数据_方案_2026-10-21.html ("teacher-side student data plan") (she replied "go with the recommendation" on 10-22)
 
-   数据来源只有 /api/roles 三个请求，串行、各自有状态：
-     ① ?action=me        → 判角色（无权限直接渲染「没权限」，**连名单都不请求**）
-     ② ?action=students  → 绑定名单（只有邮箱 + 最近活跃；昵称进详情才读）
-     ③ ?view=<email>     → 一个人的白名单视图（成绩 / 时长 / 词汇 / 提交原文）
-   🔴 鉴权在服务端（fail closed）；本页只负责「没有权限就别显示内容」，不承担安全边界。
-   🔴 整页只读：没有任何 input/textarea（名单搜索框除外），原文一律转义后渲染。
+   Data comes from only three /api/roles requests, run serially, each with its own state:
+     ① ?action=me        → determine the role (no permission → render "no permission" directly, **not even the roster request is made**)
+     ② ?action=students  → bound roster (email + last active only; the nickname is only read when opening the detail)
+     ③ ?view=<email>     → a whitelisted view of one person (scores / time / vocabulary / submitted text)
+   🔴 Authentication is server-side (fail closed); this page is only responsible for "don't show content without permission" and is not the security boundary.
+   🔴 The whole page is read-only: no input/textarea at all (except the roster search box); all raw text is escaped before rendering.
    ========================================================================= */
 (function () {
   'use strict';
@@ -18,12 +18,12 @@
     students: [], cur: '',
     view: null,
     filter: 'all',        // all | speaking | writing
-    limit: 12,            // 提交列表每次显示条数（点「更多」+12）
+    limit: 12,            // Number of submissions shown each time (click "More" for +12)
     busy: false,
     meDone: false
   };
 
-  /* ---------- 小工具 ---------- */
+  /* ---------- helpers ---------- */
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -39,7 +39,7 @@
   function pad(n) { return String(n).padStart(2, '0'); }
   function dayKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 
-  /* 时间戳 → 「今天 14:20 / 昨天 09:05 / 3 天前 / 12 天前」 */
+  /* Timestamp → "today 14:20 / yesterday 09:05 / 3 days ago / 12 days ago" */
   function relWhen(ts) {
     const t = Number(ts) || 0;
     if (!t) return '';
@@ -53,7 +53,7 @@
     if (diff < 30) return diff + ' 天前';
     return (d.getMonth() + 1) + '-' + pad(d.getDate());
   }
-  /* 活跃度点：今天=绿 / 3 天内=橙 / 更早=灰 / 从没同步=空心 */
+  /* Activity dot: today = green / within 3 days = orange / earlier = gray / never synced = hollow */
   function dotCls(ts) {
     const t = Number(ts) || 0;
     if (!t) return 'n';
@@ -72,7 +72,7 @@
     const c = String(s || '').toLowerCase().charCodeAt(0) || 0;
     return ['', 'b', 'c', 'd'][c % 4];
   }
-  /* 分钟 → 大数字卡（带 <u> 单位） */
+  /* Minutes → big number card (with a <u> unit) */
   function bigMin(m) {
     m = Math.max(0, Math.round(Number(m) || 0));
     if (m < 60) return m + '<u>分钟</u>';
@@ -88,7 +88,7 @@
   const TYPE_CN = { reading: '阅读', listening: '听力', writing: '写作', speaking: '口语' };
   function typeCn(t) { return TYPE_CN[String(t || '').toLowerCase()] || ''; }
 
-  /* ---------- 请求 ---------- */
+  /* ---------- requests ---------- */
   async function api(qs) {
     const res = await fetch(API + '?' + qs, {
       headers: { 'X-Session': token() },
@@ -100,7 +100,7 @@
     return { status: res.status, ok: res.ok, j: j };
   }
 
-  /* ---------- 状态稿 ---------- */
+  /* ---------- status copy ---------- */
   const IC = {
     lock: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>',
     people: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-1.6c0-2-1.7-3.6-3.8-3.6H6.8C4.7 14.8 3 16.4 3 18.4V20"/><circle cx="9.5" cy="8" r="3.4"/><path d="M17 11.5h4M19 9.5v4"/></svg>',
@@ -125,7 +125,7 @@
   function paint(html) { const r = root(); if (r) r.innerHTML = html; }
 
   function noPerm(kind) {
-    /* kind: 'guest' 未登录 / 'user' 普通用户 */
+    /* kind: 'guest' not signed in / 'user' regular user */
     if (kind === 'guest') {
       paint(stateHtml({
         tone: 'gray', icon: IC.lock,
@@ -151,14 +151,14 @@
     }));
   }
 
-  /* ---------- 名单 ---------- */
+  /* ---------- roster ---------- */
   function rosterHtml() {
     let h = '<div class="tch-roster-top">'
       + '<div class="lab">我的学生<b>' + S.students.length + ' 人</b></div>'
-      /* S-2e（10-24）：名单搜索框接入全站统一类 .ui-field-search。
-         改前是 .tch-rsearch 自写一套（30px 高 / 圆角 8 / 图标 12px），团队里最小最扁的那个，
-         与站内其它搜索框不是一套规格。改后交给统一类（36px / 圆角 10 / 图标 16px / 清空 ✕）。
-         ⚠️ id 与 placeholder 原样保留 —— 下面 466/480/493/620 行的取值与聚焦逻辑零改动。 */
+      /* S-2e (10-24): the roster search box now uses the site-wide unified class .ui-field-search.
+         Before, .tch-rsearch was a hand-rolled set (30px high / radius 8 / icon 12px) — the smallest, flattest one in the set,
+         not on the same specs as the site's other search boxes. After the change it is delegated to the unified class (36px / radius 10 / icon 16px / clear ✕).
+         ⚠️ The id and placeholder are kept exactly as-is — the value lookups and focus logic at lines 466/480/493/620 below have zero changes. */
       + '<label class="ui-field-search tch-rsearch" for="tchSearch">'
       + '<svg class="ui-field-search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>'
       + '<input class="ui-field-search-in" type="search" id="tchSearch" placeholder="搜邮箱前缀" aria-label="搜索学生" autocomplete="off" />'
@@ -183,7 +183,7 @@
     return null;
   }
 
-  /* ---------- 详情 ---------- */
+  /* ---------- detail ---------- */
   function chartHtml(mocks) {
     const pts = mocks.slice().sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); })
       .filter(function (m) { return m.overall != null; })
@@ -227,9 +227,9 @@
     const total = Math.max(1, Number(v.total) || 0);
     const lv = Array.isArray(v.levels) ? v.levels : [];
     const fresh = (lv.find(function (x) { return x.level === 0; }) || {}).count || 0;
-    /* ⚠️ 「已掌握」是 cleared 标记，和档位统计**不是互斥集合**（一个 Lv5 的词也可能被标已掌握）。
-       所以「在学」不能直接取 1~6 档之和（那样三块加起来会超过总词数，看上去像算错了）。
-       口径：在学 = 总词数 − 已掌握 − 新词，保证三块相加 = 总词数。 */
+    /* ⚠️ "Mastered" is the cleared flag and is **not a mutually exclusive set** with the level stats (a Lv5 word can also be marked mastered).
+       So "in progress" cannot simply be the sum of levels 1~6 (then the three blocks would add up to more than the total word count, looking like a calculation error).
+       Convention: in progress = total words − mastered − new, guaranteeing the three blocks add up to the total word count. */
     const learning = Math.max(0, total - (Number(v.cleared) || 0) - fresh);
     let bar = '';
     lv.forEach(function (x) {
@@ -321,7 +321,7 @@
     const prefix = shortEmail(st.email);
     const name = nick || prefix;
 
-    /* ① 最近模考：模考记录优先，没有就用手工录入的分项均分 */
+    /* ① Latest mock test: mock test records take priority; if none, use the manually entered per-section average */
     const mocks = (v.scores && Array.isArray(v.scores.mock)) ? v.scores.mock.slice() : [];
     const withScore = mocks.filter(function (m) { return m.overall != null; })
       .sort(function (a, b) { return a.date < b.date ? 1 : -1; });
@@ -405,7 +405,7 @@
       + (S.detailHtml || '');
   }
 
-  /* ---------- 选人 / 拉数据 ---------- */
+  /* ---------- pick a person / pull data ---------- */
   async function select(email, opts) {
     opts = opts || {};
     if (!email) return;
@@ -449,7 +449,7 @@
       paintDetail();
       return;
     }
-    /* 昵称这次才拿到 → 名单里也顺手更新（避免「列表是邮箱、详情是真名」的割裂感） */
+    /* The nickname is only obtained this time → update the roster along the way too (avoids the jarring "the list shows emails, the detail shows the real name") */
     S.view = r.j;
     S.detailHtml = detailHtml();
     const nick = (r.j.student && r.j.student.nickname) || '';
@@ -464,7 +464,7 @@
     paintDetail();
   }
 
-  /* 只重画名单（保留滚动位置与搜索词） */
+  /* Redraw only the roster (keep the scroll position and search term) */
   function rosterWrapRefresh() {
     const old = document.getElementById('tchRList');
     const scroll = old ? old.scrollTop : 0;
@@ -501,7 +501,7 @@
     inp.addEventListener('input', function () { filterRoster(inp.value); });
   }
 
-  /* ---------- 首屏 ---------- */
+  /* ---------- first screen ---------- */
   async function route() {
     const r = root();
     if (!r) return;
@@ -547,7 +547,7 @@
     select(S.cur, { force: true });
   }
 
-  /* ---------- 事件（委托只绑一次；软导航会重新 eval 本文件，用 window 上的指针换成最新实例） ---------- */
+  /* ---------- events (delegation is bound only once; soft navigation re-evals this file, so the pointer on window is swapped to the latest instance) ---------- */
   function onClick(e) {
     const t = e.target;
     if (!t || !t.closest) return;
@@ -599,7 +599,7 @@
       sbtn.setAttribute('aria-expanded', 'true');
       const div = document.createElement('div');
       div.className = 'tch-essay';
-      div.textContent = String(s.text || '');     // 🔴 textContent：学生写的东西里可能有 <script>
+      div.textContent = String(s.text || '');     // 🔴 textContent: what a student wrote may contain a <script>
       const bar = document.createElement('div');
       bar.className = 'tch-essay-bar';
       const paras = String(s.text || '').split(/\n\s*\n/).filter(function (x) { return x.trim(); }).length;
@@ -610,7 +610,7 @@
     }
   }
 
-  /* ---------- 手机端切换弹层 ---------- */
+  /* ---------- mobile switch sheet ---------- */
   function openSheet() {
     if (document.getElementById('tchSheetOv')) return;
     const ov = document.createElement('div');
@@ -631,8 +631,8 @@
   }
   function onKey(e) { if (e.key === 'Escape') closeSheet(); }
 
-  /* 只绑一次：软导航重进时本文件会再 eval 一遍，重复 addEventListener 会让
-     「点一下展开」被执行两次（展开又立刻收起）。用 window 指针始终指向最新实例。 */
+  /* Bind only once: on soft-navigation re-entry this file is evaled again, and duplicate addEventListener calls would make
+     "one click to expand" run twice (expand and immediately collapse). The window pointer always points to the latest instance. */
   if (!window.__TCH_BOUND) {
     window.__TCH_BOUND = true;
     document.addEventListener('click', function (e) { const a = window.__TCH_API; if (a && a.click) a.click(e); });
@@ -640,7 +640,7 @@
   }
   window.__TCH_API = { click: onClick, key: onKey };
 
-  /* ---------- 启动（软导航会再 eval 一次，mount 幂等） ---------- */
+  /* ---------- startup (soft navigation evals it once more; mount is idempotent) ---------- */
   let mounted = false;
   function mount() {
     if (!document.getElementById('tchRoot')) return;

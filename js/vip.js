@@ -1,13 +1,13 @@
-/* === 会员中心（10/1 付费方案第一批） ===
-   页面骨架在 vip.html，本文件只管两件事：
-   ① 按 Pricing.VIP_PLANS 渲染价格卡（10/12 起价格数据已移至 js/pricing.js —— 全站唯一前端来源）
-   ② 实时查 /api/auth vip_status 渲染顶部状态卡（会员跟账号走，不缓存本地——过期状态必须准）
-   ⚠️ 改价请改 js/pricing.js，本文件禁止再出现价格字面量（tests/_probe_price_ref_1012.cjs 钉住）。 */
+/* === Member center (10/1 paid-plan first batch) ===
+   The page skeleton is in vip.html; this file handles only two things:
+   ① Render the price cards per Pricing.VIP_PLANS (since 10/12 the price data has moved to js/pricing.js — the site's only front-end source)
+   ② Query /api/auth vip_status in real time to render the top status card (membership follows the account, not cached locally — expired status must be accurate)
+   ⚠️ To change prices, edit js/pricing.js; price literals must never appear in this file again (pinned by tests/_probe_price_ref_1012.cjs). */
 
-/* 免费额度口径：已移至 pricing.js（FREE_AI_DESC）。
-   🔴 不能在此再声明同名 const —— pricing.js 与本文件在同一全局作用域，重复 const 声明会直接
-   让整个 vip.js 挂掉（10/12 实踩：卡片/矩阵/状态卡全不渲染，报 Identifier has already been declared）。
-   要读就动态取：window.Pricing ? Pricing.FREE_AI_DESC : 回退字面量。 */
+/* Free-quota wording: moved to pricing.js (FREE_AI_DESC).
+   🔴 Do not declare a same-named const here — pricing.js and this file are in the same global scope, and a duplicate const declaration would directly
+   kill the whole vip.js (hit this in practice on 10/12: cards / matrix / status card all stopped rendering, reporting Identifier has already been declared).
+   To read it, fetch it dynamically: window.Pricing ? Pricing.FREE_AI_DESC : fallback literal. */
 function freeAiDesc(){
   return (window.Pricing && window.Pricing.FREE_AI_DESC) || '写作批改每月 3 篇 · 其他 AI 每周 5 次 · 口语模考与高耗 AI 会员专属';
 }
@@ -17,40 +17,40 @@ const VIP_ICON_GOLD = '<svg viewBox="0 0 24 24" width="34" height="34" fill="non
 
 ready(() => {
   renderVipPlans();
-  renderVipMatrix();   // 10/12 批1：对比表由 pricing.js 渲染（原静态表搬入）
-  renderVipSemi();     // VIP-SEMI-1（10-25）：开通区「一屏两步」半自助（原 renderVipHowPrice 退役）
+  renderVipMatrix();   // 10/12 batch 1: the comparison table is rendered by pricing.js (the original static table moved in)
+  renderVipSemi();     // VIP-SEMI-1 (10-25): the activation area uses the "one screen, two steps" semi-self-service flow (the old renderVipHowPrice is retired)
   loadVipStatus();
 });
 
-/* ---------- 对比矩阵（原 vip.html 静态表 9 行口径，逐行等价搬入 pricing.js）---------- */
+/* ---------- comparison matrix (the 9-row wording of the original static table in vip.html, moved into pricing.js row by row equivalently) ---------- */
 function renderVipMatrix(){
   const box = document.getElementById('vipMatrix');
   if(!box || !window.Pricing) return;
   Pricing.renderMatrix(box);
-  /* KIMI-P5-5（10-26）：稿子把对比表叫 .kv-compare，共享层 js/pricing.js 渲染的是裸 <table>。
-     这里只补一个类名让稿子的样式能挂上，不改任何样式/逻辑（表体仍由 pricing.js 渲染）。 */
+  /* KIMI-P5-5 (10-26): the draft calls the comparison table .kv-compare, while the shared layer js/pricing.js renders a bare <table>.
+     Here we only add the class name so the draft's styles can hook on; no styles/logic are changed (the table body is still rendered by pricing.js). */
   const __kvT = box.querySelector('table');
   if(__kvT && !__kvT.classList.contains('kv-compare')) __kvT.classList.add('kv-compare');
 }
 
-/* ---------- 开通方式：一屏两步半自助（VIP-SEMI-1 · 10-25）----------
-   她拍板形态：选档位 → 抄一句去转账 → 点「我已转账」。金额即订单（三档价格天然互斥），
-   不生成订单号。约束（施工书红线）：
-   🔴 价格一律取 Pricing.VIP_PLANS，本函数零价格字面量（_probe_price_ref 钉住的口径）；
-   🔴 提交复用 /api/feedback —— 与 feedback.js 弹层完全同一套请求体/限频/登录态语义，零新接口；
-   🔴 不写会员状态：开通仍由站长在站长台 vip_grant（反馈行有「去开会员」预填）。
-   收款账号是唯一一处常量；她换收款方式只改这一行。 */
+/* ---------- activation method: one screen, two steps, semi-self-service (VIP-SEMI-1 · 10-25) ----------
+   The form she approved: pick a tier → copy a line and go transfer → click "I've transferred". The amount itself is the order (the three tiers' prices are naturally mutually exclusive);
+   no order number is generated. Constraints (red lines in the build spec):
+   🔴 Prices always come from Pricing.VIP_PLANS; zero price literals in this function (the wording pinned by _probe_price_ref);
+   🔴 The submission reuses /api/feedback — the exact same request body / rate limiting / login-state semantics as the feedback.js popup; zero new endpoints;
+   🔴 Don't write membership state: activation is still done by the site admin via vip_grant on the admin console (the feedback row has a prefilled "go activate membership").
+   The collection account is the only constant; if she changes the payment method, only this one line changes. */
 
 
 function renderVipSemi(){
   const root = document.getElementById('vipSemi');
-  if(!root) return;                       // 页面结构没就绪（理论不发生，防御兜底）
+  if(!root) return;                       // Page structure isn't ready (shouldn't happen in theory; defensive fallback)
 
-  let cur = 'month';                      // 默认 30 天卡（施工书 §二：主推档）
+  let cur = 'month';                      // Default to the 30-day card (build spec §2: the primary tier)
   const loggedIn = !!(DATA.settings && DATA.settings.syncCode && typeof authToken === 'function' && authToken());
   const acct = (DATA.settings && DATA.settings.syncCode) || '';
 
-  /* ---- 档位卡：HTML 只留骨架，价格/名称/日均价全部来自 VIP_PLANS ---- */
+  /* ---- Tier cards: the HTML keeps only the skeleton; price / name / daily average all come from VIP_PLANS ---- */
   const plansBox = document.getElementById('semiPlans');
   if(plansBox && window.Pricing){
     plansBox.innerHTML = Pricing.VIP_PLANS.map(p =>
@@ -69,18 +69,18 @@ function renderVipSemi(){
       }));
   }
 
-  /* ---- 转账句：金额跟着档位走 ----
-     10-26 VIP-NOCOPY-1（她 22:3x）：「大部分人都是在电脑打开网页、然后手机支付。
-     手机支付的话就不方便复制订单，你就不要写这个文案了，也不要搞这个复制键。
-     你就在旁边标注一下，付款的时候备注一下自己本人的邮箱，24 小时之内肯定给你开，没开找站长。」
-     → 删掉复制按钮与全部复制逻辑（含浏览器原生弹框兜底 —— 留一段没人调的复制函数就是死代码），
-       文案改成「备注自己邮箱」口径：登录态把她的邮箱直接显示出来（她本来就知道自己账号）。 ---- */
+  /* ---- Transfer line: the amount follows the tier ----
+     10-26 VIP-NOCOPY-1 (her words at 22:3x): "Most people open the page on a computer and then pay on their phone.
+     With phone payment it's inconvenient to copy the order, so don't write this copy, and don't make this copy button either.
+     Just note it next to it: when paying, put your own email in the remark, and it will definitely be activated within 24 hours; if not, contact the site admin."
+     → Delete the copy button and all copy logic (including the browser-native popup fallback — keeping a copy function nobody calls is dead code),
+       and change the copy to the "remark your own email" wording: in the signed-in state, show her email directly (she knows her own account anyway). ---- */
   function renderSlip(){
     const el = document.getElementById('semiTxt');
     const p = (window.Pricing && Pricing.VIP_PLANS.find(x => x.id === cur)) || null;
     if(!el) return;
-    /* 登录态：把她自己的邮箱显示出来（DATA.settings.syncCode 就是她的登录账号）
-       未登录态：不显示任何邮箱（我们不知道她是谁） */
+    /* Signed-in state: show her own email (DATA.settings.syncCode is her login account)
+       Not signed in: show no email at all (we don't know who she is) */
     const acct = loggedIn ? ((DATA && DATA.settings && DATA.settings.syncCode) || '') : '';
     const mail = acct ? '你的邮箱 <b>' + escapeHtml(acct) + '</b>' : '你自己的邮箱';
     el.innerHTML = '扫上方收款码转 <b>' + (p ? escapeHtml('¥' + p.price) : '') + '</b>，付款时在备注里填上'
@@ -90,15 +90,15 @@ function renderVipSemi(){
   }
   renderSlip();
 
-  /* ---- 登录态分叉：按钮组与文案 ---- */
+  /* ---- Signed-in state branch: button group and copy ---- */
   const actsLogged = document.getElementById('semiActsLogged');
   const actsGuest  = document.getElementById('semiActsGuest');
   const lb = document.getElementById('semiLb');
   if(loggedIn){
     if(actsLogged) actsLogged.hidden = false;
     if(actsGuest)  actsGuest.hidden = true;
-    /* 10-26 VIP-NOCOPY-1：原来这里的小标是专门配合复制键的说法，
-       复制键已删（她：手机付款复制到电脑没用），改成「扫这个码转账」。 */
+    /* 10-26 VIP-NOCOPY-1: the small label here was originally worded specifically to go with the copy button;
+       the copy button is deleted (her point: copying from phone payment to computer is useless), changed to "scan this code to transfer". */
     if(lb) lb.textContent = '扫这个码转账';
   }else{
     if(actsLogged) actsLogged.hidden = true;
@@ -106,11 +106,11 @@ function renderVipSemi(){
     if(lb) lb.textContent = '先登录，再转账';
   }
 
-  /* 10-26 VIP-NOCOPY-1：复制按钮与全部复制逻辑已删（她 22:3x：
-     「手机支付的话就不方便复制订单，你就不要写这个文案了，也不要搞这个复制键」）。
-     原来的复制按钮处理器 + 剪贴板降级函数 + 原生弹框兜底一并移除，不留死代码。 */
+  /* 10-26 VIP-NOCOPY-1: copy button and all copy logic removed (she at 22:3x:
+     "With mobile payment, copying the order isn't convenient — don't write this copy text and don't add this copy button").
+     The original copy-button handler + clipboard fallback function + native dialog fallback were all removed; no dead code left behind. */
 
-  /* ---- 遇到问题：打开站内现成的意见反馈弹层（feedback.js 暴露 openFeedbackSheet）---- */
+  /* ---- Having trouble: open the site's existing feedback sheet (feedback.js exposes openFeedbackSheet) ---- */
   ['semiHelp', 'semiHelp2'].forEach(id => {
     const b = document.getElementById(id);
     if(b) b.addEventListener('click', () => {
@@ -118,7 +118,7 @@ function renderVipSemi(){
     });
   });
 
-  /* ---- 我已转账：提交一条反馈（复用 /api/feedback），成功后整卡切完成态 ---- */
+  /* ---- I've transferred: submit a feedback entry (reuses /api/feedback); on success the whole card switches to the completed state ---- */
   const doneBtn = document.getElementById('semiDone');
   if(doneBtn){
     doneBtn.addEventListener('click', async () => {
@@ -128,14 +128,14 @@ function renderVipSemi(){
       const text = '会员订单 ' + amount + '（' + planName + '）\n账号：' + (acct || '未登录') + '\n来源：vip.html 半自助';
       const headers = { 'Content-Type': 'application/json' };
       const tok = (typeof authToken === 'function' && authToken()) || '';
-      if(tok) headers['X-Session'] = tok;   // 带上登录态 → 站长台反馈行直接显示 acct，不用用户再报账号
+      if(tok) headers['X-Session'] = tok;   // Include auth state → the admin feedback row shows acct directly, so the user doesn't have to report the account again
       doneBtn.disabled = true; doneBtn.textContent = '提交中…';
       try{
         const res = await fetch('/api/feedback', {
           method: 'POST', headers,
           body: JSON.stringify({
             text: text,
-            imgs: [],                                   // 不带图：1 次 KV 写，轻
+            imgs: [],                                   // No image attached: one KV write, lightweight
             contact: acct || '',
             page: 'vip.html',
             env: {
@@ -151,7 +151,7 @@ function renderVipSemi(){
           alert((j && j.msg) || ('提交失败（HTTP ' + res.status + '），请稍后再试；急事可点「遇到问题」直接找我'));
           return;
         }
-        /* 完成态：订单摘要（金额 · 档位 · 账号）——金额/档位仍取自 VIP_PLANS，零字面量 */
+        /* Completed state: order summary (amount · tier · account) — amount/tier still come from VIP_PLANS, zero literals */
         const oid = document.getElementById('semiOid');
         if(oid) oid.textContent = amount + ' · ' + planName + ' · 账号 ' + (acct || '未登录');
         root.hidden = true;
@@ -170,11 +170,11 @@ function renderVipSemi(){
   }
 }
 
-/* ---------- 价格卡 ---------- */
+/* ---------- Price card ---------- */
 function renderVipPlans(){
   const box = document.getElementById('vipPlans');
   if(!box) return;
-  // 10/2 她拍板：推荐文案按剩余天数动态选卡（≤7天→7天卡 / 8-30→30天卡 / >30→90天卡），不再固定在 30 天卡上
+  // 10/2 she approved: recommendation copy dynamically picks the card by remaining days (≤7 days → 7-day card / 8-30 → 30-day card / >30 → 90-day card), no longer fixed on the 30-day card
   const exam = (typeof nextExamDate === 'function') ? nextExamDate() : null;
   let daysLeft = 0;
   if(exam && !exam.passed && exam.raw){
@@ -184,18 +184,18 @@ function renderVipPlans(){
     if(!isNaN(v) && v > 0) daysLeft = v;
   }
   const recId = daysLeft > 0 ? (daysLeft <= 7 ? 'week' : (daysLeft <= 30 ? 'month' : 'quarter')) : '';
-  // 卡片 DOM/文案由 pricing.js 统一产出（class 化样式在 common.css）；主推 30 天卡是 10/2 B 方案拍板位
+  // Card DOM/copy are produced uniformly by pricing.js (class-based styles in common.css); the featured 30-day card is the position decided in the 10/2 plan B
   if(window.Pricing) Pricing.renderPlanCards(box, { featured:'month', recId:recId, recDays:daysLeft });
 }
 
-/* KIMI-P5-5（10-26）· loadVipStatus 新版：只在外层按稿子包 .kv-status（11-04 起 .kv-kicker 已删），
-   三态内容、口径、交互一行没改。写成本文件再拼装，避免脚本里嵌模板字符串的转义坑。 */
+/* KIMI-P5-5 (10-26) · new loadVipStatus: only wraps .kv-status on the outer layer per the mockup (since 11-04 .kv-kicker is deleted),
+   the three states' content, wording and interactions are unchanged line for line. Written into this file then assembled, to avoid template-string escaping traps inside scripts. */
 
-/* ---------- 状态卡：未登录 / 会员生效中 / 免费版 ----------
-   KIMI-P5-5（10-26）：外层按稿子包 .kv-status（左侧 3px 品牌边 + 大标题位）；
-   11-04 EYEBROW-VIP-REMOVE-1：上面的 .kv-kicker 英文眉题（MEMBERSHIP · 当前状态）已删 ——
-   她 11-04 令「所有页面不要前面那个废话标题」，全站英文装饰眉题只此一处 + plans/review 两处（v770 已删），
-   三态内容、口径、交互一行没改 —— 只多了一层包裹，让稿子那两条基线能匹配。 */
+/* ---------- Status card: not logged in / membership active / free tier ----------
+   KIMI-P5-5 (10-26): the outer layer wraps .kv-status per the mockup (3px brand edge on the left + large title slot);
+   11-04 EYEBROW-VIP-REMOVE-1: the .kv-kicker English eyebrow above (MEMBERSHIP · current status) has been deleted —
+   she ordered on 11-04 "no more of that pointless title at the top of every page"; the only English decorative eyebrows site-wide were this one + the two on plans/review (deleted in v770),
+   the three states' content, wording and interactions are unchanged line for line — only an extra wrapper layer was added so the mockup's two baselines match. */
 async function loadVipStatus(){
   const box = document.getElementById('vipHero');
   if(!box) return;
@@ -238,10 +238,10 @@ async function loadVipStatus(){
     return;
   }
   if(vip && vip.expire){
-    /* expire 兼容两种形态：毫秒数（login/vip_status 下发）与 YYYY-MM-DD 字符串（历史兜底）。
-       ⭐ 永久会员（她 10/1：站长本人）expire=9999999999999 → 显示「永久有效」不显示到期日。
-       （顺手修既有 bug：原来把毫秒数当字符串日期解析，正常会员到期日一直显示 Invalid Date。） */
-    const PERM = typeof vip.expire === 'number' && vip.expire >= 4102444800000;   // ≥ 2100-01-01 视为永久
+    /* expire handles two forms: milliseconds (issued by login/vip_status) and a YYYY-MM-DD string (legacy fallback).
+       ⭐ Permanent member (she on 10/1: the site owner himself) expire=9999999999999 → shows "Permanently valid", no expiry date.
+       (Also fixed an existing bug: milliseconds were parsed as a string date, so normal members' expiry date always displayed Invalid Date.) */
+    const PERM = typeof vip.expire === 'number' && vip.expire >= 4102444800000;   // ≥ 2100-01-01 is treated as permanent
     let datePart;
     if(PERM){
       datePart = '永久有效';

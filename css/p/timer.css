@@ -1,20 +1,20 @@
-/* 计时页专属样式（只有 timer.html 用）。
+/* Timer page-only styles (used only by timer.html).
    ==========================================================
-   KIMI-P1-1（10-25）：整页按 Kimi 样子稿重做，旧的 W-TIMER（tm-）导出块整段作废、已删。
-   现在两段结构，别打乱顺序：
-     ① 设计稿 1:1 导出块（机器生成 → design/kimi-visual-upgrade-2026-10-25/_KT-timer_精确样式.css 原文）
-     ② Kimi 稿没有的功能件 + 深色补差 + 手机断点补丁
+   KIMI-P1-1 (10-25): the whole page was redone per the Kimi mockup; the old W-TIMER (tm-) export block is obsolete and was deleted.
+   Now a two-section structure; don't reorder:
+     ① Design 1:1 export block (machine-generated → design/kimi-visual-upgrade-2026-10-25/_KT-timer_精确样式.css ("exact styles") verbatim)
+     ② Features the Kimi mockup lacks + dark-mode gap fill + mobile breakpoint patches
 
-   🔴 ① 不许手改：验收基线 _KT-timer_验收基线.json（29 元素）是拿它算出来的，
-       改一个数字就是「1:1 不成立」。要补只往 ② 追加。
-   🔴 为什么还有 ②：导出件来自独立样子稿，稿里没有进度条真内容 / 今日记录行 /
-       分段按钮的 .seg-btn 旧接线 —— 这些站点必须有，只能补。
+   🔴 ① Do not hand-edit: the acceptance baseline _KT-timer_验收基线.json ("acceptance baseline"; 29 elements) was computed from it;
+       change one number and "1:1 no longer holds". Additions go only into ②.
+   🔴 Why ② still exists: the export comes from a standalone mockup that lacks the real progress-bar content / today's records row /
+       the old wiring for the segmented button's .seg-btn — the site must have these, so they can only be added.
 
-   导出件的 4 处已知修正（跑工具时它会报，照规矩改在文件内容里、不是改工具）：
-     ① 两条 button:disabled / button:active 裸标签选择器 → 补 .kt-page 前缀（否则打穿 18 个页）
-     ② 基准字号工具没采到（mockup 不是 body），按稿子实测填 15px / 1.65
-     ③ 删掉 demo-bar / container / theme-btn / page-head / review-note 五组死样式（稿子的外壳，站点没有）
-     ④ 工具偶发把 .kt-page 叠两遍（选择器永不命中），脱到一层
+   4 known fixes to the export (the tool reports them when run; per the rules, fix the file content, not the tool):
+     ① Two bare tag selectors button:disabled / button:active → add the .kt-page prefix (otherwise they blow through 18 pages)
+     ② Base font size wasn't captured by the tool (mockup isn't body); filled in 15px / 1.65 measured from the mockup
+     ③ Deleted five dead style groups: demo-bar / container / theme-btn / page-head / review-note (the mockup's shell, absent from the site)
+     ④ The tool occasionally doubles .kt-page (selector never matches); unwrapped to a single layer
 */
 
 .kt-page{
@@ -99,9 +99,9 @@
 .kt-page button:active:not(:disabled){ transform: none; }
 }
 
-/* ===== 站点全局标签规则（common.css:470 input / :490 label）的冲突钉死 =====
-   这两条标签选择器直接写在元素上，会盖掉未显式声明的 font-size / line-height。
-   下面按设计稿实测值钉一遍，本文件追加在 common.css 之后 → 同比分靠顺序赢。 */
+/* ===== Pinning down the conflict with the site-wide tag rules (common.css:470 input / :490 label) =====
+   These two tag selectors are written directly on the element and override any undeclared font-size / line-height.
+   Below we pin the values measured from the design mockup; this file is appended after common.css → same specificity wins by order. */
 .kt-page .kt-task-field{font-size:15px;margin-bottom:0px}
 .kt-page .kt-task-field label, .kt-page .kt-task-field>label{font-size:15px;margin-bottom:0px}
 .kt-page .kt-duration{font-size:13px;margin-bottom:0px}
@@ -118,13 +118,13 @@
 .kt-page .kt-duration input:not([hidden]){font-size:13px;padding:0px;height:44px;border:0px none rgb(23, 62, 58);background:rgba(0, 0, 0, 0);border-radius:0px;box-shadow:none}
 
 
-/* ===== 加固副本：选择器统一加 .kt-page（具体度 +1 级） =====
-   为什么有这一段：common.css 有两条标签选择器直接写在元素上、优先于继承——
-     :470 input:not([type=checkbox]):not([type=radio]):not([type=range]) → 具体度 0,3,1
-     :490 label → 全局把 font-size 压成 13px、color 压成 muted、margin-bottom 4px
-   本文件里 (0,2,1) 的规则打不过它们 → 输入框出现「外框包一层、内层又多一个框」，
-   字号也会被压成 13px。这一段靠提高具体度 + 排在最后来压住。
-   🔴 别删：删了输入框立刻变双层框。 */
+/* ===== Hardened copy: selectors uniformly get .kt-page (specificity +1 level) =====
+   Why this section exists: common.css has two tag selectors written directly on the element that win over inheritance —
+     :470 input:not([type=checkbox]):not([type=radio]):not([type=range]) → specificity 0,3,1
+     :490 label → globally forces font-size to 13px, color to muted, margin-bottom 4px
+   The (0,2,1) rules in this file can't beat them → input boxes show "an outer frame wrapping another inner frame",
+   and font size also gets forced to 13px. This section wins by raising specificity + being last in order.
+   🔴 Don't delete: deleting it immediately turns input boxes into double frames. */
 .kt-page button:disabled{ cursor: not-allowed; opacity: 0.48; }
 .kt-page .kt-card{ background: var(--surface); border: 1px solid var(--kt-line); border-radius: 14px; box-shadow: var(--kt-sh); }
 .kt-page .kt-stage{ padding: 28px 32px 24px; }
@@ -184,16 +184,16 @@
 .kt-page button:active:not(:disabled){ transform: none; }
 }
 
-/* ===== 站点全局标签规则（common.css:470 input / :490 label）的冲突钉死 =====
-   这两条标签选择器直接写在元素上，会盖掉未显式声明的 font-size / line-height。
-   下面按设计稿实测值钉一遍，本文件追加在 common.css 之后 → 同比分靠顺序赢。 */
+/* ===== Pinning down the conflict with the site-wide tag rules (common.css:470 input / :490 label) =====
+   These two tag selectors are written directly on the element and override any undeclared font-size / line-height.
+   Below we pin the values measured from the design mockup; this file is appended after common.css → same specificity wins by order. */
 
 
-/* ───── ② Kimi 稿没有的功能件 + 深色 + 接线补丁 ───── */
+/* ───── ② Features the Kimi mockup lacks + dark mode + wiring patches ───── */
 
-/* 常用 / 最近两块的列表行：稿子只出了空态，有内容时的行没有一个原型。
-   这里按稿子的 .list-row / .list-text / .list-action 三个命名补齐
-   （app稿那段 CSS 没被导出来，因为 mockup 里没渲染这些元素）。 */
+/* List rows for the Frequent / Recent blocks: the mockup only provided the empty state; rows with content had no prototype.
+   Filled in here using the mockup's three names .list-row / .list-text / .list-action
+   (the app mockup's CSS for that part wasn't exported, because the mockup didn't render these elements). */
 .kt-page .kt-list-row{ display:flex; align-items:center; gap:10px; min-width:0;
   padding:11px 0; border-top:1px solid var(--kt-line); }
 .kt-page .kt-list-row:first-of-type{ border-top:0; padding-top:0; }
@@ -209,9 +209,9 @@
 .kt-page .kt-list-action:hover{ background:var(--primary-soft); border-color:var(--kt-p); }
 .kt-page .kt-empty{ margin-top:14px; }
 
-/* 今日学习记录的行（renderMiniRecords 用 .tm-rec-row 拼）。
-   🔴 类名保持 tm-rec-row：它在 js/timer.js:433 里拼出来，动它会连带 Plan 页；
-      这里只按 Kimi 视觉重画它的皮。 */
+/* Today's study record rows (renderMiniRecords builds them with .tm-rec-row).
+   🔴 Keep the class name tm-rec-row: it's assembled in js/timer.js:433, and changing it also affects the Plan page;
+      here only the skin is redrawn per the Kimi visuals. */
 .kt-page #recMiniGrid{ display:flex; flex-direction:column; }
 .kt-page .tm-rec-row{ display:flex; align-items:center; gap:12px; min-width:0;
   padding:11px 0; border-bottom:1px solid var(--kt-line); font-size:13px; }
@@ -227,8 +227,8 @@
   border-radius:50%; font-size:14px; line-height:1; padding:0; cursor:pointer; }
 .kt-page .tm-rec-row .rec-mini-del:hover{ border-color:var(--danger); color:var(--danger); }
 
-/* 进度条（js/common.js 的 progressBar 拼出 .bar-row/.bar-info/.bar-track/.bar-fill）
-   —— 稿子里 #timerProgress 是一根 4px 空条，没排内部层级。 */
+/* Progress bar (js/common.js progressBar builds .bar-row/.bar-info/.bar-track/.bar-fill)
+   — in the mockup #timerProgress is an empty 4px bar with no internal hierarchy laid out. */
 .kt-page .kt-timer-progress:empty{ margin-top:20px; }
 .kt-page #timerProgress .bar-row{ margin:0; }
 .kt-page #timerProgress .bar-info{ display:flex; justify-content:space-between; font-size:11px;
@@ -236,13 +236,13 @@
 .kt-page #timerProgress .bar-track{ height:4px; background:var(--n-100); border-radius:4px; overflow:hidden; }
 .kt-page #timerProgress .bar-fill{ height:100%; border-radius:4px; }
 
-/* 🔴 空闲提示：body.timer-running 时隐藏（js/timer.js:260 打这个类，10/13 她要的那条）。
-      稿子没有这个状态（它只画了空态），但这是已拍板行为 —— 保留。 */
+/* 🔴 Idle hint: hidden when body.timer-running (js/timer.js:260 adds this class; the one she asked for on 10/13).
+      The mockup doesn't have this state (it only drew the empty state), but this is approved behavior — keep it. */
 body.timer-running .kt-idle-hint{ display:none; }
 
-/* 🔴 深色：导出件里 .kt-page 的私有变量是写死的浅色值（--kt-ink:#173e3a / --kt-soft:#f7f9f7 ...），
-      深色下不换就是「黑底白字看不见 / 卡片还是白」。这里整体重指到站点深色 token。
-      ⚠️ 只换颜色，字号/内距/圆角一个不动 —— 那 29 项是 1:1 的判据。 */
+/* 🔴 Dark mode: in the export, .kt-page's private variables are hardcoded light values (--kt-ink:#173e3a / --kt-soft:#f7f9f7 ...);
+      without swapping them in dark mode it's "invisible white-on-black text / cards still white". Here they're all redirected to site dark tokens.
+      ⚠️ Only colors change; font sizes / padding / radii stay untouched — those 29 items are the 1:1 criterion. */
 [data-theme="dark"] .kt-page{
   --kt-line:var(--line);
   --kt-sh:0 2px 8px rgba(0,0,0,.15);
@@ -257,12 +257,12 @@ body.timer-running .kt-idle-hint{ display:none; }
 [data-theme="dark"] .kt-page .tm-rec-row .tm-segs{ background:var(--primary-50); border-color:var(--primary-200); }
 [data-theme="dark"] .kt-page .kt-list-action:hover{ background:var(--primary-soft); }
 
-/* 🔴 深色主按钮「开始」：--kt-p 重指到站点 --primary（深色下是 #5cb3ab），白字只有 2.47:1，
-      实测红（_diag_kt_dark_1025）。按 W-WORD-1（css/p/practice.css:522）同一条铁律：
-      深色小字/按钮统一「亮青底 #8fe0d6 + 深字 #0f3330」→ 8.98:1。
-      ⚠️ 只改深色这一档，浅色的 --kt-p #3a9a93 + 白字 3.37:1 也是红的 —— 但那是设计稿的
-      原配色（1:1 基线比对的就是它），改了就破了她点头的稿；浅色这档按红线 6「照稿 1:1」保留，
-      深色这档稿子根本没画（稿子只有浅色），所以按站点铁律补。 */
+/* 🔴 Dark-mode primary button "Start": --kt-p redirected to site --primary (#5cb3ab in dark), white text only 2.47:1,
+      measured red (_diag_kt_dark_1025). Per the same iron rule as W-WORD-1 (css/p/practice.css:522):
+      dark-mode small text/buttons uniformly use "bright teal background #8fe0d6 + dark text #0f3330" → 8.98:1.
+      ⚠️ Only the dark tier is changed; the light --kt-p #3a9a93 + white text at 3.37:1 is also red — but that's the design's
+      original palette (which the 1:1 baseline compares against), and changing it would break the mockup she approved; the light tier is kept per red line 6 "1:1 per mockup",
+      the dark tier wasn't drawn in the mockup at all (the mockup is light only), so it's filled in per the site iron rule. */
 [data-theme="dark"] .kt-page .kt-btn-primary,
 [data-theme="dark"] .kt-page .kt-btn-primary:hover{
   background:#8fe0d6;
@@ -270,8 +270,8 @@ body.timer-running .kt-idle-hint{ display:none; }
   color:#0f3330;
 }
 
-/* 手机 ≤420：稿子在 ≤420 里让「今日专注」绝对定位到卡顶 —— 那是给稿子自己的
-   .demo-bar 留的位置，站点页头是公共顶栏，不需要那 48px 留白，撤掉。 */
+/* Mobile ≤420: in the mockup, ≤420 absolutely positions "Today's focus" at the top of the card — that was space reserved for the mockup's own
+   .demo-bar; the site header is the shared top bar and doesn't need that 48px gap, so removed. */
 @media (max-width:420px){
   .kt-page .kt-stage-top{ padding-top:0; position:static; }
   .kt-page .kt-stage-top .kt-today{ position:static; }

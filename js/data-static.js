@@ -1,10 +1,10 @@
-/* ==SPLIT-BANNER== 口语题库（官方镜像）—— 2026-10-26 DATA-1 从 js/data.js 搬出（逐字节未改）
-   ⚠️ 本文件只有 speaking.html 会 <script defer> 引；其余页面由 js/common-sync.js 的 loadStatic 在
-      「页面可用之后」按需拉取（首屏关键路径少 ~21KB brotli）。
-   ⚠️ 顶层声明一律 var / function —— 软导航用 window.eval 逐文件重跑，const/let 只活在单次 eval
-      的词法作用域里，跨段不可见（10-23 T-009 实测，HANDOFF §三有原文）。
-   ⚠️ 未就绪期间：speaking 字段不上传、不参与云合并、口语版本迁移挂起（见 js/data.js 的 HUB_FACTORY）。
-   依据：js/factory-writing.js 的同款做法（2026-10-17 首屏减重第二步）。
+/* ==SPLIT-BANNER== Speaking question bank (official mirror) — moved out of js/data.js on 2026-10-26 by DATA-1 (byte-for-byte unchanged)
+   ⚠️ Only speaking.html includes this file via <script defer>; other pages pull it on demand through loadStatic in js/common-sync.js
+      "after the page is usable" (~21KB brotli less on the first-screen critical path).
+   ⚠️ All top-level declarations must be var / function — soft navigation re-runs each file via window.eval, and const/let only live in a single eval
+      lexical scope, invisible across segments (measured 10-23 T-009; the original text is in HANDOFF §3).
+   ⚠️ While not ready: the speaking field is not uploaded, does not participate in cloud merge, and speaking version migration is suspended (see HUB_FACTORY in js/data.js).
+   Basis: the same approach as js/factory-writing.js (step two of first-screen weight reduction, 2026-10-17).
    ========================================================================= */
 
 var SPEAKING_BANK = [
@@ -766,11 +766,11 @@ var SPEAKING_BANK = [
     linkedTo: "",
     proficiency: "没练"
 },
-/* ===== SPK-BANK-REFRESH-1028-1（10-29）：破壳 App 未挂「非大陆」标的 4 个话题，她拍板转正为大陆题。
-   依据：《考频清单_纯版_2026-10-28》§「10/28 转正（4）」+《口语题库-考频版_1010》正文题面。
-   ⚠️ 这 4 个 App 未给考试人数 → 档位统一 low（人数未标，不能凭空当高频）；
-   ⚠️ 10/20 那批曾把电脑平板/街市/失物招领当非大陆下线过，现在转正 = 加回来，
-      题面按 1010 版原文照搬，不自造问法。 */
+/* ===== SPK-BANK-REFRESH-1028-1 (10-29): the 4 topics that the Poke App did not tag as "non-mainland" were approved by her to be promoted to mainland topics.
+   Basis: "Exam Frequency List (Pure Edition) 2026-10-28" § "10/28 promotion (4)" + the question wording in "Speaking Question Bank - Exam Frequency Edition_1010".
+   ⚠️ These 4 had no candidate numbers in the App → tier uniformly set to low (no numbers marked, cannot assume high-frequency);
+   ⚠️ The 10/20 batch had taken computers/tablets, street markets, and lost and found offline as non-mainland; promoting them now = adding them back,
+      with question wording copied verbatim from the 1010 edition; do not invent new phrasings. */
 {
     id: 'sb_p1_bored',
     type: "P1",
@@ -2110,7 +2110,7 @@ var SPEAKING_BANK = [
 }
 ];
 
-/* 就绪：① 新用户本机没有题库 → 用官方题库播种 ② 通知 HUB_FACTORY（放行口语版本迁移/云合并/上传） */
+/* Ready: ① new user has no local question bank → seed with the official bank ② notify HUB_FACTORY (release speaking version migration/cloud merge/upload) */
 (function(){
   try{
     if(typeof DATA !== 'undefined' && DATA && (!Array.isArray(DATA.speaking) || !DATA.speaking.length)){

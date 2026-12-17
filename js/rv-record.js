@@ -1,16 +1,16 @@
 /* ════════════════════════════════════════════════════════════════════
-   R-REC-1 第 2 批（2026-10-25）：记录页五块接真数据
+   R-REC-1 batch 2 (2026-10-25): the record page's five blocks wired to real data
    ════════════════════════════════════════════════════════════════════
-   她 16:5x「第二个页面要全部重新设计」→ 第 1 批做了结构，这批填数据。
+   At 16:5x she said "the second page needs a complete redesign" → batch 1 did the structure, this batch fills in the data.
 
-   🔴 三条硬约束（施工书 §二 / §三）
-     ① **零新存储字段**：全部从 DATA.sessions / DATA.speaking / DATA.dictationLogs /
-        DATA.writing / DATA.words 现成数据算，不新增任何持久化字段。
-     ② **不动旧函数**：history.js / progress.js / speaking-practice.js 一行不改；
-        它们继续往旧 id 写（rvRecordStats 的五个 id 还在）。
-     ③ **旧容器 id 全在**：heatmap / heatLegend / dayList / spPracticeList 保持原样。
+   🔴 Three hard constraints (construction plan §2 / §3)
+     ① **Zero new storage fields**: compute everything from the existing data in DATA.sessions / DATA.speaking / DATA.dictationLogs /
+        DATA.writing / DATA.words; no new persisted field is added.
+     ② **Don't touch old functions**: history.js / progress.js / speaking-practice.js unchanged, not one line;
+        they keep writing to the old ids (the five rvRecordStats ids are still there).
+     ③ **All old container ids remain**: heatmap / heatLegend / dayList / spPracticeList stay as-is.
 
-   ⚠️ 软导航会重跑本脚本 → 每块都幂等（先查标记再绑事件，渲染纯函数随便调）。
+   ⚠️ Soft navigation re-runs this script → every block is idempotent (check the marker before binding events; the pure render functions can be called freely).
    ════════════════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
@@ -18,11 +18,11 @@
   var $ = function(s){ return document.querySelector(s); };
   var pad2 = function(n){ return (n < 10 ? '0' : '') + n; };
 
-  /* ─────────── ② 今天学了什么（时间线）───────────
-     数据：DATA.sessions 里 date === 今天 的，按 startTs 倒序，最多 8 条。
-     每条 = 时间 + 模块名 + 时长 + 一个关键数。
-     ⚠️ 「关键数」不硬编：有 durationSec 就用时长；口语轮次从 DATA.speaking 练习记录里数；
-        答题数这类只有模块自己知道的，就只写时长（宁可不写也不编）。 */
+  /* ─────────── ② What did you study today (timeline) ───────────
+     Data: entries in DATA.sessions where date === today, sorted by startTs descending, at most 8 entries.
+     Each entry = time + module name + duration + one key number.
+     ⚠️ The "key number" is not hardcoded: if durationSec exists use the duration; count speaking rounds from DATA.speaking practice records;
+        for things like number of answers that only the module itself knows, write only the duration (better to omit than to make up). */
   function renderTimeline(){
     var host = document.querySelector('.rp-tl');
     if(!host) return;
@@ -50,10 +50,10 @@
     host.innerHTML = out;
   }
 
-  /* ─────────── ③ 本周节奏（周历条）───────────
-     数据：与热力图同一套按天聚合（byDay[date] += durationSec），取本周 7 天。
-     四档：<1h / 1-2h / 2-4h / ≥4h（施工书 §三.2 明确「不要五档」）。
-     点某天 → 滚到「全部记录」并筛那天。 */
+  /* ─────────── ③ This week's rhythm (weekly calendar bar) ───────────
+     Data: same per-day aggregation as the heatmap (byDay[date] += durationSec), taking this week's 7 days.
+     Four levels: <1h / 1-2h / 2-4h / ≥4h (build spec §III.2 explicitly says "no five levels").
+     Click a day → scroll to "All records" and filter to that day. */
   function renderWeek(){
     var host = document.querySelector('.rp-week');
     if(!host) return;
@@ -61,9 +61,9 @@
     (DATA.sessions || []).forEach(function(s){
       if(s && s.date) byDay[s.date] = (byDay[s.date] || 0) + (Number(s.durationSec) || 0);
     });
-    /* 本周 = 从本周一开始的 7 天（周一到周日；中国习惯） */
+    /* This week = the 7 days starting from Monday (Monday to Sunday; Chinese convention) */
     var now = new Date();
-    var dow = (now.getDay() + 6) % 7;         // 周一=0
+    var dow = (now.getDay() + 6) % 7;         // Monday=0
     var monday = new Date(now.getTime() - dow * 86400e3);
     var names = ['周一','周二','周三','周四','周五','周六','周日'];
     var today = todayKey();
@@ -72,7 +72,7 @@
       var d = new Date(monday.getTime() + i * 86400e3);
       var key = todayKey(d);
       var sec = byDay[key] || 0;
-      var h = Math.round(sec / 360) / 10;     // 1 位小数
+      var h = Math.round(sec / 360) / 10;     // 1 decimal place
       var lv = sec <= 0 ? '' : (h < 1 ? 'rp-l1' : (h < 2 ? 'rp-l2' : (h < 4 ? 'rp-l3' : 'rp-l4')));
       var isToday = key === today;
       cells.push('<div class="rp-wd' + (isToday ? ' rp-today' : '') + '" data-day="' + key + '">'
@@ -92,22 +92,22 @@
     }
   }
 
-  /* ─────────── ④ 全部记录（三类合一 + 筛选 + 加载更多）───────────
-     三类数据源：
-       · 学习时长 = DATA.sessions（每条的 subName/moduleName/durationSec/date/startTs）
-       · 口语练习 = DATA.speaking 里带练习痕迹的（practiceCount/lastPractice 之类按现成口径）
-       · 默写错题 = DATA.dictationLogs（每条的 text/en/createdAt）
-       · 模考记录 = DATA.mockRecords（第 1 页已有，这里只让筛选能筛到）
-     统一成 { date, kind, title, sub, tag } 再按日期倒序、每页 20 条。
-     ⚠️ 她账号 940 条，一次全渲染会卡 → 默认 20 条 + 加载更多。 */
-  var ALL = [];            // 合并后的全集
-  var SHOWN = 20;          // 当前显示条数
-  var FILTER = 'all';      // 当前筛选
-  var DAY_FILTER = null;   // 点周历带过来的那一天
+  /* ─────────── ④ All records (three types merged + filter + load more) ───────────
+     Three data sources:
+       · Study duration = DATA.sessions (each entry's subName/moduleName/durationSec/date/startTs)
+       · Speaking practice = entries in DATA.speaking with practice traces (practiceCount/lastPractice etc. per the existing convention)
+       · Dictation mistakes = DATA.dictationLogs (each entry's text/en/createdAt)
+       · Mock exam records = DATA.mockRecords (already on page 1, here just so the filter can reach them)
+     Unified into { date, kind, title, sub, tag }, then sorted by date descending, 20 per page.
+     ⚠️ Her account has 940 entries; rendering them all at once would lag → 20 by default + load more. */
+  var ALL = [];            // Merged full set
+  var SHOWN = 20;          // Number of entries currently shown
+  var FILTER = 'all';      // Current filter
+  var DAY_FILTER = null;   // The day carried over from clicking the weekly calendar
 
   function collectAll(){
     var out = [];
-    /* ① 学习时长 */
+    /* ① Study duration */
     (DATA.sessions || []).forEach(function(s){
       if(!s || !s.date) return;
       var nm = String(s.subName || '').trim() || String(s.moduleName || '').trim() || '学习';
@@ -121,12 +121,12 @@
         tag: '时长', tagCls: 'rp-k-time'
       });
     });
-    /* ② 口语练习
-       🔴 真实结构：P2 → s.answers.p2.records[]；P1 → s.answers[qi].records[]
-          （js/speaking-practice.js 的 topicRecords() 就是这个口径）
-          我第一版按 practiceCount / lastPractice 取 —— 这两个字段真实数据里不存在，
-          结果口语记录全被过滤掉、.rp-k-sp 永远不出现（1:1 报缺失）。
-       这里每条 record 单独成行，时间取 record 里的 ts / createdAt，没有就不显示这一天。 */
+    /* ② Speaking practice
+      🔴 Actual structure: P2 → s.answers.p2.records[]; P1 → s.answers[qi].records[]
+         (topicRecords() in js/speaking-practice.js uses this same convention)
+         My first version read practiceCount / lastPractice — those two fields don't exist in the real data,
+         so all speaking records got filtered out and .rp-k-sp never appeared (reported missing 1:1).
+       Here each record becomes its own row; the time comes from ts / createdAt inside the record; if absent, don't show that day. */
     (DATA.speaking || []).forEach(function(sp){
       if(!sp) return;
       var recs = [];
@@ -143,7 +143,7 @@
       var title = String(sp.titleEn || sp.titleZh || '话题').slice(0, 40);
       recs.forEach(function(r){
         var when = Number(r.ts || r.createdAt || r.at || 0);
-        if(!when) return;                              // 没有时间的旧记录不参与排序
+        if(!when) return;                              // Old records without a timestamp don't participate in sorting
         var d = new Date(when);
         out.push({
           date: todayKey(d), ts: when, kind: 'sp',
@@ -154,7 +154,7 @@
         });
       });
     });
-    /* ③ 默写错题 */
+    /* ③ Dictation mistakes */
     (DATA.dictationLogs || []).forEach(function(l){
       if(!l) return;
       var when = Number(l.createdAt) || 0;
@@ -166,7 +166,7 @@
         tag: '默写', tagCls: 'rp-k-dic'
       });
     });
-    /* ④ 模考记录 */
+    /* ④ Mock exam records */
     (DATA.mockRecords || []).forEach(function(r){
       if(!r) return;
       var when = Number(r.createdAt || r.ts || 0);
@@ -215,7 +215,7 @@
     }
   }
 
-  /* 筛选按钮：点一下切 FILTER 并重画（事件委托，幂等） */
+  /* Filter buttons: click toggles FILTER and redraws (event delegation, idempotent) */
   function bindFilters(){
     var box = document.querySelector('.rp-filters');
     if(!box || box.__rvFBound) return;
@@ -236,7 +236,7 @@
     });
   }
 
-  /* 列表区的「加载更多 / 显示全部」—— 委托到 document（软导航重跑也不重复绑） */
+  /* "Load more / Show all" in the list area — delegated to document (soft-nav reruns don't double-bind) */
   if(!window.__rvAllClick){
     window.__rvAllClick = function(ev){
       var t = ev.target;
@@ -247,16 +247,16 @@
     document.addEventListener('click', window.__rvAllClick);
   }
 
-  /* ─────────── ⑤ 成就 ───────────
-     6 个：连续 7 天 / 背词 1000 / 首场模考 / 连续 30 天 / 口语 50 轮 / 错题清零。
-     未解锁的显示「还差 N」（施工书 §三.4）。全部现成口径，不手动领、不弹窗。 */
+  /* ─────────── ⑤ Achievements ───────────
+     6 of them: 7-day streak / 1000 words memorized / first mock exam / 30-day streak / 50 speaking rounds / mistakes cleared to zero.
+     Locked ones show "N to go" (build spec §III.4). All use existing conventions — no manual claiming, no popups. */
   function renderAch(){
     var host = document.querySelector('.rp-ach');
     if(!host) return;
     var streak = (typeof calcStreak === 'function') ? calcStreak() : 0;
     var wordN = (DATA.words || []).length;
     var mockN = (DATA.mockRecords || []).length;
-    /* 口语轮次 = 所有话题的 records 条数（与上面 collectAll 同一口径，别再数 practiceCount） */
+    /* Speaking rounds = number of records across all topics (same convention as collectAll above; don't count practiceCount again) */
     var spRounds = 0;
     (DATA.speaking || []).forEach(function(sp){
       if(!sp) return;
@@ -283,9 +283,9 @@
     }).join('');
   }
 
-  /* ─────────── ⑥ 我的数据 ───────────
-     三行：学习记录条数 + 导出 / 错题本条数 + 去看 / 云同步状态。
-     导出复用设置页现成的导出能力（施工书 §三.5：不新写）。 */
+  /* ─────────── ⑥ My data ───────────
+     Three rows: number of study records + export / number of mistake-book entries + go view / cloud sync status.
+     Export reuses the settings page's existing export capability (build spec §III.5: don't write a new one). */
   function renderMyData(){
     var host = document.querySelector('.rp-data');
     if(!host) return;
@@ -294,13 +294,13 @@
     var wordN = (DATA.words || []).length;
     var wrongN = (DATA.words || []).filter(function(w){ return w && w.hardWord; }).length;
     var dicN = (DATA.dictationLogs || []).length;
-    /* AUDIT-D1-1（10-28 SSR 审计 D1-1 节）：原来只查 syncCode、不查 token，
-       token 过期后这里仍显示「已绑定账号」，而顶栏/设置/会员三处都显示「未登录」→ 她点了无效。
-       口径统一到全站唯一标准（与 common.js:625 头像菜单、settings.js:170 renderAuthUI 完全一致）：
-         **syncCode && authToken()** 两个都成立才算已绑定。
-       authToken() 自带 try/catch（common-sync.js:184），所以外面这层 try 只需兜住 DATA 为空。
-       ⚠️ 反向断言：正常登录时 syncCode 与 token 同时存在 → 仍显示「已绑定账号」，不会误降级；
-         正常登出 authLogout() 会同时清掉两者，也不会出现半截状态。 */
+    /* AUDIT-D1-1 (10-28 SSR audit section D1-1): originally only checked syncCode, not token,
+       so after the token expired this still showed "Account bound" while the top bar / settings / member pages all showed "Not logged in" → her click did nothing.
+       Unified the convention to the site-wide single standard (exactly consistent with common.js:625 avatar menu and settings.js:170 renderAuthUI):
+         **syncCode && authToken()** — both must be true to count as bound.
+       authToken() has its own try/catch (common-sync.js:184), so the outer try here only needs to guard against DATA being empty.
+       ⚠️ Reverse assertion: on normal login syncCode and token both exist → still shows "Account bound", no false downgrade;
+         normal logout authLogout() clears both at once, so no half-state appears. */
     var syncTxt = '未登录';
     try{
       if(DATA.settings && DATA.settings.syncCode
@@ -316,7 +316,7 @@
       + '<div class="rp-frow-i" style="border:0;padding:8px 0">'
       + '<span class="rp-bd"><b>云同步</b><span class="rp-sub">' + syncTxt + '</span></span>'
       + '<span class="rp-rt"><span class="rp-tag rp-k-time">' + (syncTxt === '未登录' ? '本地' : '正常') + '</span></span></div>';
-    /* 导出：复用设置页的导出能力（exportData 在 settings.js，全站可调） */
+    /* Export: reuse the settings page's export capability (exportData is in settings.js, callable site-wide) */
     if(!host.__rvMyBound){
       host.__rvMyBound = true;
       host.addEventListener('click', function(ev){
@@ -339,7 +339,7 @@
     }
   }
 
-  /* ─────────── 统一入口（幂等，软导航重跑安全）─────────── */
+  /* ─────────── Unified entry point (idempotent, safe on soft-nav reruns) ─────────── */
   function renderAllPanels(){
     try{ renderTimeline(); }catch(e){}
     try{ renderWeek(); }catch(e){}
@@ -349,7 +349,7 @@
   }
 
   ready(renderAllPanels);
-  /* 数据合并 / 切到记录页后再刷一次（DATA 可能晚到） */
+  /* Merge data / refresh once more after switching to the records page (DATA may arrive late) */
   document.addEventListener('hub:data-merged', function(){ try{ renderAllPanels(); }catch(e){} });
   window.__rvRecordRefresh = renderAllPanels;
 })();

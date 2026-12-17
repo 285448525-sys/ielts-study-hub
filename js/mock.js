@@ -1,23 +1,23 @@
-/* 口语模考 · 主控制器（状态机）
-   流程：开始卡 → P1(2 必选大题 + 2 非必选大题·每题 3 小题·含开场姓名共 13 个) → P2(准备 1min + 陈述 2min) → P3(5 题 AI 追问，复用 common.js MockGenP3) → 报告
-   架构：
-   - 输入层：考生直接在页面文本框手写 / 粘贴英文回答（录音 / 语音转写已移除）
-   - 大脑层：callRelay → DeepSeek（生成 P3 追问 + 读文字评分）
-   - 发音分：只取设置里的固定分（发音评测已移除，不再做讯飞 / AI 估算）
-   - 考官窗（10/1 批3）：每场随机 SVG 插画考官 + 名牌；P1/P3 大窗居中，P2 切 #mockStage.p2-mode 两栏
-   红线：不碰 callRelay / DATA.scores；发音分走设置；PAGES 只追加 mock；题库只读。 */
+/* Speaking mock exam · main controller (state machine)
+   Flow: start card → P1 (2 required major questions + 2 optional major questions · 3 sub-questions each · 13 including opening name) → P2 (1 min prep + 2 min talk) → P3 (5 AI follow-up questions, reusing common.js MockGenP3) → report
+   Architecture:
+   - Input layer: candidate types/pastes English answers directly into page text boxes (recording / speech-to-text removed)
+   - Brain layer: callRelay → DeepSeek (generate P3 follow-ups + score the text)
+   - Pronunciation score: only the fixed score from settings (pronunciation assessment removed; no more iFlytek / AI estimation)
+   - Examiner window (10/1 batch 3): a random SVG illustrated examiner per session + name badge; P1/P3 large centered window, P2 switches #mockStage.p2-mode to two columns
+   Red lines: don't touch callRelay / DATA.scores; pronunciation score comes from settings; PAGES only appends mock; question bank is read-only. */
 (function(){
   let mockState = null;
-  /* 10/2 修（二轮审查）：开考/续考入口竞态锁。ensureMockLib() 有最长 2.5s 的脚本注入窗口，
-     窗口内重复点「模考」tab、或首次进站自动续考与手动点击并发，会并发起两个 runExam：
-     双总计时器、mockState 互相覆盖、舞台状态撕裂 → 卡死只能刷新。
-     mockState 就位前用 mockEntering 同步挡重入；mockState 就位后由它接管
-     （考完出报告 / 中断 / 退出时置回 null）。 */
+  /* 10/2 fix (second review): race lock on the start/resume entry. ensureMockLib() has a script-injection window of up to 2.5s,
+     and clicking the "Mock" tab repeatedly within that window, or auto-resume on first visit racing a manual click, starts two runExam calls:
+     two overall timers, mockState overwriting each other, torn stage state → frozen and only a refresh helps.
+     Use mockEntering to synchronously block re-entry until mockState is ready; after that mockState takes over
+     (reset to null when the report is shown / interrupted / exited). */
   let mockEntering = false;
 
-  /* ---------- 模考进度保持（localStorage 快照，软导航 / 刷新后自动恢复） ----------
-     把"已答题目 + 当前阶段 + 题号 + 剩余秒数"序列化到 localStorage，
-     离开模考页（软导航或刷新）后再次进入时，从断点自动续考，不重头开始。 */
+  /* ---------- Mock progress persistence (localStorage snapshot, auto-resume after soft navigation / refresh) ----------
+     Serialize "answered questions + current phase + question index + seconds remaining" to localStorage,
+     and when re-entering after leaving the mock page (soft navigation or refresh), resume from the breakpoint instead of starting over. */
   const RESUME_KEY = 'ielts_mock_resume_v1';
   function saveResumeSnapshot(phase, index, remaining){
     if(!mockState) return;
@@ -30,8 +30,8 @@
         answers: mockState.answers,
         pronSource: mockState.pronSource,
         p3qs: mockState.p3qs || [],
-        examiner: mockState.examiner || null,   // 10/1 批3：考官随快照保存，续考刷新后仍是同一位考官
-        notebook: mockState.notebook || '',    // 10/3 23:05：P2 准备阶段的笔记随快照存，续考/刷新不丢
+        examiner: mockState.examiner || null,   // 10/1 batch 3: examiner is saved with the snapshot, so resume/refresh keeps the same examiner
+        notebook: mockState.notebook || '',    // 10/3 23:05: P2 prep notes are saved with the snapshot, so resume/refresh doesn't lose them
         totalRemaining: mockState.totalRemaining != null ? mockState.totalRemaining : TOTAL_LIMIT,
         phase: phase,
         aiTask: mockState.aiTask || '',
@@ -53,23 +53,23 @@
     }catch(e){ return null; }
   }
   function clearResumeSnapshot(){ try{ localStorage.removeItem(RESUME_KEY); }catch(e){} }
-  /* ---------- 「退出模考」按钮（10/2 改：右下角悬浮红 FAB → 顶部黄条右半部分的实体小按钮） ----------
-     退出交互：点按钮 → 弹对话框，三选一：
-       · 保存进度并退出：保留 localStorage 快照，返回开始卡（下次进入模考自动续考；同会话也可点「继续上次模考」）
-       · 清除记录并退出：清掉快照，返回开始卡
-       · 继续模考：关闭对话框，留在当前题
-     她原话：不要悬浮状、要实体的、饱和低的橙黄且比黄框深一点、放在黄色框的右半部分、按钮稍小。
-     挂进 #mockTotalTimerWrap（黄条）内、用 margin-left:auto 顶到最右；黄条 hidden 时按钮一起隐藏，
-     舞台隐藏 / 切 tab / 显示报告时随父级自动消失，不污染其他页面。 */
-  /* 9/26 她拍板：点「开始模考」后整页只剩模考内容（隐藏侧栏与 tab 行，见 speaking.html .mock-immerse）。
-     出报告 / 中途退出 / 中断 / 切 tab 一律恢复常规布局——否则页面只剩模考且没有 tab 可点会卡死。 */
+  /* ---------- "Exit mock" button (10/2 change: floating red FAB bottom-right → solid small button in the right half of the top yellow bar) ----------
+     Exit interaction: click button → dialog with three choices:
+       · Save progress and exit: keep the localStorage snapshot, return to the start card (next time entering mock auto-resumes; in the same session she can also click "Continue last mock")
+       · Clear record and exit: clear the snapshot, return to the start card
+       · Continue mock: close the dialog, stay on the current question
+     Her words: not floating, a solid button, low-saturation orange-yellow a bit darker than the yellow bar, in the right half of the yellow bar, slightly smaller.
+     Mount inside #mockTotalTimerWrap (the yellow bar), push to the far right with margin-left:auto; when the yellow bar is hidden the button hides with it,
+     and it disappears with its parent when the stage is hidden / tab switched / report shown, without polluting other pages. */
+  /* 9/26 she approved: after clicking "Start mock", the page shows only mock content (hide sidebar and tab row, see speaking.html .mock-immerse).
+     When the report appears / she exits midway / interruption / tab switch, always restore the normal layout — otherwise the page would contain only the mock with no tab to click and would freeze. */
   function setMockImmerse(on){
     try{ document.body.classList.toggle('mock-immerse', !!on); }catch(e){}
-    /* 🔴 10/20 模考锁（口语模考）：两件事一起做 ——
-       ① 上报「正在考试中」给 SW → SW 更新时不再 c.navigate() 强制刷新把她刷出模考
-          （10/15 只给 bank.js 加了，writing/speaking 一直是漏的 → 实测缺口）。
-       ② 开全局模考锁 → 模考中点侧栏/后退不会把整个 <main> 换掉（草稿与作答不会凭空消失）。
-       ⚠️ 口语模考是「答题中」而非「考试计时中」，但同样不能被刷新/导航打断。 */
+    /* 🔴 10/20 mock lock (speaking mock): do two things together ——
+       ① Report "exam in progress" to SW → on SW update it no longer force-refreshes via c.navigate() and knocks her out of the mock
+          (on 10/15 this was only added to bank.js; writing/speaking remained a gap → confirmed in testing).
+       ② Enable the global mock lock → clicking the sidebar/back during a mock won't swap out the whole <main> (drafts and answers won't vanish).
+       ⚠️ A speaking mock is "answering questions", not "exam timer running", but it must not be interrupted by refresh/navigation either. */
     try{
       if(typeof hubExamLock === 'function') hubExamLock(!!on, '模考进行中，先交卷或退出模考再切换页面', !on);
       if(navigator.serviceWorker && navigator.serviceWorker.controller){
@@ -112,16 +112,16 @@
     const cancel = $('#mockExitCancel'); if(cancel) cancel.onclick = () => closeExitModal();
   }
   function closeExitModal(){ const m = $('#mockExitModal'); if(m) m.remove(); }
-  /* 🔴 10-23 修「点了退出却出不去」（她报：退出弹窗三个选项都能点，但点完还在考场里）。
-     根因：10/2 这里点的是**隐藏的 MOCK tab**；而 10/15 起「模考」入口已从 tab 条搬到题库筛选行的
-     #spMockJumpBtn，MOCK tab 只剩下「承载切换逻辑」的壳 —— 它的点击处理器（speaking.js:374）一进去
-     就调 window.__mockEnter()。于是「退出模考」执行到 exitToBank() → 点 MOCK tab → 立刻又开一场
-     （有快照就续考、没快照就新开）→ 她看到的正是「弹窗关了、页面还是考场」，像按钮没反应。
-     实测复现：点「保存进度并退出」后 stage 仍可见、mock-immerse 仍挂着、退出按钮还在，且调用栈为
-     `exitToBank → speaking.js MOCK 分支 → __mockEnter`。
-     修法：退出/中断一律回**题库**（BANK）—— 那里正好摆着「模考」按钮，语义 = 「回到能重新开始的地方」，
-     与 10/20 她 ⑨ 的诉求（不要退到无关的页）不冲突：不是离开口语页，而是回到题库这一层。
-     兜底：BANK tab 取不到时直接藏掉 #mockView，绝不再拿 MOCK tab 当出口。 */
+  /* 🔴 10-23 fix for "clicked exit but can't get out" (she reported: all three options in the exit dialog are clickable, but after clicking she's still in the exam room).
+     Root cause: on 10/2 this clicked the **hidden MOCK tab**; since 10/15 the "Mock" entry has moved from the tab bar to the question-bank filter row
+     #spMockJumpBtn, leaving the MOCK tab as just a shell that "carries the switching logic" — its click handler (speaking.js:374) immediately
+     calls window.__mockEnter(). So "Exit mock" runs to exitToBank() → clicks the MOCK tab → instantly starts another session
+     (resume if there's a snapshot, new session if not) → exactly what she saw: "dialog closed, page still the exam room", as if the button did nothing.
+     Reproduced in testing: after clicking "Save progress and exit", stage was still visible, mock-immerse still applied, exit button still there, and the call stack was
+     `exitToBank → speaking.js MOCK branch → __mockEnter`.
+     Fix: exit/interruption always returns to the **question bank** (BANK) — that's exactly where the "Mock" button sits, semantically "back to where you can start again",
+     which doesn't conflict with her ⑨ request on 10/20 (don't exit to an unrelated page): it's not leaving the speaking page, just returning to the bank layer.
+     Fallback: if the BANK tab can't be found, just hide #mockView; never use the MOCK tab as an exit again. */
   function exitToBank(){
     try{
       if(window.__sptTabs && typeof window.__sptTabs.show === 'function'){
@@ -137,10 +137,10 @@
   function exitToStart(save){
     if(window.__mockTick){ clearInterval(window.__mockTick); window.__mockTick = null; }
     stopTotalTimer();
-    if(!save) clearResumeSnapshot();   // 保存则不清除，保留快照供续考
+    if(!save) clearResumeSnapshot();   // Saving keeps the snapshot for resume
     removeExitButton();
-    setMockImmerse(false);          // 9/26：退出模考 → 恢复常规布局
-    setP2Mode(false);               // 10/1 批3：清理两栏模式，下次开考干净入场
+    setMockImmerse(false);          // 9/26: exiting mock → restore normal layout
+    setP2Mode(false);               // 10/1 batch 3: clear two-column mode so the next start enters cleanly
     if(window.AiTask) window.AiTask.end();
     mockState = null;
     $('#mockStage').hidden = true;
@@ -148,10 +148,10 @@
     exitToBank();
     toast(save ? '已保存进度，下次进入模考可继续' : '已清除本次模考记录');
   }
-  /* 10/8 修（探针实抓）：视图互斥只在 speaking.js 的 tab 点击处理器里做，
-     而「自动续考 / 开始模考」直接显示 #mockView 时**从不藏兄弟视图** →
-     #listView 等照常占位叠在模考上层（点击被拦截 / 舞台被挤）。
-     这里补上与 tab 处理器同一份互斥名单（speaking.js:240），单一职责：进模考 = 只剩模考。 */
+  /* 10/8 fix (caught with a probe): view exclusivity was only done in speaking.js's tab click handler,
+     while "auto-resume / start mock" directly showing #mockView **never hid sibling views** →
+     #listView and others still took up space layered over the mock (clicks intercepted / stage squeezed).
+     Add the same exclusivity list here as the tab handler (speaking.js:240), single responsibility: entering mock = only mock remains. */
   function showOnlyMockView(){
     ['#listView','#detailView','#matView','#pdView','#sentView','#coachView'].forEach(sel => {
       try{ const el = document.querySelector(sel); if(el) el.hidden = true; }catch(e){}
@@ -161,7 +161,7 @@
   }
 
   async function resumeFromSnapshot(){
-    if(mockEntering || mockState) return;   // 10/2 修：注入窗口/考试进行中防并发双开
+    if(mockEntering || mockState) return;   // 10/2 fix: prevent concurrent double-start during injection window / while exam is in progress
     mockEntering = true;
     const snap = loadResumeSnapshot();
     if(!snap){ mockEntering = false; return; }
@@ -185,32 +185,32 @@
       else window.AiTask.start('mock_exam');
     }
     mockState = { p1Set: snap.p1Set, p2Topic: snap.p2Topic, answers: snap.answers, pronSource: snap.pronSource, p3qs: snap.p3qs || [], totalRemaining: (snap.totalRemaining != null ? snap.totalRemaining : TOTAL_LIMIT), notebook: snap.notebook || '', aiTask: snap.aiTask || '' };
-    mockEntering = false;   // 10/2 修：状态已同步就位（本行在第一个 await 之前），重入改由 mockState 挡
-    // 考官：优先用快照里的（续考不换人）；老快照没有该字段则现场随机补一位
+    mockEntering = false;   // 10/2 fix: state already synced into place (this line is before the first await), re-entry is now blocked by mockState
+    // Examiner: prefer the one in the snapshot (resume keeps the same person); if an old snapshot lacks the field, pick one at random now
     mockState.examiner = snap.examiner || pickExaminer();
     renderExaminer(mockState.examiner);
-    // 10/1 批3 修复：#mockView 默认 hidden，自动续考要同步显容器 + 把 tab 高亮切到「模考」，视觉状态一致。
-    // 10/8：改走 showOnlyMockView()（顺带藏掉 tab 默认显示的 #listView，续考不再叠层）
+    // 10/1 batch 3 fix: #mockView is hidden by default, auto-resume must show the container and switch tab highlight to "Mock" as well, so visual state stays consistent.
+    // 10/8: route through showOnlyMockView() instead (also hides #listView shown by default on the tab, so resume no longer layers)
     showOnlyMockView();
-    resetScoringView();             // 10/8：评分视图复位
+    resetScoringView();             // 10/8: reset the scoring view
     document.querySelectorAll('#tabs .pill-tab').forEach(b => b.classList.toggle('active', b && b.dataset && b.dataset.type === 'MOCK'));
     $('#mockReport').hidden = true; $('#mockStage').hidden = false;
-    setMockImmerse(true);           // 9/26：续考也进沉浸
+    setMockImmerse(true);           // 9/26: resume also enters immersive mode
     injectExitButton();
     startTotalTimer();
     toast('已恢复上次未完成的模考，继续答题');
-    await ensureMockLib();   // 续考前确保报告库就绪
+    await ensureMockLib();   // Before resuming, make sure the report library is ready
     await runExam(snap);
   }
 
-  /* ---------- 工具 ---------- */
+  /* ---------- utilities ---------- */
   function shuffle(a){ a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
   function sampleOne(a){ return a[Math.floor(Math.random()*a.length)]; }
   function fmtClock(sec){ const m=Math.floor(sec/60), s=sec%60; return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'); }
-  /* 10/20 底栏进度（她：「其他模考页面的下栏你也看看官方或成熟网站怎么设计的」）：
-     与题目卡上的阶段胶囊共用同一份文案，不新增任何状态。
-     「Part 1（3 / 12）」→ 取括号里的 i/n 算进度条；P2 那种「Part 2 · 准备（1 min）」
-     括号里不是 i/n，就只显示阶段名（进度条清空，不假装有进度）。 */
+  /* 10/20 bottom-bar progress (she said: "also check how official or mature sites design the lower bar on other mock pages"):
+     Shares the same wording as the phase pill on the question card; no new state introduced.
+     "Part 1 (3 / 12)" → take the i/n inside the parentheses for the progress bar; for P2's "Part 2 · Prep (1 min)",
+     the parentheses aren't i/n, so show only the phase name (clear the progress bar; don't pretend there's progress). */
   function syncMockBar(t){
     const ix = $('#mockBarIx'), fill = $('#mockBarFill');
     if(!ix) return;
@@ -226,14 +226,14 @@
   }
   function setPhase(t){ const el=$('#mockPhase'); if(el) el.textContent=t; syncMockBar(t); }
 
-  /* ---------- 考官视频窗（10/1 批3 · 她拍板「考官的脸出现在屏幕上」） ----------
-     形象 = 真人照片（img/examiner/*.jpg，AI 生成的实拍级画面，无真实肖像权问题）。
-     每场随机一位 + 英文名牌；P1/P3 大窗居中，P2 时 #mockStage 加 p2-mode 切两栏（左题目 + 右小窗）。 */
-  /* 🔴 10/22 她拍板（T-006）：「这个考官不让选择，模考的时候随机哪个考官就是哪个考官」。
-     · 「换考官的样子」弹层 tab 已删（av-picker.js），settings.examAvatar 字段不再被任何界面读取；
-     · 原来「选定的那位有 50% 概率优先」的逻辑整段删除 —— 每场都是 8 位里纯随机，抽到谁是谁；
-     · 老用户 localStorage 里的 exam-f / exam-m / ex-sophia 等旧值已无读取方，不影响任何行为。
-     · 考官池 4 → 8 位（10/22 新增 4 张：Vivian / Arjun / Carmen / Eric，规格与原 4 张一致）。 */
+  /* ---------- examiner video window (10/1 batch 3 · she approved "the examiner's face appears on screen") ----------
+     Visual = realistic photo (img/examiner/*.jpg, AI-generated photorealistic imagery, no real portrait-rights issue).
+     One at random per session + English name badge; P1/P3 large centered window, on P2 #mockStage gets p2-mode for two columns (question left + small window right). */
+  /* 🔴 10/22 she approved (T-006): "no choosing the examiner; during a mock, whoever is randomly picked is the one you get".
+     · The "Change examiner look" modal tab has been removed (av-picker.js); settings.examAvatar is no longer read by any UI;
+     · the old "selected one has a 50% priority" logic was deleted wholesale — each session is purely random among 8, whoever is drawn is who appears;
+     · old values in existing users' localStorage such as exam-f / exam-m / ex-sophia have no reader left and affect no behavior.
+     · Examiner pool 4 → 8 (4 added on 10/22: Vivian / Arjun / Carmen / Eric, same spec as the original 4). */
   const EXAMINERS = [
     { id: 'af', name: 'Sophia Turner', img: 'img/examiner/ex-sophia.jpg' },
     { id: 'am', name: 'Daniel Hughes', img: 'img/examiner/ex-daniel.jpg' },
@@ -244,7 +244,7 @@
     { id: 'e', name: 'Carmen Ruiz', img: 'img/examiner/ex-carmen.jpg' },
     { id: 'f', name: 'Eric Lam', img: 'img/examiner/ex-eric.jpg' }
   ];
-  /* 纯随机：8 位里抽一位，没有优先、没有权重、没有「她选的那位」。 */
+  /* Purely random: pick one of 8, no priority, no weighting, no "the one she picked". */
   function pickExaminer(){
     return sampleOne(EXAMINERS);
   }
@@ -263,20 +263,20 @@
     const st = $('#mockStage');
     if(st) st.classList.toggle('p2-mode', !!on);
   }
-  /* 10/6 代码质量清理：删掉 setMockStep()。
-     它查询的 `#mockSteps .mock-step` 在 speaking.html 与所有 js 里**都不存在**
-     （全站 grep 只有这一处引用，也没有任何 .mock-step 的 CSS），
-     → querySelectorAll 恒返回空 NodeList，forEach 什么都不做，**不报错**。
-     典型的「看起来在工作、实际是空转」的死代码（与 10/6 词库 B2 那类静默失效同族）。
-     它原本在 P1/P3 的每题循环里各调一次，等于每题白跑一次无用的全文档查询。 */
+  /* 10/6 code-quality cleanup: delete setMockStep().
+     The `#mockSteps .mock-step` it queries **does not exist** in speaking.html or any JS
+     (site-wide grep finds only this one reference, and there is no .mock-step CSS either),
+     → querySelectorAll always returns an empty NodeList and forEach does nothing, **without throwing**.
+     A classic "looks like it works but is actually spinning its wheels" dead code (same family as the 10/6 word-library B2 silent failure).
+     It used to be called once per question in the P1/P3 loops, i.e. one useless full-document query per question. */
   function setMockSubCount(idx, total){
     const el = $('#mockSubCount');
     if(el) el.textContent = 'Q ' + idx + ' / ' + total;
   }
 
-  /* 软导航只 eval js/mock.js，head 里的 mock-report 不会被重新执行，
-     故在此动态注入该库（带缓存，避免重复加载），直接访问也有（head defer 已加载）。
-     录音 / 语音转写已移除，不再注入 mock-asr.js。 */
+  /* Soft navigation only evals js/mock.js; mock-report in the head isn't re-executed,
+     so inject that library dynamically here (with caching to avoid duplicate loads); direct visits already have it (loaded via head defer).
+     Recording / speech-to-text have been removed; mock-asr.js is no longer injected. */
   function ensureMockLib(){
     return new Promise(resolve => {
       const done = () => { if(window.MockReport) resolve(); };
@@ -285,7 +285,7 @@
       ['js/mock-report.js'].forEach(src => {
         if(document.querySelector('script[data-mocklib="'+src+'"]')) return;
         pending++;
-        // 带 ?v=：跟页面声明同源，避免拿到 HTTP 缓存里的旧副本把新版 MockReport 覆盖回去（9/17）
+        // With ?v=: same origin as the page declaration, avoids picking up a stale copy from HTTP cache overwriting the new MockReport (9/17)
         const s = document.createElement('script');
         s.src = (typeof declaredSrc === 'function') ? declaredSrc('mock-report.js') : 'js/mock-report.js';
         s.defer = true; s.setAttribute('data-mocklib', src);
@@ -294,16 +294,16 @@
         document.head.appendChild(s);
       });
       if(pending === 0) done();
-      setTimeout(done, 2500); // 兜底：2.5s 后无论如何继续
+      setTimeout(done, 2500); // Fallback: continue anyway after 2.5s
     });
   }
 
-  /* ---------- 事件委托：报告页「再来一次」----------
-     10/2（她拍板）：开始卡/续考按钮已删（点「模考」直达考试，快照自动续考），
-     委托只剩报告页重试。仍走 #mockView 委托（软导航/云同步重渲染不丢绑定）。 */
+  /* ---------- event delegation: report page "Try again"----------
+     10/2 (she approved): the start-card/resume buttons were removed (click "Mock" to go straight to the exam, snapshot auto-resumes),
+     leaving only the report-page retry in the delegation. Still delegated via #mockView (binding survives soft navigation / cloud-sync re-render). */
   function bindMockViewDelegation(){
     const view = $('#mockView');
-    if(!view || view.__mockDelegated) return;   // 软导航重跑时 #mockView 被替换成新元素，flag 自然失效，不会重复绑定
+    if(!view || view.__mockDelegated) return;   // On soft-nav rerun #mockView is replaced with a new element, so the flag naturally expires and no duplicate binding occurs
     view.__mockDelegated = true;
     view.addEventListener('click', e => {
       const retry = e.target.closest('#mockRetryBtn');
@@ -315,10 +315,10 @@
     });
   }
 
-  /* ---------- 笔记与回答框 ----------
-     10/3 23:05（历史）：① 笔记留屏（存 mockState.notebook，陈述/P3 全程可见）；② 回答框 autoGrow。
-     10/8 重做（她拍板）：笔记不再是回答框的镜像 —— 准备阶段 = 独立可编辑小纸条（写关键词），
-     「结束准备」后冻结只读、与她的陈述内容完全无关。见 bindNoteEditor / paintNoteForPhase。 */
+  /* ---------- notes and answer box ----------
+     10/3 23:05 (history): ① notes stay on screen (stored in mockState.notebook, visible throughout talk/P3); ② answer box autoGrow.
+     10/8 rework (she approved): notes are no longer a mirror of the answer box — prep phase = an independent editable slip of paper (write keywords),
+     frozen read-only after "End prep", completely unrelated to her talk content. See bindNoteEditor / paintNoteForPhase. */
 
   function renderMockNote(){
     const box = $('#mockNote'), body = $('#mockNoteBody');
@@ -328,8 +328,8 @@
     body.textContent = txt;
     box.hidden = false;
   }
-  /* 文本框自动长高：随内容涨高，能看全自己写的（她报「框不会随文字变化」）。
-     上限 maxH（默认 46vh），到顶后内部滚而不是继续撑破布局。 */
+  /* Text box auto-grow: grows with the content so she can see everything she wrote (she reported "the box doesn't change with the text").
+     Cap at maxH (default 46vh); after that it scrolls internally instead of continuing to break the layout. */
   function autoGrowManual(){
     const ta = $('#mockManual');
     if(!ta) return;
@@ -338,12 +338,12 @@
     ta.style.height = Math.min(ta.scrollHeight, maxH) + 'px';
     ta.style.overflowY = ta.scrollHeight > maxH ? 'auto' : 'hidden';
   }
-  /* 10/8 她拍板重做笔记机制：准备阶段笔记 = 可编辑小纸条（#mockNoteInput，写几个关键词），
-     与回答框（#mockManual）完全独立。
-     ⚠️ 旧病根（她报「笔记栏和回答栏完全一模一样同步」）：旧版没有独立笔记输入，
-     准备阶段把回答框内容实时镜像进 renderMockNote() → 笔记 = 回答，同步变化。
-     现在笔记只在准备阶段可写（实时存 mockState.notebook，刷新/续考不丢），
-     「结束准备」后冻结只读（#mockNoteBody 显示），陈述/P3 全程可见且不随回答变（10/3 留屏要求保留）。 */
+  /* 10/8 she approved reworking the note mechanism: prep-phase notes = an editable slip (#mockNoteInput, write a few keywords),
+     completely independent of the answer box (#mockManual).
+     ⚠️ Old root cause (she reported "the note field and answer field were exactly the same and synced"): the old version had no separate note input;
+     during prep it mirrored the answer box content into renderMockNote() in real time → note = answer, changing together.
+     Now notes are writable only during prep (saved to mockState.notebook in real time, surviving refresh/resume),
+     frozen read-only after "End prep" (shown via #mockNoteBody), visible throughout talk/P3 and no longer changing with the answer (keeping the 10/3 stay-on-screen requirement). */
   function bindNoteEditor(){
     const input = $('#mockNoteInput');
     if(!input) return;
@@ -351,7 +351,7 @@
     input.__noteSaveFn = () => { if(mockState) mockState.notebook = input.value; };
     input.addEventListener('input', input.__noteSaveFn);
   }
-  /* 笔记显隐按阶段切换：prep = 编辑态；其余 = 冻结只读（有内容才显示，P1 正常场为空 → 整卡隐藏）。 */
+  /* Note visibility switches by phase: prep = editable; all others = frozen read-only (only shown if there is content; a normal P1 round is empty → whole card hidden). */
   function paintNoteForPhase(isPrep){
     const box = $('#mockNote'), body = $('#mockNoteBody'), input = $('#mockNoteInput');
     if(!box || !body || !input) return;
@@ -362,12 +362,12 @@
       bindNoteEditor();
     } else {
       input.hidden = true; body.hidden = false;
-      renderMockNote();   // 无内容时整卡隐藏（含 P1）
+      renderMockNote();   // Hide the whole card when there is no content (including P1)
     }
   }
-  /* ⚠️ 不用 __mockGrowBound 做一次性守卫：P1 是最先到的阶段（isPrep=false），
-     若锁住首次绑定，到 P2 准备阶段 isPrep 就传不进去了 → 边打边存又失效。
-     改为每题解绑旧监听再绑新的（askQuestion 每题都调，节点是同一个 textarea）。 */
+  /* ⚠️ Don't use __mockGrowBound as a one-time guard: P1 is the first phase reached (isPrep=false),
+     if the first binding is locked in, isPrep can't get through when P2 prep arrives → saving while typing breaks again.
+     Instead unbind the old listener and bind a new one for every question (askQuestion is called each question; the node is the same textarea). */
   function bindManualAutoGrow(){
     const ta = $('#mockManual');
     if(!ta) return;
@@ -377,18 +377,18 @@
     ta.addEventListener('input', fn);
   }
 
-  /* ---------- 单题交互（手动输入文本框，无录音）---------- */
+  /* ---------- single-question interaction (manual text box, no recording)---------- */
   function askQuestion(opts){
     return new Promise(resolve => {
       if(window.__mockTick){ clearInterval(window.__mockTick); window.__mockTick = null; }
       setPhase(opts.phaseLabel || '');
-      // 考官窗状态文案：P2 准备 = 考官在等你打草稿；其余 = 考官正在提问
+      // Examiner-window status text: P2 prep = examiner is waiting for you to draft; all others = examiner is asking the question
       setExaminerState(opts.isPrep ? '准备时间 · 考官在等你' : '考官提问中');
       const qEl = $('#mockQ');
       if(qEl){
         if(opts.allowTts){
-          // 题目文本 + 播放按钮并排（P1/P3 给喇叭；P2 不给）。
-          // 🔴 MOCK-AUTOSPEAK-OFF-1：allowTts 只表示「这道题给不给喇叭按钮」，**不再表示自动朗读**。
+          // Question text + play button side by side (speaker for P1/P3; none for P2).
+          // 🔴 MOCK-AUTOSPEAK-OFF-1: allowTts only means "show a speaker button for this question", **not** auto-read-aloud anymore.
           qEl.innerHTML = '<div class="mock-q-row">'
             + '<div class="mock-q-text">' + (opts.qHtml || '') + '</div>'
             + ttsBtnHtml()
@@ -397,36 +397,36 @@
           qEl.innerHTML = opts.qHtml || '';
         }
       }
-      /* 🟢 AUTO-READ-RESTORE-1（11-03，她 11-02 亲口翻案：「所有地方都是自动读」）：恢复自动读。
-         她 10-31 真正嫌的是两件事，本笔都不重演：
-         ①「读一半就停」—— 上一句被 cancel 砍断；②「一直在读」—— 新题立刻又开口。
-         口径：每题进入时**只读一次当前这题的题干**（P1 小问 / P3 追问），读完就停，不连读、不循环；
-         喇叭键照旧是重播。speakQuestion.speak 内部先 cancel 是老行为（换题时把上一句收掉是必须的），
-         但不再有「cancel 完后立刻自动开下一句」的连读效果——每题只有一次触发点。 */
+      /* 🟢 AUTO-READ-RESTORE-1 (11-03, she personally reversed course on 11-02: "auto-read everywhere"): restore auto-read.
+         What she actually disliked on 10-31 were two things, neither of which this change brings back:
+         ① "stops halfway" — the previous utterance was cut by cancel; ② "keeps reading" — a new question immediately starts speaking again.
+         Rule: on entering each question, **read that question's stem only once** (P1 sub-question / P3 follow-up), then stop — no chain-reading, no loop;
+         the speaker button remains a replay. speakQuestion.speak cancelling first is old behavior (necessary to cut the previous line when switching questions),
+         but there's no longer a "cancel then immediately auto-start the next line" chain effect — one trigger point per question. */
       if(opts.allowTts && qEl){
         const ttsBtn = qEl.querySelector('.sp-tts');
         const ttsText = opts.ttsText || (qEl.querySelector('.mock-q-text') ? qEl.querySelector('.mock-q-text').textContent.trim() : '');
         if(ttsText && ttsBtn){
           ttsBtn.addEventListener('click', e => { e.stopPropagation(); speakQuestion.speak(ttsText, ttsBtn); });
-          /* AUTO-READ-RESTORE-1：进题自动读一次（就这一处触发点，不挂在按钮上、不递归）。
-             P2 两段（准备/陈述）没有 allowTts → 照旧不读，维持原来的题面形态。 */
+          /* AUTO-READ-RESTORE-1: auto-read once on entering a question (this is the only trigger point; not attached to the button, no recursion).
+             P2's two phases (prep/talk) have no allowTts → still not read, keeping the original question-screen shape. */
           speakQuestion.speak(ttsText, ttsBtn);
         }
       }
       const liveEl = $('#mockLive'); if(liveEl) liveEl.textContent = '';
       const manual = $('#mockManual');
       if(manual){
-        /* 10/8 准备阶段只写笔记、不写答案 → 回答框整块隐藏（prep 才藏，其他阶段照常显示） */
+        /* 10/8 Preparation phase writes notes only, no answers → the whole answer box is hidden (hidden only during prep; shown as usual in other phases) */
         const manualWrap = manual.closest('.mock-manual');
         if(manualWrap) manualWrap.hidden = !!opts.isPrep;
         manual.value = '';
-        /* 10/3 23:05：文本框按内容实时长高（她报「框不会随文字变化，要滑动才看全」） */
+        /* 10/3 23:05: the textarea grows in real time with its content (she reported "the box doesn't change with the text; you have to scroll to see it all") */
         manual.style.height = 'auto';
         manual.style.overflowY = 'hidden';
         bindManualAutoGrow();
-        /* 10/8 她要求「点回车 = 下一题快捷键」：Enter 直接触发提交按钮，Shift+Enter 换行。
-           ⚠️ isComposing 守卫：中文输入法里按回车是「确认候选词」，绝不能当提交（keyCode 229 同理）。
-           每题解绑重绑（textarea 是同一个节点，submitBtn.onclick 每题重设，转发点击即可）。 */
+        /* 10/8 She requested "pressing Enter = next-question shortcut": Enter directly triggers the submit button, Shift+Enter inserts a newline.
+           ⚠️ isComposing guard: in a Chinese IME, pressing Enter is "confirming a candidate word" and must never count as submit (same for keyCode 229).
+           Unbind and rebind each question (the textarea is the same node, submitBtn.onclick is reset per question; just forward the click). */
         if(manual.__mockEnterFn) manual.removeEventListener('keydown', manual.__mockEnterFn);
         manual.__mockEnterFn = (e) => {
           if(e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229){
@@ -437,7 +437,7 @@
         };
         manual.addEventListener('keydown', manual.__mockEnterFn);
       }
-      /* 10/8 笔记机制重做：prep = 可编辑小纸条；之后 = 冻结只读、与回答无关（详见 bindNoteEditor 上方注释）。 */
+      /* 10/8 Notes mechanism reworked: prep = editable sticky note; afterwards = frozen read-only, unrelated to the answer (see the comment above bindNoteEditor for details). */
       paintNoteForPhase(!!opts.isPrep);
       const hint = $('#mockHint'); if(hint) hint.textContent = '';
       const submitBtn = $('#mockSubmit');
@@ -445,15 +445,15 @@
       const timerEl = $('#mockTimer');
       let resolved = false;
 
-      // 计时（P2 准备 / 陈述）。恢复时从 opts.remaining 续计时，而非从头 timeLimit 开始。
-      // 10/1 批3 修复：runExam 把剩余秒数放在 opts.resume.remaining，原代码只读 opts.remaining
-      // → 断点续考时该题计时总是从头开始（秒数恢复从未生效过）。两处都兜住。
+      // Timing (P2 preparation / statement). On resume, continue from opts.remaining instead of restarting from timeLimit.
+      // 10/1 batch 3 fix: runExam puts the remaining seconds in opts.resume.remaining, but the original code only read opts.remaining
+      // → when resuming an interrupted exam, that question's timer always restarted from scratch (seconds restoration never worked). Both places are now handled.
       if(opts.timeLimit && timerWrap && timerEl){
         timerWrap.hidden = false;
         const resumeLeft = (opts.resume && opts.resume.remaining != null) ? opts.resume.remaining : opts.remaining;
         let left = (resumeLeft != null) ? resumeLeft : opts.timeLimit;
         timerEl.textContent = fmtClock(left);
-        timerWrap.classList.toggle('low', left <= 10);   // 10/1 批3：剩 10s 内小徽章转警示红
+        timerWrap.classList.toggle('low', left <= 10);   // 10/1 batch 3: within the last 10s the small badge turns warning red
         window.__mockTick = setInterval(() => {
           left--;
           if(left <= 0){
@@ -473,7 +473,7 @@
         timerWrap.classList.remove('low');
       }
 
-      // 提交（直接取文本框内容，无录音）
+      // Submit (takes the textarea content directly, no recording)
       if(submitBtn){
         submitBtn.textContent = opts.submitLabel || '提交 / 下一题';
         submitBtn.onclick = () => {
@@ -481,15 +481,15 @@
           resolved = true;
           if(window.__mockTick){ clearInterval(window.__mockTick); window.__mockTick = null; }
           const transcript = manual ? manual.value.trim() : '';
-          /* 10/8：笔记在准备阶段由 #mockNoteInput 实时存 mockState.notebook，提交时无需再冻结
-             （旧「把草稿冻结进 notebook」随镜像机制一起退役）。 */
+          /* 10/8: during the preparation phase, notes are saved to mockState.notebook in real time from #mockNoteInput; no freezing needed on submit
+             (the old "freeze the draft into notebook" retired together with the mirror mechanism). */
           resolve({ transcript: transcript });
         };
       }
     });
   }
 
-  /* ---------- 整场计时（真题总时长约 12~15 分钟，固定 15:00 倒计时，仅自控节奏不强制收卷） ---------- */
+  /* ---------- Whole-exam timer (a real test runs about 12~15 minutes; fixed 15:00 countdown, only for pacing — does not force submission) ---------- */
   const TOTAL_LIMIT = 15 * 60;
   function startTotalTimer(){
     stopTotalTimer();
@@ -519,56 +519,56 @@
     if(window.__mockTotalTick){ clearInterval(window.__mockTotalTick); window.__mockTotalTick = null; }
   }
 
-  /* ---------- 题库抽样（真实 P1：若干大题 × 各若干小题 ≈ 十几个小题） ---------- */
-  // 频率权重：超高频>高频>中频>低频（超高频即原必考题，权重最高）
+  /* ---------- Question bank sampling (real P1: several topic cards × a few sub-questions each ≈ a dozen-plus sub-questions) ---------- */
+  // Frequency weight: ultra-high > high > medium > low (ultra-high = the former must-test questions, highest weight)
   const FREQ_WEIGHT = { ultra:5, high:3, medium:2, low:1 };
 
-  /* 统计每道题被模考过的次数（优先级选取依据）。
-     从 DATA.mockRecords（口语整卷记录）里累加：
-       P1 小题 → 以小题题目文本 q 为 key
-       P2 话题 → 以 promptEn 为 key
-     返回 Map<string, number>。P3 为 AI 实时生成，不纳入统计。 */
+  /* Count how many times each question has been taken in mock exams (basis for priority selection).
+     Accumulate from DATA.mockRecords (full speaking-test records):
+       P1 sub-question → keyed by the sub-question text q
+       P2 topic → keyed by promptEn
+     Returns Map<string, number>. P3 is generated live by AI and not included. */
   function buildTakenCounts(){
     const m = new Map();
     const inc = k => { if(k == null) return; m.set(k, (m.get(k) || 0) + 1); };
     (DATA.mockRecords || []).forEach(rec => {
       if(!rec || !isSpeakingRecLite(rec)) return;
-      (Array.isArray(rec.p1) ? rec.p1 : []).forEach(a => { if(!a.opening) inc(a.q); });   // 老脏数据 p1 可能非数组
+      (Array.isArray(rec.p1) ? rec.p1 : []).forEach(a => { if(!a.opening) inc(a.q); });   // Legacy dirty data: p1 may not be an array
       if(rec.p2 && rec.p2.promptEn) inc(rec.p2.promptEn);
     });
     return m;
   }
-  // 轻量判定：是否口语整卷记录（避免误统计到旧五维整卷记录）
+  // Lightweight check: whether this is a full speaking-test record (avoid miscounting old five-dimension full-test records)
   function isSpeakingRecLite(r){
     return r && (r.kind === 'speaking' || (Array.isArray(r.parts) && r.p1));
   }
 
-  /* 选题排序评分：从未考过(0次) → 考过次数少 → 同次数高频(frequency)优先。
-     返回升序（越小越优先）。次数相同时 frequency 权重越大越优先（权重取负使其靠前）。 */
+  /* Topic-selection sort score: never taken (0 times) → fewer times taken → same count prefers higher frequency.
+     Returns ascending (smaller = higher priority). For equal counts, a larger frequency weight wins (weight is negated to sort it earlier). */
   function takenPriority(count, freq){
     const c = count || 0;
     const w = FREQ_WEIGHT[freq] || 1;
-    return c * 100 - w; // 次数主导；同次数时 w 大（高频）则该项更小、更靠前
+    return c * 100 - w; // Count dominates; for equal counts, a larger w (high frequency) makes the item smaller and earlier
   }
 
-  /* 选 P1 大题集合。
-     ⛔ 10/3 23:05 她拍板重写（她实测「至少回答了八九题必考题一个词卡里的题，这是不对的」）：
-       真实机考结构 = ① 姓名热身 1 题 → ②【必考题（超高频）只从【一个】词卡里挑 3 题】
-       → ③ 其余 8 题全部来自**非必考**词卡。
-       ⚠️ 旧逻辑是「取前 4 大题 × 每题 3 小题 = 12」，而超高频权重 5 会让**多个超高频词卡
-       挤进前 4 名**（每个再抽 3 小题）→ 必考题连着出七八题，正是她看到的问题。
-     —— 故改为：ultra 词卡只取【一个】（考过次数少的优先，其次高频），其余名额只从非 ultra 里取。 */
+  /* Select the P1 topic-card set.
+     ⛔ 10/3 23:05 she approved a rewrite (she tested it herself: "at least eight or nine must-test questions from a single word card were answered — that's wrong"):
+       Real computer-based test structure = ① name warm-up 1 question → ② [must-test questions (ultra-high frequency): pick 3 questions from exactly [one] word card]
+       → ③ the remaining 8 questions all come from **non-must-test** word cards.
+       ⚠️ The old logic was "take the top 4 topic cards × 3 sub-questions each = 12", and the ultra-high weight of 5 let **multiple ultra-high cards
+       crowd into the top 4** (3 more sub-questions from each) → seven or eight must-test questions in a row — exactly the problem she saw.
+     — So changed to: take only [one] ultra card (fewest times taken first, then high frequency), and fill the remaining slots only from non-ultra cards. */
   function buildP1Set(pool){
     const taken = buildTakenCounts();
     const picked = new Set();
     const qa = [];
-    const PER_TOPIC = 3;   // 每个大题抽 3 个小题（她的口径：必考题=一个词卡里 3 题）
-    const ULTRA_TOPIC = 1; // ⛔ 必考词卡只取 1 个（原来靠权重隐式达成，现显式化）
-    // 总题量 = 开场姓名 1 + 必考 3 + 其余 8 = 12（她 23:05 拍板「1+3+8」）
-    // ⚠️ 整除约束：必考 3 题 = ULTRA_TOPIC(1) × PER_TOPIC(3)，其余 8 题**除不尽 3**。
-    //    最后一个大题用 tail=2 让总数正好 8（3+3+2），避免出现 13 题（超了她拍板的数量）。
+    const PER_TOPIC = 3;   // Draw 3 sub-questions per topic card (her definition: must-test = 3 questions from one word card)
+    const ULTRA_TOPIC = 1; // ⛔ Take exactly 1 must-test word card (previously achieved implicitly via weights; now made explicit)
+    // Total question count = opening name 1 + must-test 3 + remaining 8 = 12 (she approved "1+3+8" at 23:05)
+    // ⚠️ Divisibility constraint: must-test 3 = ULTRA_TOPIC(1) × PER_TOPIC(3), while the remaining 8 is **not divisible by 3**.
+    //    The last topic card uses tail=2 so the total is exactly 8 (3+3+2), avoiding 13 questions (which would exceed the count she approved).
     const TOPIC_N = 3;
-    // 一个大题的"新鲜度" = 其小题里被考次数最少的那条（因为我们会优先抽它最新鲜的小题）
+    // A topic card's "freshness" = the fewest times-taken among its sub-questions (since we prioritize drawing its freshest sub-questions)
     const topicLeastTaken = (t) => {
       const qs = t.questions || [];
       if(!qs.length) return 0;
@@ -581,7 +581,7 @@
       picked.add(t.id);
       const qsAll = t.questions || [];
       const takeN = Math.min(n, qsAll.length);
-      // 按"考过次数升序 + 同次数高频优先"给小题排序，取前 takeN 个（从未考过的优先），再按下标升序保持题库原始顺序
+      // Sort sub-questions by "times taken ascending + higher frequency first for ties", take the first takeN (never-taken first), then sort by index ascending to preserve the question bank's original order
       const ranked = qsAll.map((q, i) => ({ i, q, score: takenPriority(taken.get(q), t.frequency) }))
         .sort((a, b) => (a.score - b.score) || (a.i - b.i))
         .slice(0, takeN)
@@ -589,12 +589,12 @@
       for(const r of ranked) qa.push({ topic: t.titleEn || t.titleZh || '', q: r.q, core: t.frequency === 'ultra' });
     };
     const byFresh = (a, b) => (a.score - b.score) || (Math.random() - 0.5);
-    // 第① 段：必考题（ultra）——**只取 1 个**词卡，抽 3 小题
+    // Segment ①: must-test questions (ultra) — take **only 1** word card, draw 3 sub-questions
     const ultraRanked = pool.filter(t => t.frequency === 'ultra')
       .map(t => ({ t, score: topicLeastTaken(t) })).sort(byFresh).slice(0, ULTRA_TOPIC);
     ultraRanked.forEach(x => takeTopic(x.t, PER_TOPIC));
-    // 第② 段：其余名额**只在非 ultra 里选**（`filter` 排除了 ultra → 后面不可能再出必考题）
-    // 3+3+2 = 8（最后一个大题只取 2 个，正好凑成她要的 8 题）
+    // Segment ②: remaining slots are **selected only from non-ultra cards** (`filter` excludes ultra → no more must-test questions can appear afterwards)
+    // 3+3+2 = 8 (the last topic card contributes only 2, giving exactly the 8 questions she wanted)
     const restRanked = pool.filter(t => t.frequency !== 'ultra' && !picked.has(t.id))
       .map(t => ({ t, score: takenPriority(topicLeastTaken(t), t.frequency) }))
       .sort(byFresh).slice(0, TOPIC_N);
@@ -602,7 +602,7 @@
     return qa;
   }
 
-  // 选 P2 话题：从未考过 > 考过次数少 > 同次数高频优先
+  // Select P2 topics: never taken > fewer times taken > higher frequency first for ties
   function pickP2Topic(pool){
     const taken = buildTakenCounts();
     const ranked = pool.map(t => ({ t, score: takenPriority(taken.get(t.promptEn), t.frequency) }))
@@ -610,15 +610,15 @@
     return ranked.length ? ranked[0].t : null;
   }
 
-  /* ---------- 主流程（支持断点续考） ----------
-     runExam(snap)：snap 为 null 表示全新开考；否则为从 localStorage 恢复的快照，
-     从该快照记录的 phase/index 处继续，已作答答案直接复用，不重头考。 */
+  /* ---------- Main flow (supports resuming an interrupted exam) ----------
+     runExam(snap): snap being null means a fresh start; otherwise it is a snapshot restored from localStorage,
+     continue from the phase/index recorded in the snapshot, reusing already-given answers instead of restarting. */
   async function runExam(snap){
     const rp = snap ? snap.phase : 'P1';
     const doP1 = !snap || rp === 'P1';
     const doP2prep = !snap || rp === 'P1' || rp === 'P2-prep';
     const doP2talk = !snap || rp === 'P1' || rp === 'P2-prep' || rp === 'P2-talk';
-    const doP3 = true; // 任何未完成快照都要走完 P3
+    const doP3 = true; // Any unfinished snapshot must still go through P3
 
     const topic = mockState.p2Topic;
     const promptHtml = '<div class="mock-p2-prompt">' + escapeHtml(topic.promptEn || '')
@@ -631,7 +631,7 @@
 
     try{
       // ---- P1 ----
-      setP2Mode(false);   // 10/1 批3：P1/P3 大窗居中（先关掉可能残留的 P2 两栏模式）
+      setP2Mode(false);   // 10/1 batch 3: center the large P1/P3 window (first turn off any leftover P2 two-column mode)
       if(doP1){
         const startIdx = (snap && rp === 'P1') ? snap.index : 0;
         let firstRemain = (snap && rp === 'P1' && snap.remaining != null) ? snap.remaining : undefined;
@@ -645,14 +645,14 @@
           saveResumeSnapshot('P1', i+1);
         }
       }
-      // ---- P2 准备 ----
+      // ---- P2 preparation ----
       if(doP2prep){
-        setP2Mode(true);    // 10/1 批3：P2 切两栏（左题目 + 右考官小窗，贴真实机考布局）
+        setP2Mode(true);    // 10/1 batch 3: switch P2 to two columns (question on the left + examiner mini-window on the right, matching the real computer-based test layout)
         const prepRemain = (snap && rp === 'P2-prep' && snap.remaining != null) ? snap.remaining : undefined;
         await askQuestion({ phaseLabel:'Part 2 · 准备（1 min）', qHtml:promptHtml, allowRecord:false, isPrep:true, timeLimit:60, submitLabel:'结束准备，开始陈述', resume:{ phase:'P2-prep', index:0, remaining:prepRemain } });
         saveResumeSnapshot('P2-talk', 0);
       }
-      // ---- P2 陈述 ----
+      // ---- P2 statement ----
       if(doP2talk){
         const talkRemain = (snap && rp === 'P2-talk' && snap.remaining != null) ? snap.remaining : undefined;
         const talk = await askQuestion({ phaseLabel:'Part 2 · 陈述（2 min）', qHtml:talkHtml, allowRecord:true, timeLimit:120, submitLabel:'完成 P2，进入 P3', resume:{ phase:'P2-talk', index:0, remaining:talkRemain } });
@@ -660,23 +660,23 @@
         saveResumeSnapshot('P3', 0);
       }
       // ---- P3 ----
-      /* 10/3 23:05 她报「P3 不是根据我的回答来出题的，好像自己根据 P2 题目出题」。
-         🚨 根因：原实现是**一次性预生成 3 题**（common.js genSpeakingP3Three 里 prevA=''，
-         续题时 AI 手上只有上一题、没有考生任何回答 → 只能对着 P2 题面泛化追问）。
-         ✅ 修法：改为**逐题按需生成** —— 上一题你答完，把【你的答案】喂进去再问下一题。
-            这是真实考官的行为（她 10/3 补充：「上次考官问我为什么想当心理医生、
-            还问中国人普遍想干什么工作」，都是从我的回答里长出来的）。
-            断点续考兜底：快照里已有 p3qs 就复用（不重复调 AI、不重复计费）。 */
+      /* 10/3 23:05 she reported "P3 isn't asking questions based on my answers; it seems to generate questions from the P2 topic on its own".
+         🚨 Root cause: the original implementation **pre-generated all 3 questions at once** (prevA='' in common.js genSpeakingP3Three;
+         when generating follow-ups the AI only had the previous question and none of the candidate's answers → it could only generalize from the P2 prompt).
+         ✅ Fix: switch to **on-demand generation question by question** — after you answer the previous question, feed [your answer] in before asking the next one.
+            This is what a real examiner does (she added on 10/3: "last time the examiner asked me why I wanted to be a psychologist,
+            and also what jobs Chinese people generally want" — all grown from my answers).
+            Resume fallback: if the snapshot already has p3qs, reuse them (no repeated AI calls, no double billing). */
       let p3qs = (snap && snap.p3qs && snap.p3qs.length) ? snap.p3qs : (mockState.p3qs || []);
       if(doP3){
-        setP2Mode(false);   // 10/1 批3：P3 回到大窗居中（含「从 P3 快照直接恢复」的场景）
-        /* 10/8 她拍板：P3 从 3 题扩到 5 题（「P3 的题有点太少了」）。
-           逐题生成/快照/报告渲染全部由 P3_N 驱动，改这一个数即可；AI 成本 = 每场多 2 次追问调用（已开 Paid）。 */
+        setP2Mode(false);   // 10/1 batch 3: P3 returns to the centered large window (including the "restore directly from a P3 snapshot" case)
+        /* 10/8 she approved: expand P3 from 3 questions to 5 ("P3 has a few too few questions").
+           Per-question generation / snapshots / report rendering are all driven by P3_N — change this one number; AI cost = 2 extra follow-up calls per exam (Paid is enabled). */
         const P3_N = 5;
         const startIdx = (snap && rp === 'P3') ? snap.index : 0;
         const p2ans = mockState.answers.find(x => x.part === 'P2');
         const p2Text = p2ans ? (p2ans.transcript || '') : '';
-        // 预生成过的题（续考/兜底）照用；空数组则每题现场生成
+        // Use any pre-generated questions as-is (resume/fallback); if the array is empty, generate each question on the spot
         const pre = p3qs.length ? p3qs : [];
         const newlyGenerated = [];
         let firstRemain = (snap && rp === 'P3' && snap.remaining != null) ? snap.remaining : undefined;
@@ -688,7 +688,7 @@
             const box = $('#mockQ');
             if(box) box.innerHTML = '正在生成 P3 追问…';
             try{
-              // 逐题：把**上一题 + 你的答案**都带进去（原来只带上一题、答案是空的）
+              // Per question: pass in **the previous question + your answer** (previously only the previous question was passed and the answer was empty)
               const prevQ = i > 0 ? newlyGenerated[i-1] : null;
               const prevA = i > 0 ? ((mockState.answers.filter(x => x.part === 'P3').slice(-1)[0] || {}).transcript || '') : null;
               q = await window.MockGenP3.genNext(topic, p2Text, i, prevQ, prevA, 'mock_q');
@@ -701,7 +701,7 @@
               newlyGenerated.push(q);
             }
             mockState.p3qs = newlyGenerated.slice();
-            saveResumeSnapshot('P3', i);   // 已生成的题存快照，刷新/续考不重复调 AI
+            saveResumeSnapshot('P3', i);   // Save generated questions to the snapshot so refresh/resume doesn't call AI again
           } else {
             newlyGenerated.push(q);
           }
@@ -718,48 +718,48 @@
       stopTotalTimer();
       clearResumeSnapshot();
       removeExitButton();
-      mockState = null;               // 10/2 修：中断终态释放，允许重新开考（快照已清，再进走全新开考）
+      mockState = null;               // 10/2 fix: release the terminal interrupted state so a new exam can start (snapshot already cleared; re-entry starts fresh)
       if(window.AiTask) window.AiTask.end();
-      setMockImmerse(false);        // 9/26：中断也要恢复常规布局
-      setP2Mode(false);             // 10/1 批3：中断同样清两栏模式
+      setMockImmerse(false);        // 9/26: interruption must also restore the normal layout
+      setP2Mode(false);             // 10/1 batch 3: interruption also clears two-column mode
       $('#mockStage').hidden = true; $('#mockReport').hidden = true;
       exitToBank();
     }
   }
 
-  /* ---------- AI：生成 P3 追问（基于 P2 回答，3 个抽象问题，内部走逐题追问逻辑） ----------
-     复用 common.js 的 window.MockGenP3（口语练习详情页 P3 也共用一份）。 */
-  /* ---------- 预设 P3 追问（DeepSeek 生成失败时的兜底，保证 P3 绝不跳过） ---------- */
-  /* ---------- 朗读发音检测（配讯飞 Key 时每 Part 后插入） ---------- */
-  /* 参照句库：模考里让考生朗读的英文（通用雅思口语句，足够练发音）。按 Part 随机抽一句。 */
+  /* ---------- AI: generate P3 follow-ups (based on the P2 answer, 3 abstract questions; internally uses the per-question follow-up logic) ----------
+     Reuses window.MockGenP3 from common.js (the speaking-practice detail page's P3 shares the same one). */
+  /* ---------- Preset P3 follow-ups (fallback when DeepSeek generation fails, ensuring P3 is never skipped) ---------- */
+  /* ---------- Read-aloud pronunciation check (inserted after each Part when an iFlytek Key is configured) ---------- */
+  /* Reference sentence bank: English sentences for the candidate to read aloud in the mock exam (general IELTS speaking sentences, enough for pronunciation practice). One sentence drawn at random per Part. */
 
-  /* ---------- AI：评分（分 P1/P2/P3 各按口语官方四维评；发音取设置固定分） ----------
-     口语官方四维 = FC(流利与连贯) + LR(词汇) + GRA(语法) + 发音(固定分)；
-     AI 只评 FC/LR/GRA，并对每题输出「真错误 → 改正 → 原因」明细（fixes）。
-     红线（同 AI 诊断）：口语不是作文——默认标点/大小写全对，绝不纠；只列真语法/词汇错误；
-     一行一条，不要「也可以 / 更自然」缓冲语。 */
+  /* ---------- AI: scoring (P1/P2/P3 each scored on the official four speaking dimensions; pronunciation takes the fixed score from settings) ----------
+     Official speaking four dimensions = FC (Fluency & Coherence) + LR (Lexical Resource) + GRA (Grammatical Range & Accuracy) + pronunciation (fixed score);
+     AI scores only FC/LR/GRA, and for each question outputs "real error → correction → reason" details (fixes).
+     Red line (same as AI diagnosis): speaking is not an essay — assume punctuation/capitalization are all correct, never correct them; list only genuine grammar/vocabulary errors;
+     one per line, no "also acceptable / more natural" hedging. */
   async function scorePart(part, answers){
-    // 开场问（opening）不参与评分：真题里那是 ID 确认热身，不计分
-    /* 10/4 00:40 P0 修（她 22:27 实测报「P1 全跳过却给 5.5」）：
-       🚨 旧 bug = `A: (空)` 拼出来的 block **非空**（还有 Q: 题面），
-          `if(!block.trim()) return null` 拦不住 → 照样送 AI → AI 面对一屏"(空)"
-          按默认中位给 5.5 → 总分 (5.5+P2+P3)/3 被拉平。
-       ✅ 修法（她 00:38 拍板）：
-          ① 先按【实际作答】筛出有效题（全空的那个 Part 判为「未作答」）
-          ② **整Part 全空 → FC 直接给 4（雅思有效最低档）+ 单列不参与平均**（她的选择）
-          ③ **部分未答 → 只把答了的题送 AI，再按作答比例下调 FC**（她的选择）
-          ④ prompt 明写「未作答的题不给它编错误」，杜绝 fixes 里出现编造的逐题点评 */
+    // The opening question does not participate in scoring: in the real test it's an ID-confirmation warm-up and is not scored
+    /* 10/4 00:40 P0 fix (she reported in a 22:27 live test: "P1 was entirely skipped yet I got 5.5"):
+       🚨 Old bug = the block assembled from `A: (empty)` was **non-empty** (it still had the Q: prompt),
+          so `if(!block.trim()) return null` didn't catch it → it was still sent to AI → the AI saw a screen of "(empty)"
+          and gave a default mid-band 5.5 → the total (5.5+P2+P3)/3 was flattened.
+       ✅ Fix (she approved at 00:38):
+          ① First filter valid questions by [actual answers] (a Part that is entirely empty is judged "unanswered")
+          ② **Whole Part empty → FC directly 4 (IELTS effective minimum) + listed separately, excluded from the average** (her choice)
+          ③ **Partially unanswered → send only answered questions to AI, then lower FC in proportion to the answer rate** (her choice)
+          ④ The prompt explicitly states "do not invent errors for unanswered questions", preventing fabricated per-question comments in fixes */
     const allQ = answers.filter(a => a.part === part && !a.opening);
     const answered = allQ.filter(a => (a.transcript || '').trim());
     const skipped = allQ.length - answered.length;
-    if(!allQ.length) return null;                       // 该 Part 压根没题（异常数据）
-    // ② 整个 Part 一题没答：FC = 4（雅思有效最低档），LR/GRA 同样给 4，标 unanswered 单列
+    if(!allQ.length) return null;                       // This Part has no questions at all (abnormal data)
+    // ② Entire Part unanswered: FC = 4 (IELTS effective minimum), LR/GRA also 4, marked unanswered and listed separately
     if(!answered.length){
       return { fc: 4, lr: 4, gra: 4, fixes: [], unanswered: true,
                answeredCount: 0, questionCount: allQ.length,
                summary: 'Part ' + part + ' 全部 ' + allQ.length + ' 题未作答，按有效最低档计分' };
     }
-    // ①③ 只把真作答的题送 AI（未答的不进 block）
+    // ①③ Send only genuinely answered questions to AI (unanswered ones don't enter the block)
     const block = answered.map(a => 'Q: ' + a.q + '\nA: ' + a.transcript.trim()).join('\n\n');
     if(!block.trim()) return null;
     const sys = 'You are an IELTS speaking examiner. Below are the candidate\'s TYPED answers to IELTS Speaking ' + part + ' questions.\n'
@@ -776,8 +776,8 @@
       + 'CALIBRATION anchors: typed answers with clear meaning and a mix of simple/complex sentences but noticeable errors in complex structures → GRA 6; mostly simple sentences with frequent word-order/tense errors that never block understanding → GRA 5.5; varied structures with frequent error-free sentences but recurring tense slips → GRA 6.5.\n'
       + 'Then for EACH question, list the candidate\'s genuine grammar or vocabulary errors.\n'
       + 'RULES: this is speaking, not writing — punctuation and capitalization are always correct by default, NEVER mention them; only real errors, no "you could also say / more natural" filler; one error per entry, terse; if a question has no real error, "errors" must be an empty array. Include ALL questions in "fixes".\n'
-      /* 10/4 00:40（她 00:38 拍板）：未作答的题【不送进 block】了，这里再加一条双保险 ——
-         她截图里报告曾出现「About more than 10 years → More than 10 years」这种**根本没作答的题的编造点评**。 */
+      /* 10/4 00:40 (she approved at 00:38): unanswered questions are [no longer sent into the block]; here's one more belt-and-braces measure —
+         Her screenshot once showed a report containing "About more than 10 years → More than 10 years", a **fabricated comment on a question she never answered**. */
       + 'CRITICAL: only the questions shown below were actually answered. The candidate SKIPPED the others entirely. NEVER invent feedback, corrections, praise, or imagined answers for any question that is not present in the input — if a question is not listed here, it was not answered and you must say nothing about it.\n'
       + 'Output ONLY JSON: {"fc":x,"lr":x,"gra":x,"summary":"一句话中文简评","fixes":[{"q":"question text","errors":[{"wrong":"...","correct":"...","note":"...short reason..."}]}]}. Do not output anything else.';
     const user = 'Part ' + part + ' (questions and the candidate\'s typed answers):\n\n' + block;
@@ -791,9 +791,9 @@
     if([p.fc, p.lr, p.gra].some(v => v == null)) throw new Error('AI 评分返回格式异常（Part ' + part + '）');
     p.fixes = Array.isArray(j.fixes) ? j.fixes.filter(f => f && f.q) : [];
     p.summary = j.summary || '';
-    /* ③ 部分未答 → 按作答比例下调 FC（她 00:38 拍板「按比例扣 FC」）
-       真实考试里跳过题 = 没有展示流利度 = FC 要掉；不扣分等于白送。
-       只调 FC（LR/GRA 靠实际用出来的词句，答了的题不受影响）。 */
+    /* ③ Partially unanswered → lower FC in proportion to the answer rate (she approved "deduct FC proportionally" at 00:38)
+       In the real test, skipping questions = no fluency demonstrated = FC must drop; not deducting is giving points away.
+       Only FC is adjusted (LR/GRA depend on the words and structures actually used; answered questions are unaffected). */
     p.answeredCount = answered.length;
     p.questionCount = allQ.length;
     p.unanswered = false;
@@ -822,21 +822,21 @@
       }
     }
     if(!Object.values(parts).some(Boolean)) throw new Error('AI 评分全部失败');
-    // overall 由 finishExam 统一合成（发音取固定分）
+    // overall is composed centrally by finishExam (pronunciation takes the fixed score)
     return { parts: parts, summary: summary };
   }
 
-  /* ---------- 收尾：报告 + 落库 ---------- */
+  /* ---------- Wrap-up: report + persist to storage ---------- */
   async function finishExam(){
     setPhase('评分中…');
-    /* 10/8 她报「完成 P3 后卡顿好多秒、没动画像卡住」：AI 评分是 P1/P2/P3 逐部分串行调用，
-       手机上十几秒起步。期间把题目区换成专门的「正在生成报告」视图（果冻水珠 + 说明文案），
-       评分完在报告渲染前恢复 .mockMain（下一场开考也要用）。 */
+    /* 10/8 she reported "after finishing P3 it freezes for many seconds with no animation, like it's stuck": AI scoring calls P1/P2/P3 serially part by part,
+       which takes ten-plus seconds on a phone. During that time, swap the question area for a dedicated "generating report" view (jelly droplets + explanatory copy),
+       and restore .mockMain after scoring finishes but before rendering the report (needed to start the next exam too). */
     const scoringEl = $('#mockScoring'), mockMainEl = $('#mockMain');
     if(scoringEl && mockMainEl){ mockMainEl.hidden = true; scoringEl.hidden = false; hubResetPageScroll(); }
     const restoreStage = () => { if(scoringEl && mockMainEl){ scoringEl.hidden = true; mockMainEl.hidden = false; } };
     const source = mockState.pronSource; // 'fixed' | 'none'
-    // 发音分：只取设置里的固定分（发音评测已移除，不再用讯飞/AI 估算）
+    // Pronunciation score: only the fixed score from settings (pronunciation assessment removed; no more iFlytek/AI estimation)
     let pronunciation = null;
     if(source === 'fixed') pronunciation = Number(DATA.settings.pronunciationScore);
     let report = null;
@@ -845,11 +845,11 @@
     }catch(e){
       toast('AI 评分失败：' + e.message + '（回答已保存，可稍后在「回顾」查看）');
     }
-    // 兜底：发音仍为空 → 若有设置固定分则用
+    // Fallback: pronunciation still empty → use the fixed score from settings if present
     if(pronunciation == null && DATA.settings.pronunciationScore != null) pronunciation = Number(DATA.settings.pronunciationScore);
 
     if(report){
-      // 各部分四维 overall = (FC + LR + GRA + 发音)/4；未填发音固定分则只均 FC/LR/GRA
+      // Per-part four-dimension overall = (FC + LR + GRA + pronunciation)/4; if no fixed pronunciation score is set, average only FC/LR/GRA
       ['p1','p2','p3'].forEach(k => {
         const p = report.parts[k];
         if(!p) return;
@@ -860,10 +860,10 @@
           p.overall = Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 2) / 2;
         }
       });
-      /* 10/4 00:40（她 00:38 拍板「给最低分4 并单列」）：
-         整 Part 未作答的**不参与总分平均** —— 否则一个 4 分的 0 作答 part
-         会把总分硬拉低，而它本来就不该代表她的真实水平。
-         但要在报告里单列出来 + 明写作答率，让「5.5 分」这种数字不再骗人。 */
+      /* 10/4 00:40 (she approved "give the minimum score of 4 and list separately" at 00:38):
+         A fully unanswered Part **does not participate in the overall average** — otherwise a 4-score, zero-answer part
+         would drag the total down, when it shouldn't represent her true level in the first place.
+         But it must be listed separately in the report + with the answer rate spelled out, so numbers like "5.5" stop being misleading. */
       const allP = ['p1','p2','p3'].map(k => report.parts[k]).filter(Boolean);
       const scored = allP.filter(p => !p.unanswered);
       const notAnswered = allP.filter(p => p.unanswered);
@@ -877,12 +877,12 @@
       report.overall = scored.length
         ? Math.round((scored.map(p => p.overall).reduce((a, b) => a + b, 0) / scored.length) * 2) / 2
         : null;
-      // 作答率过低 → 报告可信度提示（她截图那种"P1全跳过还5.5"的观感就是缺这个）
+      // Answer rate too low → report credibility warning (the lack of this is exactly why her screenshot felt like "P1 entirely skipped yet still 5.5")
       report.lowConfidence = qTotal > 0 && qAnswered / qTotal < 0.6;
       report.pronMode = source;
       report.pronDetail = null;
-      report.pronunciationScore = pronunciation; // 供报告渲染四维中的「发音」
-      // 附带完整转写，供报告渲染「问题 / 我的回答 / 哪里错 / 改成什么」
+      report.pronunciationScore = pronunciation; // Supplies the "pronunciation" dimension for the report's four-dimension rendering
+      // Attach the full transcript for the report to render "question / my answer / what's wrong / corrected version"
       report.p1 = mockState.answers.filter(a => a.part === 'P1').map(a => ({ q:a.q, transcript:a.transcript, opening: !!a.opening }));
       const p2a = mockState.answers.find(x => x.part === 'P2');
       report.p2 = p2a ? { promptEn: mockState.p2Topic.promptEn, transcript:p2a.transcript } : null;
@@ -907,11 +907,11 @@
     DATA.mockRecords.push(rec);
     hubSave(); scheduleCloudUpload();
 
-    restoreStage();                 // 10/8：评分视图收起、题目区恢复（报告页/下一场开考都依赖干净状态）
+    restoreStage();                 // 10/8: hide the scoring view, restore the question area (both the report page and the next exam depend on a clean state)
     $('#mockStage').hidden = true;
     $('#mockReport').hidden = false;
-    setMockImmerse(false);          // 9/26：出报告 → 恢复常规布局（报告页要能点 tab / 侧栏）
-    setP2Mode(false);               // 10/1 批3：出报告清两栏模式
+    setMockImmerse(false);          // 9/26: report shown → restore the normal layout (the report page needs clickable tabs / sidebar)
+    setP2Mode(false);               // 10/1 batch 3: clear two-column mode when the report appears
     stopTotalTimer();
     const body = $('#mockReportBody');
     if(body) body.innerHTML = report
@@ -919,23 +919,23 @@
           ? window.MockReport.render(report)
           : '<p class="muted">报告组件未加载完成，但本场回答与评分已存入「回顾」，重新进入口语页可查看。</p>')
       : '<p class="muted">本次评分未完成（AI 接口异常），但你的回答已存入「回顾」。</p>';
-    // 模考完成：清理进度快照与「退出」按钮，下一次进入不再自动续考
+    // Mock exam complete: clear the progress snapshot and the "Exit" button so the next entry doesn't auto-resume
     clearResumeSnapshot();
     removeExitButton();
     if(window.AiTask) window.AiTask.end();
-    mockState = null;   // 10/2 修：终态释放（报告数据上方已全部取出渲染），允许点「模考」/「再来一次」重新开考
+    mockState = null;   // 10/2 fix: release the terminal state (all report data has been taken out and rendered above), allowing "Mock exam" / "Try again" to start a new exam
   }
 
-  /* ---------- 全新开考入口（由「开始模考」按钮触发） ---------- */
-  /* 10/8 防御：任何进场路径都先把评分视图复位（防止上次异常中断把 #mockMain 留在 hidden） */
+  /* ---------- Fresh-exam entry point (triggered by the "Start mock exam" button) ---------- */
+  /* 10/8 defensive measure: every entry path first resets the scoring view (prevents an abnormal interruption from leaving #mockMain hidden) */
   function resetScoringView(){
     const se = $('#mockScoring'), mm = $('#mockMain');
     if(se) se.hidden = true;
     if(mm) mm.hidden = false;
   }
 
-  /* 开考前先看一眼模考额度，避免答完 P1/P2 才在 P3 被额度挡住。
-     查不到就不拦（服务端仍会兜底），不把网络抖动变成“不能考试”。 */
+  /* Check the mock-exam quota before starting, so you don't finish P1/P2 only to be blocked by the quota at P3.
+     If the check fails, don't block (the server still has a fallback); don't turn network jitter into "can't take the exam". */
   async function mockQuotaFull(){
     if(typeof authApiPost !== 'function') return null;
     try{
@@ -947,7 +947,7 @@
   }
 
   async function startExam(){
-    if(mockEntering || mockState) return;   // 10/2 修：注入窗口/考试进行中防并发双开（报告页「再来一次」连点同此守卫）
+    if(mockEntering || mockState) return;   // 10/2 fix: guard against concurrent double-starts during the injection window / while an exam is in progress (rapid clicks on "Try again" on the report page use the same guard)
     mockEntering = true;
     let vipOk = null;
     try{ vipOk = await authVipCheck(); }catch(e){ vipOk = null; }
@@ -963,44 +963,44 @@
       return;
     }
     if(window.AiTask) window.AiTask.start('mock_exam');
-    await ensureMockLib();   // 确保报告库（MockReport）就绪后再开考，避免 finishExam 渲染报告时缺库
-    // 仅从纯官方题库抽题：剔除框架母本(带 framework 字段 / id 形如 sp_p[12]_*)及任何残留非题目项，杜绝抽到老题库/框架内容
+    await ensureMockLib();   // Ensure the report library (MockReport) is ready before starting, so finishExam doesn't lack the library when rendering the report
+    // Draw only from the pure official question bank: exclude framework templates (with a framework field / ids like sp_p[12]_*) and any leftover non-question items, so old-bank/framework content can never be drawn
     const p1 = DATA.speaking.filter(x => x.type === 'P1' && x.questions && x.questions.length && !x.framework && !/^sp_p[12]_\d+$/.test(x.id || ''));
     const p2 = DATA.speaking.filter(x => x.type === 'P2' && x.promptEn && !x.framework && !/^sp_p[12]_\d+$/.test(x.id || ''));
     if(!p1.length || !p2.length){ toast('口语题库为空，无法模考'); mockEntering = false; return; }
 
-    // 发音来源：填了固定分 → 'fixed'（发音取固定分）；否则 'none'（发音不计入总分，不再做发音评测）
+    // Pronunciation source: fixed score set → 'fixed' (pronunciation uses the fixed score); otherwise 'none' (pronunciation not included in the total, no more pronunciation assessment)
     const fixed = DATA.settings.pronunciationScore;
     const pronSource = (fixed != null) ? 'fixed' : 'none';
-    // 全新开考前先清掉任何旧快照，避免与上一次未完成的模考串档
+    // Clear any old snapshot before a fresh start, avoiding crossover with a previous unfinished mock exam
     clearResumeSnapshot();
     mockState = { p1Set: buildP1Set(p1), p2Topic: pickP2Topic(p2), answers: [], pronSource, p3qs: [], totalRemaining: TOTAL_LIMIT, examiner: pickExaminer(), notebook: '', aiTask: '' };
-    mockEntering = false;   // 10/2 修：状态已同步就位，此后重入由 mockState 挡（本句到 await runExam 之间全同步）
-    // 真题固定开场问：每场模考第一个问题固定为姓名确认（ID 热身，不参与评分，但会出现在完整记录里）
+    mockEntering = false;   // 10/2 fix: state is already in place synchronously; later re-entry is blocked by mockState (everything from this line to await runExam is synchronous)
+    // Fixed opening question of the real test: the first question of every mock exam is always a name confirmation (ID warm-up, not scored, but appears in the full record)
     mockState.p1Set.unshift({ topic: 'Opening', q: 'Can you tell me your full name?', opening: true });
-    renderExaminer(mockState.examiner);   // 10/1 批3：每场随机考官上屏
+    renderExaminer(mockState.examiner);   // 10/1 batch 3: random examiner shown on screen each exam
     startTotalTimer();
 
     $('#mockReport').hidden = true;
     $('#mockStage').hidden = false;
-    showOnlyMockView();             // 9/26：开始模考 → 整页只剩模考内容
-    resetScoringView();             // 10/8：评分视图复位
-    setMockImmerse(true);           // 9/26：开始模考 → 整页只剩模考内容
+    showOnlyMockView();             // 9/26: start mock exam → only mock-exam content remains on the page
+    resetScoringView();             // 10/8: reset the scoring view
+    setMockImmerse(true);           // 9/26: start mock exam → only mock-exam content remains on the page
     injectExitButton();
 
     await runExam(null);
   }
 
-  /* ---------- 离开口语页时的收尾（10/17 修「模考中跳走 → 整站布局错乱 / 像空白」）----------
-     症状：模考进行中 body 上有 mock-immerse（隐藏 #mainNav / #hubDock、body overflow:hidden、
-     .container 锁 100dvh）。站内的「软导航」只换 <main> 的 innerHTML，**body 上的 class 不会重置**
-     （与 10/6 修过的 data-hub-group 同族）→ 跳到首页/题库后侧栏顶栏全没了、页面还锁着滚动。
-     之前只有「点 speaking 自己的 tab」会清（speaking.js 的 tab 分支），跳去别的页面没人清。
-     做法：监听 <main> 的内容被替换（软导航/后退都会触发），一旦发现 #mockView 已经不在文档里，
-     就撤掉沉浸态。‼️ 只动 UI 状态，不动 mockState / 快照 —— 离开后仍要能断点续考。
-     ⚠️ 之所以不用 MutationObserver 以外的方案：本文件是按需加载的，且要覆盖「侧栏点击 / 后退 /
-     底部 dock」全部离开路径；观察 main 的内容变化是唯一一处与入口无关的可靠信号，
-     也避免了为改 common.js 而全站 bump 25 个页面的 common.js 版本串。 */
+  /* ---------- Cleanup when leaving the speaking page (10/17 fix for "navigating away mid-exam → site-wide layout broken / looks blank") ----------
+     Symptom: during a mock exam, body has mock-immerse (hides #mainNav / #hubDock, body overflow:hidden,
+     .container locked to 100dvh). The in-site "soft navigation" only replaces <main>'s innerHTML; **classes on body are not reset**
+     (same family as the data-hub-group issue fixed on 10/6) → after jumping to the home page / question bank, the sidebar and top bar were gone and the page was still scroll-locked.
+     Previously only "clicking speaking's own tab" cleared it (the tab branch in speaking.js); navigating to other pages left nobody to clear it.
+     Approach: watch for <main>'s content being replaced (triggered by both soft navigation and back), and once #mockView is no longer in the document,
+     drop the immersive state. ‼️ Only UI state is touched; mockState / snapshots are untouched — you must still be able to resume after leaving.
+     ⚠️ Why no solution other than MutationObserver: this file is loaded on demand, and it must cover all departure paths "sidebar click / back /
+     bottom dock"; observing main's content changes is the only reliable signal independent of entry point,
+     and it avoids bumping the common.js version string across all 25 pages just to change common.js. */
   function bindPageLeaveGuard(){
     if(window.__mockLeaveGuard) return;
     const main = document.querySelector('main');
@@ -1019,24 +1019,24 @@
     window.__mockLeaveGuard = mo;
   }
 
-  /* ---------- 初始化 ---------- */
+  /* ---------- Initialization ---------- */
   ready(async () => {
-    // 事件委托先绑定（同步、不依赖任何 await）：报告页「再来一次」任何时刻可点。
+    // Bind event delegation first (synchronously, without depending on any await): "Try again" on the report page can be clicked at any time.
     bindMockViewDelegation();
-    bindPageLeaveGuard();   // 10/17：离开本页（软导航/后退）自动撤沉浸态，防整站布局被锁
-    /* 10/2（她拍板）：点「模考」直达全屏考试——speaking.js MOCK 分支调用本入口。
-       有未完成快照=自动续考；否则全新开考。 */
+    bindPageLeaveGuard();   // 10/17: leaving this page (soft navigation/back) automatically drops the immersive state, preventing the site-wide layout from staying locked
+    /* 10/2 (she approved): clicking "Mock exam" goes straight to the full-screen exam — the MOCK branch in speaking.js calls this entry point.
+       An unfinished snapshot = auto-resume; otherwise a fresh start. */
     window.__mockEnter = async function(){
-      /* 10/2 修：统一入口守卫——ensureMockLib 注入窗口内连点、考试中再点，一律忽略，
-         杜绝两个 runExam 并发（ready 里的自动续考也改走本函数，见下）。 */
+      /* 10/2 fix: unified entry guard — rapid clicks during the ensureMockLib injection window and clicks while an exam is in progress are all ignored,
+         preventing two concurrent runExams (the auto-resume in ready also goes through this function now; see below). */
       if(mockEntering || mockState) return;
       const snap = loadResumeSnapshot();
       if(snap){ await resumeFromSnapshot(); }
       else { await startExam(); }
     };
     await ensureMockLib();
-    // 断点续考：若上次模考未做完就离开了，回到口语页时自动恢复现场（原有行为保留）
-    // 10/2 修：统一走 __mockEnter（带竞态锁），避免「自动续考」与「用户手动点模考 tab」并发双开
+    // Resume: if the previous mock exam was left unfinished, automatically restore the scene when returning to the speaking page (existing behavior retained)
+    // 10/2 fix: always go through __mockEnter (with a race lock), avoiding "auto-resume" and "user manually clicking the mock exam tab" starting two exams concurrently
     if(loadResumeSnapshot()){ await window.__mockEnter(); }
   });
 })();

@@ -1,11 +1,11 @@
-// 倒计时日期的「周 X」后缀用
+// Used for the 'week X' suffix on the countdown date
 const WEEKDAY_CN = ['日','一','二','三','四','五','六'];
-// 10/5 路线图②-2a「今天先做这三件事」的折叠态键（纯本机 UI 偏好，**不进 DATA** ——
-// 进了就得登记 mergeData + 起合并探针，而折叠状态跨设备同步毫无价值）。
+// The folded-state key for the 10/5 roadmap ②-2a 'do these three things today' (a pure local UI preference, **not stored in DATA** —
+// storing it would require registering mergeData + setting up a merge probe, and syncing a folded state across devices is worthless).
 const THREE_FOLD_KEY = 'hub_three_folded';
-// ⚠️「落地直接抽 P1」的跨页暗号（QUICK_DRILL_KEY / QUICK_DRILL_VAL）**定义在 common.js** ——
-//   它是 index.js（写）与 speaking.js（读）之间的契约，两边都引 common.js 才有一处真值。
-//   曾把它写在本文件里，speaking.js 读不到 → 暗号读走但判定不成立 → 静默什么都不发生。
+// ⚠️ The cross-page signal for 'land straight on the P1 drill' (QUICK_DRILL_KEY / QUICK_DRILL_VAL) **is defined in common.js** —
+//   It is the contract between index.js (writer) and speaking.js (reader); only when both sides import common.js is there a single source of truth.
+//   It was once written in this file; speaking.js couldn't read it -> the signal was read but the condition didn't hold -> silently nothing happened.
 
 ready(async () => {
   const safe = fn => { try{ fn(); }catch(e){ console.error('[index] 渲染失败', fn.name || '', e); } };
@@ -18,18 +18,18 @@ ready(async () => {
     }
   }catch(e){}
 
-  /* 🔴 10/17 性能批：首屏遮罩「按住不放」直到首屏两卡渲染完。
-     为什么：下面 L17-19 在官方词库激活时要 await 拉词包 json（慢网 ~2.5s），
-     而 #threeThings（三件事卡）与 section.meta（今日专注/今日待学）上下相邻 ——
-     词包没到 → 三件事卡后渲染 → 撑开 393~490px 把 section.meta 推下去。
-     遮罩此时已收（DOMContentLoaded+2 帧），所以这是一次**完全可见**的位移：
-     手机 Slow4G 实测 CLS 0.33（tests/_probe_clsawl_1017.cjs，AWL 激活态）。
-     做法：先按一下遮罩（common.js 的 _bootFinishSoon 会读这个旗标），
-     两卡渲染完再 window.__hubBootRelease() 放行 → 位移发生在遮罩还在的时候。
-     ⚠️ 双向握手防竞态：custom 词库时本函数没有 await，很可能**先于** common.js 的
-     _bootFinishSoon 两帧 rAF 跑完；此时 release 函数还没挂上，就只能先置 ready 旗标，
-     common.js 到点自己看到 ready 直接收遮罩。反之（词库激活）common.js 先到，
-     它会挂上 release，本函数渲染完回头调它。两条路都不会漏收。 */
+  /* 🔴 10/17 performance batch: the first-screen overlay is 'held down' until the two first-screen cards finish rendering.
+     Why: the code at L17-19 below, when the official word bank is activated, must await fetching the word-pack json (about 2.5s on a slow network),
+     and #threeThings (the three-things card) and section.meta (today focus / today to-learn) are adjacent vertically —
+     the word pack hasn't arrived -> the three-things card renders late -> it expands 393~490px and pushes section.meta down.
+     The overlay has already been dismissed at this point (DOMContentLoaded + 2 frames), so this is a **fully visible** shift:
+     measured on a phone over Slow4G: CLS 0.33 (tests/_probe_clsawl_1017.cjs, AWL-active state).
+     Approach: press the overlay once first (the _bootFinishSoon in common.js reads this flag),
+     and after the two cards finish rendering, call window.__hubBootRelease() to release -> the shift happens while the overlay is still up.
+     ⚠️ A two-way handshake prevents races: with a custom word bank this function has no await and will very likely finish **before**
+     the two-frame rAF of _bootFinishSoon in common.js; at that point the release function hasn't been attached yet, so we can only set the ready flag first,
+     and common.js will see ready when its turn comes and dismiss the overlay itself. Conversely (word bank activated), common.js arrives first,
+     attaches the release hook, and this function calls it back after rendering. Neither path misses the dismissal. */
   window.__hubBootHold = true;
   const releaseBoot = () => {
     try{
@@ -38,7 +38,7 @@ ready(async () => {
     }catch(e){}
   };
 
-  // design/78：官方词库激活时先等词包就绪再渲染首页（custom 不 fetch、零额外请求）
+  // design/78: when the official word bank is activated, wait for the word pack to be ready before rendering the home page (custom doesn't fetch, zero extra requests)
   if(typeof wbActive === 'function' && wbActive() !== 'custom' && typeof obBankReady === 'function'){
     try{ await obBankReady(wbActive()); }catch(e){ console.error('[index] 官方词库加载失败', e); }
   }
@@ -47,31 +47,31 @@ ready(async () => {
     $('#userName').textContent = s.name || '同学';
   });
 
-  /* 10/5 路线图②-2a：给新用户的「今天先做这三件事」（有真实数据才出，且已做过的不重复给）
-     ⚠️ 10/5 23:40 **顺序有语义**：必须排在 renderDashV6 之前 ——
-        renderDashTasks（内含于 renderDashV6）要读「#threeThings 是否已渲染」来决定
-        自己是否让位给三件事卡。顺序颠倒 → 它永远读到「未渲染」→ 有任务时也把卡收掉。*/
+  /* 10/5 roadmap ②-2a: 'do these three things first today' for new users (shown only when real data exists, and things already done are not repeated)
+     ⚠️ 10/5 23:40 **the order is semantic**: it must come before renderDashV6 —
+        renderDashTasks (included in renderDashV6) reads 'has #threeThings been rendered yet' to decide
+        whether to yield to the three-things card. Reverse the order -> it always reads 'not rendered' -> it hides the card even when there are tasks.*/
   safe(renderThreeThings);
 
-  // v6 首页渲染（design/31 A 版）
+  // v6 home page rendering (design/31 version A)
   safe(renderDashV6);
 
-  /* 10/17 性能批：首屏两卡（三件事 + v6 指标）都已渲染完 → 放行启动遮罩。
-     必须放在 renderDashV6 之后（#threeThings 自己撑高、section.meta 由 renderDashV6 填），
-     这两块正是上面实测到的位移源。renderOnboardingBar 在更后面且只影响页尾，不必等。
-     ⚠️ 必须**双 rAF**才够：DOM 刚改完时还没有 layout，若在同一帧里收遮罩，浏览器会把
-     「卡片撑开」和「opacity 开始降」合进同一次绘制 → layout-shift 的时间戳落在淡出过程
-     中（实测就是这样留下 0.332，单 rAF 也救不了）。双 rAF 的作用是：第一个 rAF 之后浏览器
-     先按「卡片已就位 + 遮罩仍 100% 不透明」绘制一帧（位移在这一帧发生，用户看不见），
-     第二个 rAF 里才放行收遮罩 → 位移与淡出彻底错开。代价只是遮罩多留一帧 ≈16ms。 */
+  /* 10/17 performance batch: both first-screen cards (three-things + v6 metrics) have finished rendering -> release the boot overlay.
+     Must be placed after renderDashV6 (#threeThings grows itself, section.meta is filled by renderDashV6),
+     and these two blocks are exactly the shift sources measured above. renderOnboardingBar comes later and only affects the page tail, no need to wait.
+     ⚠️ **A double rAF** is required: right after the DOM is modified there is still no layout; if the overlay is dismissed in the same frame, the browser merges
+     'the card expanding' and 'opacity starting to drop' into a single paint -> the layout-shift timestamp lands during the fade-out
+     (that is exactly how 0.332 was left in measurement; a single rAF can't save it either). The double rAF works like this: after the first rAF the browser first paints
+     a frame with 'cards in place + overlay still 100% opaque' (the shift happens in this frame, invisible to the user),
+     and only in the second rAF does it release and dismiss the overlay -> the shift and the fade-out are fully staggered. The cost is just one extra frame ≈16ms for the overlay. */
   const _raf = window.requestAnimationFrame || (fn => setTimeout(fn, 16));
   _raf(() => _raf(releaseBoot));
 
-  /* 路线图2 · 2b（10/12）：引导完成落地 → 三件事卡滚动定位 + 轻高亮（一次性）。
-     放在两个渲染都跑完之后：此刻卡片已按真实数据渲染完，定位/高亮才落在最终态上。
-     · sessionStorage 标记读后即删 → 刷新、重进 home、软导航重跑本文件都不再触发
-     · _tt.hidden 兜底：当天已有任务时三件事被任务卡顶掉 → 不滚动不高亮（任务卡优先，不抢）
-     · 折叠态（hub_three_folded）不展开、不翻转状态 —— 保持现状，别为一次高亮改用户偏好 */
+  /* Roadmap 2 · 2b (10/12): after onboarding completion lands -> scroll to the three-things card + light highlight (one-time).
+     Placed after both renders have run: at this point the card has finished rendering with real data, so the positioning/highlight lands on the final state.
+     · The sessionStorage marker is deleted after being read -> refresh, re-entering home, or soft navigation re-running this file will not trigger it again
+     · _tt.hidden fallback: when the day already has tasks the three-things card is displaced by the task card -> no scroll and no highlight (the task card takes priority; don't fight for it)
+     · The folded state (hub_three_folded) is not expanded and its state is not flipped — keep it as-is; don't change user preferences for a one-time highlight */
   try{
     if(sessionStorage.getItem('hub_onb_landed')){
       sessionStorage.removeItem('hub_onb_landed');
@@ -81,35 +81,35 @@ ready(async () => {
           _tt.scrollIntoView({ behavior: 'smooth', block: 'center' });
           _tt.classList.add('onb-landed');
           setTimeout(() => _tt.classList.remove('onb-landed'), 2600);
-        }, 350);   // 等首屏 bootLoader 收尾 + 渲染稳定 */
+        }, 350);   // Wait for the first-screen bootLoader to finish + the render to settle */
       }
     }
   }catch(e){}
 
-  // 首次进入引导提示条（仅首页）：三步没走完时出现，三步齐了或点「不再提示」后永久消失
+  // First-entry onboarding hint bar (home page only): appears while the three steps are incomplete; disappears permanently once all three steps are done or 'don't show again' is clicked
   safe(renderOnboardingBar);
-  // HOME-ONB-1：common-pwa.js 只在整页加载时跑一次；软导航回首页时由 index.js 重建页内引导卡
+  // HOME-ONB-1: common-pwa.js runs only once on a full-page load; when soft navigation returns to home, index.js rebuilds the in-page onboarding card
   safe(renderHomeGuide);
 
-  // 计时保存后整页指标就地刷新（软导航会重跑本文件：先移除旧监听再挂新监听）
+  // After the timer saves, refresh the whole-page metrics in place (soft navigation re-runs this file: remove the old listeners first, then attach the new ones)
   const prevHub = window.__hubSessionSaved;
   if(typeof prevHub === 'function') document.removeEventListener('hub:session-saved', prevHub);
   window.__hubSessionSaved = () => safe(renderDashV6);
   document.addEventListener('hub:session-saved', window.__hubSessionSaved);
 
-  // 今日任务卡实时刷新：云合并 / 计时状态变化就地重渲染（同样先摘旧监听再挂，防软导航重复绑定）
+  // Live refresh of the today-task card: cloud merge / timer state changes re-render in place (likewise detach the old listeners first, then attach, to prevent duplicate binding under soft navigation)
   if(typeof window.__hubDashTasksMerged === 'function') document.removeEventListener('hub:data-merged', window.__hubDashTasksMerged);
-  /* 🔴 10/5 23:42 两个都要重渲染，且**顺序固定：先三件事、后任务卡** ——
-     云合并可能把「今天有任务」带进来/带走，两卡互斥，必须按同一顺序重算，
-     否则 renderDashTasks 又会读到上一轮的 #threeThings 状态。*/
+  /* 🔴 10/5 23:42 both must be re-rendered, and **the order is fixed: three-things first, task card second** —
+     a cloud merge may bring 'there are tasks today' in or take it away; the two cards are mutually exclusive, so they must be recomputed in the same order,
+     otherwise renderDashTasks will again read the #threeThings state from the previous round.*/
   window.__hubDashTasksMerged = () => { safe(renderThreeThings); safe(renderDashTasks); safe(() => renderHomeRail(todayKey())); safe(renderOnboardingBar); };
   document.addEventListener('hub:data-merged', window.__hubDashTasksMerged);
   if(typeof window.__hubDashTasksTimer === 'function') document.removeEventListener('hub:timer-state', window.__hubDashTasksTimer);
   window.__hubDashTasksTimer = () => { safe(renderThreeThings); safe(renderDashTasks); };
   document.addEventListener('hub:timer-state', window.__hubDashTasksTimer);
 
-  /* A3a 窄屏：侧轨折成顶部折叠块（默认收起，点开见环/连续天数/快速入口）。
-     软导航会重跑本文件 → 先摘旧监听再挂，防重复绑定（同上面几处口径）。 */
+  /* A3a narrow screens: the side rail folds into a top collapsible block (collapsed by default; open it to see the ring / streak days / quick entries).
+     Soft navigation re-runs this file -> detach the old listeners first, then attach, to prevent duplicate binding (same convention as the spots above). */
   const railBtn = document.getElementById('railToggle');
   const railBox = document.getElementById('homeRail');
   if(railBtn && railBox){
@@ -121,19 +121,19 @@ ready(async () => {
     railBtn.addEventListener('click', window.__hubRailToggle);
   }
 
-  /* 10/5 23:50 她拍板删除底部「安装到桌面」入口（此处原有一行 safe(安装初始化函数)）。
-     删因：manifest/图标/SW 全正常，但 beforeinstallprompt 要求「用户与站点足够交互」才触发，
-     首访几乎拿不到 → 点下去只弹「不支持一键安装」= **死按钮**。
-     她原话：「放在这里也碍事，然后又用不了」。
-     ⚠️ 函数体也已删掉，不留无人调用的死代码。
-        common.js 的 hubPwaState/hubPwaInstall **保留**（通用能力，日后重做入口可复用；
-        manifest.json 也保留 —— 装过的 PWA 与浏览器菜单「安装应用」仍靠它，离线能力不受影响）。 */
-  // 10/1 晚 · 会员小标：AI 转化卡删掉后，会员态收进 hero 问候旁的小徽章（她拍板「不明显但不能不显示」）
+  /* 10/5 23:50 she approved removing the bottom 'Install to desktop' entry (this spot originally had a line safe(install-init function)).
+     Why removed: the manifest / icons / SW are all fine, but beforeinstallprompt only fires when 'the user has interacted enough with the site',
+     a first visit almost never qualifies -> clicking it only pops 'one-click install not supported' = **a dead button**.
+     Her exact words: 'it's in the way here, and then it can't even be used'.
+     ⚠️ The function body has also been deleted, leaving no uncalled dead code.
+        hubPwaState/hubPwaInstall in common.js are **kept** (a general capability, reusable if the entry is redone later;
+        manifest.json is kept too — installed PWAs and the browser menu's 'Install app' still rely on it, and offline capability is unaffected). */
+  // 10/1 evening · membership mini-badge: after the AI conversion card was removed, the membership state is folded into a small badge beside the hero greeting (she approved: 'not prominent, but it must not be hidden')
   safe(initVipChip);
 });
 
-// 10/1 晚 · hero 会员小标：登录才显示；会员=黄色「VIP」纯文字，非会员=灰色「免费版」；点击跳会员页。
-// vip_status 实时查不缓存（会员状态必须准，与 vip.html 同口径）；未登录/请求失败保持隐藏，绝不打扰首屏。
+// 10/1 evening · hero membership mini-badge: shown only when logged in; member = yellow 'VIP' plain text, non-member = gray 'Free'; clicking jumps to the membership page.
+// vip_status is queried live, not cached (membership state must be accurate, same convention as vip.html); when not logged in / on request failure it stays hidden, never disturbing the first screen.
 async function initVipChip(){
   const el = document.getElementById('heroVipChip');
   if(!el) return;
@@ -150,7 +150,7 @@ async function initVipChip(){
     if(!j || j.ok !== true) return;
     if(j.vip){
       el.className = 'vip-chip vip';
-      el.textContent = 'VIP';   // 10/1 晚：气泡改纯文字（她拍板），皇冠 svg 退役
+      el.textContent = 'VIP';   // 10/1 evening: the bubble changed to plain text (she approved); the crown svg is retired
       el.hidden = false;
     } else {
       el.className = 'vip-chip free';
@@ -160,8 +160,8 @@ async function initVipChip(){
   }catch(e){}
 }
 
-/** v6→A3a 首页渲染：倒计时一行化 + 四数字卡 + 三件事/任务卡 + 右侧侧轨 + 今日记录
- *  design/113A3a（10-21 她拍板「先做这个」）：信息一块不删，全部变化在排版预算。 */
+/** v6->A3a home page rendering: countdown on one line + four number cards + three-things/task card + right side rail + today's record
+ *  design/113A3a (10-21 she approved 'do this first'): not a single block of information is deleted; all changes are within the layout budget. */
 function renderDashV6(){
   const now = new Date();
   const tkey = todayKey();
@@ -172,8 +172,8 @@ function renderDashV6(){
   const hiEl = $('#dashHello');
   if(hiEl) hiEl.textContent = homeGreeting();
 
-  // ---- 连续学习天数 chip（倒计时横条内）----
-  const streak = calcStreak();   // 统一实现见 common.js（首页/计时页共用）
+  // ---- Streak days chip (inside the countdown bar) ----
+  const streak = calcStreak();   // For the unified implementation see common.js (shared by home / timer page)
   const chipEl = $('#dashStreakChip');
   if(chipEl){
     if(streak > 0){
@@ -184,13 +184,13 @@ function renderDashV6(){
     }
   }
 
-  // ---- 倒计时（一行化：距机考还有 N 天）----
-  // daysLeft === null 表示考试日期字符串非法（daysUntil 兜底返回），必须回退入口，不能掉进 <0 分支误显「已过」
+  // ---- Countdown (one line: N days until the computer-based exam) ----
+  // daysLeft === null means the exam date string is invalid (fallback return from daysUntil); must fall back to the entry point, must not fall into the <0 branch and mistakenly show 'already passed'
   const cd = examCountdown();
   const numEl = $('#dashHeroNum');
   if(numEl){
     if(!cd.hasExam || cd.daysLeft === null){
-      // 10/10：原来渲染「--」（大字号下两个粗黑块像乱码）→ 换成有指向的入口
+      // 10/10: originally rendered '--' (at large font sizes the two bold black blocks looked like garbled text) -> replaced with a directional entry
       numEl.innerHTML = '<a class="hero-setdate" href="settings.html"><span class="hs-t">还没设考试日期</span><span class="hs-a">去设置 →</span></a>';
     } else if(cd.daysLeft >= 0){
       numEl.innerHTML = '距机考还有<b>'+cd.daysLeft+'</b>天';
@@ -199,11 +199,11 @@ function renderDashV6(){
     }
   }
 
-  // ---- 四数字卡 ----
+  // ---- Four number cards ----
   const todays = (DATA.sessions||[]).filter(x => x.date === tkey);
   const totalSec = todays.reduce((a,x)=>a+(x.durationSec||0),0);
 
-  // ① 今日专注（目标 = 设置里的每日投入）
+  // ① Today's focus (goal = the daily commitment in settings)
   const goalH = Number((DATA.settings||{}).dailyGoalHours) || 0;
   const goalSec = goalH * 3600;
   const _hm = hmParts(totalSec);
@@ -217,14 +217,14 @@ function renderDashV6(){
     } else if(totalSec > 0){
       focusSub.textContent = '今天已学 ' + (_hm.h ? _hm.h+' 小时 ' : '') + _hm.m + ' 分钟';
     } else {
-      /* 10-21 22:4x：原先是「去『计时』开第一段专注」—— 计时入口已撤（她说不需要手动开）。
-         改成说清机制：学任何模块都会自动计时。 */
+      /* 10-21 22:4x: it originally said 'go to "Timer" to start the first focus session' — the timer entry has been withdrawn (she said manual starting is not needed).
+         Changed to explain the mechanism: studying any module automatically starts timing. */
       focusSub.textContent = '开始学就自动计时，不用手动开';
     }
   }
 
-  // ② 今日单词（W-DUE-2：口径统一走 wordPlan —— 她设的每日上限说了算，不限时退回算法口径。
-  //    ⚠️ 常错词数 hardN 仍按 w.hardWord 原始口径，那是另一件事，不跟着改）
+  // ② Today's words (W-DUE-2: the convention is unified through wordPlan — the daily cap she set decides; when unlimited, fall back to the algorithm convention.
+  //    ⚠️ The hard-word count hardN still follows w.hardWord's original convention; that's a separate matter and is not changed along with this)
   const wp = wordPlan(tkey);
   const allWords = wbWords() || [];
   const hardN = allWords.filter(w => w && w.hardWord).length;
@@ -234,26 +234,26 @@ function renderDashV6(){
     : (wp.due+'<span class="u"> 词待学</span>');
   if(wordsTrack) wordsTrack.style.width = (wp.limited ? Math.min(100, Math.round(wp.done/wp.cap*100)) : (allWords.length === 0 ? 0 : (wp.due>0?0:100))) + '%';
   if(wordsTrackHard) wordsTrackHard.style.width = (wp.limited ? Math.max(0, Math.min(100-Math.min(100,Math.round(wp.done/wp.cap*100)), Math.round(hardN/wp.cap*100))) : 0) + '%';
-  /* W-DUE-2：副行改成「今日目标 N 词 · 已背 M · 常错 K 个」——
-     原来写「待学 min(due,cap-done)」，那个数在别处根本对不上（她的原话就是数字打架）。
-     上限 = 0（不限）时保持旧文案「待学 N 词」，**不印「目标 0 词」**。 */
+  /* W-DUE-2: the sub-line changed to 'today's goal N words · memorized M · K hard words' —
+     it originally said 'to learn min(due,cap-done)', and that number simply didn't match anywhere else (her exact words: the numbers fought each other).
+     When the cap = 0 (unlimited), keep the old copy 'N words to learn'; **do not print 'goal 0 words'**. */
   if(wordsSub) wordsSub.textContent = wp.limited
     ? ('今日目标 '+wp.cap+' 词 · 已背 '+wp.done+' · 常错 '+hardN+' 个')
     : (wp.due > 0 ? ('待学 '+wp.due+' 个 · 常错 '+hardN+' 个') : '去「单词」页挑第一批词');
 
-  // ③ 口语已练（今日口语类会话数：陪练 / 模考都算，按 moduleName 含「口语」判定）
+  // ③ Speaking practiced (today's speaking-type session count: both practice partner and mock exam count, judged by moduleName containing 'speaking')
   const spkN = todays.filter(x => /口语/.test(String(x.moduleName || ''))).length;
   const spkVal = $('#statSpkVal'), spkSub = $('#statSpkSub');
   if(spkVal) spkVal.innerHTML = spkN+'<span class="u"> 次</span>';
   if(spkSub) spkSub.textContent = spkN > 0 ? '今天练了 '+spkN+' 次 · 保持' : '还没练 · 陪练抽一题';
 
-  // ④ 本周模考（mockRecords 按本周一为起点）
+  // ④ Mock exams this week (mockRecords with this Monday as the start point)
   const wkStart = weekStartKey();
   const mockN = (DATA.mockRecords || []).filter(r => r && String(r.date||'') >= wkStart).length;
   const mockVal = $('#statMockVal'), mockSub = $('#statMockSub');
   if(mockVal) mockVal.innerHTML = mockN+'<span class="u"> 套</span>';
-  /* 10-23 P-1：本周 0 套但可能 15 天没模考了 —— 那才是她更该知道的事，
-     不能被「本周 0 套」盖掉。天数 = 今天 - 最近一条 mockRecords[].date。 */
+  /* 10-23 P-1: 0 sets this week, but it may have been 15 days since the last mock exam — that is what she should know more,
+     and it must not be covered up by '0 sets this week'. Day count = today - the latest mockRecords[].date. */
   if(mockSub){
     if(mockN > 0){
       mockSub.textContent = '本周已录 '+mockN+' 套';
@@ -265,18 +265,18 @@ function renderDashV6(){
     }
   }
 
-  // ---- 右侧侧轨 ----
+  // ---- Right side rail ----
   renderHomeRail(tkey);
 
-  // ---- W-UI-1 第 2 批（10-26）：设置完成度条 + 7 格小日历（设计稿 §二，1:1 还原）----
+  // ---- W-UI-1 batch 2 (10-26): settings completion bar + 7-cell mini calendar (design draft §2, 1:1 reproduction) ----
   renderHomeSetup();
   renderHomeWeek7(tkey);
 
-  // ---- 今日任务卡（9/20：到期词建议 + 今日计划清单，详见 renderDashTasks）----
-  // 注意：safe 是 ready() 闭包内常量，本函数在闭包外够不着 → renderDashTasks 自带 try/catch 兜底
+  // ---- Today's task card (9/20: due-word suggestions + today's plan checklist, see renderDashTasks for details) ----
+  // Note: safe is a constant inside the ready() closure, and this function is outside the closure and can't reach it -> renderDashTasks has its own try/catch fallback
   renderDashTasks();
 
-  // ---- 今日学习记录条形图 ----
+  // ---- Today's study record bar chart ----
   const bodyEl = $('#dashRecBody');
   const totalEl = $('#dashRecTotal');
   if(!bodyEl) return;
@@ -290,8 +290,8 @@ function renderDashV6(){
   const maxDur = Math.max(...Object.values(byModule), 1);
 
   if(modNames.length === 0){
-    /* 10-21 22:4x：原来这里写「去『计时学习』开始打卡 → timer.html」。计时入口撤掉后，
-       改成直说事实（站内学任何模块都会自动计时）并把链接指向最常用的起点「背单词」。 */
+    /* 10-21 22:4x: this spot originally said 'go to "Timed study" to start checking in -> timer.html'. After the timer entry was withdrawn,
+       changed to state the fact directly (studying any module on the site automatically starts timing) and to point the link at the most commonly used starting point 'memorize words'. */
     bodyEl.innerHTML = '<div class="empty-state">'
       +'<p style="text-align:center;padding:22px 0;color:var(--muted);font-size:14px;line-height:1.7">'
       +'今天还没有学习记录<br>'
@@ -317,13 +317,13 @@ function renderDashV6(){
     totalEl.textContent = hm.h+'h'+hm.m+'m';
   }
 
-  /* 路线图3 · 3a（10/12）：「昨天 × 今天」聚合 —— 昨日 sessions 汇总 + 今日到期复习行。
-     插在今日记录卡渲染链尾部（重入幂等：hub:session-saved / hub:data-merged 会再调 renderDashV6）。
-     昨日无 session → 整节不渲染（卡瘦，且不写「你昨天没学习」这类施压文案，她明确反感）。 */
+  /* Roadmap 3 · 3a (10/12): the 'yesterday × today' aggregation — yesterday's sessions summary + today's due-review row.
+     Inserted at the tail of the today-record card's render chain (re-entry idempotent: hub:session-saved / hub:data-merged will call renderDashV6 again).
+     No sessions yesterday -> the whole section is not rendered (keeps the card lean, and doesn't write pressure copy like 'you didn't study yesterday', which she explicitly dislikes). */
   try{ renderDashYesterday(); }catch(e){}
 }
 
-/* ===== A3a 侧轨 / 问候 / 周起点（design/113A3a 落地批 10-21） ===== */
+/* ===== A3a side rail / greeting / week start (design/113A3a landing batch 10-21) ===== */
 function homeGreeting(){
   const h = new Date().getHours();
   if(h < 11) return '早上好';
@@ -331,14 +331,14 @@ function homeGreeting(){
   if(h < 18) return '下午好';
   return '晚上好';
 }
-/* ===== W-DUE-2（10-25）：首页「单词数」唯一口径 = 她设的「每日学习上限」=====
-   她 02:4x 原话：「单词页面把新增复习删掉，所以待复习数据以设置里自己定义的数值为准，记得首页显示也要改一下」
-   → 首页出现的每一处「到期 / 待学 / 复习」数字，一律以 `DATA.settings.practiceCfg.dailyCap`
-     （背词页右上角齿轮里的「每日学习上限」，入口 js/practice.js:1903，不是设置页）为准；
-     `dailyCap = 0`（不限）时才退回旧的 `wbDueCount()` 算法口径 —— 这时候**不许印「目标 0 词」**。
-   为什么要一个函数：这批要改的是五处（单词卡副行 / 今日复习行 / 三件事 / 到期词计数 / 侧轨完成度），
-   各自算一遍必然又数字打架 —— 全部读这里，一处改口径五处一起变。
-   ⚠️ 纯读 DATA + 现成函数，零副作用、不写库，`practice.js` / `wordbank.js` 一行未动。 */
+/* ===== W-DUE-2 (10-25): the single convention for the home page's 'word count' = the 'daily study cap' she set =====
+   Her exact words at 02:4x: 'the word page removed new-and-review, so the to-review data should follow the value I defined in settings; remember to change the home page display too'
+   -> Every 'due / to-learn / review' number appearing on the home page follows `DATA.settings.practiceCfg.dailyCap`
+     (the 'daily study cap' in the gear at the top-right of the word page, entry js/practice.js:1903, not the settings page);
+     only when `dailyCap = 0` (unlimited) does it fall back to the old `wbDueCount()` algorithm convention — and in that case **never print 'goal 0 words'**.
+   Why one function: this batch changes five spots (word card sub-line / today review row / three-things / due-word count / side rail completion),
+   computing each one separately would inevitably make the numbers fight again — all of them read here; change the convention in one place and all five change together.
+   ⚠️ Pure reads of DATA + existing functions, zero side effects, no database writes; not a single line of `practice.js` / `wordbank.js` was touched. */
 function wordPlan(tkey){
   const t = tkey || todayKey();
   const p = (DATA && DATA.settings && DATA.settings.practiceCfg) || {};
@@ -348,19 +348,19 @@ function wordPlan(tkey){
   const limited = cap > 0;
   return {
     cap, done, due, limited,
-    goal: limited ? cap : due,                    // 她设的数说了算；不限 → 退回算法口径
-    left: limited ? Math.max(0, cap - done) : due // 今天还差几个（「还有 N 个要过」用这个）
+    goal: limited ? cap : due,                    // The number she set decides; unlimited -> fall back to the algorithm convention
+    left: limited ? Math.max(0, cap - done) : due // How many are still short today (used for 'N more to pass')
   };
 }
 
-/* ===== 10-23 P-1：首页数字口径统一（她 14:4x 截图：三处数字互相打架）=====
-   同一屏原来有三个互不相干的数：今日任务卡头「已完成 5/5」（只算计划清单）、
-   卡内「今天有 1587 个单词到期复习」（全词库到期数）、右侧环「100% · 今天的任务都完成了」。
-   读者看到「100% 都完成了」会以为今天能收工，紧挨着又说 1587 词要过 —— 自相矛盾。
-   做法：**一处口径，三处引用**。本函数是那唯一一处，纯读 DATA、零副作用、可单测。
-   🔴 W-DUE-2 推翻了这里原来的注释「dueWords 仍走 wbDueCount…原样不动」——
-      她这次明确要求以每日上限为准，`dueWords` 改走 wordPlan().left（今天还差几个）。
-      语义仍是「今天还欠多少词」，所以 ∀ 上限已背满 → left = 0 → 下面环与卡都能进「今天做完了」态。 */
+/* ===== 10-23 P-1: unify the home page number convention (her 14:4x screenshot: three numbers fighting each other) =====
+   The same screen used to have three unrelated numbers: the today-task card header 'completed 5/5' (counting only the plan checklist),
+   the in-card '1587 words due for review today' (the due count of the whole word bank), and the right ring '100% · all of today's tasks completed'.
+   A reader seeing '100% all completed' would think the day can be wrapped up, and right next to it it says 1587 words to get through — self-contradictory.
+   Approach: **one convention, three references**. This function is that single one — pure reads of DATA, zero side effects, unit-testable.
+   🔴 W-DUE-2 overturned the original comment here that said 'dueWords still goes through wbDueCount… left untouched' —
+      she explicitly required the daily cap to decide this time, so `dueWords` switched to wordPlan().left (how many are still short today).
+      The semantics are still 'how many words are still owed today', so ∀ cap already fully memorized -> left = 0 -> both the ring and the card below can enter the 'done today' state. */
 function dashStatusOf(tkey){
   const t = tkey || todayKey();
   const plan = (DATA.plans || []).find(p => p && p.date === t);
@@ -377,16 +377,16 @@ function dashStatusOf(tkey){
   };
 }
 
-/* 本周一（本地时间）的 'YYYY-MM-DD'：周起点用周一，和「本周模考」口径一致。
-   ⚠️ 必须拆成三个数字走本地构造器；'YYYY-MM-DD' 喂 new Date() 是按 UTC 解析的（凌晨会差一天）。 */
+/* This Monday's 'YYYY-MM-DD' (local time): the week start uses Monday, consistent with the 'this week's mock exams' convention.
+   ⚠️ Must split into three numbers and go through the local constructor; 'YYYY-MM-DD' fed to new Date() is parsed as UTC (around midnight it will be off by one day). */
 function weekStartKey(){
   const d = new Date();
-  const back = (d.getDay() + 6) % 7;   // 周一=0
+  const back = (d.getDay() + 6) % 7;   // Monday = 0
   const s = new Date(d.getFullYear(), d.getMonth(), d.getDate() - back);
   const p = x => String(x).padStart(2,'0');
   return s.getFullYear() + '-' + p(s.getMonth()+1) + '-' + p(s.getDate());
 }
-/* 历史最长连续天数（从 sessions 的日期组算；best 仅展示用，不进 DATA）。 */
+/* Longest historical streak (computed from the date groups in sessions; best is display-only, not stored in DATA). */
 function longestStreak(){
   const dates = [...new Set((DATA.sessions||[]).map(s => s && s.date).filter(Boolean))].sort();
   let best = 0, cur = 0, prev = '';
@@ -397,18 +397,18 @@ function longestStreak(){
   }
   return best;
 }
-/* 右侧侧轨：今日完成度环 / 连续天数（近 7 天点阵）/ 完成度在手机折叠块上的摘要。
-   口径：完成度 = 今日计划 items 的 done/total；没有今日计划 → 0% 并给「去计划」指向，
-   不编一个「三件事完成度」（站内没有该数据，编了就是假指标）。 */
+/* Right side rail: today's completion ring / streak days (7-day dot matrix) / a summary of the completion on the phone's collapsed block.
+   Convention: completion = done/total of today's plan items; no today plan -> 0% with a 'go to plans' pointer,
+   don't invent a 'three-things completion' (the site has no such data; inventing one would be a fake metric). */
 function renderHomeRail(tkey){
   try{
-    /* 🔴 HOME-RAIL-PCT-1（10-29 她：「5 个任务全完成只显示 4%」）：
-       10-23 P-1 曾把环改成「综合完成度」= (计划完成 + 今日已背词) / (计划总数 + 今日到期词)，
-       为的是修「100% 却还剩一千多个词要过」这句错承诺。
-       但她 10-28 17:0x 拍板**改法一**：环只算计划任务的 done/total（5/5 就该是 100%），
-       背词进度改由单词页底部那条进度条承接 —— 一个环不再兼两件事，
-       否则 5 项计划全勾完，分母里还压着一千多个词，永远只有 4%，看着像坏了。
-       （口径来源：队列 HOME-RAIL-PCT-1 的 note，她原话「改法1」。） */
+    /* 🔴 HOME-RAIL-PCT-1 (10-29 she: 'all 5 tasks completed but it only shows 4%'):
+       10-23 P-1 once changed the ring to 'overall completion' = (plan completion + words memorized today) / (total plan items + words due today),
+       in order to fix the false promise '100% yet over a thousand words still to get through'.
+       But at 10-28 17:0x she approved **fix option one**: the ring counts only the plan tasks' done/total (5/5 should be 100%),
+       word-memorization progress is taken over by the progress bar at the bottom of the word page — one ring no longer covers two jobs,
+       otherwise with all 5 plan items checked, over a thousand words still sit in the denominator, it would forever show 4%, looking like it's broken.
+       (Convention source: the note of queue HOME-RAIL-PCT-1; her exact words 'fix option 1'.) */
     const st = dashStatusOf(tkey);
     const plan = (DATA.plans || []).find(p => p && p.date === (tkey || todayKey()));
     const items = (plan && Array.isArray(plan.items)) ? plan.items : [];
@@ -419,8 +419,8 @@ function renderHomeRail(tkey){
     const setTxt = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = v; };
     setTxt('railPct', pct + '%');
     setTxt('railTogglePct', pct + '%');
-    /* 环下副文案：只说计划进度，不再掺词数（词数会让「100%」这句话又变成错的）。
-       没有计划时给去计划页的入口，与原来一致。 */
+    /* Sub-copy below the ring: speaks only of plan progress, no longer mixing in word counts (word counts would make the '100%' statement wrong again).
+       When there is no plan, provide the entry to the plans page, consistent with before. */
     const subEl = document.getElementById('railSub');
     if(subEl){
       if(!total){
@@ -435,10 +435,10 @@ function renderHomeRail(tkey){
     if(ring) ring.style.strokeDashoffset = String(238.8 * (1 - pct/100));
     const mring = document.getElementById('railToggleRing');
     if(mring) mring.style.strokeDashoffset = String(62.8 * (1 - pct/100));
-    /* 10-23：手机折叠块上的小环与桌面环共用同一 pct；动画只走一次 transition（见 home.css），
-       勾选后重算 → 圆环平滑转动而非跳变。 */
+    /* 10-23: the small ring on the phone's collapsed block shares the same pct as the desktop ring; the animation runs through a single transition (see home.css),
+       after a check it recomputes -> the ring turns smoothly instead of jumping. */
 
-    // 连续天数：当前 + 近 7 天点阵（有 session 的那天点亮）
+    // Streak days: current + 7-day dot matrix (the day with a session is lit)
     const streak = calcStreak();
     const best = longestStreak();
     setTxt('railStreakN', String(streak));
@@ -463,15 +463,15 @@ function renderHomeRail(tkey){
   }catch(e){ console.error('[index] 侧轨渲染失败', e); }
 }
 
-/* ==================== W-UI-1 第 2 批（10-26）· 首页设置完成度 ====================
-   她 10-25 19:2x 看完样子稿拍板「大概没什么问题派吧」。形态依据：多邻国 / 扇贝都把
-   「还差几步」常驻首页 —— 比一次性引导有效，配齐即消失、不长期占位。
-   四项判定（零新字段，全部读现有 DATA.settings）：
-     ① 考试日期   settings.examDate 非空
-     ② 目标总分   settings.targets.overall > 0
-     ③ 四科目标   targets 四科都 > 0
-     ④ 每日上限   settings.practiceCfg.dailyCap > 0
-   四项配齐 → 整条不渲染（不占位，首页回到改动前的高度，不破她「一屏不滚动」的要求）。 */
+/* ==================== W-UI-1 batch 2 (10-26) · home page settings completion ====================
+   She reviewed the mock-up at 10-25 19:2x and approved 'probably no problem, I guess'. Form basis: Duolingo / Shanbay both keep
+   'how many steps remain' resident on the home page — more effective than one-time onboarding; it disappears once everything is configured and doesn't occupy space long-term.
+   Four checks (zero new fields, all read from existing DATA.settings):
+     ① Exam date   settings.examDate non-empty
+     ② Target overall score   settings.targets.overall > 0
+     ③ Four subject targets   all four subjects in targets > 0
+     ④ Daily cap   settings.practiceCfg.dailyCap > 0
+   All four configured -> the whole bar is not rendered (takes no space; the home page returns to its pre-change height, not breaking her 'one screen, no scrolling' requirement). */
 function homeSetupItems(){
   const s = DATA.settings || {};
   const tg = s.targets || {};
@@ -487,8 +487,8 @@ function homeSetupItems(){
 function renderHomeSetup(){
   try{
     const box = document.getElementById('homeSetup');
-    if(!box) return;                      // 软导航换走了本页 DOM，防过期闭包误写
-    /* 新人引导卡在场时先不显示补齐条：引导本身就在配这几项，两条同时出现会重复。 */
+    if(!box) return;                      // Soft navigation has swapped away this page's DOM; prevent a stale closure from writing by mistake
+    /* Don't show the completion bar while the new-user onboarding card is present: onboarding itself is already configuring these items, and both appearing at once would be redundant. */
     const guide = document.getElementById('homeGuide');
     if(guide && !guide.hidden){ box.hidden = true; box.innerHTML = ''; return; }
     const items = homeSetupItems();
@@ -506,37 +506,37 @@ function renderHomeSetup(){
   }catch(e){ console.error('[index] 完成度条渲染失败', e); }
 }
 
-/* ==================== W-UI-1 第 2 批 · 7 格小日历 ====================
-   设计稿 §2.3：本周 7 格（周一起），格内 = 当天学习小时数（1 位小数），没学 = --；
-   颜色四档按施工书口径：<1h=l1 · 1~2h=l2 · 2~4h=l3 · ≥4h=l4；今天格外框。
-   聚合 = history.js renderDays 同一套（sessions 按 date 分组 → durationSec 求和），不新写算法。
-   ⚠️ 为什么只挂完成度卡下面：设计稿把 .week7 放在 hero 下方，但她首页「一屏不滚动」是
-      硬要求（10-21 拍板），主列再塞一格会把它顶出首屏 → 放侧轨（设计稿 §2.3 原文也写
-      「首页侧轨（完成度环下方）加 .week7」），主列高度零变化。 */
+/* ==================== W-UI-1 batch 2 · 7-cell mini calendar ====================
+   Design draft §2.3: 7 cells this week (starting Monday); inside a cell = study hours for that day (1 decimal place), no study = --;
+   four color levels per the construction-note convention: <1h=l1 · 1~2h=l2 · 2~4h=l3 · ≥4h=l4; today gets an extra outline.
+   Aggregation = the same set as history.js renderDays (sessions grouped by date -> durationSec summed), no new algorithm written.
+   ⚠️ Why it is only mounted under the completion card: the design draft puts .week7 below the hero, but her home page's 'one screen, no scrolling' is
+      a hard requirement (approved 10-21); one more cell in the main column would push it out of the first screen -> so it goes in the side rail (the design draft §2.3 text also says
+      'add .week7 to the home page side rail (below the completion ring)'), and the main column height changes by zero. */
 function renderHomeWeek7(tkey){
   try{
     const box = document.getElementById('homeWeek7');
     if(!box) return;
     const t = tkey || todayKey();
-    /* renderDays 同套聚合：date → 当天 durationSec 总和（秒） */
+    /* The same aggregation set as renderDays: date -> that day's durationSec total (seconds) */
     const byDay = {};
     (Array.isArray(DATA.sessions) ? DATA.sessions : []).forEach(s => {
       if(!s || !s.date) return;
       byDay[s.date] = (byDay[s.date] || 0) + (s.durationSec || 0);
     });
-    /* 本周（周一起）7 天。今天那格标签写「今天」（设计稿口径），其余写周几。 */
+    /* This week (starting Monday), 7 days. Today's cell is labeled 'today' (design draft convention), the others show the weekday. */
     const WD = ['周日','周一','周二','周三','周四','周五','周六'];
-    /* 🔴 斜杠日期（'2026/10/26'）是 Safari/Edge 都认的本地零点写法，但**不能**再拼 'T00:00:00'
-       —— '2026/10/26T00:00:00' 是非法日期串，new Date 直接 Invalid Date，
-       后面 getDate/getDay 全 NaN，7 格全变 undefined（首跑探针实锤）。 */
+    /* 🔴 The slash date ('2026/10/26') is a local-midnight format recognized by both Safari/Edge, but **must not** append 'T00:00:00'
+       — '2026/10/26T00:00:00' is an invalid date string; new Date returns Invalid Date directly,
+       then getDate/getDay all become NaN, and all 7 cells turn undefined (confirmed by the first-run probe). */
     const now = new Date(t.replace(/-/g, '/'));
     const monday = new Date(now);
-    monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));   // 回到本周周一
+    monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));   // Back to this week's Monday
     let html = '';
     const p2 = x => String(x).padStart(2, '0');
     for(let i = 0; i < 7; i++){
-      /* 基点每轮用 monday 自身取日期（monday 在循环末尾 +1 天），label 与 d 严格同源 ——
-         不另算 addDays(baseStr, i)：基点若被推进过，双重偏移会让整行日期漂移一格。 */
+      /* The base point takes the date from monday itself each round (monday is incremented by +1 day at the end of the loop), so label and d come strictly from the same source —
+         don't separately compute addDays(baseStr, i): if the base point has been advanced, the double offset will make the whole row of dates drift by one cell. */
       const d = monday.getFullYear() + '-' + p2(monday.getMonth()+1) + '-' + p2(monday.getDate());
       const isToday = d === t;
       const sec = byDay[d] || 0;
@@ -552,10 +552,10 @@ function renderHomeWeek7(tkey){
   }catch(e){ console.error('[index] 小日历渲染失败', e); }
 }
 
-/** 路线图3 · 3a：昨日学习聚合 + 今日复习提示（纯读 DATA，零风险、零新字段）。
- *  口径与今日记录卡完全同源：按 moduleName 归并 durationSec；topOf() 把子 id 归到顶层科目
- *  （如「听力词汇·听义选义」→「背单词」），与 sprint.js 冲刺卡同一套归并，防两处口径打架。
- *  昨日日期键用 `new Date(Date.now()-864e5)` 后 todayKey(d) 算，不手拼字符串（防月界/时区错）。 */
+/** Roadmap 3 · 3a: yesterday's study aggregation + today's review hint (pure reads of DATA, zero risk, zero new fields).
+ *  The convention is fully the same source as the today-record card: merge durationSec by moduleName; topOf() maps sub ids to top-level subjects
+ *  (e.g. 'listening vocabulary · listening-meaning selection' -> 'memorize words'), the same merge set as the sprint card in sprint.js, preventing the two conventions from fighting.
+ *  The yesterday date key is computed with `new Date(Date.now()-864e5)` then todayKey(d); don't hand-assemble strings (guards against month boundaries / timezone errors). */
 function renderDashYesterday(){
   const host = document.getElementById('dashRecBody');
   if(!host) return;
@@ -563,11 +563,11 @@ function renderDashYesterday(){
   try{ yd = new Date(Date.now() - 864e5); }catch(e){ return; }
   const ykey = (typeof todayKey === 'function') ? todayKey(yd) : '';
   const yList = (DATA.sessions || []).filter(x => x && x.date === ykey && (x.durationSec || 0) > 0);
-  if(!yList.length) return;                      // 昨天零记录 → 整节不渲染
+  if(!yList.length) return;                      // Zero records yesterday -> the whole section is not rendered
 
-  // 归并到顶层科目。⚠️ topOf() 返回的是 moduleId（如 vocab/listening），不是中文名
-  // （sprint.js 的 LABEL 表在它 IIFE 内部，外部取不到）→ 这里自己查 MODULES 拿 name，
-  // 否则会渲染出 "vocab 25 分钟" 这种英文字段名（10/12 施工时实踩，探针抓到）。
+  // Merge to the top-level subject. ⚠️ topOf() returns a moduleId (e.g. vocab/listening), not a Chinese name
+  // (sprint.js's LABEL table is inside its IIFE, unreachable from outside) -> look up MODULES here to get the name,
+  // otherwise it would render English field names like "vocab 25 minutes" (hit in real work during the 10/12 build, caught by the probe).
   const byMod = {};
   const nameOf = id => {
     try{
@@ -578,7 +578,7 @@ function renderDashYesterday(){
   yList.forEach(s => {
     let key = s.moduleId || '', nm = s.moduleName || '未知';
     try{ if(typeof topOf === 'function'){ const t = topOf(s.subId || s.moduleId); if(t) key = t; } }catch(e){}
-    if(key && key !== (s.moduleId || '')) nm = nameOf(key);   // 归并成功了才用顶层名
+    if(key && key !== (s.moduleId || '')) nm = nameOf(key);   // Only use the top-level name when the merge succeeded
     byMod[nm] = (byMod[nm] || 0) + (s.durationSec || 0);
   });
   const names = Object.keys(byMod);
@@ -591,8 +591,8 @@ function renderDashYesterday(){
     + '<div class="rec-yday-t">' + (hm.h > 0 ? hm.h + ' 小时 ' : '') + hm.m + ' 分钟 · ' + parts.join(' · ') + '</div>'
     + '</div>';
 
-  // 今日复习行：W-DUE-2 起口径 = wordPlan（她设的每日上限；不限时退回 wbDueCount）
-  // 与单词卡 #statWordsSub / 任务卡同一处口径 —— 不算第二套；还差 0 个就整行隐藏
+  // Today's review row: from W-DUE-2 the convention = wordPlan (the daily cap she set; when unlimited, fall back to wbDueCount)
+  // Same convention as the word card's #statWordsSub / the task card — not a second set; when 0 are still short, the whole row hides
   try{
     const wpd = wordPlan(todayKey());
     const due = wpd.left;
@@ -608,51 +608,51 @@ function renderDashYesterday(){
   host.insertAdjacentHTML('afterbegin', html);
 }
 
-/** 秒 → {h, m}（均向下取整，与历史口径一致不进位；负值/脏数据按 0 处理）。
-    为什么抽：hero「今日学习」卡与右下角「总计」两处重复同一换算，防改一处漏一处。 */
+/** Seconds -> {h, m} (both floored, consistent with the historical convention of no carrying; negative / dirty values treated as 0).
+    Why extracted: the hero 'today's study' card and the bottom-right 'total' repeat the same conversion in two places; extracting prevents changing one and missing the other. */
 function hmParts(sec){
   const t = Math.max(0, Number(sec) || 0);
   return { h: Math.floor(t/3600), m: Math.floor((t % 3600) / 60) };
 }
 
 
-/* ===== 10/5 路线图②-2a · 「今天先做这三件事」 =====
-   豆包评审 P0（全站最大流失点）：新用户打开站点，30 秒内还在看说明 / 不知道点什么。
-   做法：**升级现有引导**、不新建页 —— 引导填完（填了考期 + 选了目标）→ 首页顶部直接给
-   3 件今天就能做完的小事，每件一个「开始」按钮直达。核心指标落地。
+/* ===== 10/5 roadmap ②-2a · 'do these three things first today' =====
+   Doubao review P0 (the site's biggest drop-off point): a new user opens the site and within 30 seconds is still reading the instructions / doesn't know what to click.
+   Approach: **upgrade the existing onboarding**, don't build a new page — once onboarding is filled in (exam date entered + target selected) -> directly at the top of the home page
+   3 small things that can be done today, each with a 'Start' button straight through. The core metric lands.
 
-   候选怎么选（全部按**她本机真实数据**算，给不存在的入口 = 骗人）：
-     ① 今天到期的单词（>0）→ 去背词  ⭐ 最高优先，间隔重复到期就该马上做
-     ② 今天有口语练习记录吗？有 → 提示去模考；没有 → 「练口语」（陪练抽 P1）
-     ③ 今天还没开始学 → 推一件 5 分钟的小事（10-21 撤计时前是「开一段专注 → timer.html」）
-   ⚠️ 与「继续上次」卡**分工不重叠**：那张给「回到上次那件事」，这张给「今天还没做的第一件事」。
-   ⚠️ 已完成的候选直接剔除；一条都不剩 → **整卡不渲染**（不硬凑三条凑数）。
-   折叠态存 localStorage，不进 DATA。 */
+   How candidates are chosen (all computed from **her real local data**; pointing to a nonexistent entry = lying):
+     ① Words due today (>0) -> go memorize words  ⭐ top priority; spaced-repetition due items should be done right away
+     ② Any speaking practice records today? Yes -> suggest a mock exam; No -> 'practice speaking' (practice partner draws P1)
+     ③ Haven't started studying today -> recommend a small 5-minute thing (before the timer was withdrawn on 10-21 it was 'start a focus session -> timer.html')
+   ⚠️ **Non-overlapping division of labor** with the 'continue last time' card: that one is for 'go back to the last thing', this one is for 'the first thing not done yet today'.
+   ⚠️ Completed candidates are removed directly; if none remain -> **the whole card is not rendered** (don't force three items just to fill the count).
+   The folded state is stored in localStorage, not in DATA. */
 function threeThingsList(){
   const tkey = todayKey();
   const out = [];
 
-  // ① 今日单词（W-DUE-2：口径走 wordPlan —— 她设的每日上限说了算，不限时退回 wbDueCount）
+  // ① Today's words (W-DUE-2: the convention goes through wordPlan — the daily cap she set decides; when unlimited, fall back to wbDueCount)
   const wpw = wordPlan(tkey);
   const due = wpw.left;
   if(due > 0){
     out.push({
       key:'words', ic:'practice',
-      /* 这个数不再是「到期数」了，所以「到期」两个字必须拿掉，否则就是误导。
-         「背完就够」= 按她设的上限排的量，背到那个数今天就算完成。 */
+      /* This number is no longer the 'due count', so the word 'due' must be removed; otherwise it is misleading.
+         'Enough once memorized' = the amount scheduled by the cap she set; memorize up to that number and today counts as done. */
       title: wpw.limited ? ('背 ' + due + ' 个单词') : ('背 ' + due + ' 个到期单词'),
       sub: wpw.limited ? '按你设的每日上限排的，背完今天就够' : '间隔重复到期了，现在背最省力',
       file:'practice.html', cta:'开始'
     });
   }
 
-  // ② 今日是否已练口语（有记录 → 建议模考；没记录 → 去陪练抽题）
+  // ② Whether speaking has been practiced today (has records -> suggest a mock exam; no records -> go to the practice partner to draw a question)
   const spokeToday = (DATA.sessions || []).some(x => x && x.date === tkey && /口语/.test(String(x.moduleName || '')));
   if(spokeToday){
-    /* ⚠️ 模考 tab 没有 query 入口（站内只认 open/autostart/senttab/drill），
-       所以**不带任何参数**—— speaking.js 默认落题库 tab，她自己点「模考」pill。
-       写一个站内不认的 query（我第一版写的是 ?tab=mock）＝ 点过去落在错的 tab，
-       看起来像「点了没反应」。同 10/5「继续上次」跳错模块是同一类错。 */
+    /* ⚠️ The mock exam tab has no query entry (in-site only open/autostart/senttab/drill are recognized),
+       so **pass no parameters** — speaking.js lands on the question bank tab by default, and she clicks the 'mock exam' pill herself.
+       Writing a query the site doesn't recognize (my first version wrote ?tab=mock) = clicking lands on the wrong tab,
+       looking like 'clicked and nothing happened'. The same class of error as the 10/5 'continue last time' jumping to the wrong module. */
     out.push({
       key:'mock', ic:'mock', title:'来一次口语模考', sub:'今天练过了，用模考检验一下',
       file:'speaking.html', cta:'去模考'
@@ -664,12 +664,12 @@ function threeThingsList(){
     });
   }
 
-  /* ③ 今天还没开始学 → 推一件 5 分钟就能做完的小事（长难句）。
-     🔴 10-21 22:4x：这条原来是「开一段专注 → timer.html」。她拍板撤掉手动计时
-        （原话：「我网站学任何东西都自动开启计时，所以手动开不开没必要」）→ 原落点没了，
-        换成同样零门槛、但技能与②口语不重叠的「长难句」。
-        ⚠️ 判据（今天有没有学过）原样不动，只是换了推荐内容。
-        ⚠️ 不写 query（corpus 页默认 tab 不确定，写了参数反而落错 tab —— 10/5 同款教训）。 */
+  /* ③ Haven't started studying today -> recommend a small thing that takes 5 minutes (long difficult sentences).
+     🔴 10-21 22:4x: this item was originally 'start a focus session -> timer.html'. She approved removing manual timing
+        (her exact words: 'the site automatically starts timing whatever I study, so manually starting it is unnecessary') -> the original landing point is gone,
+        replaced with 'long difficult sentences', which is equally zero-threshold but whose skill doesn't overlap with ② speaking.
+        ⚠️ The criterion (whether anything has been studied today) stays as-is; only the recommended content changed.
+        ⚠️ No query is written (the default tab of the corpus page is uncertain; writing parameters would instead land on the wrong tab — the same lesson as 10/5). */
   const studiedToday = (DATA.sessions || []).some(x => x && x.date === tkey && (x.durationSec || 0) > 0);
   if(!studiedToday){
     out.push({
@@ -684,18 +684,18 @@ function renderThreeThings(){
   const host = document.getElementById('threeThings');
   if(!host) return;
 
-  /* 🔴 10/5 23:35 场景化（她 23:28 原话：「作为老用户，这个模块是个累赘……」
-     但「可能新用户会喜欢，我也说不清」→ 按**有没有今日任务**分场景，不按新老用户）：
-       ① 今天已有任务 → **整个模块不渲染**。理由：她明确说「我已经有今日任务放在这的，
-          你就不要给我这一块东西」—— 今日任务卡已经把「今天做什么」说清楚了，
-          再加一份「建议」是**重复且互相矛盾**的信息（一边让她背 570 词，一边她自己的任务表
-          已经排好了）。这跟当年「继续上次」是同一类错：**站内已有能力就别再叠一层推荐**。
-       ② 今天没任务 → 该模块**接管今日任务卡的位置**，并给「自己布置」的入口。
-          她原话：「把这个模块替换掉今日任务这个模块去……同时你还能选择自己去布置今天的任务」。
-     ⚠️ 判定必须读**同一个** plan 口径（todayKey + items 非空），与 renderDashTasks 完全一致；
-        另需 ensureTodayPlanCarried() 先跑（否则「昨天有任务今天延续」的正常用户在
-        判定时看到空 plan → 误判成新用户 → 又把建议塞回来）。
-     ⚠️ 不看「用户是不是 VIP / 有没有头像」这类身份标签 —— 按铁律禁用用户身份标签。*/
+  /* 🔴 10/5 23:35 scenario-based (her 23:28 exact words: 'as a veteran user, this module is a burden...'
+     but 'new users might like it, I can't really say' -> split by **whether there are tasks today**, not by new vs. veteran user):
+       ① There are already tasks today -> **the whole module is not rendered**. Reason: she explicitly said 'I already have today's tasks placed here,
+          so don't give me this block of stuff' — the today-task card already makes clear what to do today,
+          and adding another 'suggestion' is **duplicate and mutually contradictory** information (one side tells her to memorize 570 words, while her own task list
+          is already arranged). This is the same class of error as 'continue last time' back then: **if the site already has the capability, don't stack another layer of recommendations**.
+       ② No tasks today -> this module **takes over the today-task card's position**, and provides a 'set it yourself' entry.
+          Her exact words: 'replace the today-task module with this module... and at the same time you can still choose to set today's tasks yourself'.
+     ⚠️ The judgment must read the **same** plan convention (todayKey + non-empty items), fully consistent with renderDashTasks;
+        also ensureTodayPlanCarried() must run first (otherwise a normal user whose 'yesterday had tasks continuing today'
+        sees an empty plan at judgment time -> is misjudged as a new user -> the suggestions get stuffed back in).
+     ⚠️ Don't look at identity labels like 'is the user a VIP / has an avatar' — per the iron rule, user identity labels are forbidden.*/
   try{ ensureTodayPlanCarried(); }catch(e){}
   let hasTasks = false;
   try{
@@ -725,14 +725,14 @@ function renderThreeThings(){
     return;
   }
 
-  /* 路线图2 · 2c-C2（10/12）：标题按实际条数变 —— 原只有 1/3 两态，
-     新用户冷启动只有 2 件（wbDueCount=0 → 背词项自然剔除）却显示「这三件事」，名不副实。 */
+  /* Roadmap 2 · 2c-C2 (10/12): the title changes with the actual count — originally only the two states 1/3;
+     a new user's cold start has only 2 items (wbDueCount=0 -> the word-memorization item is naturally removed) yet it shows 'these three things', which doesn't match the name. */
   const head = list.length === 1 ? '今天先做这件事'
     : '今天先做这' + (['一','两','三','四','五'][list.length - 1] || String(list.length)) + '件事';
   host.hidden = false;
-  /* 无任务场景：底部给「自己布置今天」双入口（她要求「还能自己去布置今天的任务」）。
-     ① AI 安排：带 hub_focus_plan_input 暗号，计划页 ready 读它聚焦输入框（同 #dashAiPlanBtn 的做法）
-     ② 手动添加：直接去计划页。两条都是**跳转**，不新增任何 DATA 字段。 */
+  /* No-task scenario: the bottom provides dual entries for 'set today yourself' (she required 'you can still set today's tasks yourself').
+     ① AI arrangement: carries the hub_focus_plan_input signal; the plan page reads it in ready to focus the input box (the same approach as #dashAiPlanBtn)
+     ② Manual add: go straight to the plan page. Both are **jumps**, and no DATA fields are added. */
   host.innerHTML = '<div class="three-card">'
     + '<div class="three-h"><h3>' + head + '</h3>'
       + '<button type="button" class="three-foldbtn" data-three-fold aria-label="收起" title="收起">收起</button>'
@@ -754,15 +754,15 @@ function renderThreeThings(){
     try{ localStorage.setItem(THREE_FOLD_KEY, '1'); }catch(e){}
     renderThreeThings();
   });
-  /* 「AI 帮我安排」→ 计划页并聚焦输入框（暗号与 #dashAiPlanBtn 共用同一个 key） */
+  /* 'AI arrange for me' -> the plan page and focus the input box (the signal shares the same key as #dashAiPlanBtn) */
   const aiBtn = host.querySelector('[data-three-ai]');
   if(aiBtn) aiBtn.addEventListener('click', () => {
     try{ sessionStorage.setItem('hub_focus_plan_input', '1'); }catch(e){}
   });
-  /* 「练口语」那一条：软导航到 speaking 页后直接抽题 —— 省掉「到了还要再点一次」。
-     ⚠️ 暗号值必须与 speaking.js 里的判定**逐字一致**（'p1'）：两处各写各的必然对不上，
-     而失败形态是「静默什么都不发生」—— 暗号被读走、判定不成立、什么都不报。
-     暗号值集中在下面 ONE 常量里，改只改这一处。 */
+  /* The 'practice speaking' item: after soft-navigating to the speaking page, draw a question directly — saves 'arriving and still having to click once more'.
+     ⚠️ The signal value must be **word-for-word identical** to the judgment in speaking.js ('p1'): if the two sides each write their own, they will inevitably not match,
+     and the failure form is 'silently nothing happens' — the signal is read, the judgment doesn't hold, and nothing is reported.
+     The signal value is centralized in the ONE constant below; change only this one spot. */
   const sp = host.querySelector('[data-three-key="speak"]');
   if(sp) sp.addEventListener('click', e => {
     e.preventDefault();
@@ -772,25 +772,25 @@ function renderThreeThings(){
   });
 }
 
-/* ===== 首页 · 今日任务卡（9/20）=====
-   打开首页就知道今天该做什么：顶部系统建议（今天到期词）+ DATA.plans 今日清单。
-   - 到期词口径严格同 practice.js buildQueue：en 非空 且（无 nextReview 或 nextReview<=今天）。
-     不引入 practice.js，只在本地按同条件过滤 DATA.words（纯计数，不做任何字段修复/写库）。
-   - 勾选立即写 item.done 并 hubSave()；不新增任何 DATA 字段（结构同 plans.js 现有口径）。
-   - 计划的新增/编辑/删除仍只在计划页；本卡只读展示 + 勾选回写。 */
+/* ===== Home page · today-task card (9/20) =====
+   Open the home page and you know what to do today: top system suggestions (words due today) + DATA.plans today's checklist.
+   - The due-word convention strictly follows practice.js buildQueue: en non-empty AND (no nextReview or nextReview<=today).
+     Don't import practice.js; filter DATA.words locally under the same conditions (pure counting, no field repair / database writes).
+   - Checking writes item.done immediately and calls hubSave(); no DATA fields are added (structure follows the existing convention in plans.js).
+   - Adding / editing / deleting plans still happens only on the plans page; this card is read-only display + check write-back. */
 function renderDashTasks(){
-  // 自带兜底：本函数被 ready 闭包（safe 包裹）与顶层 renderDashV6 两处调用，闭包外的调用点没有 safe
+  // Built-in fallback: this function is called from two places — the ready closure (wrapped in safe) and the top-level renderDashV6; the call site outside the closure has no safe
   try{
   const host = document.getElementById('dashTodayTasks');
   if(!host) return;
-  /* 🔴 每次进来先恢复显示：上一轮无任务时本卡被 style.display='none' 收起来过，
-     这轮若用户已布置任务，必须显式复位，否则**卡永远不回来**（典型的「一次性开关」陷阱）。*/
+  /* 🔴 Restore the display first on every entry: in the previous round with no tasks this card was collapsed via style.display='none',
+     if the user has set tasks in this round it must be explicitly reset, otherwise **the card never comes back** (the classic 'one-time switch' trap).*/
   host.style.display = '';
-  // 她报的 bug：每天第一次开首页时今日任务为空（要先进一次计划页才有）——
-  // 原延续逻辑只在 plans.js render() 里触发，首页不进计划页就不搬。
-  // 现在首页也触发（common.js ensureTodayPlanCarried，幂等：今天有计划对象就 no-op）。
+  // The bug she reported: the first time the home page is opened each day, today's tasks are empty (you have to enter the plans page once first) —
+  // The original carry-over logic was only triggered in plans.js render(); if the home page never enters the plans page, it never carried over.
+  // Now the home page triggers it too (common.js ensureTodayPlanCarried, idempotent: if a plan object already exists for today, it's a no-op).
   try{ ensureTodayPlanCarried(); }catch(e){}
-  // 10/2 commit4：首页也是「打开今日计划」——同步打卡，3 天未回来由计划页给重排提示
+  // 10/2 commit4: the home page is also 'open today's plan' — sync the check-in; after 3 days without returning, the plans page gives a reschedule hint
   try{ touchPlanOpen(); }catch(e){}
   const tkey = todayKey();
   const plan = (DATA.plans || []).find(p => p && p.date === tkey);
@@ -798,14 +798,14 @@ function renderDashTasks(){
   const doneN = items.filter(i => i && i.done).length;
   const pct = items.length ? Math.round(doneN / items.length * 100) : 0;
 
-  /* 到期词计数：W-DUE-2 起走 wordPlan（她设的每日上限；不限时退回 wbDueCount）。
-     projectPlan.left = 「今天还差几个」—— 背满上限 → 0 → 系统建议行显示「今天没有到期单词」、
-     按钮隐藏，卡片能进「今天做完了」的完成态（不与 :396 那条完成态分支打架）。 */
+  /* Due-word count: from W-DUE-2 it goes through wordPlan (the daily cap she set; when unlimited, fall back to wbDueCount).
+     projectPlan.left = 'how many are still short today' — once the cap is fully memorized -> 0 -> the system suggestion row shows 'no words due today',
+     the button is hidden, and the card can enter the 'done today' completion state (not fighting with the completion-state branch at :396). */
   const _wp = wordPlan(tkey);
   const dueWords = _wp.left;
 
-  // design/78：官方词库激活时「去背词」带暗号跳转（practice.html ready 读 hub_wb_goto 后切词源）；
-  // 新人「背官方词库」按钮写死 awl 暗号。两个链接都存在时各自绑定。
+  // design/78: when the official word bank is activated, 'go memorize words' jumps with a signal (practice.html ready reads hub_wb_goto and then switches the word source);
+  // The new-user 'memorize the official word bank' button hardcodes the awl signal. When both links exist, each is bound.
   const bindWbLinks = () => {
     const goP = document.getElementById('dashGoPractice');
     if(goP && typeof wbActive === 'function' && wbActive() !== 'custom'){
@@ -821,16 +821,16 @@ function renderDashTasks(){
     }
   };
 
-  // 卡头：标题 + 进度（有任务才显示）+ 细进度条
-  /* 10-23 P-1：卡头加「计划清单」四个字 —— 原来只写「已完成 5/5」，
-     读者会以为那是全站完成度（旁边就写着 1587 词要过，自相矛盾）。 */
+  // Card header: title + progress (shown only when there are tasks) + a thin progress bar
+  /* 10-23 P-1: add the words 'plan checklist' to the card header — it originally only said 'completed 5/5',
+     and readers would think that was the whole-site completion (right next to it it says 1587 words to get through — self-contradictory). */
   let html = '<div class="dash-tasks-h"><h3>今日任务</h3>'
     + (items.length ? '<span class="dash-tasks-count">计划清单 · 已完成 <b>' + doneN + '/' + items.length + '</b></span>' : '')
     + '</div>';
   if(items.length) html += '<div class="dash-tasks-bar"><i style="width:' + pct + '%"></i></div>';
 
-  // 系统建议行：非任务、不可勾选。design/78：新人（custom 且词库为空）改为双选项文案；
-  // 其余按到期数显示（N=0 时显示「今天没有到期单词」且不可点）
+  // System suggestion row: not a task, not checkable. design/78: for new users (custom with an empty word bank) changed to two-option copy;
+  // the rest display by due count (when N=0, show 'no words due today' and make it not clickable)
   const _off = (typeof wbActive === 'function' && wbActive() !== 'custom');
   const _newbie = !_off && (!Array.isArray(DATA.words) || DATA.words.length === 0);
   if(_newbie){
@@ -845,15 +845,15 @@ function renderDashTasks(){
       + '</div>';
   }
 
-  // 空状态（今天无计划或无 items）：引导去计划页
+  // Empty state (no plan or no items today): guide to the plans page
   if(items.length === 0){
-    /* 🔴 10/5 23:35「今天先做这些」接管空态（她 23:28：「把这个模块替换掉今日任务这个模块去」）
-       —— 无任务时，三件事卡**自己就是**「今天做什么」的答案，再摆一个「今天还没有学习计划 +
-          AI 帮我安排 + 手动添加」的空态卡就是**同一件事说两遍**。
-       —— 所以无任务时把本卡整个收掉，改由 #threeThings 顶上来（它底部已带布置入口）。
-       —— 有任务时照旧渲染本卡（此时三件事不渲染，见 renderThreeThings 的 hasTasks 分支）。
-       ⚠️ 这里用 style.display 而不是 hidden：`.dash-tasks` 有 CSS 兜底样式，
-          只切 hidden 会被样式表的 display 覆盖。*/
+    /* 🔴 10/5 23:35 'do these first today' takes over the empty state (her 23:28: 'replace the today-task module with this module')
+       — when there are no tasks, the three-things card **is itself** the answer to 'what to do today'; putting another empty-state card of 'no study plan for today yet +
+          AI arrange for me + manual add' is **saying the same thing twice**.
+       — so when there are no tasks, collapse this whole card and let #threeThings step up instead (it already has a set-up entry at the bottom).
+       — when there are tasks, render this card as before (at that time the three-things card is not rendered; see the hasTasks branch in renderThreeThings).
+       ⚠️ Here we use style.display rather than hidden: `.dash-tasks` has a CSS fallback style,
+          and toggling only hidden would be overridden by the stylesheet's display.*/
     const three = document.getElementById('threeThings');
     const threeShown = three && !three.hidden && three.innerHTML.trim() !== '';
     if(threeShown){
@@ -868,7 +868,7 @@ function renderDashTasks(){
       + '</div></div>';
     host.innerHTML = html;
     bindWbLinks();
-    // AI 按钮跳转信标：计划页 ready() 读取后聚焦输入框并清除（不改 AI 排程逻辑）
+    // AI button jump beacon: the plans page reads it in ready() to focus the input box and clears it (doesn't change the AI scheduling logic)
     const ai = document.getElementById('dashAiPlanBtn');
     if(ai) ai.addEventListener('click', () => {
       try{ sessionStorage.setItem('hub_focus_plan_input', '1'); }catch(e){}
@@ -876,20 +876,20 @@ function renderDashTasks(){
     return;
   }
 
-  // 任务行：未完成在前、已完成在后（组内保持原顺序）；文本全部 escapeHtml。
-  // 9/24：跳转能力从计划页迁来——能识别目标的任务整行可点，点击直达 + autostart=1 落地即开计时；
-  // 识别不出（如听力第N篇）不可点。题号任务（口语 P1 第N题）hover 提示显示解析出的真实题名。
+  // Task rows: incomplete first, complete after (original order kept within each group); all text is escapeHtml'd.
+  // 9/24: the jump capability migrated here from the plans page — a task whose target can be recognized has its whole row clickable; clicking goes straight through + autostart=1 starts timing on landing;
+  // Unrecognizable ones (e.g. listening passage N) are not clickable. For question-number tasks (speaking P1 question N), the hover hint shows the parsed real question title.
   const sorted = items.slice().sort((a, b) => (a && a.done) === !!(b && b.done) ? 0 : (a && a.done ? 1 : -1));
-  /* 🔴 10-22 她拍板「任务超过 5~6 条时小屏溢出 → 只显示前 N 条 + 去计划页」。
-     为什么是 5 条：实测 6 条任务在 1366×768 下溢出 62px（design 记录见 _measure_homefit），
-     5 条在四档常用视口都放得下。排序已经把「未完成的排在前面」，所以砍掉的是末尾那几条
-     —— 不会出现「今天的活被藏起来」的错觉：底下那行明确写了还剩几条、点了直接去计划页。
-     ⚠️ 只影响首页这一块；计划页照旧全量显示，DATA 一个字没动。 */
+  /* 🔴 10-22 she approved 'when there are more than 5~6 tasks the small screen overflows -> show only the first N + go to the plans page'.
+     Why 5: measured that 6 tasks overflow by 62px at 1366×768 (design record see _measure_homefit),
+     and 5 items fit in all four common viewport sizes. The sort already puts 'incomplete ones first', so what gets cut is the tail items
+     — there will be no illusion that 'today's work is being hidden': the line below clearly states how many remain, and clicking goes straight to the plans page.
+     ⚠️ Only affects this block on the home page; the plans page still shows the full list as before, and not one word of DATA has changed. */
   const TASK_CAP = 5;
   const shown = sorted.slice(0, TASK_CAP);
   const moreN = sorted.length - shown.length;
   html += shown.map(i => {
-    // commit4：AI 生成项（module/action）优先走结构化跳转；识别不出再退回文本猜测
+    // commit4: AI-generated items (module/action) prefer the structured jump; fall back to text guessing when unrecognizable
     const jmp = ((typeof planGenJump === 'function') && planGenJump(i))
       || ((typeof planJumpInfo === 'function') ? planJumpInfo(i && i.text) : null);
     return '<div class="plan-item ' + (i && i.done ? 'done' : '') + (jmp ? ' jumpable' : '') + '"'
@@ -901,38 +901,38 @@ function renderDashTasks(){
       + '<span class="plan-text">' + escapeHtml(i && i.text) + '</span>'
       + '</div>';
   }).join('');
-  /* 折起来的那些：一行可点的「还有 N 条」，点了去计划页（不在这里展开 —— 首页一屏不滚是 10-21 定的口径） */
+  /* The folded ones: a single clickable 'N more' row; clicking goes to the plans page (not expanded here — the one-screen-no-scroll rule for the home page was set on 10-21) */
   if(moreN > 0){
     html += '<a class="dash-tasks-more" href="plans.html">还有 <b>' + moreN + '</b> 条，去计划页看全部 →</a>';
   }
-  // 全部任务完成（items 非空且 done=100%）→ 一行正向反馈，不引入 XP/积分字段
+  // All tasks complete (items non-empty and done=100%) -> one line of positive feedback, without introducing XP / points fields
   if(doneN === items.length) html += '<div class="dash-tasks-done">今天的任务完成了</div>';
   host.innerHTML = html;
   bindWbLinks();
 
-  // 勾选/取消：立即写 item.done + hubSave + 就地刷新（进度条/完成态同步更新）
+  // Check / uncheck: immediately write item.done + hubSave + refresh in place (the progress bar / completion state update in sync)
   host.querySelectorAll('input[data-toggle]').forEach(c => {
     c.addEventListener('change', () => {
       const p = (DATA.plans || []).find(x => x && x.date === todayKey());
       const it = p && Array.isArray(p.items) ? p.items.find(x => x && String(x.id) === c.dataset.toggle) : null;
       if(!it) return;
       it.done = c.checked;
-      it.updatedAt = Date.now();   // 9/25 修：首页勾选也必须戳时间戳——不戳则云端合并视为「旧数据」，
-      hubSave();                   // 另一端同条目带更新 ts 时会把勾选冲掉（她实测：勾了好多刷新就没了）
+      it.updatedAt = Date.now();   // 9/25 fix: checking on the home page must also touch the timestamp — without touching it, the cloud merge treats it as 'old data',
+      hubSave();                   // and when the other side's same item carries an updated ts, the check gets wiped out (she measured it: checked a lot, refreshed, and they were gone)
       renderDashTasks();
-      /* 10-23 她报（截图里右上角圆环钉在 100%）：勾选后只重画了任务卡，
-         右侧「今日完成度」圆环还是上一轮的值 → 必须同帧重算。
-         口径与 renderHomeRail 完全一致（同一份 plan 的 done/total），不另立算法。 */
+      /* 10-23 she reported (in the screenshot the top-right ring was pinned at 100%): after checking, only the task card was redrawn,
+         and the right 'today completion' ring still had the previous round's value -> it must be recomputed in the same frame.
+         The convention is fully consistent with renderHomeRail (the same plan's done/total); no separate algorithm is set up. */
       try{ renderHomeRail(todayKey()); }catch(e){ console.error('[index] 勾选后刷新侧轨失败', e); }
     });
   });
-  // 9/24：整行点击 → 跳转（planJumpUrl 带 autostart=1，落地页直接开计时）。
-  // 点在勾选框上不跳（那是打钩）；识别不出目标的行没有 jumpable 类，根本不绑。
+  // 9/24: whole-row click -> jump (planJumpUrl carries autostart=1; the landing page starts timing directly).
+  // Clicking on the checkbox doesn't jump (that's checking); rows whose target can't be recognized have no jumpable class and are not bound at all.
   host.querySelectorAll('.plan-item.jumpable').forEach(row => {
     row.addEventListener('click', e => {
       if(e.target && e.target.tagName === 'INPUT') return;
       const url = (typeof planJumpUrl === 'function') ? planJumpUrl({ file: row.dataset.jfile, open: row.dataset.jopen || '' }) : '';
-      // commit4：与站内链接同走软导航（不整页刷新）；hubSoftGo 内部对异常/非站内页有兜底
+      // commit4: uses soft navigation like other in-site links (no full-page refresh); hubSoftGo has an internal fallback for exceptions / non-site pages
       if(url){
         if(typeof hubSoftGo === 'function') hubSoftGo(url);
         else location.href = url;
@@ -942,19 +942,19 @@ function renderDashTasks(){
   }catch(e){ console.error('[index] 渲染失败 renderDashTasks', e); }
 }
 
-/* ===== 首次进入引导提示条（仅首页显示）=====
-   状态与遮罩共用 common.js 的 hub_onboarding_v1；只有「确实走过引导（entered）且未三步齐全」才显示，
-   老用户被静默回填的状态 entered=false → 永不打扰。三步齐全 / 点「不再提示」→ 写 snoozed 永久消失。 */
+/* ===== First-entry onboarding hint bar (shown only on the home page) =====
+   The state shares common.js's hub_onboarding_v1 with the overlay; it is shown only when 'onboarding was actually completed (entered) and the three steps are not all done',
+   and old users with the silently backfilled state entered=false -> never disturbed. All three steps done / 'don't show again' clicked -> written as snoozed and gone permanently. */
 function renderOnboardingBar(){
-  /* HOME-ONB-1（11-17）：首页已改成右侧/问候下方的「开工三步」页内卡，
-     不再叠一条旧的三步提示条；两者同时出现会重复、也会把首屏挤高。 */
+  /* HOME-ONB-1 (11-17): the home page has been changed to an in-page 'three steps to start' card on the right / below the greeting,
+     no longer stacking the old three-step hint bar; the two appearing at once would be redundant and also squeeze the first screen taller. */
   if(document.getElementById('railGuideSlot') || document.getElementById('guideMobileSlot')){
     const old = document.getElementById('onbBarHost');
     if(old){ old.hidden = true; old.innerHTML = ''; }
     return;
   }
-  // ⭐ 定义在函数内：index.js 是 defer 脚本，ready() 会同步执行到本函数，
-  // 顶层 const 声明在文件末尾此时仍在 TDZ（访问即 ReferenceError）。引导三步骤的顺序表不需要跨函数共享。
+  // ⭐ Defined inside the function: index.js is a defer script, ready() executes synchronously up to this function,
+  // a top-level const declared at the end of the file is still in the TDZ at this point (accessing it throws a ReferenceError). The order table of the three boot steps does not need to be shared across functions.
   const ONB_STEPS = [
     { key:'exam',   n:2, name:'考试日期' },
     { key:'effort', n:3, name:'每日投入' },
@@ -971,11 +971,11 @@ function renderOnboardingBar(){
   const st = getOnboarding();
   if(!st){ host.hidden = true; host.innerHTML = ''; return; }
   const s = st.setup || {};
-  // ⭐ 实际完成态（见 design/74 / 9/30 新版三步）：除「标记已完成」外还要按真实数据算，
-  //  否则出现「明明填过却永远显示未设置」。chip 文案 / done 计数 / 自动 snoozed 都用这个口径。
-  //  - exam：settings.examDate 有值
-  //  - effort：每日时长或背词上限任一 > 0
-  //  - words：自定义词库有词，或当前词源是官方库（design/78）
+  // ⭐ Actual completion state (see design/74 / the new three-step version of 9/30): besides "mark complete", it must also be computed from real data,
+  //  otherwise "clearly filled in but forever showing unset" appears. The chip wording / done count / auto-snoozed all use this stance.
+  //  - exam: settings.examDate has a value
+  //  - effort: daily duration or word-memorization cap, either one > 0
+  //  - words: the custom word list has words, or the current word source is the official library (design/78)
   const _pcfg = ((DATA.settings || {}).practiceCfg) || {};
   const actualDone = {};
   ONB_STEPS.forEach(function(x){
@@ -984,7 +984,7 @@ function renderOnboardingBar(){
     else actualDone[x.key] = (s.words === true || (Array.isArray(DATA.words) && DATA.words.length > 0) || (typeof wbActive === 'function' && wbActive() !== 'custom'));
   });
   const done = ONB_STEPS.filter(x => actualDone[x.key]).length;
-  // 显示条件：确实走过引导（entered）+ 没有被按下「不再提示」+ 还有没配完的项
+  // Display condition: the onboarding was actually walked through (entered) + "don't prompt again" was not pressed + there are still unconfigured items
   if(st.snoozed || !st.entered || done >= ONB_STEPS.length){
     if(done >= 3 && !st.snoozed && typeof setOnboarding === 'function') setOnboarding({ snoozed:true });
     host.hidden = true; host.innerHTML = ''; return;

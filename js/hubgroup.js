@@ -1,32 +1,32 @@
 /* ==========================================================================
-   组页模板（三页共用一个脚本）— plans-hub.html / study.html / me.html
+   Group-page template (one script shared by three pages) — plans-hub.html / study.html / me.html
 
-   背景（她 18:41 原话）：
-     「我要的不是点了下面那个键然后弹出来两个…我就要一整个界面就行了」
-   上一版（GROUPED_DOCK + 组面板浮层）她不满意：弹层不是页面，要的是**完整界面**。
-   改法：底部 4 格不变（首页直达 + 计划/学习/我的 三个新页面），点后三格**跳整页**，
-        页内每个模块是一张卡，点进原来的 plans.html / timer.html / …（原页面零改动）。
+   Background (her exact words at 18:41):
+     "What I want isn't clicking that bottom button and having two things pop up… I just want a whole interface."
+   She wasn't happy with the previous version (GROUPED_DOCK + group-panel overlay): an overlay isn't a page; she wanted a **full interface**.
+   New approach: keep the bottom 4 slots unchanged (direct Home + three new pages Plan/Study/Me); tapping the last three **navigates to a full page**,
+        with each module on the page as a card that opens the original plans.html / timer.html / … (zero changes to the original pages).
 
-   三页的唯一差异 = body 上的 data-hub-group，以及「今天建议」那一句文案。
-   逻辑全在这个脚本里 —— 加第四个组页只需再加一个 HTML + 在 GROUPS 里加一条。
+   The only differences among the three pages = data-hub-group on body, plus the one line of "Today's suggestion" copy.
+   All logic lives in this script — adding a fourth group page only needs one more HTML file + one entry in GROUPS.
    ========================================================================== */
 (function(){
   'use strict';
 
-  /* ============ 组定义（唯一数据源）============ */
+  /* ============ Group definitions (single source of truth) ============ */
   const GROUPS = {
     plans: {
       key:'plans', title:'计划', tagline:'今天要做什么、这周怎么排，都在计划里',
       items:[
-        /* 10-21 22:4x：她拍板「直接不要计时了」→ 计时卡撤掉。
-           组里只剩「计划」一项，等于没有「组」的意义 → 手机底栏「计划」格已改成直达 plans.html。 */
+        /* 10-21 22:4x: she decided "just drop the timer" → the timer card was removed.
+           With only "Plan" left in the group, there was no point in a "group" → the mobile bottom-bar "Plan" slot was changed to go straight to plans.html. */
         { id:'plans',    name:'计划', desc:'每日清单 + AI 智能排周',   accent:true }
       ]
     },
     study: {
       key:'study', title:'学习', tagline:'模考、口语、写作、单词、句子——都在这儿',
       items:[
-        /* 10/12 22:16 她拍板「模考优先」：与侧栏 PRIMARY_NAV 同口径重排 */
+        /* 10/12 22:16 she decided "mock exams first": reordered to match the sidebar's PRIMARY_NAV rule */
         { id:'bank',     name:'模考', desc:'阅读 · 听力 · 写作 · 口语' },
         { id:'speaking', name:'口语', desc:'题库 + AI 串题 + 陪练' },
         { id:'writing',  name:'写作', desc:'模板 + AI 评分' },
@@ -34,12 +34,12 @@
         { id:'corpus',   name:'句子', desc:'长难句 · 错题 · 听写' }
       ]
     },
-    /* 10-23 T-014：「回顾」提为顶栏一级入口（跟单词/句子/计划平级），当时从本组摘掉。
-       🔴 10-23 同批修回来：那个“已提一级”的前提在**手机端不成立** ——
-       手机端顶栏整条不渲染，而级别胶囊 .tb-caps 本来就是 display:none，
-       “更多”面板又在 T-014 里被收到会员/设置 → 手机端「回顾」曾经零入口（实测）。
-       现在放回「我的」组页，作为手机端（dock「我的」格）的入口；桌面端顶栏胶囊一级入口照旧不变。
-       同一页两处出现的高亮分叉问题：组页高亮走 dockGroupOfPage 的归属映射，不看 items里有没有它。 */
+    /* 10-23 T-014: "Review" was promoted to a top-level top-bar entry (on par with Vocabulary / Sentences / Plan) and removed from this group at that time.
+       🔴 Fixed in the same 10-23 batch: the premise "already promoted" **doesn't hold on mobile** —
+       the whole top bar isn't rendered on mobile, the level capsules .tb-caps are display:none by default,
+       and the "More" panel was folded into membership/settings in T-014 → mobile "Review" once had zero entry points (verified).
+       It's now back on the "Me" group page as the mobile entry (dock's "Me" slot); the desktop top-bar capsule entry stays as before.
+       About the highlight split when the same page appears in two places: group-page highlighting uses dockGroupOfPage's ownership mapping, not whether the item is in items. */
     me: {
       key:'me', title:'我的', tagline:'回顾、会员与设置',
       items:[
@@ -52,12 +52,12 @@
 
 
 /* ==========================================================================
-   T-011 · 三个组页版式统一（2026-10-23）—— 样式由 hubgroup.js 注入
-   为什么放这里而不是 css/p/*.css：三页（me/study/plans-hub）**都没引** css/p/*.css，
-   加一个文件要改三个 HTML 的 <head> + 进 SW 的 PRECORE；而 hubgroup.js 本来就是
-   三页共用 + 已在 PRECORE 里，注入零新增请求。
-   视觉基准 = 口语页 T-004：驾驶舱统计格（.hg-stats）+ 通栏行卡片（.hg-card）。
-   ⚠️ 只改渲染层：GROUPS 数据、链接逻辑、重定向全部不动。
+   T-011 · unified layout for the three group pages (2026-10-23) — styles injected by hubgroup.js
+   Why here instead of css/p/*.css: all three pages (me/study/plans-hub) **do not include** css/p/*.css,
+   and adding a file would mean editing <head> in three HTML files + adding it to the SW's PRECORE; hubgroup.js is already
+   shared by the three pages + already in PRECORE, so injecting adds zero requests.
+   Visual baseline = the Speaking page's T-004: cockpit stat cells (.hg-stats) + full-width row cards (.hg-card).
+   ⚠️ Rendering layer only: GROUPS data, link logic, and redirects are all untouched.
    ========================================================================== */
 const HUBG_CSS = `
 #hubGroupRoot{max-width:1040px;margin:0 auto}
@@ -239,13 +239,13 @@ function injectHubgCss(){
   document.head.appendChild(st);
 }
 
-/* 状态摘要条 —— 只读真实数据，拿不到就整条不渲染（禁忌 3：不许假数据）。
-   数据源全部已存在：
-     · calcStreak()（common.js:1260，连续学习天数；首页/计时页同款口径）
-     · examCountdown()（common.js:1235，距考试天数）
-     · DATA.mockRecords / DATA.scores 的条数
-   ⚠️ 三页共用同一份摘要（她看的是「我学了多少」这件事，不分哪个组）；
-      任一项拿不到就只显示拿得到的，全拿不到 → 整条不渲染。 */
+/* Status summary bar — reads only real data; if it can't be obtained, the whole bar isn't rendered (taboo 3: no fake data).
+   All data sources already exist:
+     · calcStreak() (common.js:1260, consecutive study days; same rule as home/timer pages)
+     · examCountdown() (common.js:1235, days to the exam)
+     · counts of DATA.mockRecords / DATA.scores
+   ⚠️ All three pages share the same summary (what she looks at is "how much I've studied", not which group);
+      if any item is unavailable, show only the ones available; if all are unavailable → don't render the bar at all. */
 function renderStats(){
   try{
     const cells = [];
@@ -269,7 +269,7 @@ function renderStats(){
       '<div class="hg-stat-cell"><div class="hg-stat-k">' + esc(c.k) + '</div>'
       + '<div class="hg-stat-v">' + esc(c.v) + '<i>' + esc(c.u) + '</i></div></div>'
     ).join('') + '</div>';
-  }catch(e){ return ''; }   // 任何一项取不到 → 整条不渲染，绝不留半截
+  }catch(e){ return ''; }   // If any item is unavailable → don't render the bar at all; never leave a half-finished one
 }
 
   function esc(s){
@@ -278,26 +278,26 @@ function renderStats(){
     ));
   }
 
-  /* 🔴 10/4 18:45 组是**从 URL 认**的，不是读 body 属性。
-     坑：软导航（softNavigate）**只换 <main> 内容，不动 <body> 的属性** ——
-     探针实锤「从底部『计划』格进组页 → 卡片 0 张、显示『页面配置有误』」，
-     因为 body 上的 data-hub-group 停留在 home.html 的（= null）。
-     两条来源都要认：① URL 里的文件名（软导航会 pushState 改 pathname，最可靠）
-                    ② body 属性（首屏直接打开时 pathname 也是对的，双保险）。 */
+  /* 🔴 10/4 18:45 the group is **recognized from the URL**, not from a body attribute.
+     Pitfall: soft navigation (softNavigate) **only swaps <main> content and doesn't touch <body> attributes** —
+     probes proved it: "enter the group page from the bottom 'Plan' slot → 0 cards, shows 'page configuration error'",
+     because data-hub-group on body stayed at home.html's value (= null).
+     Both sources must be recognized: ① the file name in the URL (soft navigation calls pushState to change pathname, most reliable)
+                    ② the body attribute (pathname is also correct on a direct first-screen open, as a double safety net). */
   function fromFile(f){
     f = String(f || '');
     if(f.indexOf('plans-hub') === 0) return 'plans';
     if(f.indexOf('study') === 0) return 'study';
-    if(/^me(\.html)?$/.test(f)) return 'me';      // 用正则而不是前缀，避开 member 之类
+    if(/^me(\.html)?$/.test(f)) return 'me';      // Use a regex rather than a prefix, to avoid things like member
     return null;
   }
   function hostGroup(){
-    /* 🔴 10/6 01:12 **优先级反转**（这就是「点计划/我的，渲染出来全是学习页」的正病根）。
-       旧写法把 `body[data-hub-group]` 排第一 —— 可软导航只换 <main> 不动 <body>，
-       那个属性永远停在**第一次硬加载的那张组页**上，于是之后进哪个组都渲染成同一个。
-       现在：① 当前文件（_hubCurrentFile，导航层在换 main 时统一写入，最可靠）
-            ② URL pathname（直接打开 / 浏览器后退时它先变）
-            ③ body 属性（最后兜底；软导航层现已同步它，见 common.js syncBodyPageAttrs） */
+    /* 🔴 10/6 01:12 **priority inversion** (this is the real root cause of "tap Plan/Me and everything renders as the Study page").
+       The old code put `body[data-hub-group]` first — but soft navigation only swaps <main> and doesn't touch <body>,
+       so that attribute stays forever on **the group page from the first hard load**, and every later group renders the same one.
+       Now: ① current file (_hubCurrentFile, written uniformly by the navigation layer when it swaps main, most reliable)
+            ② URL pathname (changes first on direct open / browser back)
+            ③ body attribute (last fallback; the soft-navigation layer now syncs it, see common.js syncBodyPageAttrs) */
     const byFile = fromFile(typeof _hubCurrentFile !== 'undefined' ? _hubCurrentFile : '')
                 || fromFile(location.pathname.split('/').pop() || '');
     if(byFile && GROUPS[byFile]) return byFile;
@@ -306,8 +306,8 @@ function renderStats(){
     return byFile || byBody;
   }
 
-  /* 登录判定：与 common.js 顶栏头像/状态行同一口径（DATA.settings.syncCode + authToken()）。
-     只用在「未登录引导条」这一处；判错的最坏后果是引导条多显示或少显示一次。 */
+  /* Login check: same rule as common.js's top-bar avatar/status line (DATA.settings.syncCode + authToken()).
+     Used only for the "not logged in" guide bar; the worst case of a wrong check is that bar showing once too often or once too rarely. */
   function isSignedIn(){
     try{
       var tok = (typeof authToken === 'function') ? authToken() : '';
@@ -329,7 +329,7 @@ function renderStats(){
     const items = G.items.slice();
     if(G.key === 'me' && typeof hubIsAdmin === 'function' && hubIsAdmin()){
       items.unshift({ id:'teacher', name:'学生数据', desc:'绑定学生的学情（只读）' });
-      /* 第五批 PERM-ENTRY-1（11-14）：站长面板卡 = root 专属（panel_root）；teacher 不出现 */
+      /* Fifth batch PERM-ENTRY-1 (11-14): the site-owner panel card is root-only (panel_root); it does not appear for teacher */
       if(typeof hubIsRoot === 'function' && hubIsRoot()){
         items.unshift({ id:'admin', name:'站长面板', desc:'权限配置 · 用户 · 留痕' });
       }
@@ -340,15 +340,15 @@ function renderStats(){
     const icon = it => { const p = pageById ? pageById(it.id) : null; return p ? p.icon : ''; };
     let settings = {};
     try{ settings = (typeof DATA !== 'undefined' && DATA && DATA.settings) ? DATA.settings : {}; }catch(e){}
-    /* 组页 defer 顺序里 hubgroup.js 排在 common-sync.js 之前，isSignedIn() 依赖的 authToken()
-       此刻可能尚未定义；直接读同一个 hub_auth_token 键，口径与 common.js 一致且时序无关。 */
+    /* In the group page defer order, hubgroup.js is listed before common-sync.js, so authToken(), which isSignedIn() depends on,
+       may not be defined yet at this moment; reading the same hub_auth_token key directly follows the same convention as common.js and is timing-independent. */
     const isLogin = (function(){
       try{ return !!(localStorage.getItem('hub_auth_token') && settings.syncCode); }
       catch(e){ return false; }
     })();
     const nick = (settings.name ? String(settings.name).trim() : '');
 
-    /* 三个布局都保留同一组搜索 id，wireSearchCard() 一行不用改 */
+    /* All three layouts keep the same set of search ids, so wireSearchCard() needs no change at all */
     const SEARCH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>';
     const searchBox = '<div class="hg-search ln-search" id="hgSearch" hidden>'
       + '<div class="hs-box">'
@@ -359,7 +359,7 @@ function renderStats(){
 
     let h = '';
     if(G.key === 'study'){
-      /* 学习：Today 屏。所有数字只读真实数据，没设目标 / 没练过就不画假进度、不编模块名。 */
+      /* Learning: the Today screen. All numbers come only from real data — if no target is set / nothing has been practiced, don't draw fake progress and don't make up module names. */
       const now = new Date();
       const wk = ['周日','周一','周二','周三','周四','周五','周六'][now.getDay()];
       const hr = now.getHours();
@@ -420,7 +420,7 @@ function renderStats(){
           +   '<a class="lb-a" href="login.html">去登录</a></div>';
       }
     } else if(G.key === 'me'){
-      /* 我的：个人中心。会员卡只做权益引导，不编等级 / 到期日等没有的数据。 */
+      /* Mine: the personal center. The membership card only guides toward benefits; don't make up data that doesn't exist such as tier / expiry date. */
       const who = isLogin ? (nick || settings.syncCode || '同学') : '未登录';
       const desc = isLogin ? '进度、错句、成绩已跨设备同步' : '登录后进度、错句、成绩都能跨设备同步';
       const goTx = isLogin ? '去设置' : '去登录';
@@ -447,7 +447,7 @@ function renderStats(){
         +   '<span class="ar">&rsaquo;</span></a>';
       h += '</div>' + searchBox;
     } else {
-      /* plans 组（孤儿页）：换成真实今日状态入口，其他组的渲染一字不动 */
+      /* plans group (orphan page): switch to a real today-status entry point; the rendering of the other groups stays untouched, character for character */
       const PLAN_ARROW = '<span class="ar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>';
       const PLAN_TODAY = '<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18"/><path d="M8 14h3M14 14h3M8 18h3"/></svg></span>';
       const PLAN_WEEK = '<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>';
@@ -530,9 +530,9 @@ function renderStats(){
     wireSearchCard();
   }
 
-  /* 10-23 1-1：组页搜索卡 —— 点开就地展开，不跳页、不新建页。
-     输入走 common.js 已有的 ssMatchPages（中文匹配功能页），英文词靠 ssNewWord + AI 查词
-     太重，这里只做「跳功能页」这一件——点结果软导航过去。 */
+  /* 10-23 1-1: group page search card — click to expand in place, no page jump, no new page.
+     The input uses ssMatchPages already in common.js (Chinese matching of feature pages); for English words, ssNewWord + AI word lookup is
+     too heavy, so here we only do the one thing 'jump to a feature page' — clicking a result soft-navigates there. */
   function wireSearchCard(){
     const card = document.getElementById('hgSearchCard');
     const box = document.getElementById('hgSearch');
@@ -582,7 +582,7 @@ function renderStats(){
           btn.addEventListener('click', () => {
             const f = btn.getAttribute('data-file');
             if(!f) return;
-            /* admin.html 自包含、无共享壳：点搜索结果必须整页跳，别交给 softNavigate */
+            /* admin.html is self-contained with no shared shell: clicking a search result must be a full page jump, don't hand it to softNavigate */
             if(f === 'admin.html'){ location.href = f; return; }
             try{ if(typeof softNavigate === 'function'){ softNavigate({ href: f, file: f, id: f.replace(/\.html$/, '') }); return; } }catch(e){}
             location.href = f;
@@ -599,12 +599,12 @@ function renderStats(){
     });
   }
 
-  /* ⚠️ 门控：等 **两个** 条件都满足才渲染（10/4 18:45 软导航实测踩出来的）。
-     条件 A：common.js 已就绪（PAGES 可用）
-     条件 B：**hostGroup() 认得出组** —— 软导航时脚本由 eval 跑，**此刻 pushState 可能还没发生**，
-              location.pathname 还是上一个页面（探针实锤：pathname 已是 /plans-hub.html 但
-              脚本执行时读到的是 home.html 的路径 -> 认不出组 -> 显示「页面配置有误」）。
-     所以 B 不满足时**继续等**（最多 40 次 × 100ms = 4s），而不是直接报错。 */
+  /* ⚠️ Gating: render only after **both** conditions are satisfied (learned the hard way from real soft-navigation testing at 10/4 18:45).
+     Condition A: common.js is ready (PAGES available)
+     Condition B: **hostGroup() can recognize the group** — during soft navigation the script runs via eval, and **pushState may not have happened yet at that moment**,
+              location.pathname is still the previous page (probe confirmed: pathname is already /plans-hub.html but
+              at script execution time it reads the path of home.html -> group not recognized -> shows 'page configuration error').
+     So when B is not satisfied, **keep waiting** (at most 40 times × 100ms = 4s) instead of erroring out immediately. */
   function boot(){
     let tries = 0;
     const tryRender = function(){
@@ -612,7 +612,7 @@ function renderStats(){
       const haveGroup = !!hostGroup();
       if(havePages && haveGroup){ render(); return true; }
       if(havePages && !haveGroup && typeof _hubCurrentFile !== 'undefined' && _hubCurrentFile){
-        // 软导航里：_hubCurrentFile 由 updateActiveNav 提前写好，比 pathname 可靠
+        // During soft navigation: _hubCurrentFile is written in advance by updateActiveNav, more reliable than pathname
         const f = String(_hubCurrentFile);
         if(f.indexOf('plans-hub') === 0) return render(), true;
         if(f.indexOf('study') === 0) return render(), true;
@@ -624,30 +624,30 @@ function renderStats(){
     const iv = setInterval(function(){
       tries++;
       if(tryRender()){ clearInterval(iv); return; }
-      if(tries > 40){ clearInterval(iv); render(); }   // 兜底：宁可显示「配置有误」也别空白
+      if(tries > 40){ clearInterval(iv); render(); }   // Fallback: better to show 'configuration error' than a blank screen
     }, 100);
   }
   if(document.readyState !== 'loading') boot();
   else document.addEventListener('DOMContentLoaded', boot);
 
-  /* ---- 🔴 10/4 18:50 跨组软导航的必答题（探针实锤）----
-     上一版只在 boot() 里渲染 + 绑几个事件，于是：
-       study.html -> 点底部「计划」-> plans-hub.html
-       **落地显示的还是「学习」的内容**（h1=学习、4 张卡）——因为
-       ① 软导航只换 <main>，旧组的 hubGroupRoot 里那张卡列表还在；
-       ② hubgroup.js 是 IIFE，软导航时虽然会再 eval 一次，但 boot() 的
-          「hostGroup 认得出组」在那一刻还没成立（pushState 未完成）-> 走到兜底分支。
-     正解：用一个**全局单例**把「组变了就重渲染」注册一次（window.__HUBG_WATCH 标记防重复），
-     监听 <main> 的子树变化 —— 组页之间互跳时 root 会被替换/复用，这里都能兜住并重画。 */
+  /* ---- 🔴 10/4 18:50 The must-answer question for cross-group soft navigation (probe confirmed) ----
+     The previous version only rendered inside boot() and bound a few events, so:
+       study.html -> click 'Plans' at the bottom -> plans-hub.html
+       **What lands on screen is still the 'Learning' content** (h1=Learning, 4 cards) — because
+       ① soft navigation only replaces <main>; the card list inside the old group's hubGroupRoot is still there;
+       ② hubgroup.js is an IIFE; during soft navigation it does get eval'd again, but at that moment
+          the 'hostGroup can recognize the group' check in boot() is not yet true (pushState not complete) -> falls into the fallback branch.
+     The correct fix: register 're-render when the group changes' once with a **global singleton** (the window.__HUBG_WATCH marker prevents duplicates),
+     watch <main>'s subtree changes — when jumping between group pages the root gets replaced/reused, and this catches all of it and repaints. */
   if(!window.__HUBG_WATCH){
     window.__HUBG_WATCH = true;
     let lastGroup = null;
     const repaint = function(){
       const root = document.getElementById('hubGroupRoot');
-      if(!root) return;                 // 不是组页 -> 不管
+      if(!root) return;                 // Not a group page -> ignore
       const g = hostGroup();
       const shown = root.getAttribute('data-shown-group') || null;
-      // 条件：组认出来了 且（组变了 或 还没画过卡）
+      // Condition: the group is recognized AND (the group changed OR the cards haven't been drawn yet)
       if(g && (g !== lastGroup || g !== shown || !root.querySelector('.hg-card, .ln-hero, .me-id, .su-plan-today'))){
         lastGroup = g;
         render();
@@ -655,8 +655,8 @@ function renderStats(){
     };
     window.addEventListener('popstate', function(){ setTimeout(repaint, 0); });
     window.addEventListener('hub:page-shown', function(){ setTimeout(repaint, 0); });
-    /* 角色刷新后侧栏会重建，「我的」组页常用卡也要按新角色重画；
-       直接把 lastGroup 清掉，让既有 repaint 条件走一次完整 render。 */
+    /* After a role refresh the sidebar gets rebuilt, and the common cards on the 'Mine' group page must also be redrawn for the new role;
+       clear lastGroup directly so the existing repaint condition runs one full render. */
     window.addEventListener('hub:role', function(){ lastGroup = null; setTimeout(repaint, 0); });
     document.addEventListener('visibilitychange', function(){ if(!document.hidden) repaint(); });
     try{
@@ -666,7 +666,7 @@ function renderStats(){
           .observe(main, { childList:true, subtree:true });
       }
     }catch(e){}
-    // 首屏也走一次
+    // Also run once for the first screen
     setTimeout(repaint, 0);
   }
 })();

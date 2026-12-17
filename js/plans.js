@@ -1,11 +1,11 @@
-/* === 学习计划（每日清单 + 每周 AI 排程） === */
+/* === Study plans (daily checklist + weekly AI scheduling) === */
 
-/* ---------- 每周 AI 排程：常量/状态必须声明在 ready() 之前，
-   因为 defer 脚本在 DOMInteractive 时同步执行 ready 回调，
-   若变量还没初始化会导致「Cannot read properties of undefined」崩溃。 ---------- */
+/* ---------- Weekly AI scheduling: constants/state must be declared before ready(),
+   because defer scripts execute the ready callback synchronously at DOMInteractive;
+   if the variable isn't initialized yet, it causes a "Cannot read properties of undefined" crash. ---------- */
 var SUB = {
-  /* 9/30 同 data.js MODULES：听力 / 阅读站内没有题目，模板任务名必须标明是真题网站的活。
-     「语料库听写」是听力里唯一站内真能做的（corpus.html），指向也修正成「语料库」页（旧文案写「去『听力』页」，但根本没有听力页）。 */
+  /* 9/30 same as data.js MODULES: there are no listening / reading questions in the site, so template task names must state that the work is done on a real-test website.
+     "Corpus dictation" is the only listening activity actually doable in-site (corpus.html), and its link was corrected to the "Corpus" page (old copy said "go to the 'Listening' page", but there is no listening page at all). */
   listening: { name:'听力', tpl:['听力 P1 第1篇（真题网站）','语料库听写 1 组（去「语料库」页）','精听 P4 第1篇并跟读（真题网站）'] },
   reading:   { name:'阅读', tpl:['阅读 P1 第1篇（真题网站，20min）','阅读 P2 判断题 T/F/NG 专项（真题网站）','复盘今天阅读错题（真题网站）'] },
   writing:   { name:'写作', tpl:['写作 Task2 四段式练 1 篇','背 / 默写作模板 1 段','审题训练：5 个题目列提纲'] },
@@ -14,9 +14,9 @@ var SUB = {
 };
 var WEEK = ['周日','周一','周二','周三','周四','周五','周六'];
 
-/* ---------- 路线入口与填写稿（T-06）----------
-   开始页只给两个选择；AI 填写与自建共用同一份编辑器数据。结果先写本机草稿，
-   当前路线和本周任务均不动。T-07 再接 AI 结果预览。 */
+/* ---------- Route entry and draft form (T-06) ----------
+   The start page offers only two choices; AI filling and manual building share the same editor data. Results are first written to a local draft,
+   leaving the current route and this week's tasks untouched. T-07 will then hook up the AI result preview. */
 var ROUTE_SUBJECTS = [['listening','听力'], ['reading','阅读'], ['writing','写作'], ['speaking','口语']];
 var ROUTE_SYNC_ACTIONS = { listening:'听力 精听', reading:'阅读 限时练习', writing:'写作 练习', speaking:'口语 练习' };
 var ROUTE_SCORE_KEY = 'ielts_route_form_v1';
@@ -72,8 +72,8 @@ function routeSourceOptions(selected){
   return values.map(function(p){ return '<option value="' + p[0] + '"' + (p[0] === selected ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('');
 }
 function routeOverlayRoot(){ return document.getElementById('routeOverlay'); }
-/* 统一免责口径：AI 路线是参考，不是标准答案；有自己节奏时以个人规划为准。
-   开始页、AI 表单页、预览页、已保存路线页共用这一处，避免各页措辞漂移。 */
+/* Unified disclaimer: the AI route is a reference, not a standard answer; when you have your own pace, your personal plan takes precedence.
+   Shared by the start page, AI form page, preview page, and saved-route page to keep wording from drifting between pages. */
 var ROUTE_AI_NOTE = 'AI 路线仅供参考，需结合自身基础与进度调整；已有稳定节奏时，优先沿用个人规划。';
 var ROUTE_SELF_NOTE = '路线按个人节奏制定；AI 建议仅作补充，不作为执行标准。';
 function routeAiNote(extraClass, selfRoute){
@@ -89,8 +89,8 @@ function routeCloseOverlay(){
   root.hidden = true;
   root.innerHTML = '';
 }
-/* 关闭入口：桌面/键盘用 Esc，手机用下滑/返回键；页内不再放顶部标题条。
-   顶栏条（rt-top）已删：它跟卡片里的 h2 重复，且只在 760px 内铺白底、两侧露灰底。 */
+/* Close entry: Esc on desktop/keyboard, swipe-down/back key on mobile; no top title bar inside the page anymore.
+   The top bar (rt-top) has been removed: it duplicated the card's h2, and it only painted a white background within 760px, exposing grey on both sides. */
 function bindRouteClose(root){
   if(!root) return;
   root.addEventListener('keydown', function(e){
@@ -135,7 +135,7 @@ function routeShell(body, pageClass){
 }
 function routeOpenStart(){
   var st = routeEnsureState();
-  /* T-13：有旧诊断、且还没有当前路线/草稿时，给「迁移已有诊断」入口；迁移不覆盖已有任务和记录。 */
+  /* T-13: when old diagnostics exist and there is no current route/draft yet, provide a "Migrate existing diagnostics" entry; migration does not overwrite existing tasks or records. */
   var canMigrate = !!(DATA.settings && DATA.settings.diagnosis) && !st.current && !st.draft;
   var arrow = '<svg class="rt-opt-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   var migrate = canMigrate
@@ -180,8 +180,8 @@ function routeOpenStart(){
     routeOpenEditor();
   });
 }
-/* 会员拦截统一弹窗：盖在当前路线上，背景模糊；关掉后原页面原样还在。
-   kind='locked' 非会员；kind='unknown' 会员状态没查到（不谎报要充值）。 */
+/* Unified membership gate modal: overlays the current route with a blurred background; after closing, the original page remains as it was.
+   kind='locked' non-member; kind='unknown' membership status couldn't be determined (don't falsely claim a payment is required). */
 var vipGateState = null;
 function routeVipGateClose(){
   var mask = document.getElementById('vipGateMask');
@@ -247,13 +247,13 @@ function routeOpenVipGate(kind){
     var g = await routeWriteGate();
     recheck.disabled = false;
     recheck.textContent = '重新检测';
-    if(g === 'ok'){ routeVipGateClose(); }                 // 会员：关掉说明，回到原页重新操作
-    else if(g === 'lock'){ routeOpenVipGate('locked'); }    // 确认非会员：转正常权限说明
+    if(g === 'ok'){ routeVipGateClose(); }                 // Membership: close the explanation and return to the original page to try again
+    else if(g === 'lock'){ routeOpenVipGate('locked'); }    // Confirmed non-member: switch to the normal permission explanation
     else { routeScheduleVipRecheck(); toast('还没查到，稍等会自动再试'); }
   });
 }
 function routeOpenLocked(){ routeOpenVipGate('locked'); }
-/* T-14：权限未知（查询失败/超时）的诚实说明。不谎报要充值，给出「重新检测」出路，并已安排自动复查。 */
+/* T-14: honest explanation for unknown permission (query failed/timed out). Don't falsely claim payment is required; offer a "Re-check" way out, with an automatic retry already scheduled. */
 function routeOpenVipUnknown(){ routeOpenVipGate('unknown'); }
 function routeCaptureForm(){
   var form = routeFormDefault();
@@ -550,23 +550,23 @@ document.addEventListener('click', async function(e){
     finally{ if(document.contains(button)) button.disabled = false; }
   }
 });
-/* ---------- T-07：AI 路线结果与预览 ----------
-   AI 结果先写 DATA.route.draft 预览草稿；保存前不覆盖 current、不动本周任务。
-   校验铁律：不补默认日期、分数、时长；无考试日期不采信具体日期；结果不完整整份拒绝。 */
+/* ---------- T-07: AI route results and preview ----------
+   AI results are first written to DATA.route.draft as a preview draft; before saving, current is not overwritten and this week's tasks are untouched.
+   Validation iron rules: never fill in default dates, scores, or durations; without an exam date, don't trust specific dates; reject the entire result if incomplete. */
 function routeNum(v){
   var n = parseFloat(v);
   return (isFinite(n) && n > 0) ? n : null;
 }
-/* ---------- T-10：修改与重新生成 ----------
-   修改/重新生成都在「副本」上产出新候选，先进新路线预览（带对比），确认后才替换当前路线；
-   取消只关预览，当前路线、本周任务、同步记录一律不动。 */
+/* ---------- T-10: Edit and regenerate ----------
+   Both edit/regenerate produce a new candidate on a "copy", which first enters a new-route preview (with comparison); only after confirmation does it replace the current route;
+   cancelling just closes the preview — the current route, this week's tasks, and sync records all remain untouched. */
 function routeWeekSum(route){
   return ROUTE_SUBJECTS.reduce(function(a, pair){
     var v = (route.weekly && route.weekly[pair[0]]) != null ? Number(route.weekly[pair[0]]) : 0;
     return a + (isFinite(v) ? v : 0);
   }, 0);
 }
-/* 把已保存路线回填成填写稿（修改 AI 路线 / 重新生成的输入）。 */
+/* Backfill a saved route into the draft form (the input for editing an AI route / regenerating). */
 function routeSeedFormFromRoute(route){
   var form = routeFormDefault();
   form.source = 'ai';
@@ -589,7 +589,7 @@ function routeSeedFormFromRoute(route){
   routeSaveForm(form);
   return form;
 }
-/* 把已保存路线回填成自建编辑器稿（修改自己制定的路线）。 */
+/* Backfill a saved route into the manual-builder editor draft (editing a route you created yourself). */
 function routeSeedEditorFromRoute(route){
   var form = routeLoadForm();
   form.selfTasks = JSON.parse(JSON.stringify(route.selfTasks || []));
@@ -609,7 +609,7 @@ function routeSeedEditorFromRoute(route){
   routeSaveForm(form);
   return form;
 }
-/* 自建编辑器稿 → 路线候选（source:'self'）。 */
+/* Self-built editor draft → route candidate (source:'self'). */
 function routeBuildSelfRoute(form){
   var weekly = {};
   ROUTE_SUBJECTS.forEach(function(pair){
@@ -631,20 +631,20 @@ function routeBuildSelfRoute(form){
     notes:{ focus:'', difficulty:'' }
   };
 }
-/* T-14：会员状态三态查询（与开始页、写作页、诊断页同源同口径）。
-   返回 true（会员）/ false（非会员）/ null（权限未知，查询失败或超时，绝不等同于非会员）。 */
+/* T-14: three-state membership query (same source and semantics as the start page, writing page, and diagnosis page).
+   Returns true (member) / false (non-member) / null (permission unknown — query failed or timed out; never equivalent to non-member). */
 async function routeVipCheck(){
   try{ return await authVipCheck(); }catch(e){ return null; }
 }
-/* T-14：写操作闸。返回 'ok'（会员放行）/ 'lock'（非会员，开权限说明）/ 'unknown'（权限未知，
-   暂锁并自动复查自愈，不谎报要充值、也不放行 —— 避免一次网络抖动把真会员误判为非会员造成假权限，
-   或让非会员凭未知态蒙混过写操作。与 writing.js / 诊断页同源口径。 */
+/* T-14: write-operation gate. Returns 'ok' (member, allowed) / 'lock' (non-member, show permission explanation) / 'unknown' (permission unknown;
+   temporarily locked with automatic re-check for self-healing — never falsely claiming a subscription is needed, and never letting it through — avoiding a network blip misjudging a real member as non-member and creating a fake permission state,
+   or letting a non-member slip through a write operation on unknown status. Same source and semantics as writing.js / the diagnosis page. */
 var routeVipRetryTries = 0;
 function routeScheduleVipRecheck(){
   if(routeVipRetryTries >= 3) return;
   routeVipRetryTries++;
   setTimeout(async function(){
-    try{ await authVipCheck(true); }catch(e){}   // 直查刷新缓存，下次操作读到最新值，自愈
+    try{ await authVipCheck(true); }catch(e){}   // Direct query refreshes the cache; the next operation reads the latest value — self-healing
   }, 3000);
 }
 async function routeWriteGate(){
@@ -654,7 +654,7 @@ async function routeWriteGate(){
   routeScheduleVipRecheck();
   return 'unknown';
 }
-/* 写操作统一入口：会员放行返回 true；非会员开权限说明；未知开「没查到」说明并安排复查，均返回 false。 */
+/* Unified entry for write operations: members pass and return true; non-members see the permission explanation; unknown status shows the "couldn't check" explanation and schedules a re-check; both return false. */
 async function routeWriteAllowed(){
   var g = await routeWriteGate();
   if(g === 'ok') return true;
@@ -662,7 +662,7 @@ async function routeWriteAllowed(){
   routeOpenVipUnknown();
   return false;
 }
-/* 组装 routeplan 提示词：只规划路线本身（阶段/每周分配/里程碑），不输出每日任务。 */
+/* Assemble the routeplan prompt: plan only the route itself (phases / weekly allocation / milestones), no daily tasks. */
 function routePlanMessages(form){
   var payload = {
     examDate: form.examDate || '',
@@ -692,7 +692,7 @@ function routePlanMessages(form){
     { role:'user', content:'请按约定的 JSON 格式为下面这位考生规划路线：\n' + JSON.stringify(payload) }
   ];
 }
-/* AI JSON → 可预览的草稿路线。任何不合规整份返回 null（调用方不采信、不落库）。 */
+/* AI JSON → previewable draft route. Any non-compliance returns null for the whole thing (callers don't trust it, don't persist it). */
 function routeApplyAi(json, form){
   if(!json || typeof json !== 'object' || Array.isArray(json)) return null;
   if(!Array.isArray(json.stages) || !json.stages.length) return null;
@@ -702,7 +702,7 @@ function routeApplyAi(json, form){
   var weekend = routeNum(form.weekend);
   var capTotal = (weekday || 0) * 5 + (weekend || 0) * 2;
 
-  /* 每周时长：采信 AI，但合计不能超用户可投入时间（AI 没合理给时长则整份拒绝） */
+  /* Weekly duration: trust the AI, but the total must not exceed the user's available time (if the AI gives unreasonable durations, reject the whole thing) */
   var weekly = {};
   ROUTE_SUBJECTS.forEach(function(pair){
     weekly[pair[0]] = routeNum(json.weekly && json.weekly[pair[0]]);
@@ -712,7 +712,7 @@ function routeApplyAi(json, form){
     if(sum > capTotal + 0.01) return null;
   }
 
-  /* 阶段：过滤无 name；无考试日期时不采信具体日期（避免编造倒计时） */
+  /* Phases: filter out entries without a name; when there's no exam date, don't trust specific dates (avoid fabricating a countdown) */
   var stages = [];
   json.stages.forEach(function(st){
     if(!st || typeof st !== 'object') return;
@@ -733,7 +733,7 @@ function routeApplyAi(json, form){
   });
   if(!stages.length) return null;
 
-  /* 里程碑：无考试日期时 due 置空 */
+  /* Milestones: leave due empty when there's no exam date */
   var milestones = [];
   if(Array.isArray(json.milestones)){
     json.milestones.forEach(function(ms){
@@ -748,7 +748,7 @@ function routeApplyAi(json, form){
     });
   }
 
-  /* 现状：完全从表单构建，不采信 AI 给的分数（没有成绩就不编分） */
+  /* Current status: built entirely from the form; don't trust scores given by the AI (no score means don't make one up) */
   var assessment = {};
   ROUTE_SUBJECTS.forEach(function(pair){
     var key = pair[0];
@@ -781,7 +781,7 @@ function routeApplyAi(json, form){
   };
   return route;
 }
-/* 生成参考路线：先存填写稿（失败也保留）→ 调 AI → 校验 → 写草稿 → 开预览。失败保留表单可重试。 */
+/* Generate reference route: save the filled-in form first (keep it even on failure) → call AI → validate → write draft → open preview. On failure the form is kept for retry. */
 async function routeGenAiRoute(form, btn){
   var status = document.getElementById('rtFormStatus');
   if(status) status.textContent = '正在生成参考路线，通常十几秒…';
@@ -805,20 +805,20 @@ async function routeGenAiRoute(form, btn){
     if(window.AiTask) window.AiTask.end();
   }
 }
-/* 保存路线（T-08）：只把草稿提升为当前路线，不动本周任务、不增删任务。
-   幂等：无草稿时已有 current 视为已保存；草稿不完整或写入异常返回 false，保留草稿可重试。 */
+/* Save route (T-08): only promotes the draft to the current route; doesn't touch this week's tasks, doesn't add or delete tasks.
+   Idempotent: with no draft, an existing current counts as already saved; an incomplete draft or write error returns false and keeps the draft for retry. */
 function routeSaveRoute(){
   var st = routeEnsureState();
   if(!st.draft) return !!st.current;
   var d = st.draft;
-  /* T-13：迁移路线可能还没有阶段（诊断不含阶段），允许保存；AI/自建路线仍要求有阶段。 */
+  /* T-13: migrated routes may not have phases yet (the diagnosis contains no phases), so saving is allowed; AI/self-built routes still require phases. */
   var migDraft = !!(d && d.source === 'migration');
   if(!d || !d.target || (!migDraft && (!Array.isArray(d.stages) || !d.stages.length))) return false;
   var prevCurrent = st.current, prevVersion = st.version, prevUpdatedAt = st.updatedAt, prevDraft = st.draft;
   try{
     var now = Date.now();
     var nextVersion = (Number(st.version) || 0) + 1;
-    var saved = JSON.parse(JSON.stringify(d));   // 深拷贝，避免草稿与当前路线共享引用
+    var saved = JSON.parse(JSON.stringify(d));   // Deep copy so the draft and the current route don't share references
     saved.version = nextVersion;
     saved.savedAt = now;
     saved._ts = now;
@@ -829,7 +829,7 @@ function routeSaveRoute(){
     hubSave();
     return true;
   }catch(e){
-    /* 落盘失败：回退内存状态，草稿与旧路线原样保留，可重试，不产生半份路线。 */
+    /* Persist failure: roll back in-memory state; the draft and old route remain intact, retry is possible, no half-written route is produced. */
     st.current = prevCurrent;
     st.version = prevVersion;
     st.updatedAt = prevUpdatedAt;
@@ -837,14 +837,14 @@ function routeSaveRoute(){
     return false;
   }
 }
-/* 预览/已保存页：未保存时标「尚未保存」给保存动作；已保存时显示「已保存」，只留完成。 */
+/* Preview/saved page: when unsaved, mark "Not saved yet" and show the save action; when saved, show "Saved" and leave only the completion action. */
 function routeOpenPreview(){
   var st = routeEnsureState();
   var draft = st.draft;
   var current = st.current;
-  var replacing = !!(draft && current);          // 有候选且已有当前路线：新路线预览（确认后替换）
+  var replacing = !!(draft && current);          // Candidate exists and a current route already exists: new route preview (replaces after confirmation)
   var route = draft || current;
-  var saved = !draft && !!current;                // 只展示已保存的当前路线
+  var saved = !draft && !!current;                // Show only the saved current route
   if(!route){ routeOpenStart(); return; }
   var html = routePreviewHtml(route, saved, replacing, current);
   routeShell(html.body);
@@ -866,7 +866,7 @@ function routeOpenPreview(){
   });
   var cancel = document.getElementById('rtPreviewCancel');
   if(cancel) cancel.addEventListener('click', function(){
-    // 取消替换：当前路线不动，候选草稿保留，回到我的路线详情。
+    // Cancel replacement: the current route is untouched, the candidate draft is kept, and we return to My Route details.
     toast('已取消，当前路线未改动');
     routeOpenRoute();
   });
@@ -877,10 +877,10 @@ function routeOpenPreview(){
     routeOpenStart();
   });
 }
-/* ---------- T-13：旧数据迁移 ----------
-   把已有诊断（DATA.settings.diagnosis）能读出的内容迁入新路线，不覆盖已有任务和记录，
-   缺失内容留空并提示确认。迁移是一次性、幂等、可重复执行的动作，状态只用于提示确认，不写成路线状态。 */
-/* 诊断 → 路线候选：只迁可读内容，缺失留空，不用默认值冒充用户填写。 */
+/* ---------- T-13: legacy data migration ----------
+   Migrate what can be read from the existing diagnosis (DATA.settings.diagnosis) into the new route without overwriting existing tasks and records;
+   leave missing content blank and prompt for confirmation. Migration is a one-off, idempotent, repeatable action; its status is only used to prompt confirmation, not written as route state. */
+/* Diagnosis → route candidate: migrate only readable content; leave missing fields blank; don't pass off defaults as user input. */
 function routeDiagToRoute(){
   var d = DATA.settings && DATA.settings.diagnosis;
   if(!d || typeof d !== 'object') return null;
@@ -906,14 +906,14 @@ function routeDiagToRoute(){
   cap.weekendHours = (d.weHours != null && d.weHours > 0) ? d.weHours : null;
   cap.slots = (d.slots || []).slice();
   var weekly = {};
-  ROUTE_SUBJECTS.forEach(function(pair){ weekly[pair[0]] = null; });   // 诊断没有每周分配，留空不伪造
+  ROUTE_SUBJECTS.forEach(function(pair){ weekly[pair[0]] = null; });   // Diagnosis has no weekly allocation; leave it blank, don't fake it
   return {
     id:'rt_' + uid(), version:(DATA.route && DATA.route.version) || 0, source:'migration',
     savedAt:0, _ts:Date.now(), target:target, assessment:assessment,
     capacity:cap, weekly:weekly, stages:[], milestones:[], notes:{ focus:'', difficulty:'' }
   };
 }
-/* 迁移缺哪些内容：只列旧数据里确实没有、需要用户确认的字段。 */
+/* What migration is missing: list only fields that are truly absent from the old data and need user confirmation. */
 function routeDiagMissing(){
   var s = DATA.settings || {};
   var tg = s.targets || {};
@@ -929,11 +929,11 @@ function routeDiagMissing(){
   if(!d || !(d.wdHours > 0)) missing.push('capacity.weekdayHours');
   if(!d || !(d.weHours > 0)) missing.push('capacity.weekendHours');
   if(!d || !(d.slots && d.slots.length)) missing.push('capacity.slots');
-  missing.push('stages');   // 诊断不含阶段，迁移后由用户补充
+  missing.push('stages');   // Diagnosis contains no phases; the user fills them in after migration
   missing.push('weekly');
   return missing;
 }
-/* 已落库的诊断生成任务 → 登记任务来源记录（旧任务一律保护，不覆盖、不当作可替换项）。 */
+/* Persisted diagnosis-generated tasks → register task source records (all old tasks are protected: never overwritten, never treated as replaceable). */
 function routeRegisterDiagTaskSources(route){
   var st = routeEnsureState();
   var baselineVersion = route.version || 1;
@@ -944,9 +944,9 @@ function routeRegisterDiagTaskSources(route){
   (DATA.plans || []).forEach(function(p){
     if(!p || !Array.isArray(p.items)) return;
     p.items.forEach(function(it){
-      if(!it || it.gen !== PLAN_GEN_TAG || !it.module) return;   // 只登记诊断生成的任务
+      if(!it || it.gen !== PLAN_GEN_TAG || !it.module) return;   // Register only diagnosis-generated tasks
       var exists = st.taskSources.some(function(s){ return s.taskId === it.id; });
-      if(exists) return;                                         // 幂等：不重复登记
+      if(exists) return;                                         // Idempotent: no duplicate registration
       st.taskSources.push({
         id: uid(), taskId: it.id, planDate: p.date, routeId: route.id, routeVersion: baselineVersion,
         suggestion: { text: it.text, module: it.module, min: (typeof it.min === 'number' ? it.min : null) },
@@ -958,7 +958,7 @@ function routeRegisterDiagTaskSources(route){
   });
   return registered;
 }
-/* 执行迁移：建路线候选 → 登记任务来源（幂等）→ 写迁移状态 → 进预览待用户确认保存。 */
+/* Execute migration: build route candidate → register task sources (idempotent) → write migration status → enter preview awaiting user confirmation to save. */
 function routeMigrateDiag(){
   var st = routeEnsureState();
   var route = routeDiagToRoute();
@@ -971,7 +971,7 @@ function routeMigrateDiag(){
   hubSave();
   routeOpenPreview();
 }
-/* 目标与现状：四科「现状 → 目标」。无成绩显示「尚未评估」，不编分。 */
+/* Goals and current status: four subjects "current → goal". With no scores show "Not assessed yet"; don't make up scores. */
 function routeScoreRows(route){
   var t = route.target || {};
   return ROUTE_SUBJECTS.map(function(pair){
@@ -982,7 +982,7 @@ function routeScoreRows(route){
     return '<div class="rt-score-row"><span class="rt-sub">' + pair[1] + '</span><span class="rt-cur">' + routeHtmlEsc(score) + '</span><span class="rt-arrow">→</span><span class="rt-tgt">' + routeHtmlEsc(tgt) + '</span></div>';
   }).join('');
 }
-/* 阶段安排：按时间顺序展示，无具体日期时显示「弹性阶段」，不编造倒计时。 */
+/* Phase schedule: display in chronological order; when there are no specific dates show "Flexible phase"; don't fabricate a countdown. */
 function routeStagesHtml(route){
   var list = (route.stages || []).map(function(st){
     var alloc = st.allocation || {};
@@ -1027,7 +1027,7 @@ function routePreviewHtml(route, saved, replacing, current){
   var titleText = replacing ? '新路线预览' : (saved ? '已保存路线' : '参考路线');
   var leadText = replacing ? '确认后替换当前路线；替换不会改动本周任务。'
     : (saved ? '路线已保存，可随时查看。保存不会改动本周任务。' : '预览看到的内容，保存后就是你的路线。现在还没有改动本周任务。');
-  /* 对比面板：标出与当前路线在目标、时长、阶段、里程碑上的变化。 */
+  /* Comparison panel: highlight changes versus the current route in goals, duration, phases, and milestones. */
   var diffHtml = '';
   if(replacing && current){
     var oldT = current.target || {};
@@ -1046,7 +1046,7 @@ function routePreviewHtml(route, saved, replacing, current){
       + '<div class="rt-diff-item"><span>里程碑</span><b>' + oldMs + ' → ' + newMs + ' 个</b></div>'
       + '</section>';
   }
-  /* T-13：迁移草稿缺的内容留空，提示用户保存后可补充。 */
+  /* T-13: leave missing content in the migration draft blank; prompt the user that it can be filled in after saving. */
   var migNote = (route.source === 'migration' && !saved)
     ? '<p class="rt-note">旧诊断已迁入；留空的部分保存后可点「修改路线」补充。</p>' : '';
   return {
@@ -1067,11 +1067,11 @@ function routePreviewHtml(route, saved, replacing, current){
     + '</div>'
   };
 }
-/* ---------- T-11：同步范围预览 ----------
-   保存路线后，同步前先显示未来七天的新增、调整、保留范围，确认后才执行。
-   默认只同步未来七天；考试不足七天时到考前一天为止，不在考试日后造任务。
-   已完成任务、手动任务、用户改过的任务永远保留；只有仍保持原样且未完成的生成任务可调整。 */
-/* 计算同步日期范围：默认未来七天；有考试日期且不足七天时到考前一天为止。 */
+/* ---------- T-11: sync scope preview ----------
+   After saving a route, show the add/adjust/keep scope for the next seven days before syncing; execute only after confirmation.
+   Default is to sync only the next seven days; if the exam is less than seven days away, stop at the day before the exam — never create tasks after the exam date.
+   Completed tasks, manual tasks, and user-edited tasks are always kept; only generated tasks that remain unchanged and incomplete can be adjusted. */
+/* Compute the sync date range: default next seven days; if there's an exam date less than seven days away, stop at the day before the exam. */
 function routeSyncRange(route){
   var today = todayKey();
   var examDate = (route.target && route.target.examDate) || '';
@@ -1079,9 +1079,9 @@ function routeSyncRange(route){
   if(examDate){
     var diff = Math.round((new Date(examDate + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000);
     if(diff >= 0 && diff < 7){
-      endDay = addDays(examDate, -1);   // 到考前一天为止，不在考试日后造任务
+      endDay = addDays(examDate, -1);   // Stop at the day before the exam; don't create tasks after the exam date
     } else {
-      endDay = addDays(today, 6);        // 未来七天
+      endDay = addDays(today, 6);        // Next seven days
     }
   } else {
     endDay = addDays(today, 6);
@@ -1102,7 +1102,7 @@ function routeSyncRange(route){
   }
   return days;
 }
-/* 生成建议任务：把路线每周四科时长摊到各天，尊重每日容量，超出则减少建议不硬塞。 */
+/* Generate suggested tasks: spread the route's weekly four-subject hours across days, respect daily capacity, and trim suggestions rather than force-fitting when over capacity. */
 function routeSyncSuggestedTasks(route){
   if(route.source === 'self' && Array.isArray(route.selfTasks)){
     return route.selfTasks.reduce(function(all, day){
@@ -1133,7 +1133,7 @@ function routeSyncSuggestedTasks(route){
       });
     });
   });
-  /* 按天汇总，超过当日容量就按比例缩减（不硬塞）。 */
+  /* Aggregate per day; if over that day's capacity, scale down proportionally (no force-fitting). */
   var byDay = {};
   tasks.forEach(function(t){ (byDay[t.day] = byDay[t.day] || []).push(t); });
   Object.keys(byDay).forEach(function(dayKey){
@@ -1150,8 +1150,8 @@ function routeSyncSuggestedTasks(route){
   });
   return tasks.filter(function(t){ return t.hours > 0; });
 }
-/* T-12：用户改过某条任务（改文本 / 勾选 / 移动 / 删除）时，把对应任务来源记录置为保护，
-   后续同步不再覆盖。没有来源记录的旧任务默认按用户已改过保护（见 routeSyncScope）。 */
+/* T-12: when the user edits a task (text change / check / move / delete), mark the corresponding task source record as protected,
+   so later syncs never overwrite it. Old tasks without source records are protected by default as user-edited (see routeSyncScope). */
 function routeMarkTaskProtected(taskId){
   if(taskId == null) return false;
   var st = routeEnsureState();
@@ -1159,7 +1159,7 @@ function routeMarkTaskProtected(taskId){
   if(src && !src.protected){ src.protected = true; src._ts = Date.now(); return true; }
   return false;
 }
-/* 对比建议任务与 DATA.plans 现有任务，分类新增 / 调整 / 保留。 */
+/* Compare suggested tasks with existing tasks in DATA.plans and classify as add / adjust / keep. */
 function routeSyncScope(route){
   var st = routeEnsureState();
   var suggested = routeSyncSuggestedTasks(route);
@@ -1186,14 +1186,14 @@ function routeSyncScope(route){
     }
     if(!match){ added.push(task); return; }
     var src = sources[match.id];
-    /* 已完成 / 无来源记录（手动或旧任务）/ 被保护 → 保留，不调整。 */
+    /* Completed / no source record (manual or legacy task) / protected → keep, don't adjust. */
     if(match.done || !src || src.protected){ return; }
     var srcHours = (src.suggestion && typeof src.suggestion.min === 'number') ? src.suggestion.min / 60 : null;
     if(srcHours != null && Math.abs(srcHours - task.hours) > 0.01){
       adjusted.push({ task: task, item: match });
     }
   });
-  /* 统计保留：同步范围内的已完成与手动/改过任务。 */
+  /* Count kept tasks: completed and manual/edited tasks within the sync range. */
   var rangeDays = routeSyncRange(route).map(function(d){ return d.key; });
   rangeDays.forEach(function(day){
     var plan = getPlan(day);
@@ -1211,7 +1211,7 @@ function routeSyncScope(route){
     counts: { added: added.length, adjusted: adjusted.length, removed: removed.length, kept: keptDone + keptManual }
   };
 }
-/* 同步范围预览页。 */
+/* Sync scope preview page. */
 function routeSyncHtml(scope, unconfirmed){
   var addedItems = scope.added.map(function(t){
     return '<div class="rt-sync-item">' + routeHtmlEsc(t.text) + '</div>';
@@ -1225,7 +1225,7 @@ function routeSyncHtml(scope, unconfirmed){
   if(!keepItems) keepItems = '<div class="rt-sync-item muted">没有需要保留的任务</div>';
   if(!addedItems) addedItems = '<div class="rt-sync-item muted">没有需要新增的任务</div>';
   if(!adjustedItems) adjustedItems = '<div class="rt-sync-item muted">没有需要调整的任务</div>';
-  /* T-12：重复同步没有新增也没有调整时，明确说明路线没有新变化，不复制任务。 */
+  /* T-12: when repeated syncs produce no additions and no adjustments, explicitly state that the route has no new changes; don't duplicate tasks. */
   var noChange = (scope.counts.added === 0 && scope.counts.adjusted === 0);
   var lead = noChange ? '路线没有新变化，本次不会改动本周任务。' : '只处理未来七天，确认后才会改动任务。';
   var notice = unconfirmed ? '<p class="rt-sync-warn">上次同步没有完成，本周未确认，可重试。</p>' : '';
@@ -1240,7 +1240,7 @@ function routeSyncHtml(scope, unconfirmed){
     + '</div>'
   };
 }
-/* 打开同步范围预览（会员闸在入口已过）。 */
+/* Open the sync scope preview (membership gate already passed at the entry). */
 function routeOpenSync(){
   var route = routeEnsureState().current;
   if(!route){ routeOpenRoute(); return; }
@@ -1258,24 +1258,24 @@ function routeOpenSync(){
     else { toast('同步没完成，本周未确认，可重试'); routeOpenSync(); }
   });
 }
-/* 执行同步：写入新增/调整任务，记录来源与同步记录，停留路线页显示结果。
-   T-15：同步失败不谎报成功——路线仍已保存；本次操作编号（opId）在重试时复用，
-   已加过的任务不重复添加，未完成的可接着执行；失败记「同步未确认」，由调用方给重试出口。 */
+/* Execute sync: write added/adjusted tasks, record sources and a sync record, stay on the route page to show the result.
+   T-15: sync failure must not falsely report success — the route is still saved; this operation's ID (opId) is reused on retry,
+   tasks already added are not added again, and unfinished work continues; on failure record "sync unconfirmed" and let the caller provide a retry path. */
 function routeDoSync(route, scope){
   var st = routeEnsureState();
   var now = Date.now();
-  /* 同一路线版本有未确认的同步时，复用其操作编号，保证重试不重复添加。 */
+  /* When the same route version has an unconfirmed sync, reuse its operation ID to guarantee retries don't add duplicates. */
   var pending = st.syncPending;
   var resuming = !!(pending && pending.routeVersion === route.version && pending.opId);
   var opId = resuming ? pending.opId : 'op_' + uid();
-  /* 重试沿用上次未确认的计数，确认记录如实反映本次操作编号累计新增/调整。 */
+  /* Retry carries over the previous unconfirmed counts; the confirmation record faithfully reflects cumulative additions/adjustments for this operation ID. */
   var addedCount = resuming ? (pending.added || 0) : 0;
   var adjustedCount = resuming ? (pending.adjusted || 0) : 0;
   var prevSynced = st.lastSyncedRouteVersion;
   var recId = null, ok = false;
   try{
     scope.added.forEach(function(task){
-      /* 幂等：本次操作编号下同一天同科目已加过，跳过，不重复添加。 */
+      /* Idempotent: under this operation ID, if the same day and subject were already added, skip — don't add again. */
       var dup = (st.taskSources || []).some(function(s){
         return s.opId === opId && s.planDate === task.day && s.suggestion && s.suggestion.module === task.subject && (!task.selfId || s.taskId === task.selfId);
       });
@@ -1321,11 +1321,11 @@ function routeDoSync(route, scope){
       status: 'confirmed', _ts: now
     });
     st.lastSyncedRouteVersion = route.version;
-    st.syncPending = null;      // 确认完成，清除未确认标记
-    hubSave();                  // 落盘失败会抛到 catch
+    st.syncPending = null;      // Confirmed; clear the unconfirmed flag
+    hubSave();                  // Persist failures are thrown to catch
     ok = true;
   }catch(e){
-    /* 同步未完成：路线仍已保存；回退确认标记，记未确认状态，可重试。不显示虚假成功数量。 */
+    /* Sync incomplete: the route is still saved; roll back the confirmation flag, record unconfirmed status, retry is possible. Don't show fake success counts. */
     if(recId){
       st.syncRecords = (st.syncRecords || []).filter(function(r){ return r.id !== recId; });
     }
@@ -1335,9 +1335,9 @@ function routeDoSync(route, scope){
   }
   return ok;
 }
-/* ---------- T-09：我的路线详情 ----------
-   展示目标与现状、路线概要、阶段安排、每周分配、本周衔接；无成绩/无考试日期如实显示，
-   不编造倒计时和题型诊断。修改/重新生成/同步留 T-10/T-11，此处按钮如实说明，不假装功能。 */
+/* ---------- T-09: My Route details ----------
+   Show goals and current status, route summary, phase schedule, weekly allocation, and this week's connection; display missing scores/exam dates honestly,
+   don't fabricate countdowns or question-type diagnoses. Edit/regenerate/sync are left to T-10/T-11; buttons here explain honestly and don't pretend the feature exists. */
 function routeOpenRoute(){
   var route = routeEnsureState().current;
   if(!route){ routeOpenStart(); return; }
@@ -1346,16 +1346,16 @@ function routeOpenRoute(){
   var edit = document.getElementById('rtRouteEdit');
   if(edit) edit.addEventListener('click', async function(){
     if(!(await routeWriteAllowed())) return;
-    // 修改：在当前路线副本上改。AI 路线回填填写稿，自己制定的路线回填编辑器。
+    // Edit: edit a copy of the current route. AI routes prefill the form; self-made routes prefill the editor.
     if(route.source === 'self'){ routeSeedEditorFromRoute(route); routeOpenEditor(); }
     else { routeSeedFormFromRoute(route); routeOpenForm('ai'); }
   });
   var regen = document.getElementById('rtRouteRegen');
   if(regen) regen.addEventListener('click', async function(){
-    if(regen.disabled) return;                 // 防重复点击：生成中不再触发第二次
-    if(!(await routeWriteAllowed())) return;    // 先过闸再禁用，避免被锁时按钮卡在禁用态
+    if(regen.disabled) return;                 // Prevent double clicks: no second trigger while generating
+    if(!(await routeWriteAllowed())) return;    // Pass the gate first, then disable, so the button doesn't get stuck disabled when locked
     regen.disabled = true;
-    // 重新生成：取当前路线信息重跑 AI，产出新候选进对比预览，确认后才替换。
+    // Regenerate: take current route info, re-run AI, produce a new candidate into the comparison preview; replace only after confirmation.
     routeGenAiRoute(routeSeedFormFromRoute(route), regen);
   });
   var sync = document.getElementById('rtRouteSync');
@@ -1380,11 +1380,11 @@ function routeOpenRoute(){
     setPlanTab('today');
     if(typeof render === 'function') render();
   });
-  /* T-14：写按钮按会员状态显示明确状态，不出现假权限。 */
+  /* T-14: write buttons show explicit state based on membership status; no fake permissions. */
   routeApplyWriteButtonState();
 }
-/* T-14：路线详情写按钮的会员状态。确认非会员时给写按钮标「需会员」，点击仍走权限说明（有明确升级路径），
-   不假装可用；会员 / 未知保持原样。 */
+/* T-14: membership state for write buttons on route details. When confirmed non-member, mark write buttons "Members only"; clicking still goes through the permission explanation (with a clear upgrade path),
+   never pretending to be usable; member / unknown stay as-is. */
 function routeApplyWriteButtonState(){
   var ids = ['rtRouteEdit','rtRouteRegen','rtRouteSync','rtRouteRecheck'];
   routeVipCheck().then(function(v){
@@ -1408,7 +1408,7 @@ function routeRouteHtml(route){
   var overallText = (t.overall != null) ? t.overall + ' 分' : '还没定';
   var scoreRows = routeScoreRows(route);
   var stagesHtml = routeStagesHtml(route) || '<p class="rt-empty">暂无阶段</p>';
-  /* 路线概要：当前阶段取首个阶段名，无阶段如实显示；下一里程碑无则「暂无」。 */
+  /* Route summary: current phase takes the first phase name; shows honestly when there are no phases; next milestone shows "None" when absent. */
   var curStage = (route.stages && route.stages[0]) ? route.stages[0].name : '暂无阶段';
   var ms = (route.milestones && route.milestones[0]) || null;
   var msText = ms ? ms.name : '暂无';
@@ -1416,7 +1416,7 @@ function routeRouteHtml(route){
   var we = route.capacity ? route.capacity.weekendHours : null;
   var capTotal = (Number(wd) || 0) * 5 + (Number(we) || 0) * 2;
   var capText = (wd != null || we != null) ? capTotal + ' 小时' : '未填写';
-  /* 每周分配：四科时长 + 比例（基于四科合计），合计与可投入时间不一致时明确说明。 */
+  /* Weekly allocation: four-subject durations + percentages (based on the four-subject total); explicitly note when the total differs from available time. */
   var weekRows = ROUTE_SUBJECTS.map(function(pair){
     var v = (route.weekly && route.weekly[pair[0]]) != null ? route.weekly[pair[0]] : null;
     return { label: pair[1], v: v };
@@ -1433,7 +1433,7 @@ function routeRouteHtml(route){
       weekNote = '<p class="rt-note">四科合计 ' + weekSum + ' 小时，与可投入时间 ' + capTotal + ' 小时不完全一致，可按需微调。</p>';
     }
   }
-  /* 本周衔接：按是否已同步到当前路线版本显示不同文案与按钮。 */
+  /* This week's connection: show different copy and buttons depending on whether this week has been synced to the current route version. */
   var st = routeEnsureState();
   var synced = (st.lastSyncedRouteVersion === route.version);
   var pending = st.syncPending;
@@ -1450,7 +1450,7 @@ function routeRouteHtml(route){
       + '<p class="rt-note">' + syncText + '</p>'
       + '<div class="rt-actions"><button type="button" class="rt-btn" id="rtRouteRecheck">检查本周变化</button><button type="button" class="rt-btn primary" id="rtRouteViewWeek">查看本周</button></div></section>';
   } else if(pending && pending.routeVersion === route.version){
-    /* T-15：上次同步未确认，路线仍已保存，给重试出口。 */
+    /* T-15: last sync unconfirmed, route still saved — provide a retry path. */
     syncSection = '<section class="rt-section"><h3>本周衔接</h3>'
       + '<p class="rt-sync-warn">上次同步没有完成，本周未确认，可重试。</p>'
       + '<div class="rt-actions"><button type="button" class="rt-btn primary" id="rtRouteSync">重新同步</button></div></section>';
@@ -1459,13 +1459,13 @@ function routeRouteHtml(route){
       + '<p class="rt-note">保存路线不会改动本周任务；需要时可把路线建议同步到本周。</p>'
       + '<div class="rt-actions"><button type="button" class="rt-btn primary" id="rtRouteSync">同步到本周</button></div></section>';
   }
-  /* T-13：迁移路线缺的内容留空，提示用户点「修改路线」补充确认。 */
+  /* T-13: leave missing content in migrated routes blank; prompt the user to click "Edit route" to fill it in and confirm. */
   var migNote = '';
   if(st.migration && st.migration.done && (st.migration.missing || []).length){
     migNote = '<p class="rt-note">旧诊断已迁入；下面留空的部分，点「修改路线」补充确认。</p>';
   }
-  /* 桌面：左栏放「目标与现状 + 阶段安排」，右栏放「路线概要 + 每周分配 + 本周衔接」，
-     把原来 1545px 的纵向长条压到 1280×720 一屏内。窄屏按 DOM 顺序单列回落。 */
+  /* Desktop: left column holds "Goals & current status + Phase schedule", right column holds "Route summary + Weekly allocation + This week's connection",
+     compressing the former 1545px vertical strip into one 1280×720 screen. Narrow screens fall back to a single column in DOM order. */
   return {
     body: '<div class="rt-card rt-route">'
     + '<div class="rt-route-head"><div><span class="rt-tag">已保存</span><h2>我的路线</h2>'
@@ -1492,10 +1492,10 @@ function routeRouteHtml(route){
   };
 }
 var DAILY = ['词库复习 / 生词复盘 20 词'];
-/* 9/26 她拍板：阅读/听力任务名必须写清是哪一篇（她的冲刺计划按 part + 篇号排，如「阅读 P2 16–19」「听力 P4 1–6」）。
-   旧口径「阅读不写 P1/P2/P3、听力不写 S1/S2」会把她写进输入框的 part 与篇号全抹掉，
-   生成出来只剩「阅读 第1篇」——看不出今天该做哪个 part（她 9/26 报）。
-   日计划(aiPlanItem)与周计划(aiWeekPlan)共用这一份，避免两边口径漂移。 */
+/* 9/26 she approved: reading/listening task names must state exactly which passage (her sprint plan is ordered by part + passage number, e.g. "Reading P2 16–19" / "Listening P4 1–6").
+   The old rule "don't write P1/P2/P3 for reading, don't write S1/S2 for listening" wiped out all the part and passage numbers she typed into the input box,
+   leaving only "Reading Passage 1" — impossible to tell which part to do today (she reported this on 9/26).
+   Daily plan (aiPlanItem) and weekly plan (aiWeekPlan) share this one copy so the two don't drift apart. */
 var PART_RULE = '\n'
   + '【阅读 / 听力必须标出是哪一篇（part 标注）】\n'
   + '- 阅读 = Passage，写作 P1/P2/P3；听力 = Section，按本产品的命名习惯写作 P1/P2/P3/P4（**严禁写 S1/S2**）。\n'
@@ -1506,21 +1506,21 @@ var PART_RULE = '\n'
   + '- ⚠️ 括号里的数字（如「P2 16–19 (4)」的 (4)）只是篇数小计，**不要写进任务名**；任务名一律不带括号说明。\n'
   + '- 考生同时写了时长（如「听力 P4 30 分钟」）：时长放在最后，如「听力 P4 第1篇 30 分钟」。\n';
 var currentWeek = null;
-/* ⭐ TDZ 铁律：页面级 const 必须在 ready() 之前——ready 回调在脚本求值期同步执行，
-   声明放后面（render 附近）会在首次 render 时 hit TDZ 整页崩（9/17 reload 实测）。 */
+/* ⭐ TDZ iron rule: page-level consts must come before ready() — the ready callback runs synchronously during script evaluation,
+   so declaring them later (near render) hits the TDZ on first render and crashes the whole page (reproduced on 9/17 reload). */
 
-/* ================= 备考诊断（第三十三批 · 规划 Tab 改造，10/2 她已拍板） =================
-   定位：面向未来新考生的通用功能。问卷全可选 → 本地提取成绩/换算 → 免费诊断报告（诚实铁律）
-   → 完整 N 天计划走会员（后续 commit）。诊断结果整体存 DATA.settings.diagnosis（已登记
-   SYNC_SETTINGS_FIELDS，字段级较新者胜；保存必须自打 _fieldTs.diagnosis）。 */
+/* ================= Exam prep diagnosis (batch 33 · Planning tab redesign, she approved on 10/2) =================
+   Positioning: a general feature for future new test candidates. All-optional questionnaire → local score extraction/conversion → free diagnosis report (honesty iron rule)
+   → full N-day plan requires membership (later commit). The whole diagnosis result is stored in DATA.settings.diagnosis (already registered in
+   SYNC_SETTINGS_FIELDS, newer field-level value wins; saving must set _fieldTs.diagnosis itself). */
 var DIAG_SUBS = [['listening','听力'],['reading','阅读'],['writing','写作'],['speaking','口语']];
-/* 来源标签 / 每 0.5 分保守需时（天，瓶颈取各科最大——官方口径「明显提分通常需数月/数百小时」，宁紧勿松）。
-   ⭐ 10/2 commit3 修：这两个 var 原在 700 行附近（ready 注册之后），defer 执行期 readyState='interactive'，
-   common.js ready(fn) 会同步执行 fn，首刷时 ready 回调内 diagBuildReport 读到的是提升后未赋值的
-   undefined →「已诊断且有缺口的用户刷新即崩」。所有顶层 var 必须在 ready() 之前赋值（TDZ/提升铁律）。 */
+/* Source labels / conservative time needed per 0.5 band (days; bottleneck takes the max across subjects — official guidance says "significant gains usually take months/hundreds of hours", err tight rather than loose).
+   ⭐ 10/2 commit3 fix: these two vars were originally around line 700 (after ready registration); during deferred execution readyState='interactive',
+   common.js ready(fn) executes fn synchronously, so on first load diagBuildReport inside the ready callback read the hoisted-but-unassigned
+   undefined → "users who already had a diagnosis with a gap crashed on refresh". All top-level vars must be assigned before ready() (TDZ/hoisting iron rule). */
 var DIAG_SRC_LABEL = { mock:'模考记录', exam:'考试成绩', writing:'写作批改', practice:'口语练习', ref:'成绩换算', manual:'手动填写' };
 var DIAG_RATE = { listening:18, reading:18, writing:35, speaking:35 };
-/* 6 个可选时段（她自己的洞察：不问每天几小时，问一周哪些时段有空）。group: wd=工作日 / we=周末 */
+/* Six selectable time slots (her own insight: don't ask how many hours per day, ask which slots are free in a week). group: wd=weekday / we=weekend */
 var DIAG_SLOTS = [
   { k:'wdMorning',   label:'工作日早上', group:'wd' },
   { k:'wdForenoon',  label:'工作日上午', group:'wd' },
@@ -1529,16 +1529,16 @@ var DIAG_SLOTS = [
   { k:'weDay',       label:'周末白天',   group:'we' },
   { k:'weNight',     label:'周末晚上',   group:'we' },
 ];
-/* 身份 → 默认时段模板（她可在问卷里任意改勾，模板只负责预填） */
+/* Identity → default time-slot template (she can change any checkbox in the questionnaire; the template only pre-fills) */
 var DIAG_IDENTITY = {
   worker:   { label:'上班族',   slots:['wdEvening','weDay','weNight'] },
   student:  { label:'在校生',   slots:['wdAfternoon','wdEvening','weDay','weNight'] },
   fulltime: { label:'全职备考', slots:['wdMorning','wdForenoon','wdAfternoon','wdEvening','weDay','weNight'] },
   other:    { label:'其他',     slots:['wdEvening','weDay'] },
 };
-/* 参考成绩 → 雅思 Band 锚点（降序）。施工方案 9.1 的换算基准；档间线性插值到 0.5。
-   ⚠️ 这是「无 AI/无 token 时」的本地保守兜底；commit2 接 AI（diag key）后由 AI 评定覆盖。
-   写作/口语锚点在方案只给了六级 550 一处，其余按「四六级与雅思写作口语体系不同、从低」补保守值。 */
+/* Reference score → IELTS Band anchor (descending). Conversion baseline from construction plan 9.1; linear interpolation between tiers to 0.5.
+   ⚠️ This is the local conservative fallback for "no AI / no token" cases; after commit2 adds AI (diag key), AI assessment overrides it.
+   The plan gave only one CET-6 550 anchor for writing/speaking; the rest are filled with conservative values on the principle that "CET-4/6 and IELTS writing/speaking systems differ, so err low". */
 var DIAG_REF_TABLE = {
   gaokao: { label:'高考英语', max:150, anchors:[
     [140, { listening:6.0, reading:6.5, writing:6.0, speaking:6.0 }],
@@ -1562,23 +1562,23 @@ var DIAG_PHASES = [
   { k:'sprint',     min:3,   label:'真题冲刺期', desc:'距考 3–7 天：只做真题 / 模考 + 口语串题，不碰新知识、不学新技巧。' },
   { k:'safeguard',  min:-999,label:'考前保底期', desc:'距考 ≤2 天：只保能拿的分——背单词 30 分钟 + 口语 P1 快答 + 写作模板默写。' },
 ];
-var diagFormState = null;   // 问卷进行中的临时态（仅内存，不落库；点生成才存）
+var diagFormState = null;   // Temporary state while the questionnaire is in progress (memory only, not persisted; saved only on Generate)
 
-/* ---- commit2：AI 评定（diag key）常量。放 ready 前守 TDZ 铁律；函数声明在文件后部 ---- */
-var DIAG_AI_REAL_SRC = { mock:1, exam:1, writing:1, practice:1 };  // 雅思实证来源，AI 不许动这些科的分
+/* ---- commit2: AI assessment (diag key) constants. Placed before ready to honor the TDZ iron rule; function declarations are later in the file ---- */
+var DIAG_AI_REAL_SRC = { mock:1, exam:1, writing:1, practice:1 };  // IELTS empirical source; the AI must not touch scores for these subjects
 
 
 /* ══════════════════════════════════════════════════════════════════════════════
-   会员专属 · 深度版诊断（10/6 10:50 她拍板）
-   ① 免费版**全部改成会员** —— 非会员只保留本地诚实底座（不调 AI）。
-   ② 深度版三块：老师评语 / 分项诊断 / 科目级处方 / 阶段计划+通过线。
-   ③ 接站内真实数据：我另查了 DATA 的实际结构（她原本以为「题库没内置所以做不了」）——
-      听力 mockRecords.parts = Section 1-4 对错；阅读 = Passage 1-3；写作 writingScores.result.breakdown
-      = TR/CC/LR/GRA；口语 mockRecords.parts = P1/P2/P3 × FC/LR/GRA。
-      → **Part/Section 级诊断本版就做**（她 10:52 拍板纳入）；
-        **考点级**（哪道题、哪种题型丢分）要有题目本体 + 逐题作答明细 → 已列待办。
-   ⚠️ 诚实铁律（10/6 定）：AI 只能「解释 evidence 里已有的数字」，**不许自己编分数或 Section 号** ——
-      护栏会把不在 evidence 里的 label 全部丢弃。宁可少说，不许编。 */
+   Members only · Deep diagnosis (she approved 10/6 10:50)
+   ① The free version is **entirely moved to members** — non-members keep only the local honest foundation (no AI calls).
+   ② Deep version has three blocks: teacher comments / itemized diagnosis / subject-level prescriptions / phase plan + passing line.
+   ③ Uses real in-site data: I separately checked the actual DATA structure (she originally thought "can't do it because there's no built-in question bank") —
+      listening mockRecords.parts = Section 1-4 right/wrong; reading = Passage 1-3; writing writingScores.result.breakdown
+      = TR/CC/LR/GRA; speaking mockRecords.parts = P1/P2/P3 × FC/LR/GRA.
+      → **Part/Section-level diagnosis ships in this version** (she approved inclusion at 10:52);
+        **question-point level** (which question, which question type lost points) needs the question content + per-question answer details → already on the todo list.
+   ⚠️ Honesty iron rule (set 10/6): the AI may only "explain numbers already present in the evidence"; **it must not invent scores or Section numbers** —
+      the guardrail drops any label not present in the evidence. Better to say less than to make things up. */
 var DIAG_PRO_SYSTEM =
 '你是一位雅思写作与口语主讲老师，同时是备考规划师 —— 你带过大量 5.5 冲 6.5、6 冲 7 的学生。\n'
 + '你的判断标准是「考官怎么给分」，不是「怎么让考生开心」。像老师备课那样：先算差距，再排投入次序。\n'
@@ -1648,14 +1648,14 @@ var DIAG_PRO_SYSTEM =
 + '分数只允许 0.5 步进、范围 3.0-9.0；没有依据的科目给 null，不许编造。';
 
 /* =====================================================================================
-   完整备考计划生成（第三十三批 commit3，新 callRelay key 'studyplan'，会员专属）
-   定位：免费诊断 → 一键生成未来 14 天（距考更近按实际天数）每日任务：任务全部限定在
-   站内白名单功能（每条都能一键跳进对应页面）、每条自带时长与完成标准、按距考倒排四档。
-   护栏不达标整份不采；AI 失败绝不落库。落 DATA.plans（既有 plans 同步/墓碑机制，
-   item 新字段 module/action/params/gen 随整项透传，_mergePlans 零改动）。
+   Full study plan generation (batch 33 commit3, new callRelay key 'studyplan', members only)
+   Positioning: free diagnosis → one-click generation of daily tasks for the next 14 days (or the actual number of days if the exam is closer): all tasks restricted to
+   whitelisted in-site features (each can jump to the corresponding page in one click), each carries its own duration and completion criteria, four tiers reverse-ordered from the exam date.
+   Non-compliant drafts are rejected whole; AI failures never persist. Stored in DATA.plans (existing plans sync/tombstone mechanism,
+   new item fields module/action/params/gen pass through with the whole item, _mergePlans unchanged).
    ===================================================================================== */
-var PLAN_GEN_TAG = 'diag';   // 生成项标记：重新生成只替换同日同标记的「未完成」项；已完成项与手动项保留
-var PLAN_SPAN_MAX = 14;      // 单次排程上限（之后可重新生成滚动续排）
+var PLAN_GEN_TAG = 'diag';   // Generation tag: regeneration replaces only "incomplete" items with the same tag on the same day; completed and manual items are kept
+var PLAN_SPAN_MAX = 14;      // Single scheduling cap (regenerate later to roll the schedule forward)
 var PLAN_WL = {
   practice:  { file:'practice.html',  label:'听读练习', actions:{ listen:['part','count'], read:['part','count'], mock:['kind'] } },
   speaking:  { file:'speaking.html',  label:'口语练习', actions:{ practice:['part','qno'] } },
@@ -1663,9 +1663,9 @@ var PLAN_WL = {
   writing:   { file:'writing.html',   label:'写作',     actions:{ template:[], fill:[], essay:[] } },
   words:     { file:'practice.html',  label:'背单词',   actions:{ review:[] } },
   corpus:    { file:'corpus.html',    label:'长难句',   actions:{ parse:['count'] } }
-  /* 10-23 T-015：错句本整页删 → 白名单去掉 wrongbook（AI 不再生成「错题本复习」任务） */
+  /* 10-23 T-015: the wrong-sentence notebook page was removed entirely → drop wrongbook from the whitelist (the AI no longer generates "wrong-answer notebook review" tasks) */
 };
-/* ≤2 天保底三件套（本地硬护栏：AI 排别的也一律丢弃） */
+/* Three-item minimum for ≤2 days (local hard guardrail: anything else the AI schedules is discarded) */
 var PLAN_SAFE = { words:['review'], speaking:['practice'], writing:['template'] };
 var PLAN_AI_SYSTEM =
   '你是资深雅思备考教练。根据考生的诊断数据，生成从今天到考试日的完整每日任务计划。只输出一个 JSON 对象，禁止输出 JSON 以外的任何字。\n'
@@ -1701,10 +1701,10 @@ var PLAN_AI_SYSTEM =
   + '每天 2-5 件任务。只输出 JSON。';
 
 /* =====================================================================================
-   每日重排（第三十三批 commit4，新 callRelay key 'rebalance'，永久免费）
-   只重排「今天」：已完成项与手动项本地原样保留不送 AI；AI 只决定今天未完成的生成项
-   怎么重新分配。AI 没排进去的旧任务由本地顺延到明天（墓碑+carried，跨端不丢不重）。
-   「今天只能学 X 分钟」→ capMin 压到 X，AI 按三级优先级取舍，本地容量护栏再兜底。
+   Daily rebalance (batch 33 commit4, new callRelay key 'rebalance', permanently free)
+   Rebalance "today" only: completed items and manual items are kept locally as-is and not sent to the AI; the AI only decides how to redistribute
+   today's incomplete generated items. Old tasks the AI didn't schedule are carried over locally to tomorrow (tombstone + carried, so nothing is lost or duplicated across devices).
+   "I can only study X minutes today" → capMin is clamped to X; the AI trades off by three-level priority, and the local capacity guardrail backstops it.
    ===================================================================================== */
 var REBALANCE_AI_SYSTEM =
   '你是资深雅思备考教练。考生今天的计划需要重新安排。只输出今天一天的 JSON 对象，禁止输出 JSON 以外的任何字。\n'
@@ -1735,14 +1735,14 @@ var REBALANCE_AI_SYSTEM =
   + '【输出 JSON（只允许 date 等于今天这一天）】\n'
   + '{"days":[{"date":"YYYY-MM-DD","focus":"今天主题，10 字以内","tasks":[...]}]}\n'
   + '2-5 件任务。只输出 JSON。';
-var rbBusy = false;   // 重排请求进行中（防重复点；顶层 var 必须在 ready 前赋值，见 TDZ 铁律）
+var rbBusy = false;   // Rebalance request in progress (prevents double clicks; top-level vars must be assigned before ready, see the TDZ iron rule)
 
-/* ⭐ TDZ 铁律：页面级 const 必须在 ready() 之前——ready 回调在脚本求值期同步执行，
-   声明放后面（render 附近）会在首次 render 时 hit TDZ 整页崩（9/17 reload 实测）。 */
+/* ⭐ TDZ iron rule: page-level consts must come before ready() — the ready callback runs synchronously during script evaluation,
+   so declaring them later (near render) hits the TDZ on first render and crashes the whole page (reproduced on 9/17 reload). */
 
-/* 口语题库取题助手 bankAt 已迁 common.js（9/24：首页今日任务行也要用）。
-/* AI 返回的任务里「题库N」→ 自动补真实题名：「口语 题库1」→「口语 题库1 Feeling bored」。
-   AI 已自己带题名（题库N 后紧跟同题名）时不重复补；编号越界保持原样。 */
+/* Speaking question-bank helper bankAt has moved to common.js (9/24: the homepage today's-task row needs it too).
+/* For tasks returned by the AI, "Question Bank N" → automatically append the real title: "Speaking Question Bank 1" → "Speaking Question Bank 1 Feeling bored".
+   If the AI already carries the title itself (same title right after Question Bank N), don't append again; leave out-of-range numbers as-is. */
 function enrichSpeakingTasks(arr){
   return (Array.isArray(arr) ? arr : []).map(t0 => {
     const s = String(t0);
@@ -1759,16 +1759,16 @@ function enrichSpeakingTasks(arr){
   });
 }
 
-/* ---------- 子 Tab（P-1 · 10-24 重设计：三个分栏 → 两个） ----------
-   她 11:3x 点头「计划页和回顾页设计得还行先就这样改派下去吧」
-   （设计稿 design/计划页重设计-我的版本-2026-10-24.html）。
-   · today  = 原「今日」+ 原「历史」：历史就是同一份清单换个日期，拆两页纯属历史原因
-   · past   = 原「历史」日卡列表（一天一张卡，点开看明细）
-   · 原「规划」不再占分栏：备考诊断改成「今天」页下端的一张固定入口卡（#diagRoot 挪进 #ptabToday）
-   🔴 老值兼容：?sub=plan / ?sub=history / 旧的 sessionStorage 'plan' 一律映射到新值，
-      她存过的书签不能变成空页（与 R-2 回顾页同一套做法）。
-   三个 panel 始终在 DOM 只显隐，AI 回调里对 planText 的判空逻辑不受影响。
-   视图态存 sessionStorage（全站惯例）；软导航重进本页 ready 重跑，恢复上次所在 Tab。 */
+/* ---------- Sub-tabs (P-1 · 10-24 redesign: three panes → two) ----------
+   She nodded at 11:3x: "The plan page and review page designs are fine, let's just implement and dispatch it like this"
+   (design file design/plan-page-redesign-my-version-2026-10-24.html).
+   · today  = former "Today" + former "History": history is the same list with a different date; splitting them into two pages was purely historical
+   · past   = former "History" day-card list (one card per day, click to see details)
+   · former "Planning" no longer occupies a pane: exam prep diagnosis becomes a fixed entry card at the bottom of the "Today" page (#diagRoot moved into #ptabToday)
+   🔴 Legacy value compatibility: ?sub=plan / ?sub=history / old sessionStorage 'plan' all map to the new values,
+      so bookmarks she saved can't turn into blank pages (same approach as the R-2 review page).
+   All three panels always stay in the DOM and are only shown/hidden; the planText empty-check logic in AI callbacks is unaffected.
+   View state is stored in sessionStorage (site-wide convention); re-entering this page via soft navigation re-runs ready and restores the last tab. */
 const PLAN_TAB_ALIAS = { plan: 'today', history: 'week', past: 'week', score: 'today', route: 'route' };
 function setPlanTab(name){
   const tabs = document.querySelectorAll('#planTabs .pill-tab');
@@ -1808,7 +1808,7 @@ function setPlanTab(name){
     if(overlay && overlay.classList.contains('rt-inline-shell')){ overlay.hidden = true; overlay.innerHTML = ''; }
   }
   if(n !== 'today'){
-    /* 路线与进度隐藏今天面板；用 inline hidden 覆盖通用 .tab-panel.active。 */
+    /* Route and progress hide the today panel; inline hidden overrides the generic .tab-panel.active. */
     var todayPanel = document.getElementById('ptabToday');
     if(todayPanel) todayPanel.hidden = n !== 'today';
     var weekPanel = document.getElementById('ptabWeek');
@@ -1819,8 +1819,8 @@ function setPlanTab(name){
   }
 }
 
-/* 桌面按定稿把「添加任务 / 时间分配」放进右栏；窄屏恢复任务下方的旧顺序。
-   只搬现有 DOM 节点，JS 钩子和功能不变。 */
+/* Desktop, per the final design, puts "Add task / Time allocation" in the right column; narrow screens restore the old order below tasks.
+   Only existing DOM nodes are moved; JS hooks and behavior unchanged. */
 function planArrangeWorkspace(){
   var wide = window.innerWidth > 1024;
   var today = document.getElementById('ptabToday');
@@ -1846,7 +1846,7 @@ function planArrangeWorkspace(){
   if(past) past.hidden = false;
 }
 
-/* ---------- 每日计划 ---------- */
+/* ---------- Daily plan ---------- */
 ready(() => {
   var routeEntry = document.getElementById('routeEntry');
   if(routeEntry) routeEntry.addEventListener('click', function(){
@@ -1856,14 +1856,14 @@ ready(() => {
     routeOpenStart();
   });
   if(routeLoadForm().source) routeEnsureState();
-  // 软导航重新进入本页时，重置上次遗留的周计划状态（模块级全局），
-  // 否则 currentWeek 会残留上一次生成的建议在内存里，与已清空的 DOM 不一致（f 类：跨页状态隔离）。
+  // When re-entering this page via soft navigation, reset the leftover weekly-plan state (module-level global),
+  // otherwise currentWeek keeps the previously generated suggestion in memory, inconsistent with the cleared DOM (class f: cross-page state isolation).
   currentWeek = null;
   $('#planDate').value = todayKey();
   $('#planDate').addEventListener('change', render);
-  /* P-1：日期条左右翻天 + 「回到今天」。
-     🔴 只改 #planDate 的值再派 change —— 复用既有渲染路径，不另开一套。
-     ⚠️ 用 addDays()（common.js）做字符串日期算术，别用 new Date 直接加减（UTC 解析会错位）。 */
+  /* P-1: date bar left/right day navigation + "Back to today".
+     🔴 Only change the value of #planDate and dispatch change — reuse the existing render path, don't build a second one.
+     ⚠️ Use addDays() (common.js) for string date arithmetic; don't add/subtract with new Date directly (UTC parsing shifts the date). */
   (function bindDayNav(){
     const dEl = document.getElementById('planDate');
     const step = function(n){
@@ -1879,9 +1879,9 @@ ready(() => {
   })();
   $('#addPlan').addEventListener('click', addItem);
   $('#aiPlan').addEventListener('click', aiPlanItem);
-  /* PLAN-ENTRY-VISIBLE-1（10-30 A2）：可见骨架上的入口。
-     她看到的是 .m-page 这套（旧卡整张 hidden），所以按钮必须绑在这里。
-     数据逻辑一律转发到上面现成的 addItem / aiPlanItem / startEdit / deleteItem，不另造。 */
+  /* PLAN-ENTRY-VISIBLE-1 (10-30 A2): entries on the visible skeleton.
+     What she sees is the .m-page set (the old card is entirely hidden), so buttons must be bound here.
+     All data logic forwards to the existing addItem / aiPlanItem / startEdit / deleteItem above; nothing new is built. */
   (function bindSkeletonEntries(){
     var mkIn = document.getElementById('mkAddText');
     var mkAdd = document.getElementById('mkAddBtn');
@@ -1895,7 +1895,7 @@ ready(() => {
       var base = dEl.value || todayKey();
       dEl.value = addDays(base, n);
       dEl.dispatchEvent(new Event('change', { bubbles: true }));
-      /* 翻完把焦点还给输入框：手机上点完 ‹ › 直接就能写 */
+      /* Return focus to the input after paging: on mobile, after tapping ‹ › you can write immediately */
       if(mkIn) mkIn.focus();
     };
     if(mkAdd) mkAdd.addEventListener('click', function(){ addItem(mkIn); });
@@ -1911,11 +1911,11 @@ ready(() => {
       if(mkIn){ mkIn.focus(); mkIn.scrollIntoView({ block:'center', behavior:'auto' }); }
     });
     if(mkToday) mkToday.addEventListener('click', function(){ if(dEl){ dEl.value = todayKey(); dEl.dispatchEvent(new Event('change', { bubbles: true })); } });
-    /* 任务筛选：只切显隐，不改数据、不重排顺序。选中态记在 sessionStorage，
-       同一会话内切日期回来保持一致。
-       PLANS-REDESIGN-CODE-1：她定稿稿里任务头右侧就是这三枚，不是新旧两套。
-       🔴 按钮是自己绑的，不再依赖 syncSkeleton 里的判断；applyTaskFilter 两处调用
-          （渲染后按当前项切一次 / 点击时切一次）用的是同一个函数，不会两套口径。
+    /* Task filter: toggles visibility only; doesn't change data or reorder. The selected state is stored in sessionStorage,
+       so switching dates within the same session stays consistent.
+       PLANS-REDESIGN-CODE-1: in her final design, the task header's right side has exactly these three buttons, not old and new sets.
+       🔴 The buttons are bound here directly and no longer depend on the check in syncSkeleton; the two applyTaskFilter call sites
+          (once after render applying the current filter / once on click) use the same function, so there are no two sets of semantics.
     */
     var mkFilter = document.getElementById('mkFilter');
     if(mkFilter) mkFilter.addEventListener('click', function(e){
@@ -1927,9 +1927,9 @@ ready(() => {
       applyTaskFilter(document.getElementById('mkTaskCard'), (cur2 && cur2.items) || []);
     });
   })();
-  bindEnterSubmit($('#planText'), $('#addPlan'));   // 9/22 之之：回车即添加（原 Ctrl+Enter；换行用 Shift+Enter）
+  bindEnterSubmit($('#planText'), $('#addPlan'));   // 9/22 Zhizhi: Enter adds immediately (originally Ctrl+Enter; use Shift+Enter for a newline)
 
-  // commit4：每日重排工具条（静态 DOM，显隐由 render 管；只在有 AI 任务时可见）
+  // commit4: daily rebalance toolbar (static DOM, visibility managed by render; visible only when there are AI tasks)
   const _rbAll = document.getElementById('rbAll');
   if(_rbAll) _rbAll.addEventListener('click', () => diagRebalance(0));
   const _rbCapGo = document.getElementById('rbCapGo');
@@ -1941,7 +1941,7 @@ ready(() => {
   });
   if(_rbMin) _rbMin.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); _rbCapGo.click(); } });
 
-  /* 10/4 01:15 丙版：「时间不够？」展开/收起（纯 UI，不碰 diagRebalance 逻辑） */
+  /* 10/4 01:15 version C: "Not enough time?" expand/collapse (pure UI, doesn't touch diagRebalance logic) */
   const _rbMore = document.getElementById('rbMore');
   const _rbBar  = document.getElementById('rbBar');
   if(_rbMore && _rbBar){
@@ -1952,37 +1952,37 @@ ready(() => {
       if(open){ const m = document.getElementById('rbMin'); if(m) m.focus(); }
     };
     _rbMore.addEventListener('click', () => setOpen(!_rbBar.classList.contains('rb-open')));
-    // 恢复态：已有分钟数就默认展开，否则用户以为上次填的值丢了
+    // Restore state: expand by default if minutes were already entered, otherwise the user thinks the value from last time was lost
     if(String((_rbMin && _rbMin.value) || '').trim()) setOpen(true);
-    // Esc 收起（只在展开态生效，且不影响输入框的正常 Esc 行为）
+    // Esc collapses (only effective when expanded, and doesn't affect the input's normal Esc behavior)
     document.addEventListener('keydown', e => {
       if(e.key === 'Escape' && _rbBar.classList.contains('rb-open')) setOpen(false);
     });
   }
 
-  // 子 Tab 切换 + 恢复上次所在 Tab（默认「今天」；P-1 起只剩 today / past 两个）
+  // Sub-tab switching + restore the last tab (defaults to "Today"; since P-1 only today / past remain)
   document.querySelectorAll('#planTabs .pill-tab').forEach(b =>
     b.addEventListener('click', () => setPlanTab(b.dataset.ptab)));
   try{
     const lastTab = sessionStorage.getItem('hub_plan_ptab');
-    /* P-1：老值（plan / history）也能恢复 —— setPlanTab 里有别名映射，这里不做判断 */
+    /* P-1: legacy values (plan / history) can also be restored — setPlanTab has alias mapping, so no check is needed here */
     if(lastTab && lastTab !== 'today') setPlanTab(lastTab);
   }catch(e){}
-  /* 🔴 10-23 T-001：顶栏二级菜单「计划」落地分栏（?sub=today|plan|history）。
-     放在「恢复上次 Tab」之后 —— 显式带参数来的请求优先于记忆（她是点了某个二级项才来的）。
-     只读参数 → 调已有 setPlanTab，不碰任何切换逻辑。
-     ⚠️ 必须 setTimeout(0) 延到 ready 同步体末尾：后面还有多处初始化会调 setPlanTab('today')，
-        就地切会被覆盖（实测 ?sub=history 落地仍停在「今日」）。 */
+  /* 🔴 10-23 T-001: top bar secondary menu "Plan" landing pane (?sub=today|plan|history).
+     Placed after "restore last tab" — explicit parameter requests take priority over memory (she only arrives after clicking a secondary item).
+     Read params only → call the existing setPlanTab; don't touch any switching logic.
+     ⚠️ Must setTimeout(0) to defer to the end of the ready synchronous body: several later initializations call setPlanTab('today'),
+        so switching in place gets overwritten (observed: landing with ?sub=history still stayed on "Today"). */
   setTimeout(function(){
     try{
       const _tbSub = (typeof tbSubPending === 'function') ? tbSubPending('plans') : '';
-      /* 老 plan / history 与新增 week 共用同一个切换入口。 */
+      /* Legacy plan / history and the newly added week share the same switching entry. */
       if(['today','week','past','plan','history'].indexOf(_tbSub) >= 0) setPlanTab(_tbSub);
     }catch(e){}
   }, 0);
 
-  // 每周 AI 排程（第三十三批：规划 Tab 改造为「备考诊断」后旧 DOM 已移除；
-  // aiWeekPlan/buildAndRender 函数一字未动地保留，仅在旧元素仍存在时绑定——软导航缓存页/旧预览不崩）
+  // Weekly AI scheduling (batch 33: old DOM removed after the Planning tab was redesigned into "Exam prep diagnosis";
+  // aiWeekPlan/buildAndRender functions are kept unchanged, bound only when old elements still exist — so soft-navigation cached pages/old previews don't crash)
   const _wt = document.getElementById('weekTasks');
   if(_wt){
     _wt.value = DATA.settings.weeklyTasks || '';
@@ -1999,15 +1999,15 @@ ready(() => {
   if(window.__planWorkspaceResize) window.removeEventListener('resize', window.__planWorkspaceResize);
   window.__planWorkspaceResize = planArrangeWorkspace;
   window.addEventListener('resize', window.__planWorkspaceResize);
-  renderDiagEntry();   // 备考诊断入口卡 / 已诊断概览（规划 Tab）
-  renderPhaseBar();    // 路线图4 · 4a：备考阶段条（常驻三 Tab 之上，纯本地）
+  renderDiagEntry();   // Exam prep diagnosis entry card / diagnosed overview (Planning tab)
+  renderPhaseBar();    // Roadmap 4 · 4a: exam prep phase bar (always above the three tabs, purely local)
 
-  // 首页「今日任务」空态卡「AI 帮我安排今天」的跳转信标：
-  // 跳到本页后聚焦输入框并清除（一次性），不触碰任何 AI 排程逻辑。软导航重进本页 ready 会重跑，同样生效。
+  // Navigation beacon for the homepage "Today's tasks" empty-state card "AI, plan my day":
+  // After jumping to this page, focus the input and clear it (one-shot); doesn't touch any AI scheduling logic. Re-entering via soft navigation re-runs ready, same effect.
   try{
     if(sessionStorage.getItem('hub_focus_plan_input')){
       sessionStorage.removeItem('hub_focus_plan_input');
-      setPlanTab('today');   // 首页「AI 帮我安排今天」信标 → 必落在「今日」Tab，聚焦输入框才可见
+      setPlanTab('today');   // Homepage "AI, plan my day" beacon → must land on the "Today" tab; the input is only visible there when focused
       const box = document.getElementById('mkAddText');
       if(box){ box.focus(); box.scrollIntoView({ block:'center' }); }
     }
@@ -2016,30 +2016,30 @@ ready(() => {
 
 function currentDate(){ return $('#planDate').value || todayKey(); }
 
-/* ===== 路线图4 · 4a（10/12）：备考阶段条（纯本地推导）=====
-   三段信息：阶段徽章（沿用 diagPhaseOf 四档，不造第二套命名）+ 距考N天·倒数第W周 + 本周重点。
-   零 AI 调用、零配额影响、免费/未登录可用；零 DATA 新字段（纯读）。
-   「本周」= 滚动 7 天（今天 → 今天+6）——备考以考试日为锚，自然周（周一进制）与冲刺节奏错位。
-   🔴 「本周重点」只聚合 **AI 生成项**（gen === PLAN_GEN_TAG，带 module）；
-      手动项只有 text 没 module，靠正则猜 = 10/5「跳错模块」的老毛病，故明确不参与（她 10/12 认可）。
-   三种边界：未设考试日期 → 引导去设置；已考完（daysLeft<0）→ 整条隐藏；本周无 AI 项 → 只隐重点段。 */
-/* PLAN-ENTRY-VISIBLE-1（10-30 A2）：可见骨架的任务行里补「编辑 / 删除」两枚按钮。
-   她看到的是 .m-page 这套骨架（旧卡整张 hidden），原来编辑删除只存在旧卡的 .plan-item 里
-   —— 也就是说可见界面上根本没有这两个入口，不是「点了没反应」，是压根没有。
-   做法：不再另造一套编辑器，直接在这行里把 .m-t 换成 input（与旧卡 startEdit 同语义：
-   回车/失焦保存、Esc 取消），保存后走 hubSave() + render()。 */
-/* 任务筛选（全部 / 待完成 / 已完成）——纯前端显隐，不写数据。
-   PLANS-REDESIGN-CODE-1：她定稿的稿子里任务头右侧就是这三枚。实现上只切 display，
-   顺序永远照 DATA 原序（不重排，避免「点一下筛选任务顺序变了」那种困惑）。 */
+/* ===== Roadmap 4 · 4a (10/12): exam prep phase bar (purely local derivation) =====
+   Three pieces of info: phase badge (reuses diagPhaseOf's four tiers, no second naming scheme) + N days to exam · week W from the end + this week's focus.
+   Zero AI calls, zero quota impact, works free/logged out; zero new DATA fields (read-only).
+   "This week" = rolling 7 days (today → today+6) — prep is anchored to the exam date; natural weeks (starting Monday) mismatch sprint rhythm.
+   🔴 "This week's focus" aggregates **AI-generated items only** (gen === PLAN_GEN_TAG, with module);
+      manual items only have text and no module; guessing by regex is the old 10/5 "jumped to wrong module" bug, so they're explicitly excluded (she agreed 10/12).
+   Three boundaries: no exam date set → guide to settings; exam already over (daysLeft<0) → hide the whole bar; no AI items this week → hide only the focus section. */
+/* PLAN-ENTRY-VISIBLE-1 (10-30 A2): add "Edit / Delete" buttons to task rows in the visible skeleton.
+   What she sees is the .m-page skeleton (the old card is entirely hidden); edit/delete used to exist only in the old card's .plan-item
+   — meaning the visible UI had no such entries at all, not "clicking does nothing" but simply absent.
+   Approach: no separate editor; in this row, replace .m-t with an input (same semantics as the old card's startEdit:
+   Enter/blur saves, Esc cancels); after saving go through hubSave() + render(). */
+/* Task filter (All / To do / Done) — pure front-end visibility, no data writes.
+   PLANS-REDESIGN-CODE-1: in her final design, the task header's right side has exactly these three buttons. Implementation only toggles display;
+   order always follows DATA's original order (no reordering, avoiding the confusion of "task order changes when I click a filter"). */
 function applyTaskFilter(taskCard, items){
   var list = document.getElementById('mkTaskList');
   var filterEl = document.getElementById('mkFilter');
   if(!list || !filterEl) return;
   var cur = 'all';
   try{ cur = sessionStorage.getItem('hub_plan_taskfilter') || 'all'; }catch(e){}
-  /* 11-12 PLANS-TRIM-1：任务不足两条时筛选没有意义，还会把唯一一条任务藏掉
-     （上次选过「已完成」后重进、筛选按钮整排又被收起，没有按钮能切回）。
-     一律退回「全部」并清掉会话里的旧筛选态，保证任务始终看得见。 */
+  /* 11-12 PLANS-TRIM-1: with fewer than two tasks the filter is meaningless and can hide the only task
+     (previously: after selecting "Done" and re-entering, the filter button row is collapsed again, leaving no button to switch back).
+     Always fall back to "All" and clear the stale filter state in the session, so tasks are always visible. */
   if(items.length < 2){
     cur = 'all';
     try{ sessionStorage.removeItem('hub_plan_taskfilter'); }catch(e){}
@@ -2052,7 +2052,7 @@ function applyTaskFilter(taskCard, items){
     if(show) row.removeAttribute('data-mfiltered');
     else row.setAttribute('data-mfiltered', '1');
   });
-  /* 按筛选后是否还有可见行，决定要不要显示「这类没有」的提示 */
+  /* Based on whether any visible rows remain after filtering, decide whether to show the "none in this category" hint */
   var any = items.some(function(it){ return cur === 'all' || (cur === 'done' ? !!it.done : !it.done); });
   var emptyEl = document.getElementById('mkEmpty');
   if(emptyEl && items.length){
@@ -2070,12 +2070,12 @@ function applyTaskFilter(taskCard, items){
   });
 }
 
-/* 任务行结构（笔 2/3 按 SSR 定稿对齐）：
-     [勾选框] [标题 / 第二行元信息（科目 · N 分钟 · 昨天顺延）] [去练 →] [编辑 删除]
-   🔴 标题仍是 .m-t、科目仍是 .m-tagline —— 回归探针与其它脚本都在按这两个类名取值，
-      改名等于把别人的判据打断。这里只把它们**包进** .m-taskbody / .m-tmeta，类名一个不动。
-   🔴 分钟数是「从任务文本里抠出来的估计值」而非用户填的字段（planMinOf 只认「N 分钟」），
-      抠不到就整段不显示，不编一个数字出来。 */
+/* Task row structure (draft 2/3 aligned to the SSR final design):
+     [checkbox] [title / second-line meta (subject · N minutes · carried from yesterday)] [Practice →] [Edit Delete]
+   🔴 The title is still .m-t and the subject is still .m-tagline — regression probes and other scripts read values by these two class names;
+      renaming them would break other people's assertions. Here we only **wrap them** in .m-taskbody / .m-tmeta; class names unchanged.
+   🔴 The minute count is an "estimate scraped from the task text", not a user-entered field (planMinOf only recognizes the "N minutes" pattern);
+      if it can't be scraped, omit the whole segment — don't invent a number. */
 function skeletonRowHtml(){
   return '<span class="m-cb"></span>'
        + '<span class="m-taskbody">'
@@ -2093,13 +2093,13 @@ function skeletonRowHtml(){
        + '</span>';
 }
 
-/* 行内编辑：把 .m-t 换成输入框，语义照旧卡 startEdit（Enter/失焦存、Esc 取消） */
+/* Inline editing: replace .m-t with an input; semantics follow the old card's startEdit (Enter/blur saves, Esc cancels) */
 function skeletonEdit(row, item, date){
   if(!row || !item) return;
   if(row.querySelector('.m-editinput')) return;
-  /* 笔 2/3：标题现在包在 .m-taskbody 里（下面还有元信息那一行）。
-     编辑时把**整个 body** 换成输入框 —— 只换 .m-t 会留下「科目 · 分钟」悬在输入框下面，
-     看着像两套内容并排。取消/保存时再把 body 原样长回来。 */
+  /* Draft 2/3: the title is now wrapped in .m-taskbody (with the meta line below it).
+     When editing, replace the **whole body** with the input — replacing only .m-t would leave "subject · minutes" hanging below the input,
+     looking like two sets of content side by side. On cancel/save, restore the body as it was. */
   var body = row.querySelector('.m-taskbody');
   var t = row.querySelector('.m-t');
   if(!body || !t) return;
@@ -2112,7 +2112,7 @@ function skeletonEdit(row, item, date){
   input.select();
   var cancelled = false, done = false;
   function finish(save){
-    if(done) return;   /* Enter 保存后 render() 会换掉节点，随后那次 blur 会再进一次 → 直接挡掉 */
+    if(done) return;   /* After Enter saves, render() replaces the node, and the subsequent blur enters again → block it outright */
     done = true;
     var v = input.value.trim();
     var back = document.createElement('span');
@@ -2126,13 +2126,13 @@ function skeletonEdit(row, item, date){
     var it = cur && cur.items ? cur.items.filter(function(x){ return x.id === item.id; })[0] : null;
     if(save && v && it && v !== it.text){
       it.text = v; it.updatedAt = Date.now();
-      routeMarkTaskProtected(item.id);   // T-12：用户改过文本 → 保护
+      routeMarkTaskProtected(item.id);   // T-12: user edited the text → protect
       hubSave();
     }
     backT.textContent = (it ? it.text : v) || '';
     input.replaceWith(back);
-    /* 保存走 render() 全量重画（元信息、分钟、顺延标记一起对齐）；
-       取消则手动把元信息补回来 —— 不 render 是为了不丢「刚点的那一行」。 */
+    /* Saving goes through render() for a full redraw (meta, minutes, and carried flag aligned together);
+       canceling restores the meta manually — not rendering is to avoid losing "the row just clicked". */
     if(save){ render(); }
     else{
       var lab3 = it && it.module && typeof moduleLabelOf === 'function' ? moduleLabelOf(it.module) : '';
@@ -2152,40 +2152,40 @@ function skeletonEdit(row, item, date){
   });
 }
 
-/* ═══ P-1R2（10-25）骨架接真数据 ═══
-   只做三件事，全是对着已有节点「设 text / 设属性」：
-     ① 阶段条 .m-phase —— 与 renderPhaseBar() 同一套口径（examCountdown + diagPhaseOf + AI 项聚合）
-     ② 进度 3/7 + 进度条 —— 与 renderList 里的 done/total/pct 完全相同
-     ③ 任务行 .m-task —— 按 DATA.plans 今天那条的 items 重建（数量/文案/勾选态/模块标签/直达）
-   🔴 结构不动：.m-task 的类名组合（m-task / m-done / m-cb / m-t / m-tagline / m-jmp）与 1:1 基线一致。
-   🔴 诊断卡 .m-dg 不在这里接 —— 它由 renderDiagEntry() 管（#diagRoot 那一套），
-      本批只把它的「还没做过 / 已做过」文案与 DATA.settings.diagnosis 对齐。
-   ⚠️ 骨架是「静态 4 行占位」：真任务少于 4 行时不多画、多于 4 行时按真实条数追加
-      （append 同构节点，类名照抄，1:1 基线取的是第一行，不受影响）。 */
+/* ═══ P-1R2 (10-25) skeleton wired to real data ═══
+   Only three things, all "set text / set attributes" on existing nodes:
+     ① phase bar .m-phase — same semantics as renderPhaseBar() (examCountdown + diagPhaseOf + AI item aggregation)
+     ② progress 3/7 + progress bar — exactly the same done/total/pct as in renderList
+     ③ task rows .m-task — rebuilt from the items of today's entry in DATA.plans (count/copy/checked state/module tag/direct link)
+   🔴 Structure unchanged: .m-task's class name combination (m-task / m-done / m-cb / m-t / m-tagline / m-jmp) matches the 1:1 baseline.
+   🔴 The diagnosis card .m-dg is not wired here — it's managed by renderDiagEntry() (the #diagRoot set);
+      this batch only aligns its "not done yet / done" copy with DATA.settings.diagnosis.
+   ⚠️ The skeleton is "4 static placeholder rows": don't draw more when real tasks are fewer than 4, and append by real count when more than 4
+      (append isomorphic nodes with class names copied; the 1:1 baseline takes the first row, so it's unaffected). */
 function syncSkeleton(date, isToday, items, done, total, pct){
   var mk = document.getElementById('mkToday');
   if(!mk) return;
 
-  /* ── ① 阶段条 ──
-     PLANS-REDESIGN-CODE-1：新骨架里 .m-phase 只留「阶段胶囊 + 距考天数」两段，
-     「本周重点」挪到日期条副行（#mkDateSub，下面 ② 里填）。原来这里按
-     span:nth-child(3) 取重点段，新结构没有第三个 span → 取到 null 会静默跳过，
-     所以 focusEl 改成「有就用、没有就跳过」，判断点仍只落在 chip/timeEl 上。 */
+  /* ── ① Phase bar ──
+     PLANS-REDESIGN-CODE-1: in the new skeleton .m-phase keeps only two segments, "phase capsule + days to exam";
+     "this week's focus" moved to the date bar sub-line (#mkDateSub, filled in ② below). Originally this read the focus segment via
+     span:nth-child(3); the new structure has no third span → null would silently skip, so focusEl became
+     "use it if present, skip if not", and the check still lands only on chip/timeEl. */
   var phWrap = mk.querySelector('.m-phase');
   if(phWrap){
     var cd = (typeof examCountdown === 'function') ? examCountdown() : null;
     var chip = phWrap.querySelector('.m-chip');
     var timeEl = phWrap.querySelector('.m-phatime') || phWrap.querySelector('span:nth-child(2)');
     var focusEl = phWrap.querySelector('.m-phafocus');
-    /* 🔴 PLAN-SKELETON-FAKE-1（10-29 A2）：这里原来是一条 `return`。
-       它跳出的是**整个 syncSkeleton**，不只是这一段 —— 于是没设考试日期的用户
-       （新用户、以及所有还没填日期的账号）后半段的「② 日期+进度」「③ 任务行」
-       「④ 诊断卡」一律不执行，可见骨架就永远停死在 plans.html 里写死的假数据：
-       日期永远是「10-24 · 周五」、进度永远「3/7 · 43%」、任务行永远是
-       「背词：List 7 复习 / 听力 P1 精听一篇 / 口语 P2 卡牌练 3 张 / 写作 Task 1 图表一篇」。
-       她随便打开计划页就会看到别人的任务和 10 月 24 号 —— 这就是「随便用一下就撞上」的那类。
-       改法：把「有考试日期才画」的部分收进 if，没日期只跳过阶段条这一小块，
-       后面进度/任务/诊断照常接（原注释写的就是这个意思，代码与注释不符）。 */
+    /* 🔴 PLAN-SKELETON-FAKE-1 (10-29 A2): this used to be a `return`.
+       It exited **the entire syncSkeleton**, not just this block — so users without an exam date
+       (new users, and every account that hasn't filled in a date) skipped the later "② date + progress", "③ task rows",
+       and "④ diagnosis card" sections entirely, and the visible skeleton stayed frozen forever on the fake data hardcoded in plans.html:
+       date always "10-24 · Friday", progress always "3/7 · 43%", task rows always
+       "Vocabulary: List 7 review / Listening P1 one intensive listen / Speaking P2 practice 3 cue cards / Writing Task 1 one chart".
+       She could open the plan page casually and see someone else's tasks and October 24 — exactly the kind of "hit it just by using the site" bug.
+       Fix: wrap the "only draw when there's an exam date" part in an if; with no date, skip only the phase bar block,
+       and let progress/tasks/diagnosis continue as usual (the original comment said exactly this; the code didn't match the comment). */
     if(!cd || !cd.hasExam || cd.daysLeft == null){
       if(chip) chip.textContent = '备考中';
       if(timeEl) timeEl.innerHTML = '还没设考试日期 · <a href="settings.html" style="color:var(--p600);font-weight:650">去设置 →</a>';
@@ -2196,7 +2196,7 @@ function syncSkeleton(date, isToday, items, done, total, pct){
       var week = Math.max(1, Math.ceil(days / 7));
       if(chip) chip.textContent = ph ? ph.label : '备考中';
       if(timeEl) timeEl.innerHTML = '距考试 <b>' + days + '</b> 天 · 倒数第 ' + week + ' 周';
-      /* 本周重点：与 renderPhaseBar 完全同一套（只聚合 AI 生成项，手动项没 module 不参与） */
+      /* This week's focus: exactly the same set as renderPhaseBar (aggregates AI-generated items only; manual items have no module and don't participate) */
       if(focusEl){
         var focusTxt = '';
         try{
@@ -2219,10 +2219,10 @@ function syncSkeleton(date, isToday, items, done, total, pct){
     }
   }
 
-  /* ── ② 日期条 + 今日进度 ──
-     PLANS-REDESIGN-CODE-1（10-31）：新骨架里日期条与进度不再是一张 .m-mcard 里的一段，
-     改成页头下方独立的 .m-datebar + 主栏顶部的 .m-summary。取容器改为按 id（#mkSumCard），
-     不再用 cards[0] 这种下标 —— 下标一旦结构变了就会静默指向错的卡（本次重构的直接原因）。 */
+  /* ── ② Date bar + today's progress ──
+     PLANS-REDESIGN-CODE-1 (10-31): in the new skeleton the date bar and progress are no longer a section inside one .m-mcard;
+     they became an independent .m-datebar below the page header + .m-summary at the top of the main column. Container lookup now uses the id (#mkSumCard),
+     no longer an index like cards[0] — once the structure changes, an index silently points at the wrong card (the direct cause of this refactor). */
   var dt = new Date(date + 'T00:00:00');
   var wk = ['周日','周一','周二','周三','周四','周五','周六'][dt.getDay()] || '';
   var dateRow = document.getElementById('mkDateRow');
@@ -2232,7 +2232,7 @@ function syncSkeleton(date, isToday, items, done, total, pct){
     if(dtext) dtext.textContent = (dt.getMonth() + 1) + '月' + dt.getDate() + '日 · ' + wk;
     if(dtag) dtag.hidden = !isToday;
   }
-  /* 日期副行 = 本周重点（与阶段条同一套口径：只聚合 AI 生成项） */
+  /* Date sub-line = this week's focus (same semantics as the phase bar: aggregates AI-generated items only) */
   var dateSub = document.getElementById('mkDateSub');
   if(dateSub){
     var focusTxt2 = '';
@@ -2250,16 +2250,16 @@ function syncSkeleton(date, isToday, items, done, total, pct){
       var top2 = Object.keys(cnt2).sort(function(a, b){ return cnt2[b] - cnt2[a]; }).slice(0, 2);
       if(top2.length) focusTxt2 = top2.map(moduleLabelOf).join(' · ');
     }catch(e){}
-    /* 11-12 PLANS-TRIM-1：日期副行只在真有本周重点时出现；
-       没有重点就留空并藏起来，不再用 date 加星期重复上面大字那句。 */
+    /* 11-12 PLANS-TRIM-1: the date sub-line appears only when there really is a focus for this week;
+       with no focus, leave it empty and hidden, no longer repeating the big line above with date plus weekday. */
     dateSub.textContent = focusTxt2 ? ('本周重点：' + focusTxt2) : '';
     dateSub.hidden = !focusTxt2;
   }
-  /* 任务区标题：翻到哪天就写哪天（PLAN-VISIBLE-4，11-02）。
-     原来 h2 在 plans.html 里写死「今天的任务」，syncSkeleton 从没碰过它 ——
-     翻到 11-01 标题仍是「今天的任务」，日期条已经变了，两处自相矛盾（她原话「非常明显的 bug」）。
-     ⚠️ 只在 isToday 时用「今天的任务」这个固定说法，其余天数写「X 月 X 日的任务」，
-        与日期条 .m-datetext 同一套格式（同一个月内天数也不省略月份，避免「1 日的任务」歧义）。 */
+  /* Task section title: whichever day you page to, write that day (PLAN-VISIBLE-4, 11-02).
+     The h2 in plans.html used to be hardcoded as "Today's tasks", and syncSkeleton never touched it —
+     paging to 11-01 still showed "Today's tasks" while the date bar had changed — two places contradicting each other (her words: "a very obvious bug").
+     ⚠️ Use the fixed wording "Today's tasks" only when isToday; for other days write "Tasks for Month X Day X",
+        same format as the date bar's .m-datetext (even within the same month, don't omit the month, avoiding the "1st's tasks" ambiguity). */
   var th2 = document.getElementById('mkTaskHeading');
   if(th2) th2.textContent = isToday ? '今天' : ((dt.getMonth() + 1) + ' 月 ' + dt.getDate() + ' 日');
   var taskCountEl = document.getElementById('mkTaskCount');
@@ -2268,8 +2268,8 @@ function syncSkeleton(date, isToday, items, done, total, pct){
   if(mdt) mdt.hidden = isToday;
 
   var sumCard = document.getElementById('mkSumCard');
-  /* 11-12 PLANS-TRIM-1：0 条任务时收起整张进度卡（0/0 项、完成 0%、空进度条），
-     空态只在 mkEmpty 说一次，不再一屏叠四处；有任务时照常显示。 */
+  /* 11-12 PLANS-TRIM-1: with 0 tasks, collapse the whole progress card (0/0 items, 0% complete, empty progress bar);
+     the empty state is stated once in mkEmpty only, not stacked in four places on one screen; with tasks it shows as usual. */
   if(sumCard) sumCard.hidden = !total;
   if(sumCard){
     var remaining = Math.max(0, total - done);
@@ -2288,8 +2288,8 @@ function syncSkeleton(date, isToday, items, done, total, pct){
     var nextBtnText = document.getElementById('mkNextBtnText');
     if(firstPending){
       var firstRaw = String(firstPending.text || '未命名任务');
-      /* 主卡标题只放任务本身；「20 分钟」已经在右上统计里，不在标题重复。
-         任务行同样把末尾分钟移到副行，正文本身一个字不改。 */
+      /* The main card title holds only the task itself; "20 minutes" is already in the top-right stats, so it isn't repeated in the title.
+         Task rows likewise move the trailing minutes to the sub-line; the body text itself is unchanged word for word. */
       var firstClean = firstRaw.replace(/\s*[（(]?\d+\s*分钟[）)]?\s*$/,'').trim() || firstRaw;
       if(nextTitle) nextTitle.textContent = firstClean;
       var metaParts = [];
@@ -2325,7 +2325,7 @@ function syncSkeleton(date, isToday, items, done, total, pct){
     var barWrap = sumCard.querySelector('.m-bar');
     if(barWrap) barWrap.setAttribute('aria-valuenow', String(Math.round(pct)));
 
-    /* 主卡按钮只做真事：能跳就跳到对应学习页；不能跳就回到那一行，不假装「开始练习」。 */
+    /* Main card buttons only do real things: if navigation is possible, jump to the corresponding study page; if not, return to that row — never pretend to "start practice". */
     if(nextBtn && !nextBtn.__mkNextBound){
       nextBtn.__mkNextBound = true;
       nextBtn.addEventListener('click', function(){
@@ -2353,7 +2353,7 @@ function syncSkeleton(date, isToday, items, done, total, pct){
     }
   }
 
-  /* 顺延提示（有 carried 才显示） */
+  /* Carried-over hint (shown only when carried is present) */
   var carry = document.getElementById('mkCarry');
   if(carry){
     var carriedN = items.filter(function(i){ return i && i.carried; }).length;
@@ -2362,7 +2362,7 @@ function syncSkeleton(date, isToday, items, done, total, pct){
     if(carryTx && carriedN) carryTx.innerHTML = '<b>' + carriedN + ' 项任务从昨天顺延</b>，已排在今天前面；没做完也不会丢。';
   }
 
-  /* ── ③ 任务行 ── */
+  /* ── ③ Task rows ── */
   var taskCard = document.getElementById('mkTaskCard');
   var taskList = document.getElementById('mkTaskList');
   if(taskCard && taskList){
@@ -2374,16 +2374,16 @@ function syncSkeleton(date, isToday, items, done, total, pct){
     items.forEach(function(it, idx){
       var row = rows[idx];
       if(!row){
-        /* 超过骨架占位数 → 追加同构节点（类名照抄） */
+        /* More than the skeleton placeholder count → append isomorphic nodes (class names copied verbatim) */
         row = document.createElement('div');
         row.className = 'm-task';
         row.innerHTML = skeletonRowHtml();
         taskList.appendChild(row);
       }
-      /* 🔴 PLAN-SKELETON-STALE-1（10-29 A2）：这一行必须补上。
-         下面「多出来的占位行隐藏」把没用到的骨架行写成 style.display='none'，
-         而这里**从来没把 display 还原过** → 一旦某次渲染时任务少（0 条、1 条），
-         那几行就被永久焊死成 none；之后再加任务、再进这一页，文字写进去了但行仍不显示。 */
+      /* 🔴 PLAN-SKELETON-STALE-1 (10-29 A2): this line must be added.
+         The "hide extra placeholder rows" logic below sets unused skeleton rows to style.display='none',
+         and this code **never restored display** → once a render had few tasks (0 or 1), those rows were permanently welded to none;
+         after adding tasks and re-entering the page, the text was written in but the rows still didn't show. */
       row.style.display = '';
       row.classList.toggle('m-done', !!it.done);
       var cb = row.querySelector('.m-cb');
@@ -2391,22 +2391,22 @@ function syncSkeleton(date, isToday, items, done, total, pct){
       var t = row.querySelector('.m-t');
       if(t){
         var titleFull = String(it.text || '');
-        /* 分钟统一放到下面一行，标题只留任务本身（设计稿是「口语 P2 素材串题 / 口语 · 20 分钟」）。
-           只在末尾的「N 分钟」被移走，任务正文一个字不改。 */
+        /* Minutes uniformly go on the line below; the title keeps only the task itself (the design says "Speaking P2 material threading / Speaking · 20 minutes").
+           Only the trailing "N minutes" is moved; the task body text is unchanged word for word. */
         t.textContent = titleFull.replace(/\s*[（(]?\d+\s*分钟[）)]?\s*$/,'').trim() || titleFull;
       }
       var tag = row.querySelector('.m-tagline');
       if(tag){
-        /* 笔 3：改用 planSubjectLabel —— 原来 moduleLabelOf('practice') 会原样印出英文 */
+        /* Draft 3: switch to planSubjectLabel — moduleLabelOf('practice') used to print raw English */
         var lab2 = (typeof planSubjectLabel === 'function') ? planSubjectLabel(it) : (it.module || '');
         tag.textContent = lab2;
         tag.style.display = lab2 ? '' : 'none';
       }
-      /* 分钟：只在「标题里没写分钟」时才单独显示一小段。
-         🔴 这条判断不能省 —— 手动加的任务，分钟本来就写在标题里
-            （「听力 P1 精听一篇 30 分钟」），再在下面补一行「30 分钟」就是同一句话说两遍。
-            实测截图里正是这个重复。AI 生成项 text 也强制含分钟数，同理不重复。
-             只有 it.min 有值、而标题里没写分钟时才显示。 */
+      /* Minutes: show a separate small segment only when the title doesn't already contain minutes.
+         🔴 This check can't be skipped — for manually added tasks, the minutes are already written in the title
+            ("Listening P1 one intensive listen 30 minutes"); adding another "30 minutes" line below says the same thing twice.
+            The screenshot from testing showed exactly this duplication. AI-generated item text also always contains minutes, so same logic, no duplication.
+             Only show when it.min has a value and the title doesn't mention minutes. */
       var tmin = row.querySelector('.m-tmin');
       if(tmin){
         var fromText = (typeof planMinOf === 'function') ? planMinOf(it.text) : 0;
@@ -2415,7 +2415,7 @@ function syncSkeleton(date, isToday, items, done, total, pct){
         tmin.textContent = showMin ? (mins + ' 分钟') : '';
         tmin.style.display = showMin ? '' : 'none';
       }
-      /* 顺延标记：昨天没做完自动挪过来的那几条，稿子里标成「昨天顺延」 */
+      /* Carried flag: the few items auto-moved because they weren't finished yesterday; the design labels them "carried from yesterday" */
       var tcarry = row.querySelector('.m-tcarry');
       if(tcarry) tcarry.hidden = !it.carried;
       var jmp = row.querySelector('.m-jmp');
@@ -2433,7 +2433,7 @@ function syncSkeleton(date, isToday, items, done, total, pct){
           });
         }
       }
-      /* PLAN-ENTRY-VISIBLE-1：每行都要有编辑 / 删除（HTML 里那几行静态骨架也算） */
+      /* PLAN-ENTRY-VISIBLE-1: every row needs edit / delete (including the static skeleton rows in the HTML) */
       var act = row.querySelector('.m-act');
       if(!act){
         act = document.createElement('span');
@@ -2442,7 +2442,7 @@ function syncSkeleton(date, isToday, items, done, total, pct){
                       + '<button type="button" class="m-actbtn" data-mkdel title="删除" aria-label="删除">✕</button>';
         row.appendChild(act);
       }
-      /* 绑定只做一次；处理时按「当前这一行排第几」现取 item，避免闭包拿到旧数组 */
+      /* Bind only once; at handling time, fetch the item by "which row this currently is" to avoid closures capturing stale arrays */
       if(!row.__mkActs){
         row.__mkActs = true;
         act.addEventListener('click', function(ev){
@@ -2461,7 +2461,7 @@ function syncSkeleton(date, isToday, items, done, total, pct){
           }
         });
       }
-      /* 点整行 = 勾选/取消（与旧 .plan-item 的 checkbox 同语义） */
+      /* Click the whole row = check/uncheck (same semantics as the old .plan-item checkbox) */
       if(!row.__p1r2Toggle){
         row.__p1r2Toggle = true;
         row.addEventListener('click', function(ev){
@@ -2476,17 +2476,17 @@ function syncSkeleton(date, isToday, items, done, total, pct){
         });
       }
     });
-    /* 多出来的占位行（真任务比骨架少）→ 隐藏，不留空行 */
+    /* Extra placeholder rows (fewer real tasks than the skeleton) → hide, leave no blank rows */
     for(var ri = items.length; ri < rows.length; ri++) rows[ri].style.display = 'none';
 
-    /* 第一项待办在视觉上高亮，和上面的「先做这一项」主卡对应。
-       只加类、不改 DOM 顺序：下面勾选/编辑仍按原下标取 items，不会点错任务。 */
+    /* The first to-do is visually highlighted, matching the "Do this first" main card above.
+       Only add a class; don't change DOM order: the check/edit handlers below still index into items, so no wrong task is clicked. */
     var firstOpenIdx = -1;
     for(var fi = 0; fi < items.length; fi++){ if(items[fi] && !items[fi].done){ firstOpenIdx = fi; break; } }
     for(var rj = 0; rj < rows.length; rj++) rows[rj].classList.remove('m-next');
     if(firstOpenIdx >= 0 && rows[firstOpenIdx]) rows[firstOpenIdx].classList.add('m-next');
 
-    /* 空态：一条任务都没有时，整块任务列表换成两句诚实空态 */
+    /* Empty state: when there are no tasks at all, replace the whole task list with two honest empty-state lines */
     var emptyEl = document.getElementById('mkEmpty');
     if(emptyEl) emptyEl.hidden = items.length > 0;
     if(!items.length){
@@ -2498,32 +2498,32 @@ function syncSkeleton(date, isToday, items, done, total, pct){
     }
     else taskList.style.display = '';
 
-    /* 筛选（全部 / 待完成 / 已完成）—— 纯前端过滤，不动数据。
-       没有数据可筛时（只有一排筛选按钮而下面空着）反而更困惑，故 0 条时整排隐藏。 */
+    /* Filter (All / To do / Done) — pure front-end filtering, no data changes.
+       When there's nothing to filter (just a row of filter buttons above an empty area) it's more confusing, so hide the whole row when there are 0 tasks. */
     var filterEl = document.getElementById('mkFilter');
     if(filterEl) filterEl.hidden = items.length < 2;
     applyTaskFilter(taskCard, items) ;
   }
 
-  /* ── ④ 右栏：今天的时间分配 ──
-     PLANS-REDESIGN-CODE-1 笔 3（10-31，按 design/plan-redesign-SSR-2026-10-30.html）：
-     按每条任务的 module + min 真算，没有可算的数据就整卡隐藏 —— 不印「0 分钟」这种假统计。
-     min 优先取 item.min（AI 生成的项都带），没有再按文字里的「N 分钟」猜（planMinOf）。 */
+  /* ── ④ Right column: today's time allocation ──
+     PLANS-REDESIGN-CODE-1 draft 3 (10-31, per design/plan-redesign-SSR-2026-10-30.html):
+     genuinely computed from each task's module + min; hide the whole card when there's no computable data — don't print fake stats like "0 minutes".
+     min prefers item.min (all AI-generated items have it); otherwise guess from "N minutes" in the text (planMinOf). */
   renderTimeSplit(items);
   planArrangeWorkspace();
 
-  /* ── ⑤ 诊断卡 ──
-     PLANS-REDESIGN-CODE-1（10-31）：新骨架里**不再**放那张手写假诊断卡（.m-dg）。
-     原先它和页面底部 #diagRoot 渲染的真诊断卡同时可见 → 页面上出现两个「备考诊断」，
-     而且假卡永远是「还没做过」，真做过诊断的账号也是这句。
-     现在诊断只剩 #diagRoot 那一套真功能，这里不再改它的文案（它自己会渲染对）。 */
+  /* ── ⑤ Diagnosis card ──
+     PLANS-REDESIGN-CODE-1 (10-31): the new skeleton **no longer** contains that hand-written fake diagnosis card (.m-dg).
+     It used to be visible at the same time as the real diagnosis card rendered by #diagRoot at the page bottom → two "Exam prep diagnosis" blocks on the page,
+     and the fake card always said "not done yet", even for accounts that had actually done a diagnosis.
+     Now diagnosis is only the real feature under #diagRoot; its copy is no longer changed here (it renders correctly on its own). */
 }
 
-/* PLANS-REDESIGN-CODE-1 笔 3（10-31）：右栏「今天的时间分配」。
-   数据来源只有一条：任务自己的 module + min —— 不编、不按四科固定比例硬套。
-   · 没有 module 的手写任务（比如「复习错题」）不进分科条，只进总时长
-   · 一分可算的数据都没有 → 整卡隐藏（她的红线：站上不许有写死的演示数据）
-   · module 中文名走 moduleLabelOf（与任务行标签、首页同一套 MODULES 口径） */
+/* PLANS-REDESIGN-CODE-1 draft 3 (10-31): right column "Today's time allocation".
+   Only one data source: each task's own module + min — no inventing, no forcing fixed four-subject ratios.
+   · Hand-written tasks without a module (e.g. "review wrong answers") don't enter the subject bars, only the total duration
+   · No computable data at all → hide the whole card (her red line: no hardcoded demo data on the site)
+   · module Chinese names go through moduleLabelOf (same MODULES source as task row tags and the homepage) */
 function renderTimeSplit(items){
   var card = document.getElementById('mkTimeCard');
   if(!card) return;
@@ -2533,8 +2533,8 @@ function renderTimeSplit(items){
     var m = (typeof it.min === 'number' && it.min) || (typeof planMinOf === 'function' ? planMinOf(it.text) : 0);
     if(!m) return;
     total += m;
-    /* 按**科目**归并而不是按 module key：practice 底下 listen/read/mock 是不同科目，
-       照 module 归并会把「听力」和「阅读」合成一条「练习」，分科条就失去意义了。 */
+    /* Group by **subject**, not by module key: under practice, listen/read/mock are different subjects;
+       grouping by module would merge "Listening" and "Reading" into one "Practice" bar, defeating the purpose of the subject breakdown. */
     var sub = (typeof planSubjectLabel === 'function') ? planSubjectLabel(it) : '';
     if(sub) byMod[sub] = (byMod[sub] || 0) + m;
   });
@@ -2553,7 +2553,7 @@ function renderTimeSplit(items){
   var keys = Object.keys(byMod).sort(function(a, b){ return byMod[b] - byMod[a]; });
   var stack = document.getElementById('mkTimeStack');
   if(stack){
-    /* 堆叠条按分钟数比例分配宽度，用 flex-grow 而非百分比，避免多科时四舍五入超出 100%。 */
+    /* The stacked bar allocates width proportionally to minutes using flex-grow rather than percentages, avoiding rounding pushing past 100% with many subjects. */
     stack.innerHTML = keys.length ? keys.map(function(k, i){
       return '<i class="m-ts m-ts-c' + (i % 4) + '" style="flex:' + byMod[k] + ' 1 0"></i>';
     }).join('') : '';
@@ -2561,7 +2561,7 @@ function renderTimeSplit(items){
   var wrap = document.getElementById('mkTimeSplit');
   if(wrap){
     if(!keys.length){
-      /* 有总时长但任务都没标科目（全是手写项）→ 不画空条，说一句实话 */
+      /* Total duration exists but no task has a subject (all hand-written items) → don't draw an empty bar; state the fact plainly */
       wrap.innerHTML = '<p class="m-timesplit-na">这些任务还没标科目，先把它们做完就是最好的安排。</p>';
     }else{
       wrap.innerHTML = keys.map(function(k, i){
@@ -2582,7 +2582,7 @@ function renderPhaseBar(){
   if(!host) return;
 
   var cd = (typeof examCountdown === 'function') ? examCountdown() : null;
-  // 边界①：未设考试日期 → 引导文案（照首页 hero-setdate 先例的措辞风格）
+  // Boundary ①: no exam date set → guidance copy (wording style follows the homepage hero-setdate precedent)
   if(!cd || !cd.hasExam || cd.daysLeft == null){
     host.hidden = false;
     host.className = 'phase-bar';
@@ -2590,14 +2590,14 @@ function renderPhaseBar(){
       + '<a href="settings.html">去设置 →</a></span></div>';
     return;
   }
-  // 边界②：已考完 → 整条隐藏（阶段无意义，不占位）
+  // Boundary ②: exam already over → hide the whole bar (phases are meaningless; don't take up space)
   if(cd.daysLeft < 0){ host.hidden = true; host.innerHTML = ''; return; }
 
   var days = cd.daysLeft;
   var ph = (typeof diagPhaseOf === 'function') ? diagPhaseOf(days) : null;
   var week = Math.max(1, Math.ceil(days / 7));
 
-  // 本周重点：滚动 7 天内的 AI 生成项，按 module 聚合次数
+  // This week's focus: AI-generated items within the rolling 7 days, aggregated by module count
   var focusHtml = '';
   try{
     var tk = todayKey();
@@ -2617,7 +2617,7 @@ function renderPhaseBar(){
     }
   }catch(e){}
 
-  // 边界③：无 AI 项 → focusHtml 为空，重点段不渲染（阶段+时间照常）
+  // Boundary ③: no AI items → focusHtml is empty, the focus section isn't rendered (phase + time as usual)
   host.hidden = false;
   host.className = 'phase-bar';
   host.innerHTML = '<div class="pb-line">'
@@ -2626,8 +2626,8 @@ function renderPhaseBar(){
     + focusHtml
     + '</div>';
 }
-/* module id → 中文科目名（复用 data.js MODULES 的 name，与侧栏/首页同源口径）。
-   ⚠️ 不用 sprint.js 的 LABEL 表（那在它 IIFE 内部，外部取不到）；取不到就退回 id 本身。 */
+/* module id → Chinese subject name (reuses data.js MODULES' name, same source as the sidebar/homepage).
+   ⚠️ Don't use sprint.js's LABEL table (it's inside its IIFE, inaccessible from outside); if unavailable, fall back to the id itself. */
 function moduleLabelOf(id){
   try{
     for(var i = 0; i < (MODULES || []).length; i++){
@@ -2637,20 +2637,20 @@ function moduleLabelOf(id){
   return id;
 }
 
-/* PLANS-REDESIGN-CODE-1 笔 3（10-31）：任务里的 module 有两种来源，中文名不能只查 MODULES。
-   ① 手写任务：没有 module 字段（不算科目）
-   ② AI 生成任务：module 走 planGenJump / PLAN_WL 那套 key —— practice / speaking /
-      materials / writing / words / corpus，**这些不是 MODULES 的 id**。
-      实测：moduleLabelOf('practice') 原样返回 'practice'，任务行右侧标签会印出英文，
-      右栏分科条也会出现「practice 25 分钟」这种半中半英的东西。
-   ⇒ 这里先按 AI 那套 key 映射；命不中再退回 MODULES（手写任务将来若带科目 id 也照样对）。
-      practice 还要按 action 拆：listen/read/mock 是听读、其余是背单词（与 planGenJump 同一口径）。 */
+/* PLANS-REDESIGN-CODE-1 note 3 (10-31): a task's module has two sources; the Chinese label can't just look up MODULES.
+   ① Hand-written tasks: no module field (not counted as a subject)
+   ② AI-generated tasks: module uses the planGenJump / PLAN_WL key set — practice / speaking /
+      materials / writing / words / corpus; **these are NOT MODULES ids**.
+      Verified: moduleLabelOf('practice') returns 'practice' verbatim, so the task row's right-side label prints English,
+      and the right column's subject bar shows half-Chinese-half-English things like "practice 25 minutes".
+   ⇒ Map by the AI key set first; fall back to MODULES on a miss (hand-written tasks with a subject id will still work).
+      practice also needs splitting by action: listen/read/mock are listening/reading; the rest is word memorization (same convention as planGenJump). */
 function planSubjectLabel(item){
   if(!item) return '';
 
-  /* 手写任务没有 module，但标题里通常已经写明了科目（「口语 P2 素材串题 20 分钟」）。
-     不补这层推断，任务行没有科目标签、右栏时间分配也会整块消失。
-     先按标题关键词识别；命中不了就保持空，不硬塞「其他」。 */
+  /* Hand-written tasks have no module, but the title usually already names the subject ("Speaking P2 material drill 20 minutes").
+   Without this inference layer, the task row gets no subject label and the right column's time allocation disappears entirely.
+   Detect by title keywords first; if nothing matches, leave it empty — don't force in "Other". */
   if(!item.module){
     var raw = String(item.text || '');
     if(/口语|素材|串题|Part\s*2|P2|P1/i.test(raw)) return '口语';
@@ -2661,12 +2661,12 @@ function planSubjectLabel(item){
     return '';
   }
 
-  /* 🔴 这张表必须写在函数**体内**，不能提成模块级 var。
-     原因：本页 ready() 注册在第 367 行，而 defer 脚本执行时 readyState 已是
-     'interactive' → ready() 会**同步**跑回调，那个时刻本轮脚本还没执行到函数定义
-     后面的 var 赋值语句。函数声明整体提升所以能调，var 赋的值却是 undefined，
-     一访问就 TypeError（实测：首帧整块 syncSkeleton 被 try/catch 静默吞掉，
-     任务行与右栏全不渲染，看着像「改了没生效」）。 */
+  /* 🔴 This table must live **inside** the function body — it can't be hoisted to a module-level var.
+   Reason: this page registers ready() at line 367, and when a defer script runs, readyState is already
+   'interactive' → ready() runs its callback **synchronously**; at that moment this script hasn't yet reached
+   the var assignment statement after the function definition. Function declarations hoist wholesale so the call works, but the var value is undefined,
+   and any access throws a TypeError (verified: on the first frame the whole syncSkeleton block is silently swallowed by try/catch,
+   task rows and the right column render nothing — looks like "the change didn't take effect"). */
   var LABEL = {
     practice:'练习', speaking:'口语', materials:'口语素材',
     writing:'写作', words:'背单词', corpus:'长难句'
@@ -2693,9 +2693,9 @@ function ensurePlan(date){
   return p;
 }
 
-/* PLAN-ENTRY-VISIBLE-1（10-30 A2）：可选的输入框来源。
-   可见骨架的添加行是 #mkAddText，旧卡那份是 #planText（整卡 hidden，用户看不到）。
-   两个入口共用同一套数据逻辑，只是读值的地方不同 —— 不传参时仍读 #planText，旧行为零变化。 */
+/* PLAN-ENTRY-VISIBLE-1 (10-30 A2): optional input source.
+   The visible skeleton's add row is #mkAddText; the old card's is #planText (whole card hidden, users can't see it).
+   Both entries share the same data logic, only the place they read the value differs — without a param it still reads #planText, so old behavior is unchanged. */
 function planInputEl(src){ return (src && typeof src.value === 'string') ? src : $('#planText'); }
 
 function addItem(src){
@@ -2714,7 +2714,7 @@ function addItem(src){
   toast('已添加 ' + lines.length + ' 个任务');
 }
 
-/* AI 安排今天：根据用户输入的一句话目标 + 考生画像，生成今日任务清单 */
+/* AI plans today: generate today's task list from the user's one-line goal + candidate profile */
 async function aiPlanItem(src){
   const _src = planInputEl(src);
   if(!_src) return;
@@ -2759,7 +2759,7 @@ async function aiPlanItem(src){
     + '\n\n请帮我安排今天的学习任务（JSON 数组），只输出任务名称，不要时间段和括号说明；考生明确说出的时长（如"背单词 40 分钟"）必须保留在任务名里，没说时长的任务不要编造时长。';
 
   const btn = $('#aiPlan');
-  /* 可见骨架那枚「AI 安排今天」也要跟着转圈，否则用户点了没反馈 */
+  /* The visible skeleton's "AI plans today" button must spin too, otherwise the user gets no feedback after clicking */
   const mkBtn = document.getElementById('mkAiBtn');
   if(btn) btn.disabled = true;
   if(mkBtn) mkBtn.disabled = true;
@@ -2777,13 +2777,13 @@ async function aiPlanItem(src){
     const p = ensurePlan(currentDate());
     let added = 0;
     tasks.forEach(text => {
-      // 9/23 她拍板：同名任务她就是要重复做（同一天排两条「听力 第2篇」），AI 安排的一律照加，
-      // 不做同名去重（之前「拦未完成同名」把她的重复需求吞了）。AI 单次返回内部的重复极罕见，不处理。
+      // 9/23 she approved: she really does want to repeat same-named tasks (two "Listening Passage 2" entries in one day), so AI-scheduled ones are always added as-is,
+      // no same-name dedup (the earlier "block unfinished same-name" check swallowed her repeat requirement). Duplicates within a single AI response are extremely rare; not handled.
       p.items.push({ id: uid(), text, done: false, updatedAt: Date.now() });
       added++;
     });
     hubSave();
-    // 软导航可能在 AI 等待期间离开计划页；数据已落盘，DOM 不存在则跳过渲染（f 类：跨页闭包隔离）。
+    // Soft navigation may leave the plans page while waiting for AI; data is already persisted, so skip rendering if the DOM doesn't exist (class f: cross-page closure isolation).
     if(!document.getElementById('planText')) return;
     _src.value = '';
     render();
@@ -2800,21 +2800,21 @@ function toggleItem(id){
   const p = getPlan(currentDate()); if(!p) return;
   const it = p.items.find(i => i.id === id); if(!it) return;
   it.done = !it.done;
-  it.updatedAt = Date.now();   // design/84：勾选/取消都戳时间戳——合并按新者整项胜，取消勾选才能传到另一端
-  routeMarkTaskProtected(id);  // T-12：用户改过（勾选/取消）→ 保护，后续同步不覆盖
+  it.updatedAt = Date.now();   // design/84: both checking and unchecking stamp the timestamp — merge takes the newer whole item, so unchecking can propagate to the other end
+  routeMarkTaskProtected(id);  // T-12: user modified (checked/unchecked) → protected, later syncs won't overwrite
   hubSave(); render();
 }
 
 function deleteItem(id){
   const p = getPlan(currentDate()); if(!p) return;
   p.items = p.items.filter(i => i.id !== id);
-  /* T-12：任务删除时，对应任务来源记录一并移除（来源与任务同寿命，T05 口径），
-     避免留下指向不存在任务的脏记录，也避免删后重同步又把它复活。 */
+  /* T-12: when a task is deleted, its task-source record is removed too (source and task share the same lifetime, T05 convention),
+     avoiding dirty records that point to nonexistent tasks, and preventing it from being resurrected by a re-sync after deletion. */
   var st = routeEnsureState();
   st.taskSources = (st.taskSources || []).filter(function(s){ return s.taskId !== id; });
-  // 登记墓碑：同步合并(_mergePlans)靠 DATA.deletedIds 识别「已删除项」，
-  // 否则云端/另一设备仍含该项的旧副本会在下次拉取时复活（表现为「删了又回来」）。
-  // 其他模块(corpus/dictation/scores/speaking/words/writing 等)删除点都已 push 墓碑，计划模块此前漏了。
+  // Register a tombstone: sync merge (_mergePlans) uses DATA.deletedIds to recognize "deleted items",
+  // otherwise an old copy still containing the item in the cloud / on another device will be resurrected on the next pull (symptom: "deleted but it comes back").
+  // All other modules' (corpus/dictation/scores/speaking/words/writing etc.) deletion points already push tombstones; the plans module was previously missing this.
   DATA.deletedIds = DATA.deletedIds || [];
   if(id != null && !DATA.deletedIds.includes(id)) DATA.deletedIds.push(id);
   hubSave(); render();
@@ -2847,20 +2847,20 @@ function startEdit(id){
   });
 }
 
-/* 9/24 她拍板：计划页任务行只留 编辑 + 删除。
-   原「直接计时」(planModIdOf/planActiveSrc/onPlanTimerBtn) 与「↗ 跳转」(planJumpInfo/onPlanJump)
-   整块删除；跳转能力迁到首页今日任务行（common.js planJumpInfo/planJumpUrl）。 */
+/* 9/24 she approved: the plans page task row keeps only Edit + Delete.
+   The old "start timer directly" (planModIdOf/planActiveSrc/onPlanTimerBtn) and "↗ jump" (planJumpInfo/onPlanJump)
+   blocks were removed entirely; jump capability moved to the home page's today task row (common.js planJumpInfo/planJumpUrl). */
 
 function render(){
   const date = currentDate();
   const isToday = date === todayKey();
-  // 自动延续：当查看的是「今天」且今天还没有任何计划条目时，
-  // 把「前一天」所有未勾选（done:false）的任务复制过来（新 id、done:false、标记 carried），
-  // 实现「昨天没做完 → 今天自动续上」。
+  // Auto-carry: when viewing "today" and today has no plan entries yet,
+  // copy over all unchecked (done:false) tasks from "the previous day" (new id, done:false, marked carried),
+  // implementing "didn't finish yesterday → auto-continued today".
   if(isToday){
-    // 自动延续逻辑抽到 common.js ensureTodayPlanCarried()（首页也要触发，见 index.js）
+    // Auto-carry logic extracted to common.js ensureTodayPlanCarried() (the home page must trigger it too, see index.js)
     ensureTodayPlanCarried();
-    // commit4：今日打卡（跨天首次写盘）；返回距上次打开的天数 → 决定是否提示「计划过期」
+    // commit4: today check-in (first disk write across a day boundary); returns days since last open → decides whether to show the "plan expired" hint
     var _openGap = touchPlanOpen();
   }
   const p = getPlan(date);
@@ -2871,8 +2871,8 @@ function render(){
   $('#dateLabel').textContent = (isToday ? '今天 · ' : '') + date;
   $('#planCount').textContent = done + ' / ' + total;
 
-  /* P-1：日期条 —— 说清「现在看的是哪一天」，左右按钮翻前后天。
-     🔴 一律走 #planDate 的既有流程（写值 + 派 change），不另开一套渲染路径。 */
+  /* P-1: date bar — make clear "which day is being viewed"; left/right buttons step through adjacent days.
+     🔴 Always go through #planDate's existing flow (set value + dispatch change); don't open a separate render path. */
   const _dl = document.getElementById('ptDayLab'), _ds = document.getElementById('ptDaySub');
   const _dToday = document.getElementById('ptDayToday');
   if(_dl){
@@ -2884,13 +2884,13 @@ function render(){
   }
 
   const pct = total ? done / total * 100 : 0;
-  /* P-1R2（10-25）：把骨架里的假数据换成真数据（只填值，不动结构）。
-     ⚠️ 必须放在 total/done/p 都算完之后 —— 下面要用；也在 renderPhaseBar 之后之外，
-        所以这里自己算一遍 phase，不重复调 renderPhaseBar（它会写旧卡 #phaseBar）。 */
+  /* P-1R2 (10-25): replace the skeleton's fake data with real data (fill values only, don't touch structure).
+     ⚠️ Must come after total/done/p are all computed — they're used below; it's also outside renderPhaseBar,
+        so compute phase locally here instead of calling renderPhaseBar again (it writes the old card #phaseBar). */
   try{ syncSkeleton(date, isToday, items, done, total, pct); }catch(e){}
-  $('#planProgress').innerHTML = progressBar('完成进度', pct, 'var(--primary)');   // 10/12 美化批：--med 药用紫与页内语境不符 → teal 主色
+  $('#planProgress').innerHTML = progressBar('完成进度', pct, 'var(--primary)');   // 10/12 polish batch: --med medicinal purple clashes with the page context → teal primary color
 
-  /* commit4：重排工具条只在「今天且有未完成 AI 任务」时出现；3 天没回来给过期提示 */
+  /* commit4: the rebalance toolbar appears only on "today with unfinished AI tasks"; if the user hasn't returned for 3 days, show an expiry hint */
   const hasGenPending = items.some(i => i && i.module && !i.done);
   const rbBar = document.getElementById('rbBar');
   if(rbBar){
@@ -2905,7 +2905,7 @@ function render(){
 
   const box = $('#planList');
   if(total === 0){
-    /* 10/12 美化批：一行小字 → 居中浅底空态卡（样式见 plans.html ptPolishStyle） */
+    /* 10/12 polish batch: one line of small text → centered light-background empty-state card (styles in plans.html ptPolishStyle) */
     box.innerHTML = '<div class="plan-empty">'
       + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18"/><path d="M9 15l2 2 4-4"/></svg>'
       + '<b>这天还没有计划</b>'
@@ -2917,13 +2917,13 @@ function render(){
       ? `<div class="plan-carry-tip">↻ 其中 ${carriedCount} 条是昨天未完成的，已自动延续到今天</div>`
       : '';
     box.innerHTML = carriedTip + items.map(i => {
-      const jmp = planGenJump(i);   // commit4：AI 生成项整行可点直达学习页；手动项照旧只能编辑
-      /* 🔴 Q-3（10-24）：文本位本来就有 escapeHtml(i.text)，但**四处属性位直接插了 i.id**
-         （data-toggle / data-id / data-edit / data-del）—— 注入串不含双引号时测不出来，
-         含双引号就能跳出属性挂事件。id 虽是 uid() 生成，但云端同步 / 导入的历史数据不保证
-         （common-merge.js 走「最后练习者胜」合并，不校验格式）。
-         与属性位读回的 dataset 值仍是同一个字符串（escapeHtml 只转义 & < > " '）。
-         ⚠️ 下面的 dataset 读取一行都没改：浏览器会把 &quot; 还原成 "，值仍然对得上。 */
+      const jmp = planGenJump(i);   // commit4: AI-generated items are fully clickable to go straight to the study page; manual items remain edit-only as before
+      /* 🔴 Q-3 (10-24): the text slot already had escapeHtml(i.text), but **four attribute slots inserted i.id directly**
+         (data-toggle / data-id / data-edit / data-del) — an injection string without double quotes can't be caught in testing,
+         but one with double quotes escapes the attribute and attaches events. Although ids come from uid(), history data from cloud sync / import isn't guaranteed
+         (common-merge.js merges with "last practitioner wins" and doesn't validate format).
+         The dataset value read back from the attribute slot is still the same string (escapeHtml only escapes & < > " ').
+         ⚠️ None of the dataset reads below changed: the browser restores &quot; to ", so values still match. */
       const _id = escapeHtml(i.id);
       return `
       <div class="plan-item ${i.done ? 'done' : ''} ${i.carried ? 'carried' : ''} ${jmp ? 'jumpable' : ''}"${
@@ -2944,7 +2944,7 @@ function render(){
       b.addEventListener('click', () => startEdit(b.dataset.edit)));
     box.querySelectorAll('button[data-del]').forEach(b =>
       b.addEventListener('click', () => deleteItem(b.dataset.del)));
-    /* commit4：gen 行点击软导航；点勾选框/编辑/删除不跳 */
+    /* commit4: clicking a gen row soft-navigates; clicking the checkbox/edit/delete doesn't jump */
     box.querySelectorAll('.plan-item.jumpable').forEach(row => {
       row.addEventListener('click', e => {
         if(e.target && e.target.closest && e.target.closest('input,button')) return;
@@ -2955,19 +2955,19 @@ function render(){
   }
 
   renderHistory(date);
-  /* 同一个 DATA.plans 只读汇总：本周与往日随勾选/新增/删除同步。 */
+  /* Read-only aggregation over the same DATA.plans: this week and past days stay in sync with checking/adding/deleting. */
   renderDays();
   renderWeekOverview();
 }
 
-/* 三个空态同一副骨架（她 11-26 批注：今天/本周/往日长得都不一样）。 */
+/* Three empty states share one skeleton (her 11-26 note: today/week/past days all looked different). */
 function planEmptyHtml(title, desc){
   return '<div class="m-empty plan-empty-unified">'
     + '<span class="m-empty-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8 2v4M16 2v4M8 11h8M8 15h5"/></svg></span>'
     + '<b>' + escapeHtml(title) + '</b><span>' + escapeHtml(desc) + '</span></div>';
 }
 
-/* 本周只读汇总：从今天起七天，不写存储、不补不存在的数据。 */
+/* This-week read-only summary: seven days starting today; writes nothing and fabricates no missing data. */
 function renderWeekOverview(){
   const box = document.getElementById('plWeekGrid');
   if(!box) return;
@@ -3041,7 +3041,7 @@ function renderWeekOverview(){
   }
 }
 
-/* commit4：「3 天没回来」过期提示（#rbStale 在重排工具条上方） */
+/* commit4: "3 days away" expiry hint (#rbStale sits above the rebalance toolbar) */
 function renderRbStale(gap){
   const host = document.getElementById('rbStale');
   if(!host) return;
@@ -3061,16 +3061,16 @@ function renderHistory(curDate){
     box.innerHTML = planEmptyHtml('还没有其它日期的计划', '在「今天」页添加任务后，往日记录会按天汇总在这里。');
     return;
   }
-  // 10/1 晚 v2（她拍板）：每天一张独立日卡——日期块 + 完成度进度条 + 徽章；点开展开当天明细
+  // 10/1 evening v2 (she approved): one independent day card per day — date block + completion progress bar + badges; click to expand that day's details
   box.innerHTML = others.map(p => {
     const pItems = Array.isArray(p.items) ? p.items : [];
     const done = pItems.filter(i => i.done).length;
     const pct = pItems.length ? Math.round(done / pItems.length * 100) : 0;
     const dt = new Date(p.date + 'T00:00:00');
     const wd = isNaN(dt) ? '' : ('周' + '日一二三四五六'.charAt(dt.getDay()));
-    /* 🔴 Q-3（10-24）：上面日期文本位早已 escapeHtml，但 data-open="${_pd}" 这处属性位裸插 ——
-       注入串不含引号时测不出来，含引号就跳出属性。与其它 date 消费点（$('#planDate').value = b.dataset.open）
-       仍取同一字符串，值不变。 */
+    /* 🔴 Q-3 (10-24): the date text slot above already had escapeHtml, but this attribute slot data-open="${_pd}" was inserted raw —
+       an injection string without quotes can't be caught in testing, but with quotes it escapes the attribute. Other date consumers ($('#planDate').value = b.dataset.open)
+       still read the same string, so the value is unchanged. */
     const _pd = escapeHtml(p.date);
     const itemsHtml = pItems.map(i =>
       `<div class="hist-item ${i.done ? 'done' : ''}"><span class="hist-dot">${i.done ? '✓' : ''}</span><span class="hist-txt">${escapeHtml(i.text)}</span></div>`
@@ -3091,7 +3091,7 @@ function renderHistory(curDate){
   box.querySelectorAll('button[data-open]').forEach(b =>
     b.addEventListener('click', e => {
       e.stopPropagation();
-      setPlanTab('today');   // 「打开编辑这天」：编辑器（日期/列表）在「今日」Tab，切回去填日期
+      setPlanTab('today');   // "Open and edit this day": the editor (date/list) lives in the "Today" tab; switch back and fill in the date
       $('#planDate').value = b.dataset.open;
       render();
       const top = document.querySelector('.container .card');
@@ -3100,15 +3100,15 @@ function renderHistory(curDate){
 }
 
 
-/* ═══ PLAN-DAYS-1（10-27 她：「这个页面也有毛病」）：往日页签接真数据 ═══
-   原来整个往日页签是静态演示壳（写死「共 12 天有记录 · 平均完成 68%」+ 4 张假日期卡），
-   站上不许有写死的演示数据冒充真实状态。
-   · 数据源 = DATA.plans（既有结构 [{date, items:[{text,done,carried}]}]）→ 🔴 只读，零新存储字段；
-   · 口径：只统计有 items 的天 · 日期倒序 · 进度条 width = done/total · 全部完成同款加 m-full ·
-     头部统计真算（各天完成率的平均，四舍五入）· 0 天给诚实空态；
-   · 渲染时机：① 切到「往日」tab（setPlanTab）② 每次 render()（勾选/新增/删除/换日期都走它），
-     不自起定时器、不新开数据通道。
-   ⚠️ 「点开某天 → 当天明细 / 编辑这天」这层交互本来就不存在（原说明卡已删），本单不造。 */
+/* ═══ PLAN-DAYS-1 (10-27 she: "this page has problems too"): wire the Past Days tab to real data ═══
+   The whole Past Days tab used to be a static demo shell (hardcoded "12 days on record · 68% average completion" + 4 fake date cards);
+   the site must not have hardcoded demo data masquerading as real state.
+   · Data source = DATA.plans (existing structure [{date, items:[{text,done,carried}]}]) → 🔴 read-only, zero new storage fields;
+   · Conventions: only count days with items · dates in descending order · progress bar width = done/total · fully complete gets the same m-full ·
+     header stats computed for real (average of per-day completion rates, rounded) · 0 days gets an honest empty state;
+   · Render timing: ① switching to the "Past Days" tab (setPlanTab) ② every render() (checking/adding/deleting/changing date all go through it),
+     no self-started timers, no new data channel.
+   ⚠️ The "click a day → that day's details / edit this day" interaction never existed (the original info card was removed); this ticket doesn't build it. */
 function renderDays(){
   const box = document.getElementById('mDays'); if(!box) return;
   const head = document.getElementById('mDaysHead');
@@ -3127,7 +3127,7 @@ function renderDays(){
     const pct = total ? Math.round(done / total * 100) : 0;
     sum += total ? done / total : 0;
     const dstr = String(p.date);
-    /* 日期解析：不能用 new Date('YYYY-MM-DD')（按 UTC 解析，北京 0~8 点会差一天）→ 补 T00:00:00 走本地 */
+    /* Date parsing: don't use new Date('YYYY-MM-DD') (parses as UTC; between 00:00 and 08:00 Beijing time it's off by a day) → append T00:00:00 to parse as local */
     const dt = new Date(dstr + 'T00:00:00');
     const wd = isNaN(dt) ? '' : (WEEK[dt.getDay()] || '');
     const mins = p.items.reduce(function(sum2, it){
@@ -3141,8 +3141,8 @@ function renderDays(){
                                             : '<span>' + done + '/' + total + '</span><span>' + pct + '%</span>')
       + '</div></div>';
   }).join('');
-  /* 11-12 PLANS-TRIM-1：往日小卡现在能点，复用 renderHistory 里「打开编辑这天」的
-     现成流程（切回今天 Tab、日期切到那天、render、滚到日期条）。卡片每次重建，逐卡绑定不叠加。 */
+  /* 11-12 PLANS-TRIM-1: past-day mini cards are now clickable, reusing renderHistory's existing "open and edit this day"
+     flow (switch back to Today tab, set date to that day, render, scroll to the date bar). Cards are rebuilt every time; per-card binding doesn't stack. */
   box.querySelectorAll('.m-day[data-open]').forEach(card =>
     card.addEventListener('click', () => {
       setPlanTab('today');
@@ -3174,13 +3174,13 @@ function computeWeak(){
     .sort((a,b)=>b.gap-a.gap);
 }
 
-/* 无 AI：按弱项固定模板 + 任务量自动铺开 N 天（N 由任务数估算，2-7） */
+/* No AI: fixed template based on weak areas + task volume auto-spread over N days (N estimated from task count, 2-7) */
 function buildAndRender(customTasks){
   customTasks = customTasks || [];
   const weak = computeWeak();
   const weakK = [weak[0] && weak[0].k, weak[1] && weak[1].k].filter(Boolean);
   const baseTypes = ['reading','listening','writing','speaking','mix', weakK[0] || 'mix', weakK[1] || 'mix'];
-  // 天数：有自定义任务按任务数估算（每约 2 条压一天），否则默认 5 天
+  // Days: with custom tasks, estimate from task count (about 2 tasks per day); otherwise default to 5 days
   const n = customTasks.length
     ? Math.max(2, Math.min(7, Math.ceil(customTasks.length / 2)))
     : 5;
@@ -3248,7 +3248,7 @@ function fillAll(){
   toast('整周已生成，共新增 ' + total + ' 项到学习计划');
 }
 
-/* 有 AI：让 DeepSeek 读懂文本框里的自由格式安排，智能分配到合适的天数（不再固定 7 天） */
+/* With AI: let DeepSeek understand the free-form schedule in the text box and intelligently distribute it across a suitable number of days (no longer fixed at 7) */
 async function aiWeekPlan(){
   const raw = $('#weekTasks').value.trim();
   DATA.settings.weeklyTasks = raw;
@@ -3265,16 +3265,16 @@ async function aiWeekPlan(){
   const latestStr = latest ? ('听' + latest.listening + '/读' + latest.reading + '/写' + latest.writing + '/口' + latest.speaking) : '暂无';
   const targetStr = '听' + (t.listening||'?') + '/读' + (t.reading||'?') + '/写' + (t.writing||'?') + '/口' + (t.speaking||'?');
 
-  // 无 AI：按弱项 + 任务量自动铺开
-  /* 🔴 10/20 深夜：原来判 relayToken（自备 Key 时代字段，10/1 已下线）→ 已登录用户也只会走
-     「平铺」这条，AI 排期永远不触发。改判 aiAvailable()（common-ai.js 统一口径）。 */
+  // No AI: auto-spread by weak areas + task volume
+  /* 🔴 10/20 late night: used to check relayToken (a field from the bring-your-own-key era, retired on 10/1) → even logged-in users only took
+     the "flat spread" branch, and AI scheduling never triggered. Now checks aiAvailable() (unified convention in common-ai.js). */
   if(!aiAvailable()){
     const tasks = raw.split('\n').map(s => s.trim()).filter(Boolean);
     buildAndRender(tasks.length ? tasks : getCustomTasks());
     return;
   }
 
-  // 提供未来 14 天可选日期清单，约束 AI 只从这些日期里选，避免它乱编日期
+  // Provide a list of selectable dates for the next 14 days; constrain AI to choose only from these dates to keep it from inventing dates
   const span = 14;
   const optDates = [];
   for(let i = 0; i < span; i++){
@@ -3341,7 +3341,7 @@ async function aiWeekPlan(){
         tasks: Array.isArray(d.tasks) ? enrichSpeakingTasks(d.tasks.map(String)) : []
       };
     }).sort((a, b) => a.key.localeCompare(b.key));
-    // 软导航可能在 AI 等待期间离开计划页；仅当周计划容器仍在当前 DOM 才渲染（f 类：跨页闭包隔离）。
+    // Soft navigation may leave the plans page while waiting for AI; render only if the week-plan container is still in the current DOM (class f: cross-page closure isolation).
     if(document.getElementById('weekBox')) renderWeek();
     toast('AI 已把你的安排分配到 ' + currentWeek.length + ' 天');
   }catch(e){
@@ -3351,18 +3351,18 @@ async function aiWeekPlan(){
 }
 
 /* =====================================================================================
-   备考诊断（第三十三批）
-   流程：入口卡 → 全屏问卷（自动提取成绩/手填/高考四六级换算 + 身份 + 6 时段）→ 免费本地报告
-   数据：DATA.settings.diagnosis（同步白名单已登记 'diagnosis'，保存自打 _fieldTs）
-   诚实铁律：目标不切实际/时间不够/及格不等于够用——必须直说，不输出哄人的话。
+   Exam-prep diagnosis (batch 33)
+   Flow: entry card → full-screen questionnaire (auto-extracted scores/manual entry/gaokao & CET-4/6 conversion + identity + 6 time slots) → free local report
+   Data: DATA.settings.diagnosis (sync whitelist already registers 'diagnosis'; saving stamps _fieldTs itself)
+   Honesty rule: unrealistic goal / not enough time / passing isn't the same as good enough — must say it plainly, never output soothing words.
    ===================================================================================== */
 
 function diagRoundHalf(n){ const x = Number(n); if(!(x > 0)) return null; return Math.round(x*2)/2; }
 
-/* ---------- 现状成绩提取：逐科独立降级（比方案的整份降级更诚实——哪科有据用哪科） ---------- */
+/* ---------- Current score extraction: per-subject independent degradation (more honest than degrading the whole plan — use whatever evidence exists for each subject) ---------- */
 
-/* 听/读/写 模考记录 → band。whole 优先（单篇 P1 偏简单会虚高），同粒度取最新。
-   口径与 scores.js renderMockList 一致：score 型按 partWeight 加权；correct/total 汇总后 estimateBand。 */
+/* Listening/reading/writing mock records → band. Prefer whole (a single P1 passage is easier and inflates the score); at the same granularity take the latest.
+   Same convention as scores.js renderMockList: score type weighted by partWeight; correct/total aggregated then estimateBand. */
 function diagMockTypeBand(type){
   const recs = (DATA.mockRecords || []).filter(r => r && r.type === type && Array.isArray(r.parts) && MOCK_TYPES[r.type]);
   const dateKey = r => String(r.date || '');
@@ -3398,7 +3398,7 @@ function diagSpeakingMockBand(){
   return null;
 }
 
-/* 写作批改分：parsed 且 result.overall 可用的最新一条（口径同 writing.js 列表过滤） */
+/* Writing correction score: the latest entry that is parsed and has a usable result.overall (same filter as writing.js's list) */
 function diagWritingScoreBand(){
   const recs = (DATA.writingScores || []).filter(r => r && r.parsed && r.result && typeof r.result === 'object' && r.result.overall != null);
   recs.sort((a,b) => String(b.date||'').localeCompare(String(a.date||'')));
@@ -3406,7 +3406,7 @@ function diagWritingScoreBand(){
   return r ? { band: diagRoundHalf(r.result.overall), date:r.date } : null;
 }
 
-/* 口语日常练习四维均分。scores.js 可能已被软导航加载：在就直接用，不在用内置同口径轻量版。 */
+/* Speaking daily-practice average of the four dimensions. scores.js may already be loaded via soft navigation: use it if present, otherwise use the built-in lightweight version with the same convention. */
 function diagSpeakingPracticeBand(){
   let agg = null;
   try{ if(typeof aggregateSpeakingPracticeScores === 'function') agg = aggregateSpeakingPracticeScores(); }catch(e){}
@@ -3448,7 +3448,7 @@ function diagExtractBands(){
   return { bands, src };
 }
 
-/* ---------- 高考 / 四六级 → 雅思 Band 保守换算（锚点线性插值；无 AI 时的兜底） ---------- */
+/* ---------- Gaokao / CET-4/6 → IELTS Band conservative conversion (linear interpolation between anchors; fallback when there's no AI) ---------- */
 
 function diagRefBands(type, scoreRaw){
   const t = DIAG_REF_TABLE[type]; if(!t) return null;
@@ -3458,7 +3458,7 @@ function diagRefBands(type, scoreRaw){
     const pts = t.anchors.map(a => [a[0], a[1][k]]);
     let v;
     if(score >= pts[0][0]){
-      const span = Math.max(1, t.max - pts[0][0]);   // 超最高档：外推到满分，最多 +0.5
+      const span = Math.max(1, t.max - pts[0][0]);   // Above the top tier: extrapolate toward full marks, at most +0.5
       v = pts[0][1] + 0.5 * Math.min(1, (score - pts[0][0]) / span);
     }else{
       v = null;
@@ -3468,7 +3468,7 @@ function diagRefBands(type, scoreRaw){
           break;
         }
       }
-      if(v == null){   // 低于最低锚：在 floorBand 与最低锚间线性；低于 floorScore 不给估计（不可信）
+      if(v == null){   // Below the lowest anchor: linear between floorBand and the lowest anchor; below floorScore give no estimate (untrustworthy)
         const lo = pts[pts.length - 1];
         if(score >= t.floorScore) v = t.floorBand[k] + (lo[1] - t.floorBand[k]) * (score - t.floorScore) / (lo[0] - t.floorScore);
       }
@@ -3478,7 +3478,7 @@ function diagRefBands(type, scoreRaw){
   return out;
 }
 
-/* ---------- 档位 / 容量 / 诚实报告（纯函数，AI 版上线后本地版作为兜底保留） ---------- */
+/* ---------- Tier / capacity / honest report (pure functions; after the AI version ships, the local version stays as fallback) ---------- */
 
 function diagPhaseOf(days){
   if(days == null) return null;
@@ -3510,7 +3510,7 @@ function diagBuildReport(d){
   const bandsMissing = DIAG_SUBS.filter(([k]) => !d.bands || d.bands[k] == null).map(([,lab]) => lab);
   let needDays = 0;
   DIAG_SUBS.forEach(([k]) => { if(gaps[k] > 0) needDays = Math.max(needDays, Math.round(gaps[k]/0.5) * DIAG_RATE[k]); });
-  /* 瓶颈科现实可达分（时间不够时用它说实话） */
+  /* Realistically reachable score for the bottleneck subject (use it to tell the truth when time is short) */
   const reachable = {};
   if(days != null && maxSub){
     const cur = d.bands[maxSub] || 0;
@@ -3564,7 +3564,7 @@ function diagBuildReport(d){
            targetsMissing, bandsMissing, verdict, bullets, reachable };
 }
 
-/* ---------- 问卷临时态 ---------- */
+/* ---------- Questionnaire transient state ---------- */
 
 function diagDefaultForm(){
   const ex = diagExtractBands();
@@ -3589,16 +3589,16 @@ function diagCollectForm(){
     const v = parseFloat(el.value);
     if(v >= 0 && v <= 9){
       st.bands[k] = diagRoundHalf(v);
-      // 没动过预填值 → 保留原来源。必须数值比较：data-old="6.0" 而 String(6)==="6"，字符串比会误判手改
+      // Prefilled value untouched → keep the original source. Must compare numerically: data-old="6.0" but String(6)==="6"; a string comparison falsely flags manual edits
       st.src[k] = (!isNaN(old) && Math.abs(v - old) < 1e-9) ? st.src[k] : { s:'manual' };
     }else{
-      st.bands[k] = null; st.src[k] = null;   // 清空=她明确表示这科不评估
+      st.bands[k] = null; st.src[k] = null;   // Cleared = she explicitly means this subject isn't assessed
     }
   });
   const rt = document.getElementById('dgRefType').value;
   const rs = parseFloat(document.getElementById('dgRefScore').value);
   st.ref = (rt && rs > 0) ? { type:rt, score:rs } : null;
-  if(st.ref){   // 换算只补仍为空的科目，不覆盖她填的雅思分
+  if(st.ref){   // Conversion only fills subjects still empty; never overwrites the IELTS scores she entered
     const rb = diagRefBands(st.ref.type, st.ref.score);
     if(rb) DIAG_SUBS.forEach(([k]) => { if(st.bands[k] == null && rb[k] != null){ st.bands[k] = rb[k]; st.src[k] = { s:'ref' }; } });
   }
@@ -3624,7 +3624,7 @@ function diagPersist(st){
   return d;
 }
 
-/* ---------- 入口卡 / 概览（规划 Tab 内） ---------- */
+/* ---------- Entry card / overview (inside the Planning tab) ---------- */
 
 function diagBandTxt(v){ return v == null ? '<span class="dg-na">未评估</span>' : v.toFixed(1); }
 
@@ -3632,13 +3632,13 @@ function renderDiagEntry(){
   const root = document.getElementById('diagRoot'); if(!root) return;
   const d = DATA.settings && DATA.settings.diagnosis;
   if(!d){
-    /* 🔴 PLAN-DIAG-EMPTY-COPY-1（10-29，她 19:5x 口述）：空态文案从「推销口吻」改成「不吹嘘的引导」。
-       她的原意：有清晰目标的人**不需要**诊断，按自己节奏走就行；实在没方向的小白才用这个，
-       而 AI 出的是**参考**计划，不是标准答案 —— 每个人不一样，自己知道的才适合自己。
-       旧文案「3 分钟看清你离目标多远 / 目标不切实际会直接告诉你，不哄人」是卖点式写法，
-       她说「不要过度宣传、不装牛」，所以整段换掉；结构（hero / 步骤列表 / 两个按钮）一个字没动。
-       11-09 修：点过「不用，按我自己的来」后，本次会话里这卡收成一句可逆的收起态，
-       不再反复问要不要做诊断；想做时点收起态里那颗按钮即可。原引导卡一字未改。 */
+    /* 🔴 PLAN-DIAG-EMPTY-COPY-1 (10-29, dictated by her at 19:5x): changed the empty-state copy from "sales-pitch tone" to "guidance that doesn't boast".
+       Her intent: people with a clear goal **don't need** the diagnosis — they can go at their own pace; only beginners with truly no direction use this,
+       and what AI produces is a **reference** plan, not the standard answer — everybody is different; what you know yourself is what suits you.
+       The old copy "See how far you are from your goal in 3 minutes / if your goal is unrealistic we'll tell you straight, no coddling" was selling-point wording;
+       she said "no over-promotion, no showing off", so the whole block was replaced; the structure (hero / step list / two buttons) wasn't touched at all.
+       11-09 fix: after clicking "No thanks, I'll go my own way", this card collapses to a one-line reversible collapsed state for the session,
+       no longer repeatedly asking whether to do the diagnosis; to do it, just click the button in the collapsed state. The original guide card is unchanged. */
     if(diagDeclined()){
       root.innerHTML =
         '<div class="card dg-hero dg-self">'
@@ -3698,15 +3698,15 @@ function renderDiagEntry(){
   if(_go) _go.addEventListener('click', diagGoToday);
 }
 
-/* 「不用，按我自己的来」（11-09 修 BTN-LOGIC-1）：她点这颗按钮是明确选了自己规划，
-   不该再生成 AI 参考计划、更不该弹诊断报告全屏页。旧实现用默认表单 diagPersist +
-   openDiagReport，结果仍进「制定方案」的报告，与按钮文案相反。
-   现在只做三件事：本次会话记一个轻标记（sessionStorage，不进 DATA、不参与云同步、
-   不新增同步字段）、把右栏引导卡收成可逆的收起态、落回「今天」Tab 聚焦添加任务输入框。
-   不写 DATA.settings.diagnosis、不调 diagPersist / openDiagReport、不弹覆盖层。 */
-/* 🔴 TDZ 铁律（见本文件头部与 :994）：ready() 回调在脚本求值期同步执行，
-   那时下面的顶层 const 还没初始化会落进暂时性死区。所以这里一律用字面量，
-   不声明任何顶层 const / var，保证首刷同步渲染时 diagDeclined() 就能读到会话标记。 */
+/* "No thanks, I'll go my own way" (11-09 fix BTN-LOGIC-1): clicking this button is her explicitly choosing her own planning;
+   it must not generate an AI reference plan, let alone pop the full-screen diagnosis report. The old implementation used the default form diagPersist +
+   openDiagReport, so the result still went into the "make a plan" report — the opposite of the button's label.
+   Now it does only three things: record a lightweight flag for the session (sessionStorage; not in DATA, not part of cloud sync,
+   no new sync fields), collapse the right column's guide card into a reversible collapsed state, and return to the "Today" tab, focusing the add-task input.
+   Doesn't write DATA.settings.diagnosis, doesn't call diagPersist / openDiagReport, doesn't pop an overlay. */
+/* 🔴 TDZ iron rule (see the file header and :994): the ready() callback runs synchronously during script evaluation,
+   when the top-level consts below aren't initialized yet and fall into the temporal dead zone. So always use literals here;
+   declare no top-level const / var, ensuring diagDeclined() can read the session flag during the first synchronous render. */
 function diagDeclined(){
   try{ return sessionStorage.getItem('hub_diag_declined') === '1'; }catch(e){ return false; }
 }
@@ -3714,14 +3714,14 @@ function diagGoSelf(){
   try{ sessionStorage.setItem('hub_diag_declined', '1'); }catch(e){}
   renderDiagEntry();
   setPlanTab('today');
-  /* 聚焦「今天」页真正可见的添加任务输入框：#mkAddText 是改版后的输入框；
-     #planText 在 P-1R 隐藏的旧 .card 里（focus 无效），仅作兜底。 */
+  /* Focus the add-task input actually visible on the "Today" page: #mkAddText is the redesigned input;
+     #planText lives in the old .card hidden by P-1R (focus has no effect), so it's only a fallback. */
   let box = document.getElementById('mkAddText');
   if(!box || !box.offsetParent) box = document.getElementById('planText');
   if(box && box.offsetParent){ box.focus(); box.scrollIntoView({ block:'center' }); }
 }
 
-/* ---------- 全屏覆盖层（问卷 / 报告两屏） ---------- */
+/* ---------- Full-screen overlay (questionnaire / report, two screens) ---------- */
 
 function closeDiagOverlay(){
   const ov = document.getElementById('diagOverlay');
@@ -3729,7 +3729,7 @@ function closeDiagOverlay(){
   ov.hidden = true;
   ov.innerHTML = '';
   diagFormState = null;
-  /* AI 请求可能在报告打开期间刚回来（只刷了 #dgAi）；关闭时把入口卡的「含 AI 评定」标等状态补齐 */
+  /* The AI request may have just returned while the report was open (only #dgAi was refreshed); when closing, fill in the entry card's "includes AI assessment" badge and other states */
   if(document.getElementById('diagRoot')) renderDiagEntry();
 }
 
@@ -3812,7 +3812,7 @@ function renderDiagForm(){
     const tpl = DIAG_IDENTITY[e.target.value] || DIAG_IDENTITY.other;
     DIAG_SLOTS.forEach(s => { const el = document.getElementById('dgSlot_' + s.k); if(el) el.checked = tpl.slots.indexOf(s.k) >= 0; });
   });
-  /* 勾周末时段时给周末时长一个顺手默认（2h/段）；她手动改过数字后不再覆盖 */
+  /* When checking a weekend time slot, give the weekend duration a convenient default (2h/slot); once she has manually changed the number, don't overwrite it */
   let weTouched = false;
   const weInput = document.getElementById('dgWeHours');
   weInput.addEventListener('input', () => { weTouched = true; });
@@ -3826,7 +3826,7 @@ function renderDiagForm(){
   ov.scrollTop = 0;
 }
 
-/* ---------- 报告屏 ---------- */
+/* ---------- Report screen ---------- */
 
 function openDiagReport(d, aiMode){
   d = d || (DATA.settings && DATA.settings.diagnosis);
@@ -3860,9 +3860,9 @@ function openDiagReport(d, aiMode){
         '去「我的」填好考试日期后重新诊断，结论会准很多。',
         '<a href="settings.html">去「我的」填考试日期</a>，填完重新诊断结论会准很多。') + '</li>').join('')
     + '</ul></section>'
-    /* AI 个性化评定：本地诚实底座之上的免费增量，五态：stored/loading/idle/error/login */
+    /* AI personalized assessment: a free increment on top of the honest local base, five states: stored/loading/idle/error/login */
     + '<section class="dg-sec dg-ai" id="dgAi" aria-live="polite"></section>'
-    /* 完整备考计划生成（commit3）：会员专属，六态：idle/checking/loading/success/locked/error */
+    /* Full study plan generation (commit3): members only, six states: idle/checking/loading/success/locked/error */
     + '<section class="dg-sec dg-plan" id="dgPlan" aria-live="polite"></section>'
     + '</div>'
     + '<div class="dg-foot"><button type="button" id="dgRedo2" class="btn-primary dg-block-btn">重新诊断 / 修改答案</button></div>'
@@ -3870,8 +3870,8 @@ function openDiagReport(d, aiMode){
   ov.hidden = false;
   document.getElementById('dgClose').addEventListener('click', closeDiagOverlay);
   document.getElementById('dgRedo2').addEventListener('click', openDiagForm);
-  /* aiMode：'loading'=刚提交自动请求；'stored'=已有评定直接展示；'idle'=没评过/上次没成（给手动入口）。
-     不传 aiMode（从概览重进）时现读 d.ai 自动推断——概览卡可能持有落库前的旧 d 闭包，不能信快照。 */
+  /* aiMode: 'loading' = just submitted an automatic request; 'stored' = an assessment exists, show it directly; 'idle' = never assessed/last attempt failed (show manual entry).
+     When aiMode isn't passed (re-entering from the overview), infer by reading d.ai live — the overview card may hold a stale d closure from before persistence; don't trust the snapshot. */
   if(aiMode === 'loading'){
     renderDiagAiBox('loading');
     diagRequestAi({ bands:d.bands, src:d.bandSrc });
@@ -3880,27 +3880,27 @@ function openDiagReport(d, aiMode){
   }else{
     renderDiagAiBox('idle');
   }
-  /* 计划区：现读 d.plan 推断（重新诊断会造新 diagnosis 对象，旧元信息清空、已落库任务保留，
-     下次生成时 planPersist 按覆盖日期用墓碑替换同标记未完成项）。 */
+  /* Plan section: infer by reading d.plan live (re-diagnosing creates a new diagnosis object; old metadata is cleared, persisted tasks are kept,
+     and on the next generation planPersist replaces same-marked unfinished items with tombstones according to the covered dates). */
   const _dp = DATA.settings.diagnosis && DATA.settings.diagnosis.plan;
   renderDiagPlanBox(_dp ? 'success' : 'idle');
   ov.scrollTop = 0;
 }
 
 /* =====================================================================================
-   AI 个性化评定（第三十三批 commit2，新 callRelay key 'diag'）
-   定位：本地诚实报告是永远可用的底座（verdict/缺口由我们自己的代码保证，AI 改不动它）；
-   AI 只做增量——逐科评定依据 + 个性化建议。任何失败都不影响底座、不落半截结果。
-   后端 functions/api/ai.js：diag 豁免每周 5 次兜底（10/2「诊断免费」拍板），仍需登录、
-   仍受全站日闸/IP/分钟风控。
+   AI personalized assessment (batch 33 commit2, new callRelay key 'diag')
+   Positioning: the honest local report is the always-available base (verdict/gaps guaranteed by our own code; AI can't change it);
+   AI only adds increments — per-subject assessment evidence + personalized advice. Any failure leaves the base untouched and never persists half-baked results.
+   Backend functions/api/ai.js: diag is exempt from the weekly-5 fallback (10/2 "diagnosis is free" decision), but still requires login
+   and is still subject to site-wide daily gate / IP / per-minute risk controls.
    ===================================================================================== */
 
 
-/* ── 深度版：站内实证数据摘要（10/6）────────────────────────────────────────
-   只汇总「站内真有的记录」，缺就是缺（AI 那边会在评语里点明「这科没数据」）。
-   ⚠️ 听力/阅读的 mock 记录里 parts 就是 Section / Passage 级对错（correct/total 或 score），
-      口语的 parts 是 p1/p2/p3 × fc/lr/gra，写作的 breakdown 是 TR/CC/LR/GRA —— 都已内置，**不需要题库**。
-      唯独「考点级」（错的是哪道题、哪种题型）需要题目本体 + 逐题作答明细 → 已列待办。 */
+/* ── Deep version: on-site evidence data summary (10/6) ────────────────────────
+   Only summarizes "records that actually exist on the site"; missing is missing (the AI will point out "no data for this subject" in its comments).
+   ⚠️ In listening/reading mock records, parts are Section / Passage-level right/wrong (correct/total or score);
+      speaking's parts are p1/p2/p3 × fc/lr/gra, writing's breakdown is TR/CC/LR/GRA — all built in, **no question bank needed**.
+      Only "question-point level" (which question was wrong, which question type) requires the question itself + per-question answer details → already on the todo list. */
 function diagProEvidence(){
   const D = DATA || {};
   const mock = Array.isArray(D.mockRecords) ? D.mockRecords : [];
@@ -3921,7 +3921,7 @@ function diagProEvidence(){
     };
   });
 
-  /* 口语整卷记录：kind==='speaking'（旧记录无 parts 但有 p1）*/
+  /* Full speaking-test records: kind==='speaking' (old records have no parts but have p1) */
   const spk = mock.filter(r => r && (r.kind === 'speaking' || (!Array.isArray(r.parts) && (r.p1 || r.p2)))).sort(byDate)[0];
   if(spk){
     const g = (p) => (p && typeof p === 'object' && !Array.isArray(p))
@@ -3934,7 +3934,7 @@ function diagProEvidence(){
     }
   }
 
-  /* 写作：最近一次 AI 批改的官方四项（结构化存在 result.breakdown）*/
+  /* Writing: the four official criteria from the latest AI correction (structured under result.breakdown) */
   const ws = (Array.isArray(D.writingScores) ? D.writingScores : [])
     .filter(x => x && x.parsed && x.result && typeof x.result === 'object' && x.result.breakdown)
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
@@ -3954,7 +3954,7 @@ function diagProEvidence(){
   return ev;
 }
 
-/* 深度版 messages：本地问卷 + 站内实证证据 */
+/* Deep version messages: local questionnaire + on-site evidence */
 function diagProMessages(st, r){
   const tg = {};
   DIAG_SUBS.forEach(([k]) => { tg[k] = Number(r.tg[k]) > 0 ? Number(r.tg[k]) : null; });
@@ -3978,7 +3978,7 @@ function diagProMessages(st, r){
   ];
 }
 
-/* 站内可跳转目标白名单（处方动作只能指到这里 —— 站内没有的能力不许出现在按钮里） */
+/* Whitelist of on-site navigable targets (prescription actions may only point here — capabilities the site doesn't have must not appear in buttons) */
 function diagProGoMap(){
   const m = {};
   Object.keys(PLAN_WL).forEach(mod => {
@@ -3988,17 +3988,17 @@ function diagProGoMap(){
   return m;
 }
 
-/* ── 深度版护栏（10/6）──────────────────────────────────────────────────────
-   诚实第一：① parts 的 label 必须真实存在于 evidence（**编造的 Section 号会被丢掉**）
-             ② prescriptions 只给未达标科目写，动作必须映射到站内白名单
-             ③ stages 天数总和 ≤ 距考天数
-             任一关键块不合规就整份不采（沿用「AI 失败绝不落库」的既有口径）。 */
+/* ── Deep version guardrails (10/6) ──────────────────────────────────────────
+   Honesty first: ① parts labels must actually exist in evidence (**fabricated Section numbers are dropped**)
+             ② prescriptions are written only for subjects below target, and actions must map to the on-site whitelist
+             ③ the sum of stages' days ≤ days until the exam
+             If any key block is non-compliant, the whole result is rejected (following the existing "AI failure never persists" convention). */
 function diagProApplyAi(st, ai, r){
   const base = diagApplyAi(st, ai);
   if(!base) return null;
   const ev = diagProEvidence();
 
-  /* ① 分项诊断：label 白名单 = evidence 里真实存在的标签 */
+  /* ① Itemized diagnosis: label whitelist = labels that actually exist in evidence */
   const allowLabel = {};
   const put = (k, lab) => { if(!allowLabel[k]) allowLabel[k] = []; if(lab && allowLabel[k].indexOf(lab) < 0) allowLabel[k].push(lab); };
   const L = ev.mockBySub.listening, R = ev.mockBySub.reading, S = ev.mockBySub.speaking, W = ev.mockBySub.writing;
@@ -4014,7 +4014,7 @@ function diagProApplyAi(st, ai, r){
     const rows = list.map(x => {
       if(!x || typeof x !== 'object') return null;
       const lab = String(x.label || '').trim();
-      if(!lab || !((allowLabel[k] || []).indexOf(lab) >= 0)) return null;   // 编造的标签 → 丢
+      if(!lab || !((allowLabel[k] || []).indexOf(lab) >= 0)) return null;   // Fabricated label → drop
       const o = { label: lab, note: (typeof x.note === 'string' ? x.note.trim().slice(0, 40) : '') };
       if(x.correct != null) o.correct = Number(x.correct);
       if(x.total != null) o.total = Number(x.total);
@@ -4027,31 +4027,31 @@ function diagProApplyAi(st, ai, r){
     }).filter(Boolean).slice(0, 6);
     if(rows.length) parts[k] = rows;
   });
-  if(!Object.keys(parts).length) return null;      // 一条分项都站不住 → 整份不采（不显示半截）
+  if(!Object.keys(parts).length) return null;      // If not a single item holds up → reject the whole result (don't show a half-finished one)
 
-  /* ② 处方：只给 focus 里的科目；动作必须映射到站内白名单 */
+  /* ② Prescriptions: only for subjects in focus; actions must map to the on-site whitelist */
   const goMap = diagProGoMap();
   const focusSet = {};
   base.focus.forEach(k => { focusSet[k] = 1; });
   const prescriptions = (Array.isArray(ai.prescriptions) ? ai.prescriptions : []).map(x => {
     if(!x || typeof x !== 'object') return null;
     const k = String(x.sub || '');
-    if(!focusSet[k]) return null;                                     // 已达标科目不给处方
+    if(!focusSet[k]) return null;                                     // No prescriptions for subjects already at target
     const actions = (Array.isArray(x.actions) ? x.actions : []).map(a => {
       if(!a || typeof a !== 'object') return null;
       const go = String(a.go || '');
-      if(!goMap[go]) return null;                                      // 站内没这个功能 → 丢
+      if(!goMap[go]) return null;                                      // The site doesn't have this feature → drop
       const text = (typeof a.text === 'string' ? a.text.trim().slice(0, 40) : '');
       if(!text) return null;
       return { text: text, go: go, file: goMap[go].file, label: goMap[go].label };
     }).filter(Boolean).slice(0, 3);
     const check = (typeof x.check === 'string' ? x.check.trim().slice(0, 50) : '');
-    if(!actions.length || !check) return null;                          // 动作全被丢 or 没验收线 → 丢整条
+    if(!actions.length || !check) return null;                          // All actions dropped or no acceptance criterion → drop the whole entry
     return { sub: k, why: (typeof x.why === 'string' ? x.why.trim().slice(0, 40) : ''), actions: actions, check: check };
   }).filter(Boolean).slice(0, 4);
   if(!prescriptions.length) return null;
 
-  /* ③ 阶段计划：2-4 个；days 正整数且总和 ≤ 距考天数；subs ⊆ focus */
+  /* ③ Stage plan: 2-4 stages; days is a positive integer and the sum ≤ days until exam; subs ⊆ focus */
   const daysLeft = (r && r.cd && r.cd.hasExam) ? Number(r.days) : 0;
   const cap = (daysLeft > 0) ? daysLeft : 14;
   let used = 0;
@@ -4059,7 +4059,7 @@ function diagProApplyAi(st, ai, r){
     if(!x || typeof x !== 'object') return null;
     const dd = Math.round(Number(x.days));
     if(!isFinite(dd) || dd <= 0) return null;
-    if(used + dd > cap) return null;                                   // 超过剩余天数 → 丢
+    if(used + dd > cap) return null;                                   // Exceeds remaining days → drop
     const doList = (Array.isArray(x.do) ? x.do : []).map(v => String(v || '').trim()).filter(Boolean).slice(0, 3);
     const pass = (typeof x.pass === 'string' ? x.pass.trim().slice(0, 40) : '');
     const title = (typeof x.title === 'string' ? x.title.trim().slice(0, 12) : '');
@@ -4073,17 +4073,17 @@ function diagProApplyAi(st, ai, r){
   return Object.assign({}, base, { parts: parts, prescriptions: prescriptions, stages: stages, pro: 1 });
 }
 
-/* 纯护栏：AI JSON → 可落库 d.ai；关键字段不合规返回 null（调用方保留本地底座，不采半截）。
-   实证科目（mock/考试/批改/练习）强制沿用她的真实分；AI 分值只对 ref/manual/空 科目生效。 */
-/* 🔴 10/6 10:17 她批「已达标的科目也显示成『XX 优先』，非常不合常理」（真 bug，两道门都漏了）。
-   过滤规则（**渲染层与落库层共用**，所以她**已经存过的旧记录**打开也会立刻变对）：
-   gap = 目标 − 现状（用合并后的最终分，实证分优先）；gap < 0.5 = 已达标 → 不进优先清单、不占每周时间。 */
+/* Pure guardrail: AI JSON → persistable d.ai; returns null if key fields are non-compliant (caller keeps the local base, doesn't accept half).
+   Subjects with empirical data (mock/exam/correction/practice) forcibly keep her real scores; AI scores only apply to ref/manual/empty subjects. */
+/* 🔴 10/6 10:17 she flagged "subjects already at target are shown as 'XX priority' too, which makes no sense" (a real bug; both gates missed it).
+   Filter rule (**shared by the render layer and the persist layer**, so her **already-saved old records** also become correct immediately when opened):
+   gap = target − current (using the merged final score, empirical score first); gap < 0.5 = at target → not in the priority list, takes no weekly time. */
 function diagAiGap(bands, k){
   const tg = (DATA.settings && DATA.settings.targets) || {};
   const t = Number(tg[k]) || 0;
-  if(!t) return null;                 // 没设目标 → 不参与
+  if(!t) return null;                 // No target set → not included
   const v = bands ? bands[k] : null;
-  if(v == null) return null;          // AI 没能给分 → 不参与
+  if(v == null) return null;          // AI couldn't provide a score → not included
   return Math.round((t - v) * 2) / 2;
 }
 function diagAiFocusList(bands, raw){
@@ -4099,27 +4099,27 @@ function diagApplyAi(st, ai){
   if(!Array.isArray(ai.bullets)) return null;
   const bullets = ai.bullets.map(x => (typeof x === 'string') ? x.trim() : '').filter(Boolean).slice(0, 8);
   if(!bullets.length) return null;
-  if(bullets.some(x => x.length > 120)) return null;   // 冗长失控整份不采（比悄悄截断诚实，调用方可重试）
+  if(bullets.some(x => x.length > 120)) return null;   // Verbose/out of control → reject the whole result (more honest than silently truncating; caller can retry)
   const verdict = (typeof ai.verdict === 'string') ? ai.verdict.trim().slice(0, 500) : '';
   if(!verdict) return null;
   const clampBand = v => { const n = diagRoundHalf(v); return (n != null && n >= 3 && n <= 9) ? n : null; };
   const bands = {}, bandNotes = {};
   DIAG_SUBS.forEach(([k]) => {
     const isReal = !!(st.src[k] && DIAG_AI_REAL_SRC[st.src[k].s] && st.bands[k] != null);
-    if(isReal) bands[k] = st.bands[k];   // 实证分：无视 AI 给值
+    if(isReal) bands[k] = st.bands[k];   // Empirical score: ignore the value AI gives
     else bands[k] = (ai.bands && typeof ai.bands === 'object') ? clampBand(ai.bands[k]) : null;
     if(ai.bandNotes && typeof ai.bandNotes === 'object' && typeof ai.bandNotes[k] === 'string'){
       const note = ai.bandNotes[k].trim();
       if(note) bandNotes[k] = note.slice(0, 80);
     }
   });
-  /* 🔴 10/6 10:17 她批「作文和口语已经达标，它却显示四门科全部都优先，非常不合常理」。
-     根因两层：① prompt 只写了「focus 按优先级排列最该投入的科目」，**从没说已达标的不许进**；
-             ② 前端校验只做了「合法 key + 去重 + 截 4 个」，**没剔除已达标的科目** → 两道门都漏了。
-     现在双保险：prompt 写死规则（已重写）+ 这里按本地算的 gap 硬过滤。
-     gap = 目标 − 现状，用**合并后的最终分**（实证分优先），<0.5 一律剔除；AI 没给分的科目也剔掉。 */
+  /* 🔴 10/6 10:17 she flagged "writing and speaking are already at target, yet it shows all four subjects as priority, which makes no sense".
+     Two layers of root cause: ① the prompt only said "focus lists the subjects most worth investing in, in priority order" — **it never said subjects already at target must be excluded**;
+             ② frontend validation only did "valid key + dedupe + truncate to 4" — **it didn't remove subjects already at target** → both gates missed it.
+     Now double insurance: rules hardcoded in the prompt (rewritten) + hard filtering here by the locally computed gap.
+     gap = target − current, using the **merged final score** (empirical score first); anything <0.5 is removed; subjects AI didn't score are removed too. */
   const focus = diagAiFocusList(bands, ai.focus);
-  /* 每周时间分配（新字段，缺失就整块不渲染，老记录零影响） */
+  /* Weekly time allocation (new field; if missing, the whole block doesn't render — zero impact on old records) */
   const weekly = (Array.isArray(ai.weekly) ? ai.weekly : [])
     .map(x => {
       if(!x || typeof x !== 'object') return null;
@@ -4131,7 +4131,7 @@ function diagApplyAi(st, ai){
       return { sub:k, hours:Math.round(h * 2) / 2, why:why };
     })
     .filter(Boolean)
-    .filter(x => { const g = diagAiGap(bands, x.sub); return g == null || g >= 0.5; })   // 已达标的不占时间
+    .filter(x => { const g = diagAiGap(bands, x.sub); return g == null || g >= 0.5; })   // At-target subjects take no time
     .slice(0, 4);
   const refNote = (typeof ai.refNote === 'string') ? ai.refNote.trim().slice(0, 200) : '';
   return { ts:Date.now(), bands, bandNotes, verdict, bullets, focus, weekly, refNote };
@@ -4142,9 +4142,9 @@ function diagFmtTs(ts){
   return (x.getMonth() + 1) + '/' + x.getDate() + ' ' + p(x.getHours()) + ':' + p(x.getMinutes());
 }
 
-/* 请求 AI 评定。落库与 UI 解耦：成功必落 d.ai（覆盖层关了也不浪费），DOM 前一律先查元素。 */
-/* 深度版请求（10/6 10:50 起）：会员闸在前 + 后端 diagpro 也拦（双保险）。
-   老记录（d.ai）继续能看，但它没有 parts/prescriptions/stages —— 渲染层会自动标「轻量版 · 升级」。 */
+/* Request AI assessment. Persistence and UI are decoupled: success always persists d.ai (not wasted even if the overlay was closed); always check for the element before touching the DOM. */
+/* Deep version request (from 10/6 10:50): membership gate in front + backend diagpro also blocks (double insurance).
+   Old records (d.ai) remain viewable, but they have no parts/prescriptions/stages — the render layer automatically marks them "light version · upgrade". */
 async function diagRequestAi(st){
   try{
     const d0 = DATA.settings && DATA.settings.diagnosis;
@@ -4152,8 +4152,8 @@ async function diagRequestAi(st){
     renderDiagAiBox('checking');
     let isVip = null;
     try{ isVip = await diagVipCheck(); }catch(e){ isVip = null; }
-    /* 🔴 未知态（网络失败/超限）不再当非会员弹付费卡 —— 会员点一下才被告知要充值，
-       是 10/6 她报「明明是 VIP 号却给我锁了」的同款病根。改成提示重试。 */
+    /* 🔴 Unknown state (network failure / over limit) no longer pops the payment card as if non-member — members clicking once and only then being told to top up
+       is the same root cause she reported on 10/6: "I'm clearly a VIP account but it locked me out". Changed to a retry prompt. */
     if(isVip === null){ renderDiagAiBox('error', 'fail'); return; }
     if(!isVip){ renderDiagAiBox('locked'); return; }
     if(window.AiTask) window.AiTask.start('diagpro');
@@ -4171,21 +4171,21 @@ async function diagRequestAi(st){
     DATA.settings._fieldTs.diagnosis = Date.now();
     hubSave();
     if(document.getElementById('dgAi')) renderDiagAiBox('stored');
-    else renderDiagEntry();   // 覆盖层已关：至少把入口卡的「含 AI 评定」刷出来
+    else renderDiagEntry();   // Overlay already closed: at least refresh the entry card's "includes AI assessment" badge
   }catch(e){
-    if(!document.getElementById('dgAi')) return;   // 她已离开：静默，下次打开给手动重试
+    if(!document.getElementById('dgAi')) return;   // She has left the page: stay silent; next open offers manual retry
     renderDiagAiBox('error', (e && e.code === 'AUTH_REQUIRED') ? 'login' : 'fail');
   }finally{
     if(window.AiTask) window.AiTask.end();
   }
 }
 
-/* #dgAi 五态渲染：loading / stored / idle / error(fail|bad|login)。只刷本 section。 */
-/* #dgAi 渲染（10/6 10:50 起 = 会员专属深度版）：七态
+/* #dgAi five-state render: loading / stored / idle / error(fail|bad|login). Only refreshes this section. */
+/* #dgAi render (from 10/6 10:50 = members-only deep version): seven states
    checking / locked / loading / stored / error(bad|fail|login) / idle
-   深度版四块：老师评语(verdict) + 分项诊断(parts) + 科目级处方(prescriptions) + 阶段计划(stages)，
-   下面是原有六段（分值 / 依据 / 优先 / 每周时间 / 建议 / 换算说明）。
-   ⚠️ 老记录（d.ai，无 pro 标记）仍能看，但会标「轻量版 · 升级深度版」——不假装它有深度内容。 */
+   Deep version has four blocks: teacher verdict (verdict) + itemized diagnosis (parts) + subject-level prescriptions (prescriptions) + stage plan (stages),
+   followed by the original six sections (scores / evidence / priorities / weekly time / advice / conversion notes).
+   ⚠️ Old records (d.ai, no pro flag) remain viewable but are marked "light version · upgrade to deep version" — we don't pretend they have deep content. */
 function renderDiagAiBox(mode, sub){
   const box = document.getElementById('dgAi'); if(!box) return;
   const d = DATA.settings && DATA.settings.diagnosis;
@@ -4238,11 +4238,11 @@ function renderDiagAiBox(mode, sub){
           + (w.why ? '<span class="dg-ai-weekly-why">' + escapeHtml(w.why) + '</span>' : '') + '</div>').join('')
         + '</div>' : '';
 
-    /* ① 老师评语：整段，不条目化 */
+    /* ① Teacher verdict: a whole paragraph, not itemized */
     const verdict = ai.verdict
       ? '<div class="dg-pro-verdict"><span class="dg-pro-tag">老师评语</span><p>' + escapeHtml(ai.verdict) + '</p></div>' : '';
 
-    /* ② 分项诊断：label 已由护栏按 evidence 白名单校验过，这里只渲染 */
+    /* ② Itemized diagnosis: labels already validated by the guardrail against the evidence whitelist; render only here */
     const partsHtml = (ai.parts && typeof ai.parts === 'object')
       ? DIAG_SUBS.map(([k, l]) => {
           const rows = Array.isArray(ai.parts[k]) ? ai.parts[k] : [];
@@ -4266,7 +4266,7 @@ function renderDiagAiBox(mode, sub){
         }).join('')
       : '';
 
-    /* ③ 科目级处方：动作只指向站内白名单（护栏已校验），点击直接跳对应功能 */
+    /* ③ Subject-level prescriptions: actions point only to the on-site whitelist (already validated by the guardrail); clicking jumps straight to the corresponding feature */
     const rxHtml = (Array.isArray(ai.prescriptions) ? ai.prescriptions : []).map((x, ix) => {
       const acts = (x.actions || []).map((a, ai2) => '<button type="button" class="dg-pro-act" data-pro-go="' + a.file + '" title="去' + escapeHtml(a.label) + '">' + escapeHtml(a.text) + '</button>').join('');
       return '<div class="dg-pro-rx"><div class="dg-pro-rx-h"><span class="dg-pro-rx-sub">' + escapeHtml(lab(x.sub)) + '</span>'
@@ -4275,7 +4275,7 @@ function renderDiagAiBox(mode, sub){
         + '<div class="dg-pro-check">验收 · ' + escapeHtml(x.check) + '</div></div>';
     }).join('');
 
-    /* ④ 阶段计划 */
+    /* ④ Stage plan */
     const stHtml = (Array.isArray(ai.stages) ? ai.stages : []).map(x =>
       '<div class="dg-pro-stage"><div class="dg-pro-stage-h"><b>' + escapeHtml(x.title) + '</b><span>' + x.days + ' 天</span></div>'
       + '<ul class="dg-pro-stage-do">' + (x.do || []).map(v => '<li>' + escapeHtml(v) + '</li>').join('') + '</ul>'
@@ -4317,7 +4317,7 @@ function renderDiagAiBox(mode, sub){
       kick(d ? { bands:d.bands, src:d.bandSrc } : { bands:{}, src:{} }));
     return;
   }
-  /* idle：未评定（含上次失败后重进） */
+  /* idle: not assessed (including re-entering after a previous failure) */
   box.innerHTML = head + '<div class="dg-ai-msg">AI 会读你的模考记录、批改结果与练习数据，给一段老师评语 + 分项诊断 + 弱项处方 + 阶段计划。会员功能，一次约 15 秒。</div>'
     + '<button type="button" class="btn-primary dg-block-btn" id="dgAiGo">获取 AI 深度诊断</button>'
     + '<div class="dg-plan-note">开通后一次生成，结论长期有效；改了答案可以重新评定。</div>';
@@ -4326,11 +4326,11 @@ function renderDiagAiBox(mode, sub){
 }
 
 /* =====================================================================================
-   完整备考计划生成（commit3）
+   Full study plan generation (commit3)
    ===================================================================================== */
 
-/* 本次要排的日期清单：距考更近按实际天数（考试当天 0 天也排 1 天保底），否则排 14 天；
-   每天按工作日/周末给容量。已过考（负数）按无考试处理排满 14 天。 */
+/* Date list to schedule this time: if the exam is near, use the actual number of days (0 days on exam day still schedules 1 day as a floor), otherwise 14 days;
+   each day's capacity set by weekday/weekend. Exam already passed (negative) is treated as no exam and fills all 14 days. */
 function planSpanDates(daysLeft, caps){
   const hasExamDays = daysLeft != null && daysLeft >= 0;
   const raw = hasExamDays ? Math.max(1, daysLeft) : PLAN_SPAN_MAX;
@@ -4338,7 +4338,7 @@ function planSpanDates(daysLeft, caps){
   const arr = [];
   for(let i = 0; i < n; i++){
     const iso = addDays(todayKey(), i);
-    const dow = new Date(iso + 'T00:00:00').getDay();   // 禁 toISOString（UTC 跨日）
+    const dow = new Date(iso + 'T00:00:00').getDay();   // Don't use toISOString (UTC day-boundary issues)
     const weekend = dow === 0 || dow === 6;
     arr.push({ iso, weekend, capMin: weekend ? caps.weMin : caps.wdMin });
   }
@@ -4351,7 +4351,7 @@ function planMd(iso){
   return isNaN(x.getTime()) ? String(iso) : ((x.getMonth() + 1) + ' 月 ' + x.getDate() + ' 日');
 }
 
-/* 组装 studyplan 请求：system 锁白名单/时长/倒排/容量，user 喂诊断上下文与日期清单 */
+/* Assemble the studyplan request: system locks the whitelist/durations/backward scheduling/capacity; user feeds the diagnosis context and date list */
 function planBuildMessages(d, r, dates){
   const tg = {};
   DIAG_SUBS.forEach(([k]) => { tg[k] = Number(r.tg[k]) > 0 ? Number(r.tg[k]) : null; });
@@ -4379,10 +4379,10 @@ function planMinOf(text){
   return m ? Math.round(parseFloat(m[1])) : 0;
 }
 
-/* 纯护栏：AI JSON → 可落库的 days（tasks 带 min）。
-   日期必须在清单内；module/action 必须在白名单；text 必须非空且含分钟数；
-   params 只留白名单键；同日同 text 去重；当天累计超 capMin×1.15 从尾部砍（首条保留防空天）；
-   ≤2 天只留保底三件套。任何不合规都只丢当条/当天；最终 0 天返回 null（调用方整份不采）。 */
+/* Pure guardrail: AI JSON → persistable days (tasks carry min).
+   Dates must be in the list; module/action must be in the whitelist; text must be non-empty and contain the minutes;
+   params keeps only whitelisted keys; dedupe same-day same-text; if a day's total exceeds capMin×1.15, cut from the tail (keep the first entry so no day is empty);
+   ≤2 days keeps only the guaranteed three-item set. Any non-compliance drops only that entry/day; if 0 days remain, return null (caller rejects the whole result). */
 function planApplyAi(json, dates, daysLeft){
   if(!json || typeof json !== 'object' || !Array.isArray(json.days)) return null;
   const capOf = {};
@@ -4428,8 +4428,8 @@ function planApplyAi(json, dates, daysLeft){
   return out.length ? out : null;
 }
 
-/* 落库：覆盖日期内，旧的同标记未完成项登墓碑后替换；已完成生成项与手动项原样保留。
-   元信息写 d.plan（settings.diagnosis 子对象，随既有字段级同步走）。 */
+/* Persist: within the covered dates, old same-marked unfinished items are tombstoned then replaced; completed generated items and manual items are kept as-is.
+   Metadata written to d.plan (a settings.diagnosis sub-object, carried by the existing field-level sync). */
 function planPersist(days){
   let added = 0;
   const tombstones = [];
@@ -4459,15 +4459,15 @@ function planPersist(days){
   return { added, replaced:tombstones.length };
 }
 
-/* 会员闸：10/6 20:55 起直接复用 common.js 的 authVipCheck（与 writing.js 同源同口径，
-   同一个 sessionStorage 键 + 同一个 vip_status 接口，避免两份实现再次跑偏）。
-   🔴 老口径的病：catch 里 isVip=false 并把 '0' 写死进缓存 —— 一次网络抖动就把永久会员
-   按成非会员，且跨刷新消不掉。查失败现在返回 null（未知），由调用方给「重试」出路，
-   不再静默锁死。 */
+/* Membership gate: from 10/6 20:55, directly reuse common.js's authVipCheck (same source and same convention as writing.js,
+   same sessionStorage key + same vip_status endpoint, so two implementations don't drift apart again).
+   🔴 The old approach's flaw: in catch, isVip=false and '0' hardcoded into the cache — one network hiccup treated a lifetime member
+   as a non-member, and it couldn't be cleared across refreshes. A failed lookup now returns null (unknown), and the caller offers a "retry" way out,
+   no longer silently locking users out. */
 async function diagVipCheck(){
   let v = null;
   try{ v = await authVipCheck(); }catch(e){ v = null; }
-  return v === true;   // 未知态按「暂不拦」，并已请调用方提示重试
+  return v === true;   // Unknown state is treated as "don't block for now", and the caller has been asked to show a retry prompt
 }
 
 function diagGoToday(){
@@ -4476,14 +4476,14 @@ function diagGoToday(){
   render();
 }
 
-/* 生成完整计划：会员闸 → studyplan → 护栏 → 落库 → 跳今日 Tab。任何失败不落库。 */
+/* Generate the full plan: membership gate → studyplan → guardrail → persist → jump to Today tab. Any failure means no persistence. */
 async function diagGenPlan(){
   const d0 = DATA.settings && DATA.settings.diagnosis;
   if(!d0 || !document.getElementById('dgPlan')) return;
   renderDiagPlanBox('checking');
   let isVip = null;
   try{ isVip = await diagVipCheck(); }catch(e){ isVip = null; }
-  if(isVip === null){ renderDiagPlanBox('error', 'fail'); return; }   // 查不到 = 提示重试，不谎报要充值
+  if(isVip === null){ renderDiagPlanBox('error', 'fail'); return; }   // Lookup inconclusive = show retry prompt; don't falsely claim they need to top up
   if(!isVip){ renderDiagPlanBox('locked'); return; }
   renderDiagPlanBox('loading');
   if(window.AiTask) window.AiTask.start('studyplan');
@@ -4511,7 +4511,7 @@ async function diagGenPlan(){
   }
 }
 
-/* #dgPlan 渲染：idle / checking / loading / success / locked / error(bad|fail|login)。只刷本 section。 */
+/* #dgPlan render: idle / checking / loading / success / locked / error(bad|fail|login). Only refreshes this section. */
 function renderDiagPlanBox(mode, sub){
   const box = document.getElementById('dgPlan'); if(!box) return;
   const d = DATA.settings && DATA.settings.diagnosis;
@@ -4567,7 +4567,7 @@ function renderDiagPlanBox(mode, sub){
     document.getElementById('dgPlanRetry').addEventListener('click', diagGenPlan);
     return;
   }
-  /* idle：从未生成 */
+  /* idle: never generated */
   box.innerHTML = head
     + '<div class="dg-ai-msg">把诊断变成每天的具体任务：AI 按你每天能学的时间，排好未来 ' + spanN
     + ' 天的任务清单——每件都能一键跳进对应功能开始做，时间不够时还能每天免费重排。</div>'
@@ -4577,14 +4577,14 @@ function renderDiagPlanBox(mode, sub){
 }
 
 /* =====================================================================================
-   每日重排（commit4）：gen 任务一键跳转 + rebalance 免费重排 + 3 天未回来提示
+   Daily rebalance (commit4): one-click jump for gen tasks + free rebalance + 3-days-away prompt
    ===================================================================================== */
 
-/* gen 任务 → 跳转信息 planGenJump 定义在 common.js（首页 index.js 不加载本文件，必须共用）：
-   module → PLAN_GEN_PAGES 落地页；speaking.practice 的 params.qno 经 bankAt 换题 id 走 ?open=，
-   其余落地 ?autostart=1；file 映射与本文件 PLAN_WL 同源（探针断言一致性）。 */
+/* gen task → jump info: planGenJump is defined in common.js (the home page's index.js doesn't load this file, so it must be shared):
+   module → PLAN_GEN_PAGES landing page; speaking.practice's params.qno is swapped for the question id via bankAt and goes through ?open=,
+   everything else lands with ?autostart=1; the file mapping shares its source with this file's PLAN_WL (a probe asserts consistency). */
 
-/* rebalance 请求载荷：只送今天未完成的生成项（done 的与手动项本地保留，不送 AI）。 */
+/* rebalance request payload: send only today's unfinished generated items (done items and manual items stay local, not sent to AI). */
 function planRebalanceMessages(d, r, todayRow, capMin, onlyMin, pending){
   const t = todayKey();
   const p = getPlan(t);
@@ -4610,12 +4610,12 @@ function planRebalanceMessages(d, r, todayRow, capMin, onlyMin, pending){
   ];
 }
 
-/* 重排落库（只动今天）：
-   - 已完成项（含 gen）与手动项（无 module）原样保留；
-   - 今天所有未完成 gen 项被新清单替换，旧 id 全部登墓碑（跨端不复活）；
-   - AI 新清单没覆盖到的旧任务 → 顺延明天（新 id、carried:true、fromId 指回；明天已有同文本
-     未完成项则不重复），严禁静默丢弃；
-   - d.plan.ts 刷新（3 天过期提示以此为准）+ 自打 _fieldTs。 */
+/* Rebalance persistence (touches only today):
+   - Completed items (including gen) and manual items (no module) are kept as-is;
+   - All of today's unfinished gen items are replaced by the new list; all old ids get tombstones (no resurrection across devices);
+   - Old tasks not covered by AI's new list → rolled over to tomorrow (new id, carried:true, fromId pointing back; if tomorrow already has an unfinished item with the same text,
+     don't duplicate), silently discarding is strictly forbidden;
+   - d.plan.ts refreshed (the 3-day expiry prompt uses this) + stamps _fieldTs itself. */
 function planRebalancePersist(day){
   const t = todayKey();
   const p = ensurePlan(t);
@@ -4650,12 +4650,12 @@ function planRebalancePersist(day){
   const now = Date.now();
   const fresh = day.tasks.map(x => ({ id:uid(), text:x.text, done:false, updatedAt:now,
     module:x.module, action:x.action, params:x.params, gen:PLAN_GEN_TAG }));
-  p.items = fresh.concat(keep);   // 新任务在前；keep 自身相对顺序不变（done 项渲染时沉底）
+  p.items = fresh.concat(keep);   // New tasks first; keep items retain their relative order (done items sink to the bottom when rendered)
 
   const d = DATA.settings && DATA.settings.diagnosis;
   if(d && d.plan){
     d.plan.ts = now;
-    /* tasks 元信息重数：原排程日期范围内的 gen 项总数（顺延到明天的滚动项不计入本程） */
+    /* tasks metadata recount: total gen items within the original scheduled date range (rolled-over items carried to tomorrow don't count toward this run) */
     let n = 0;
     (DATA.plans || []).forEach(pl => {
       if(pl && pl.date >= d.plan.firstDate && pl.date <= d.plan.lastDate && Array.isArray(pl.items)){
@@ -4677,16 +4677,16 @@ function setRbBusy(busy){
     if(b) b.disabled = busy;
   });
   const a = document.getElementById('rbAll');
-  /* 10/4 01:15 丙版：#rbAll 文案由「重新安排今天」缩为「重新安排」（省宽度） */
+  /* 10/4 01:15 version C: #rbAll label shortened from "Rearrange today" to "Rearrange" (saves width) */
   if(a) a.textContent = busy ? '重排中…' : '重新安排';
   const c = document.getElementById('rbCapGo');
   if(c) c.textContent = busy ? '重排中…' : '压缩重排';
-  /* 10/4 01:15：AI 跑的时候连「时间不够？」开关一起禁掉，避免中途点开导致状态错乱 */
+  /* 10/4 01:15: while AI is running, disable the "Not enough time?" toggle as well, preventing state confusion if opened mid-run */
   const m2 = document.getElementById('rbMore');
   if(m2){ m2.disabled = busy; m2.style.opacity = busy ? '.55' : ''; }
 }
 
-/* 每日重排：免费、无会员闸。onlyMin>0 = 「今天只能学 X 分钟」压缩。任何失败绝不落库。 */
+/* Daily rebalance: free, no membership gate. onlyMin>0 = "can only study X minutes today" compression. Any failure absolutely never persists. */
 async function diagRebalance(onlyMin){
   if(rbBusy) return;
   const t = todayKey();
@@ -4701,7 +4701,7 @@ async function diagRebalance(onlyMin){
   const todayRow = dates[0];
   let capMin = todayRow.capMin;
   if(onlyMin && onlyMin > 0){
-    capMin = Math.max(10, Math.min(Math.round(onlyMin), todayRow.capMin));   // 下限 10 分钟，上限不超过日常容量
+    capMin = Math.max(10, Math.min(Math.round(onlyMin), todayRow.capMin));   // Floor 10 minutes; ceiling no more than the usual capacity
   }
 
   setRbBusy(true);

@@ -1,9 +1,9 @@
-/* 回顾页 · 口语模考「错误总结」模块
-   聚合所有口语整卷模考记录（DATA.mockRecords，kind==='speaking'）里的逐题语法/用词纠错（fixes），
-   调用 DeepSeek 归并成「错误类型 → 出现次数」，并给出最高频 / 需重点修改 / 频繁程度说明。
-   仅在用户点击「生成总结」时调用（省配额、不自动打扰）。 */
+/* Review page · Speaking mock "error summary" module
+   Aggregate per-question grammar/word-choice corrections (fixes) across all speaking full-test mock records (DATA.mockRecords, kind==='speaking'),
+   call DeepSeek to consolidate them into "error type → occurrence count", and give the most frequent / priorities / frequency explanation.
+   Only called when the user clicks "Generate summary" (saves quota, no automatic interruption). */
 (function(){
-  // 收集全部历史纠错条目：每条 { wrong, correct, note }（来自各 Part 的 fixes）
+  // Collect all historical correction entries: each { wrong, correct, note } (from each Part's fixes)
   function collectErrors(){
     const out = [];
     (DATA.mockRecords || []).forEach(rec => {
@@ -45,7 +45,7 @@
     box.innerHTML = '<p class="muted">正在统计 ' + errs.length + ' 条纠错记录并请 AI 归纳…</p>';
     if(btn){ btn.disabled = true; btn.textContent = '生成中…'; }
 
-    // 精简喂给 AI 的条目：只给 wrong / correct / note（note 往往已包含错误类型说明）
+    // Trim the entries fed to AI: only wrong / correct / note (note usually already includes the error-type explanation)
     const sample = errs.slice(0, 200).map(e => ({
       wrong: e.wrong,
       correct: e.correct,

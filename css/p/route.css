@@ -7,8 +7,8 @@
 #routeOverlay .rt-page{position:relative;max-width:760px;margin:0 auto;width:100%;flex:1;display:flex;flex-direction:column;min-height:0}
 #routeOverlay .rt-x{position:absolute;top:calc(6px + env(safe-area-inset-top));right:6px;z-index:2;width:44px;height:44px;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;border-radius:var(--radius-sm);cursor:pointer}
 #routeOverlay .rt-x:hover{background:var(--n-100);color:var(--ink)}
-/* 顶栏条已删，关闭键悬浮在正文上方独立一条带里：body 顶部留 56px（+ 刘海安全区），
-   卡片从这条带下面开始，按钮不会压住卡片内容。 */
+/* Top bar row removed, the close key floats above the content in its own strip: body keeps 56px at the top (+ notch safe area),
+   cards start below that strip, so the button won't cover card content. */
 #routeOverlay .rt-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(56px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
 #routeOverlay .rt-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow)}
 #routeOverlay .rt-start h2{margin:0 0 8px;font-size:22px}
@@ -28,8 +28,8 @@ html[data-theme="dark"] #routeOverlay .rt-btn.primary[disabled]:hover{background
 #routeOverlay .rt-btn-vip{border-style:dashed;color:var(--muted)}
 #routeOverlay .rt-btn-vip.primary{background:var(--surface);border-color:var(--line);color:var(--muted)}
 html[data-theme="dark"] #routeOverlay .rt-btn-vip.primary{background:var(--surface);border-color:var(--line);color:var(--muted)}
-/* 需会员按钮是「说明态」不是可点态：hover 必须连背景一起锁回浅底，否则会漏出 .rt-btn.primary:hover 的深绿底，
-   灰字压在深绿上几乎看不见（深色档更糟，会变成亮青实底像可点）。 */
+/* The membership-required button is an "informational state", not clickable: hover must lock the background back to light too, otherwise .rt-btn.primary:hover's dark green background leaks through, gray text on dark green is nearly invisible
+   (even worse in dark mode, turns into a bright cyan solid fill that looks clickable). */
 #routeOverlay .rt-btn-vip:hover,#routeOverlay .rt-btn-vip.primary:hover{background:var(--surface);border-color:var(--line);color:var(--muted)}
 html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] #routeOverlay .rt-btn-vip.primary:hover{background:var(--surface);border-color:var(--line);color:var(--muted)}
 #routeOverlay .rt-vip-tag{font-size:11px;font-weight:700;color:var(--muted);background:var(--surface-2);padding:2px 8px;border-radius:999px}
@@ -56,7 +56,7 @@ html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] 
   #routeOverlay .rt-form{grid-template-columns:1fr 1fr}
   #routeOverlay .rt-form .rt-section{border-bottom:0;padding-bottom:0}
 }
-/* AI 表单：桌面把「时间」横跨两栏铺成一行四格，1280×720 一屏放得下；窄屏回到普通单列。 */
+/* AI form: on desktop the "time" field spans two columns as a four-cell row, fits in one 1280×720 screen; narrow screens go back to a normal single column. */
 @media (min-width:861px){
   #routeOverlay .rt-form .rt-span{grid-column:1 / -1}
   #routeOverlay .rt-form .rt-span .rt-fields.four{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -135,7 +135,7 @@ html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] 
   #routeOverlay .rt-sync-group{grid-template-columns:1fr;gap:10px}
 }
 
-/* 开始页：整屏铺满，左侧两个入口 + 右侧说明栏；信息量不大，1280×720 一屏放全。 */
+/* Start page: full-screen fill, two entries on the left + explanation column on the right; not much information, fits in one 1280×720 screen. */
 #routeOverlay .rt-page-start{max-width:1200px;height:100%}
 #routeOverlay .rt-page-start .rt-body{display:flex;flex-direction:column}
 #routeOverlay .rt-page-start .rt-start{flex:1;display:flex;flex-direction:column;min-height:0;padding:24px}
@@ -174,7 +174,7 @@ html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] 
 #routeOverlay .rt-rail-list span{display:block;margin-top:2px;color:var(--muted);font-size:11px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #routeOverlay .rt-ai-note{display:flex;align-items:flex-start;gap:7px;margin:0;flex:none;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--sh-1);color:var(--muted);font-size:11px;line-height:1.65}
 #routeOverlay .rt-ai-note svg{width:14px;height:14px;margin-top:2px;flex:none;color:var(--primary-text)}
-/* 表单页/预览页里的内联版：不占卡片、不画边框，只作为正文下方的一行说明。 */
+/* Inline version inside form/preview pages: no card, no border, just a line of explanation below the content. */
 #routeOverlay .rt-ai-note.plain{margin:12px 0 0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:11.5px;line-height:1.6}
 #routeOverlay .rt-route .rt-ai-note.plain{margin:8px 0 0}
 #routeOverlay .rt-route-side .rt-ai-note{margin-top:10px}
@@ -209,7 +209,7 @@ html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] 
   #routeOverlay .rt-ai-note{font-size:10px;line-height:1.55}
 }
 
-/* 已保存路线：桌面两栏，一屏看完；左目标+阶段，右概要+每周+同步。 */
+/* Saved routes: two desktop columns, viewable in one screen; left goal+stages, right summary+weekly+sync. */
 #routeOverlay .rt-page-route{max-width:1200px}
 #routeOverlay .rt-route{display:flex;flex-direction:column;min-height:0}
 #routeOverlay .rt-route-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
@@ -245,7 +245,7 @@ html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] 
   #routeOverlay .rt-route-side .rt-section:first-child{padding-top:14px;border-top:1px solid var(--line)}
 }
 @media (min-width:861px){
-  /* 阶段横向铺开：三段并排，比纵向三条省一半高度。 */
+  /* Stages laid out horizontally: three segments side by side, saving half the height of three vertical rows. */
   #routeOverlay .rt-route-main > .rt-section:last-child{display:flex;flex-direction:column;min-height:0}
   #routeOverlay .rt-route-main .rt-stage-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;flex:1}
   #routeOverlay .rt-route-main .rt-stage{display:flex;flex-direction:column;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2)}
@@ -268,7 +268,7 @@ html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] 
   #routeOverlay .rt-route-side .rt-week-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* 自建路线：四步在同一工作区完成，右侧摘要沿用路线详情。 */
+/* Custom route: four steps completed in the same workspace, right summary follows the route detail. */
 #routeOverlay .rt-self-wizard{display:grid;grid-template-columns:144px minmax(0,1fr) 260px;gap:16px;min-height:0;flex:1}
 #routeOverlay .rt-self-steps{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
 #routeOverlay .rt-self-step{display:grid;grid-template-columns:30px minmax(0,1fr);gap:1px 10px;align-items:center;width:100%;min-height:64px;padding:10px;border:1px solid transparent;border-radius:var(--radius-sm);background:transparent;color:var(--muted);font:inherit;text-align:left;cursor:pointer}

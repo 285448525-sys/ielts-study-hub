@@ -1,16 +1,16 @@
-/* ── 活跃计时态：必须挂在 window 上，不能做成脚本级 var ──────────────────
-   根因（状态丢失 bug）：runPageScript 用 window.eval 重跑本脚本，脚本级变量
-   `var active` 每次 eval 都被重新声明并重置为 null → 软导航点计时模块卡跳回
-   计时页时，旧 active 被清空，若云端 mirror（persistMirror 走 hubSave 防抖上传）
-   还没同步上去、或本地锚点读取时机不对，ready 恢复逻辑就找不到活跃态 → 计时清零。
-   修复：active 永久存在 window.active，跨 eval 重跑保留真实状态；本脚本不再声明
-   局部 active，所有读写直接走 window.active。
-   计时器心跳句柄 window.__timerTick 同理挂 window，进页面先清掉上一份避免孤儿叠跑。 */
+/* ── Active-timer state: must live on window, not as a script-level var ──────────────────
+   Root cause (state-loss bug): runPageScript re-runs this script with window.eval, so the script-level
+   `var active` is re-declared and reset to null on every eval → when soft navigation jumps back to the
+   timer page via the timer module card, the old active is wiped; if the cloud mirror (persistMirror goes through hubSave's debounced upload)
+   hasn't synced yet, or the local anchor is read at the wrong time, the ready-restore logic can't find the active state → the timer resets to zero.
+   Fix: active lives permanently on window.active, preserving the real state across eval re-runs; this script no longer declares a
+   local active, and all reads/writes go directly through window.active.
+   The timer heartbeat handle window.__timerTick likewise hangs on window; on page entry clear the previous one first to avoid orphaned overlapping runs. */
 window.active = window.active || null;
 
-/* ── 单调时钟封装（整数纳秒）：隔离系统时间修改 / NTP 跳变 / 跨时区 ──
-   计时算「流逝」只用它；wall-clock(startTs) 仅用于「跨天结算 / 入库日期」，不参与流逝计算。
-   返回 BigInt 纳秒。浏览器用 performance.now()，Node 用 hrtime.bigint()。 */
+/* ── Monotonic clock wrapper (integer nanoseconds): isolates system clock changes / NTP jumps / timezone crossings ──
+   Only this is used to compute elapsed time; wall-clock(startTs) is only used for "day-crossing settlement / the stored date" and does not participate in the elapsed calculation.
+   Returns BigInt nanoseconds. Browsers use performance.now(), Node uses hrtime.bigint(). */
 function monoNowNs(){
   try{
     if(typeof performance !== 'undefined' && performance.now){
@@ -20,9 +20,9 @@ function monoNowNs(){
       return process.hrtime.bigint();
     }
   }catch(e){}
-  return BigInt(Date.now()) * 1000000n; // 兜底（会受时间修改影响，仅保底）
+  return BigInt(Date.now()) * 1000000n; // Fallback (still affected by clock changes; last resort only)
 }
-/* 单调回退钳制：极个别环境 hrtime 异常回退时，不更新 lastMono，避免负流逝 */
+/* Monotonic regression clamping: in the rare environment where hrtime regresses abnormally, don't update lastMono, to avoid negative elapsed time */
 let _lastMono = monoNowNs();
 function safeMonoNowNs(){
   const m = monoNowNs();
@@ -31,11 +31,11 @@ function safeMonoNowNs(){
   return m;
 }
 
-/* ── 计时器心跳：必须挂在 window 上 ────────────────────────────────────
-   软导航（common.js runPageScript）用 window.eval 重跑本脚本，每次 eval 的
-   setInterval 不会自动停，上一份还抓着旧 DOM 的 #liveTimer 继续写 →
-   表现为「点了结束计时器还在跑 / 同时跑好几份 / 数字乱跳」。
-   用全局唯一句柄 window.__timerTick，每次进页面先清掉上一份，彻底断根。 */
+/* ── Timer heartbeat: must hang on window ────────────────────────────────────
+   Soft navigation (common.js runPageScript) re-runs this script with window.eval; the setInterval from each eval
+   does not stop automatically, and the previous one still holds the old DOM's #liveTimer and keeps writing →
+   the symptom is "the timer keeps running after clicking stop / several copies run at once / the numbers jump around".
+   Use the globally unique handle window.__timerTick; on every page entry clear the previous one first to kill the root cause. */
 function stopTick(){
   if(window.__timerTick){ clearInterval(window.__timerTick); window.__timerTick = null; }
 }
@@ -44,18 +44,18 @@ function startTick(){
   window.__timerTick = setInterval(() => { updateTimer(); updateRemoteTimer(); renderTsToday(); }, 1000);
 }
 
-/* ── 单一可信源：云端镜像 DATA.activeTimer ───────────────────────────────
-   结构（v2）：
+/* ── Single source of truth: the cloud mirror DATA.activeTimer ───────────────────────────────
+   Structure (v2):
      { timerId, ownerDevice, moduleId, moduleName, subId, subName,
        startTs, paused, pauseStart, pauseAccum, targetSec, mode,
        updatedAt, lastBeat, ended }
-   - timerId：全局唯一，一次计时生命周期内不变（跨端同一份）
-   - ownerDevice：发起设备的 deviceId；非 owner 端只读不写
-   - lastBeat：owner 每 5s 续租的心跳；运行态超过 REMOTE_MS(90s) 视为 owner 离线（暂停态永不判定离线，故长暂停不会被误抢）
-   - ended：true 表示已结算，两端见此即清本地态、不再续租/恢复
-   本机 ACTIVE_KEY 仅作「恢复锚点」，不参与跨端新旧判定（旧逻辑靠 updatedAt
-   比大小会误把已结束计时当"较新进行中"复活，是累加 bug 的根因之一）。 */
-const REMOTE_MS = 90000; // 远端计时「可显示 / 在线」窗口：远大于 30s 轮询间隔，避免正常轮询间隙被误判离线或被抢
+   - timerId: globally unique, unchanged within one timer lifecycle (the same copy across devices)
+   - ownerDevice: the deviceId of the device that started it; non-owner devices only read, never write
+   - lastBeat: the heartbeat the owner renews every 5s; in the running state, exceeding REMOTE_MS(90s) means the owner is offline (the paused state is never judged offline, so a long pause won't be mistakenly taken over)
+   - ended: true means settled; on seeing it both sides clear local state and stop renewing/restoring
+   The local ACTIVE_KEY serves only as a "restore anchor" and does not participate in the cross-device freshness comparison (the old logic comparing by updatedAt
+   could mistakenly resurrect an already-ended timer as a "newer ongoing one", which was one of the root causes of the double-counting bug). */
+const REMOTE_MS = 90000; // Remote timer "displayable / online" window: far larger than the 30s polling interval, so a normal polling gap isn't misjudged as offline or taken over
 function getDeviceId(){
   try{
     let id = localStorage.getItem('hub_device_id');
@@ -64,7 +64,7 @@ function getDeviceId(){
   }catch(e){ return 'd' + Date.now().toString(36); }
 }
 
-/* 写本地恢复锚点（仅本机持有活跃计时时调，用于刷新后找回，不进云端判定） */
+/* Write the local restore anchor (called only when this device holds the active timer; used to recover after a refresh; not part of the cloud-side judgment) */
 function persistLocalActive(){
   if(!window.active) return;
   saveActive({ timerId: window.active.timerId, ownerDevice: window.active.ownerDevice, moduleId: window.active.moduleId, subId: window.active.subId,
@@ -75,8 +75,8 @@ function persistLocalActive(){
     targetSec: window.active.targetSec || null, mode: window.active.mode || 'up', updatedAt: window.active.updatedAt, lastBeat: window.active.lastBeat });
 }
 
-/* 写云端镜像（单一可信源）。仅在「本机是 owner 且未结束」时调用。 */
-var __lastMirrorFullSave = 0;      // 上次整库落盘时刻（心跳节流锚点；生命周期事件会重置）
+/* Write the cloud mirror (single source of truth). Called only when "this device is the owner and the timer has not ended". */
+var __lastMirrorFullSave = 0;      // Time of the last full-database write to disk (heartbeat throttle anchor; lifecycle events reset it)
 function mirrorFields(){
   if(!window.active) return;
   window.active.updatedAt = Date.now();
@@ -93,47 +93,47 @@ function persistMirror(){
   if(!window.active) return;
   mirrorFields();
   __lastMirrorFullSave = Date.now();
-  hubSave();   // 走防抖上传，另一端 30s 内合并可见
+  hubSave();   // Goes through the debounced upload; the other side sees it within 30s
 }
-/* 心跳专用（9/18 流畅度）：内存镜像每拍都新，整库落盘节流 ≥30s 一次。
-   原状：心跳每 5s persistMirror→hubSave 整库序列化+写盘，4000 词 1.25MB 实测 ~24ms/次
-   = 计时中每分钟 ~284ms 主线程占用，是整站最大稳态卡顿源。节流依据：
-   ① F5 恢复走本机 ACTIVE_KEY 锚点（persistLocalActive，生命周期事件时写），不依赖镜像整库实时性；
-   ② 运行中 elapsed 由 startTs 锚点现算，镜像中间态没有需要每拍落盘的字段；
-   ③ 云端可见节奏由 hubSave 的 60s 防抖 + 3min maxWait 决定，本地节流不改变实际上云频率；
-   ④ 另一端离线判定窗口 REMOTE_MS=90s，30s 级磁盘新鲜度仍在安全余量内。 */
+/* Heartbeat-only (9/18 smoothness): the in-memory mirror is fresh on every tick, while the full-database disk write is throttled to ≥30s once.
+   Before: the heartbeat ran persistMirror→hubSave every 5s, serializing and writing the whole database to disk; a measured ~24ms per write for a 4000-word / 1.25MB database
+   = ~284ms of main-thread occupancy per minute while timing, the largest steady-state jank source on the whole site. Throttling rationale:
+   ① F5 recovery uses the local ACTIVE_KEY anchor (persistLocalActive, written on lifecycle events) and doesn't depend on the mirror's full-database freshness;
+   ② the running elapsed is computed live from the startTs anchor; the mirror's intermediate state has no field that needs to hit disk every tick;
+   ③ the cloud visibility cadence is decided by hubSave's 60s debounce + 3min maxWait, so the local throttle doesn't change the actual upload frequency;
+   ④ the other side's offline-judgment window is REMOTE_MS=90s, and 30s-level disk freshness is still within the safe margin. */
 function persistMirrorBeat(){
   if(!window.active) return;
   mirrorFields();
   if(Date.now() - __lastMirrorFullSave >= 30000) persistMirror();
 }
-/* 广播结束（带 timerId，另一端合并后清本地态、不二次入库） */
+/* Broadcast end (with the timerId; the other side clears local state after merging and does not persist again) */
 function broadcastEnded(timerId){
   DATA.activeTimer = { timerId: timerId || (window.active && window.active.timerId) || null, ended: true, updatedAt: Date.now(), lastBeat: 0 };
   hubSave();
 }
-/* 镜像是否「可显示」（本端只读展示）：未结束、非本机持有；
-   暂停态始终可显示（暂停是主动空闲，不应被误判离线）；运行态要求 lastBeat 在 REMOTE_MS 内 */
+/* Whether the mirror is "displayable" (read-only display on this side): not ended, and not held by this device;
+   the paused state is always displayable (a pause is intentional idling and should not be misjudged as offline); the running state requires lastBeat within REMOTE_MS */
 function remoteShowable(m){
   if(!m || m.ended || !m.timerId) return false;
   if((m.ownerDevice || '') === getDeviceId()) return false;
   if(m.paused) return true;
   return (Date.now() - _num(m.lastBeat)) < REMOTE_MS;
 }
-/* 是否应「接管」离线设备：仅当运行态且 lastBeat 过期（暂停态绝不接管，否则长暂停会被误抢） */
+/* Whether to "take over" an offline device: only when in the running state and lastBeat has expired (never take over a paused state, otherwise a long pause would be mistakenly grabbed) */
 function shouldTakeover(m){
   if(!m || m.ended || !m.timerId) return false;
   if((m.ownerDevice || '') === getDeviceId()) return false;
   if(m.paused) return false;
   return (Date.now() - _num(m.lastBeat)) >= REMOTE_MS;
 }
-/* 镜像是否由「他人」持有且本端应只读（用于禁用其他模块卡开新计时） */
+/* Whether the mirror is held by "someone else" and this side should be read-only (used to disable starting a new timer from other module cards) */
 function mirrorHeldByOther(m){ return remoteShowable(m); }
 
 function setModeUI(mode){
-  /* W-TIMER（10-25）：按设计稿重排后，分段按钮的「选中」视觉由 .tm-on 控制
-     （design/_T-timer_精确样式.css 里只有 .tm-on 这一条）。
-     .active 保留 —— 页面里旧代码仍按它取当前模式（:508、plans 页也一样）。 */
+  /* W-TIMER (10-25): after the re-layout per the design, the segment buttons' "selected" visual is controlled by .tm-on
+     (design/_T-timer_精确样式.css ("exact styles") has only this one rule).
+     .active is kept — the page's old code still reads the current mode by it (:508, same on the plans page). */
   document.querySelectorAll('#modeSeg .seg-btn').forEach(b => {
     const on = b.dataset.mode === mode;
     b.classList.toggle('active', on);
@@ -141,7 +141,7 @@ function setModeUI(mode){
   });
 }
 
-/* 本地合成轻柔提示音：Web Audio 振荡器，不引入音频文件（离线可用、无版权/加载问题） */
+/* Locally synthesized soft chime: Web Audio oscillator, no audio files introduced (works offline, no licensing/loading issues) */
 var audioCtx = null;
 function ensureAudio(){
   try{
@@ -172,8 +172,8 @@ function doneNotify(title, body){
   }catch(e){}
 }
 
-/* 远端计时只读展示（他人持有且可显示时调用）：本机不持有 window.active，按云端镜像的
-   startTs / 暂停状态本地计算并每秒刷新，使两端显示完全一致的实时计时。 */
+/* Read-only display of a remote timer (called when someone else holds it and it is displayable): this device doesn't hold window.active;
+   it computes locally from the cloud mirror's startTs / pause state and refreshes every second, so both ends show an identical real-time timer. */
 function renderRemoteActive(){
   const m = DATA.activeTimer;
   if(!remoteShowable(m)) return false;
@@ -182,15 +182,15 @@ function renderRemoteActive(){
   $('#stopBtn').disabled = true;
   $('#pauseBtn').disabled = true;
   window.__timerActive = true;
-  updateRemoteTimer();   // 立即渲染一次（含暂停态），之后由 startTick 每秒刷新
+  updateRemoteTimer();   // Render once immediately (including the paused state), then startTick refreshes every second
   startTick();
   renderTimer();
   return true;
 }
-/* 远端计时每秒刷新：按镜像 startTs + 暂停累积本地计算 elapsed（与拥有端同源、实时一致） */
+/* Remote timer refreshed every second: compute elapsed locally from the mirror's startTs + pause accumulation (same source as the owning side, consistent in real time) */
 function updateRemoteTimer(){
   const m = DATA.activeTimer;
-  if(!m || m.ended || (m.ownerDevice || '') === getDeviceId()) return;   // 仅展示他人计时
+  if(!m || m.ended || (m.ownerDevice || '') === getDeviceId()) return;   // Only display another device's timer
   const liveTimer = $('#liveTimer');
   if(!liveTimer) return;
   const started = _num(m.startTs);
@@ -214,7 +214,7 @@ function updateRemoteTimer(){
   }
 }
 
-/* 模块图标：单色线性 SVG（emoji → SVG，与全站图标规范一致；仅计时页用） */
+/* Module icons: monochrome linear SVG (emoji → SVG, consistent with the site-wide icon spec; used only on the timer page) */
 const MOD_ICONS = {
   listening:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="7" rx="1.5"/><rect x="17" y="13" width="4" height="7" rx="1.5"/></svg>',
   reading:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h5v16H6a2 2 0 0 0-2 2z"/><path d="M20 5a2 2 0 0 0-2-2h-5v16h5a2 2 0 0 1 2 2z"/></svg>',
@@ -223,10 +223,10 @@ const MOD_ICONS = {
   vocab:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6"/></svg>'
 };
 
-/* 一个模块 = 一个 chip + 一个小「开始」按钮（不再下钻子任务） */
+/* One module = one chip + one small "Start" button (no more drilling into subtasks) */
 function moduleCard(m){
   const running = window.active && window.active.moduleId === m.id;
-  const heldByOther = mirrorHeldByOther(DATA.activeTimer);   // 只算一次，避免同帧重复判定
+  const heldByOther = mirrorHeldByOther(DATA.activeTimer);   // Compute only once, to avoid repeated checks in the same frame
   const otherRunning = (window.active && window.active.moduleId !== m.id) || heldByOther;
   const btnTxt = running ? '进行中' : (heldByOther ? '占用中' : '开始');
   const btnCls = running ? 'btn-primary running-badge' : 'btn';
@@ -240,41 +240,41 @@ function moduleCard(m){
 }
 
 function renderTimer(){
-  /* 🔴 W-TIMER（10-25）：五张科目卡已删 —— 她 02:0x 原话「我之前说了只留自定义功能，
-     不要加自带的几个计时」，设计稿的 bar 里本来也没有那排卡。
-     本函数原来负责渲染那五张卡，现在**退化成「同步一次页面状态」的空壳**。
+  /* 🔴 W-TIMER (10-25): the five subject cards have been deleted — her exact words at 02:0x were "I said before to keep only the custom function,
+     don't add the built-in timers", and the design's bar never had that row of cards anyway.
+     This function used to render those five cards; now it **degenerates into an empty shell that just syncs the page state once**.
 
-     ⚠️ 故意**不删这个函数、也不删那 12 个调用点**（:181/:434/:461/:540/:665/:708/:731/
-        :745/:793/:817/:825）：删掉会让每一处都 ReferenceError，整页计时逻辑当场崩。
-     ⚠️ moduleCard() / bindStartButtons() 随之成死代码，**本批保留函数体**（万一要回滚）。
+     ⚠️ Deliberately **keep this function and its 12 call sites** (:181/:434/:461/:540/:665/:708/:731/
+        :745/:793/:817/:825): deleting them would throw ReferenceError at every one of them and the whole page's timer logic would collapse on the spot.
+     ⚠️ moduleCard() / bindStartButtons() become dead code accordingly; **their function bodies are kept in this batch** (in case of rollback).
 
-     现在这里实际做三件事（都幂等，随便调几次都安全）：
-       ① assertModuleCustom() —— 补 MODULES 的「自定义」那一类（「开始」按钮要用）
-       ② bindStartBtn()       —— bar 里那颗「开始」的绑定（元素上打标记，不重复绑）
-       ③ body.timer-running   —— 唯一还活着的原副作用：控制「空闲提示」显隐
-          （10/13 新用户走查那条；它原来就靠本函数每秒覆盖全部启停路径，别删） */
+     What actually happens here now is three things (all idempotent — safe to call any number of times):
+       ① assertModuleCustom() — adds the "custom" category to MODULES (needed by the "Start" button)
+       ② bindStartBtn()       — the binding for the "Start" button in the bar (marks the element, doesn't bind twice)
+       ③ body.timer-running   — the only original side effect still alive: controls the "idle hint" visibility
+          (the 10/13 new-user walkthrough item; it originally relied on this function overwriting all start/stop paths every second — don't delete it) */
   assertModuleCustom();
   bindStartBtn();
   renderTsToday();
   try{ document.body.classList.toggle('timer-running', !($('#stopBtn') || {}).disabled); }catch(_){}
-  /* 状态药丸的灰/亮两态：没开表是灰点灰字（.tm-idle），开表后是青点青字。
-     放在这里的原因与 timer-running 一样 —— 它每秒覆盖全部启停路径。 */
+  /* The status pill's gray/bright states: before starting a timer it is a gray dot with gray text (.tm-idle), after starting it is a teal dot with teal text.
+     The reason it's placed here is the same as timer-running — it covers all start/stop paths every second. */
   try{
     var wrap = document.getElementById('activeInfoWrap');
     if(wrap) wrap.classList.toggle('tm-idle', !!($('#stopBtn') || {}).disabled);
   }catch(_){}
 }
 
-/* ─────────── W-TIMER（10-25）计时页重做：三块新逻辑 ───────────
-   背景：删掉五张科目卡 + 时长快选档，主卡按设计稿补「开始」按钮与今日专注行。 */
+/* ─────────── W-TIMER (10-25) timer page rework: three new pieces of logic ───────────
+   Background: the five subject cards + duration quick-pick tiers were deleted; the main card gained a "Start" button and a today-focus row per the design. */
 
-/* ① 「自定义」这一类补进 MODULES。
-   🔴 为什么放这里 push 而不是改 js/data.js：**data.js 是共享层（归 A 窗口），
-      改它要全站 20 页 bump**，而只有计时页需要这一类。MODULES 是 const 数组，
-      push 合法且不动已有五项。
-   🔴 谁要它：startSession 第一行是 `const m = MODULES.find(x => x.id === moduleId);
-      if(!m) return;` —— 没有这一类，「开始」按钮点了会**静默什么都不发生**。
-   ⚠️ 软导航会重跑本脚本 → 用 some() 幂等，绝不重复 push。 */
+/* ① Add the "custom" category into MODULES.
+   🔴 Why push here instead of changing js/data.js: **data.js is the shared layer (owned by Window A),
+      changing it requires bumping all 20 pages**, while only the timer page needs this category. MODULES is a const array,
+      so push is legal and leaves the existing five entries untouched.
+   🔴 Who needs it: the first line of startSession is `const m = MODULES.find(x => x.id === moduleId);
+      if(!m) return;` — without this category, clicking the "Start" button would **silently do nothing**.
+   ⚠️ Soft navigation re-runs this script → use some() for idempotency; never push twice. */
 function assertModuleCustom(){
   try{
     if(typeof MODULES === 'undefined' || !Array.isArray(MODULES)) return;
@@ -283,9 +283,9 @@ function assertModuleCustom(){
   }catch(e){}
 }
 
-/* ② bar 里那颗「开始」：把 #tmTaskName 的名字当自定义任务名传给 startSession。
-   时长 / 正倒仍读现成的 #goalMin / #modeSeg（startSession 自己会取，一行没改）。
-   ⚠️ 幂等：标记打在元素上（软导航换掉 <main> 就是新元素、新标记），不重复绑。 */
+/* ② The "Start" button in the bar: pass the name in #tmTaskName as the custom task name to startSession.
+   Duration / countdown-or-stopwatch still read the existing #goalMin / #modeSeg (startSession fetches them itself; not a line changed).
+   ⚠️ Idempotent: the marker is set on the element (soft navigation replaces <main> with new elements and new markers), so it won't bind twice. */
 function bindStartBtn(){
   var btn = document.getElementById('tmGo');
   if(!btn || btn.__wtimerBound) return;
@@ -299,15 +299,15 @@ function bindStartBtn(){
   });
 }
 
-/* ③ 状态行右侧「今日已专注 H 小时 M 分 · 目标 Z 小时 · 还差 N 分钟」。
-   🔴 口径与**首页进度环逐行同源**（js/index.js:194-207）—— 施工书 §4.2 硬要求，
-      别新写一套，否则又会出现「首页显示 3 小时、计时页显示 2 小时 40 分」那种自相矛盾：
-        · 今天哪些条 = DATA.sessions 里 date === todayKey()
-        · 已专注     = 那些条的 durationSec 求和（home 的 todays.reduce）
-        · 目标       = DATA.settings.dailyGoalHours（home 的 goalH）
-        · 还差       = Math.max(0, Math.round((goalSec - totalSec) / 60)) 分钟（home 同式）
-        · 取整       = 小时/分钟都**向下取整**（home 的 hmParts 就是 Math.floor）
-   ⚠️ 每次调用重算，不缓存 —— 计时结束入库 / 目标改了 / 云端合并都会立刻反映。 */
+/* ③ "Today focused H hours M min · goal Z hours · N min left" on the right side of the status row.
+   🔴 The formula is **line-for-line the same source as the home page's progress ring** (js/index.js:194-207) — a hard requirement of build spec §4.2;
+      don't write a new set, otherwise we'd again get the self-contradiction of "the home page shows 3 hours, the timer page shows 2 hours 40 minutes":
+        · Which entries are today = entries in DATA.sessions with date === todayKey()
+        · Focused      = sum of durationSec over those entries (home's todays.reduce)
+        · Goal         = DATA.settings.dailyGoalHours (home's goalH)
+        · Left         = Math.max(0, Math.round((goalSec - totalSec) / 60)) minutes (same formula as home)
+        · Rounding     = hours/minutes are both **floored** (home's hmParts is exactly Math.floor)
+   ⚠️ Recomputed on every call, not cached — timer save on end / goal change / cloud merge all reflect immediately. */
 function renderTsToday(){
   var el = document.getElementById('tsToday');
   if(!el) return;
@@ -317,7 +317,7 @@ function renderTsToday(){
                      .reduce(function(a, s){ return a + (Number(s.durationSec) || 0); }, 0);
     var goalH = Number((DATA.settings || {}).dailyGoalHours) || 0;
     var h = Math.floor(totalSec / 3600), m = Math.floor((totalSec % 3600) / 60);
-    var done = '<b>' + h + ' 小时 ' + m + ' 分</b>';       // 与 home 完全同写法（h 为 0 也写出来）
+    var done = '<b>' + h + ' 小时 ' + m + ' 分</b>';       // Exactly the same notation as home (the h is written out even when it's 0)
     if(goalH > 0){
       var left = Math.max(0, Math.round((goalH * 3600 - totalSec) / 60));
       el.innerHTML = '今日已专注 ' + done + ' · 目标 ' + goalH + ' 小时 · ' +
@@ -328,41 +328,41 @@ function renderTsToday(){
   }catch(e){ el.textContent = ''; }
 }
 
-/* 今日学习记录：把 DATA.sessions 中「今日」的计时渲染进 #recMiniGrid，并刷新总计。
-   Bug（用户反馈）：计时结束后下方记录区不刷新——根因是 stopSession 入库后只调了
-   renderTimer()（刷新模块卡片），从未渲染记录区。这里补上独立渲染函数，并在
-   stopSession 入库后 + ready 初始化时调用。 */
-/* 头部「今日 XhYm / 连续 N 天」芯片已删（她 10/2 拍板）——renderPhrChips 整函数退役，
-   今日总量/连续在下方「今日学习记录」区仍有（recTotalMini / 回顾页）。 */
+/* Today's study records: render the "today" timer entries in DATA.sessions into #recMiniGrid and refresh the total.
+   Bug (user feedback): after a timer ends, the records area below doesn't refresh — the root cause is that after stopSession persisted, it only called
+   renderTimer() (which refreshes the module cards) and never rendered the records area. This adds a standalone render function and calls it
+   after stopSession persists + during ready initialization. */
+/* The header "Today XhYm / N-day streak" chips have been deleted (she decided on 10/2) — the whole renderPhrChips function is retired;
+   today's total / streak still exist in the "Today's study records" area below (recTotalMini / the review page). */
 
-/* ---------- 10/3 她拍板：同一项目的连续计时合并成一条 ----------
-   她的原话：「现在不是说很多个间隔开来、分开来计时的吗？既然连续的都是同一个项目，
-   就记在同一条里就行了，只不过中间是不是会有暂停、重新开始…可以标注一下分心了几次」
-   → 「不要一个项目分成这么多次记，看起来太怪了、太长了。当然如果中间间隔了其他项目，
-     那是可以间隔开来的。我是说连续的可以放在同一条」
+/* ---------- On 10/3 she decided: merge consecutive timings of the same project into one entry ----------
+   Her exact words: "Isn't it currently that many separate intervals, timed separately? Since the consecutive ones are the same project,
+   just record them in the same entry; it's just that there may be pauses and restarts in between... you can note how many times I got distracted."
+   → "Don't split one project into so many entries; it looks too weird and too long. Of course, if another project is in between,
+     then it's fine to separate them. I mean the consecutive ones can go in the same entry."
 
-   规则（她 20:37 选定）：
-   · 相邻两条**同一项目**（moduleId + subName 都相同）且间隔 **≤5 分钟** → 合并成一条
-   · 间隔 >5 分钟或换了项目 → 另起一条
-   · 合并后只标「N 段」（最简，不写「中断」这种负面词）
-   · 删除按**整条**删（一次删掉所有段）
+   Rules (she chose at 20:37):
+   · Two **adjacent entries of the same project** (same moduleId + subName) with a gap of **≤5 minutes** → merge into one entry
+   · Gap >5 minutes or a different project → start a new entry
+   · After merging, label only "N segments" (the simplest wording; no negative words like "interrupted")
+   · Delete by **whole entry** (remove all segments at once)
 
-   ⚠️ **只改渲染，数据一行不动** —— DATA.sessions 的每条仍原样保留（含 startTs/endTs/
-      durationSec/pauseSec），合并只在内存里算，所以：
-      · 今日总计、分项统计、回顾页口径**完全不变**
-      · 展开明细能看到原始每段（悬停 title）
-      · 想改回一条一段：删掉本函数即可，零数据风险 */
-const REC_MERGE_GAP_MS = 5 * 60 * 1000;   // 5 分钟内算「连续」
+   ⚠️ **Only the rendering changes; not a single line of data is touched** — every entry in DATA.sessions stays as-is (including startTs/endTs/
+      durationSec/pauseSec); the merge is computed in memory only, so:
+      · Today's total, per-section stats, and the review-page formula are **completely unchanged**
+      · Expanding the detail shows the original individual segments (hover title)
+      · To go back to one entry per timing: just delete this function, zero data risk */
+const REC_MERGE_GAP_MS = 5 * 60 * 1000;   // Within 5 minutes counts as "continuous"
 
-/* 同一项目的判定：moduleId 相同 + 显示名相同（subName 可能是 undefined，两边都要容错） */
+/* Same-project check: same moduleId + same display name (subName may be undefined; both sides must tolerate that) */
 function sameRecProj(a, b){
   if(!a || !b) return false;
   if(String(a.moduleId || '') !== String(b.moduleId || '')) return false;
   return String(a.subName || '') === String(b.subName || '');
 }
 
-/* 把今日的原始 sessions 合并成「显示组」：
-   返回 [{ id, name, durationSec, startTs, endTs, segCount, gapSec, segs:[原s...] }] */
+/* Merge today's raw sessions into "display groups":
+   Returns [{ id, name, durationSec, startTs, endTs, segCount, gapSec, segs:[original...] }] */
 function mergeRecSessions(list){
   const arr = list.slice().sort((a, b) => (Number(a.startTs) || 0) - (Number(b.startTs) || 0));
   const groups = [];
@@ -372,7 +372,7 @@ function mergeRecSessions(list){
     const prevEnd = prev ? Number(prev.endTs) || 0 : 0;
     const gapMs = prev ? sStart - prevEnd : Infinity;
     if(prev && sameRecProj(prev.segs[0], s) && gapMs >= 0 && gapMs <= REC_MERGE_GAP_MS){
-      // 连续同项目 → 并入上一组
+      // Consecutive same project → merge into the previous group
       prev.durationSec += Number(s.durationSec || 0);
       prev.endTs = Number(s.endTs) || prev.endTs;
       prev.gapSec += Math.max(0, Math.round(gapMs / 1000));
@@ -386,7 +386,7 @@ function mergeRecSessions(list){
     }
   });
   groups.forEach(g => { g.segCount = g.segs.length; });
-  // 展示：新→旧（与原行为一致）
+  // Display: newest → oldest (consistent with the original behavior)
   return groups.reverse();
 }
 
@@ -399,32 +399,32 @@ function renderMiniRecords(){
   const list = (DATA.sessions || []).filter(s => s && s.date === tk);
   let totalSec = 0;
   list.forEach(s => { totalSec += Number(s.durationSec || 0); });
-  if(totalEl) totalEl.textContent = fmtHM(totalSec);   /* 设计与站点同一套：XhXm */
+  if(totalEl) totalEl.textContent = fmtHM(totalSec);   /* Same convention as the site: XhXm */
   if(!list.length){
     grid.innerHTML = '';
     if(empty) empty.hidden = false;
     return;
   }
   if(empty) empty.hidden = true;
-  /* 10/3 合并显示：同一项目连续（≤5 分钟）的一段只占一行，右侧标「N 段」 */
+  /* 10/3 merged display: consecutive (≤5 minutes) segments of the same project occupy one row, labeled "N segments" on the right */
   const groups = mergeRecSessions(list);
   grid.innerHTML = groups.map(g => {
     const t = g.startTs ? new Date(g.startTs) : null;
     const hh = t ? String(t.getHours()).padStart(2,'0') : '--';
     const mm = t ? String(t.getMinutes()).padStart(2,'0') : '--';
     const multi = g.segCount > 1;
-    /* 悬停 title：把原始每段列出来（不占界面，但信息可查）。
-       ⚠️ **title 里绝对不能用换行**（10/3 踩了三次：'\n' 字符串 / String.fromCharCode(10) / '&#10;'
-          全都会让属性提前闭合 → 后面的 </span> 漏到 DOM 外 → **后续记录全被吞进 title、只剩 1 条正常显示**）。
-          一律用「·」分隔，浏览器行为确定。 */
+    /* Hover title: list each original segment (takes no UI space, but the info is available).
+       ⚠️ **Never use a newline in the title** (hit this three times on 10/3: a '\n' string / String.fromCharCode(10) / '&#10;'
+          all make the attribute close early → the following </span> leaks outside the DOM → **all subsequent records get swallowed into the title and only 1 displays normally**).
+          Always separate with "·"; the browser behavior is then deterministic. */
     const tip = multi ? (' title="共 ' + g.segCount + ' 段：' + g.segs.map((s, i) => {
       const st = s.startTs ? new Date(s.startTs) : null;
       const hh2 = st ? String(st.getHours()).padStart(2,'0') : '--';
       const mm2 = st ? String(st.getMinutes()).padStart(2,'0') : '--';
       return '第 ' + (i + 1) + ' 段 ' + hh2 + ':' + mm2 + ' ' + fmtHM(Number(s.durationSec || 0));
     }).join(' · ') + '"') : '';
-    /* W-TIMER（10-25）：行结构按设计稿 .tm-rec-row 重排 —— 名字 / N 段 / 「时长 · 起止」，
-       删除按钮留在行尾（设计稿里这一件没有，但记录必须可删，10/3 她拍板过）。 */
+    /* W-TIMER (10-25): the row structure is re-laid out per the design's .tm-rec-row — name / N segments / "duration · start-end";
+       the delete button stays at the end of the row (not in the design, but records must be deletable — she decided that on 10/3). */
     const endT = g.endTs ? new Date(g.endTs) : null;
     const ehh = endT ? String(endT.getHours()).padStart(2,'0') : '--';
     const emm = endT ? String(endT.getMinutes()).padStart(2,'0') : '--';
@@ -436,7 +436,7 @@ function renderMiniRecords(){
       + '<button class="rec-mini-del" data-ids="' + g.segs.map(x => x.id || '').join(',') + '" type="button" title="删除本条记录">×</button>'
       + '</div>';
   }).join('');
-  // 绑定删除：她拍板「删整条」—— 一次删掉该组所有原始段（每段都登墓碑，防云同步拉回）
+  // Bind deletion: she decided "delete the whole entry" — remove all original segments of the group at once (each segment gets a tombstone, preventing cloud sync from pulling them back)
   grid.querySelectorAll('.rec-mini-del').forEach(btn => {
     btn.addEventListener('click', () => {
       const ids = String(btn.dataset.ids || '').split(',').map(x => x).filter(Boolean);
@@ -460,10 +460,10 @@ function bindStartButtons(){
   });
 }
 
-/* 当前活跃学习时长（毫秒，已扣除暂停）。
-   单调时钟 startMonoNs / pauseStartMonoNs / pauseAccumMonoNs 都是「纳秒」，
-   相减后必须 ÷1e6 转回毫秒，否则会被当成毫秒放大 100 万倍（曾导致「1 秒变数百小时」）。
-   优先用「单调时钟减法」算流逝（隔离系统时间修改/NTP/休眠），再用 wall-clock 交叉校验。 */
+/* Current active study duration (milliseconds, pauses already deducted).
+   The monotonic clock's startMonoNs / pauseStartMonoNs / pauseAccumMonoNs are all "nanoseconds";
+   after subtraction you must ÷1e6 to convert back to milliseconds, otherwise it would be treated as milliseconds and amplified 1,000,000× (this once caused "1 second becomes hundreds of hours").
+   Prefer "monotonic clock subtraction" to compute elapsed (isolates system clock changes/NTP/sleep), then cross-check with wall-clock. */
 function monoElapsedMs(a, nowMono){
   const startMono = a.startMonoNs ? BigInt(a.startMonoNs) : null;
   if(startMono == null) return null;
@@ -471,55 +471,55 @@ function monoElapsedMs(a, nowMono){
   if(a.paused && a.pauseStartMonoNs != null){
     pauseNs += (nowMono - BigInt(a.pauseStartMonoNs));
   }
-  return Number(nowMono - startMono - pauseNs) / 1e6;   // 纳秒 → 毫秒
+  return Number(nowMono - startMono - pauseNs) / 1e6;   // nanoseconds → milliseconds
 }
 function activeMs(){
   if(!window.active) return 0;
-  const nowMono = safeMonoNowNs();                       // 纳秒
-  const monoMsVal = monoElapsedMs(window.active, nowMono); // 毫秒
+  const nowMono = safeMonoNowNs();                       // nanoseconds
+  const monoMsVal = monoElapsedMs(window.active, nowMono); // milliseconds
 
-  // wall-clock 结果（毫秒，用于交叉校验，以及 startMono 缺失时兜底）
+  // wall-clock result (milliseconds; used for the cross-check, and as a fallback when startMono is missing)
   let wallMs = Date.now() - window.active.startTs - (window.active.pauseAccum || 0);
   if(window.active.paused && window.active.pauseStart) wallMs -= (Date.now() - window.active.pauseStart);
 
-  // 单调可用且非负 → 用单调；否则用 wall；wall 异常（时间被往回改）时退回单调
+  // Monotonic available and non-negative → use monotonic; otherwise use wall; when wall is abnormal (clock set backward) fall back to monotonic
   let ms;
   if(monoMsVal != null && monoMsVal >= 0) ms = monoMsVal;
   else ms = Math.max(0, wallMs);
   if(wallMs < 0 && monoMsVal != null) ms = monoMsVal;
   return Math.max(0, ms);
 }
-/* 当前累计暂停时长（毫秒） */
+/* Current accumulated pause duration (milliseconds) */
 function pauseMs(){
   if(!window.active) return 0;
   const a = window.active;
-  // 单调可用（有 startMono）时统一走单调，不被时间跳变污染
+  // When monotonic is available (startMono exists), always use monotonic so it isn't polluted by clock jumps
   if(a.startMonoNs){
     let monoNs = BigInt(a.pauseAccumMonoNs || 0);
     if(a.paused && a.pauseStartMonoNs != null){
       monoNs += (safeMonoNowNs() - BigInt(a.pauseStartMonoNs));
     }
-    return Math.max(0, Number(monoNs) / 1e6);          // 纳秒 → 毫秒
+    return Math.max(0, Number(monoNs) / 1e6);          // nanoseconds → milliseconds
   }
-  // 降级：无 startMono 时用 wall（毫秒）
+  // Fallback: use wall (milliseconds) when startMono is absent
   let ms = a.pauseAccum || 0;
   if(a.paused && a.pauseStart) ms += (Date.now() - a.pauseStart);
   return Math.max(0, ms);
 }
 
-/* 直接以「模块」开始计时（不再选子任务）。
-   9/17 计划页任务行「直接计时」：subNameOpt = 任务文本（如「听力 第3篇」），入库/悬浮标签/
-   记录区都显示它；计时页模块卡不传此参 = 原行为（subName=模块名）。
-   DOM 写入全部判空：本文件现也在计划页加载，#activeInfo/#stopBtn/#pauseBtn 在那边不存在。 */
+/* Start timing directly by "module" (no longer picking a subtask).
+   9/17 plan-page task row "time directly": subNameOpt = the task text (e.g. "Listening Part 3"); the stored record / floating label /
+   records area all display it; the timer page's module cards don't pass this argument = the original behavior (subName = module name).
+   All DOM writes are null-checked: this file is now also loaded on the plan page, where #activeInfo/#stopBtn/#pauseBtn don't exist. */
 function startSession(moduleId, subNameOpt){
-  // 单一可信源守卫：若云端镜像显示「他人正持有活跃计时」，禁止本机再开（消除双端同时计时）
+  // Single-source-of-truth guard: if the cloud mirror shows "someone else is holding an active timer", forbid this device from starting one (eliminates both devices timing simultaneously)
   if(mirrorHeldByOther(DATA.activeTimer)){
     renderTimer();
     toast('另一设备正在进行「' + (DATA.activeTimer.moduleName || '学习') + '」计时，请先在那边结束', 3500);
     return;
   }
   const m = MODULES.find(x => x.id === moduleId); if(!m) return;
-  const goalEl = $('#goalMin');   // 容错：元素缺失时按无目标继续，不让开计时整段崩掉
+  const goalEl = $('#goalMin');   // Fault tolerance: when the element is missing, continue as if there were no goal, so the whole start-timing flow doesn't crash
   const gm = goalEl ? parseInt(goalEl.value, 10) : NaN;
   const targetSec = (!isNaN(gm) && gm > 0) ? gm*60 : null;
   const modeEl = document.querySelector('#modeSeg .seg-btn.active');
@@ -531,7 +531,7 @@ function startSession(moduleId, subNameOpt){
     pauseStartMonoNs: null, pauseAccumMonoNs: 0,
     targetSec, mode, updatedAt: now, lastBeat: now };
   persistLocalActive();
-  persistMirror();        // 立即写云端可信源
+  persistMirror();        // Write the cloud source of truth immediately
   ensureAudio();
   if(DATA.settings.notifyOnDone && 'Notification' in window && Notification.permission === 'default'){ Notification.requestPermission(); }
   const aiEl = $('#activeInfo'); if(aiEl) aiEl.innerHTML = '<strong>' + escapeHtml(subName) + '</strong> 进行中';
@@ -540,15 +540,15 @@ function startSession(moduleId, subNameOpt){
   const paEl = $('#pauseBtn'); if(paEl){ paEl.disabled = false; paEl.textContent = '暂停'; paEl.className = 'btn'; }
   toast('已开始：' + subName);
   startTick();
-  startHeartbeat();   // 开始续租云端心跳，另一端据 lastBeat 判断本机在线
+  startHeartbeat();   // Start renewing the cloud heartbeat; the other side judges this device's online status from lastBeat
   renderTimer();
-  renderMiniRecords();   // 开始计时后也刷新一次，确保今日记录区始终与 DATA 同步
-  document.dispatchEvent(new CustomEvent('hub:timer-state'));   // 通知全局徽标出现
+  renderMiniRecords();   // Also refresh once after starting, to ensure the today-records area stays in sync with DATA
+  document.dispatchEvent(new CustomEvent('hub:timer-state'));   // Notify the global badge to appear
 }
 
 function togglePause(){
   if(!window.active) return;
-  const paBtn = $('#pauseBtn');   // 9/17 判空：本文件在计划页也会加载（无暂停按钮，仅防御）
+  const paBtn = $('#pauseBtn');   // 9/17 null check: this file is also loaded on the plan page (no pause button there; defensive only)
   if(!window.active.paused){
     window.active.paused = true;
     window.active.pauseStart = Date.now();
@@ -572,7 +572,7 @@ function togglePause(){
   persistLocalActive();
   persistMirror();
   updateTimer();
-  document.dispatchEvent(new CustomEvent('hub:timer-state'));   // 暂停/继续时同步徽标状态
+  document.dispatchEvent(new CustomEvent('hub:timer-state'));   // Sync the badge state on pause / resume
 }
 
 function stopSession(){
@@ -581,12 +581,12 @@ function stopSession(){
   stopHeartbeat();
   const timerId = window.active.timerId;
   const endTs = Date.now();
-  // 暂停时长：优先单调累计（纳秒 → 毫秒）
+  // Pause duration: prefer the monotonic accumulation (nanoseconds → milliseconds)
   let totalPauseMs = Number(BigInt(window.active.pauseAccumMonoNs || 0)) / 1e6;
   if(window.active.paused && window.active.pauseStartMonoNs != null){
     totalPauseMs += Number(safeMonoNowNs() - BigInt(window.active.pauseStartMonoNs)) / 1e6;
   }
-  // 学习时长：优先单调减法（startMonoNs 缺失时降级用 wall）
+  // Study duration: prefer monotonic subtraction (fall back to wall when startMonoNs is missing)
   let learnedMs;
   if(window.active.startMonoNs){
     learnedMs = Number(safeMonoNowNs() - BigInt(window.active.startMonoNs)) / 1e6 - totalPauseMs;
@@ -597,7 +597,7 @@ function stopSession(){
   }
   const pauseSec = Math.max(0, Math.round(totalPauseMs / 1000));
   const durationSec = Math.max(0, Math.round(learnedMs / 1000));
-  // 入库去重：同一 timerId 只结算一次（防双端各自结束 → 两段计时叠加进当日统计）
+  // Persistence dedup: the same timerId is settled only once (prevents both devices ending separately → two timer spans stacking into the day's stats)
   const already = DATA.sessions.some(s => s.timerId && s.timerId === timerId);
   if(!already && durationSec > 0){
     if((DATA.settings.chimeOnDone !== false)) playChime();
@@ -606,22 +606,22 @@ function stopSession(){
       moduleName: window.active.moduleName, subName: window.active.subName,
       startTs: window.active.startTs, endTs, durationSec, pauseSec
     });
-    hubSave();   // 入库走 hubSave：本机持久化 + 防抖上传（含 ended 广播）
+    hubSave();   // Persisting goes through hubSave: local persistence + debounced upload (including the ended broadcast)
   }
-  clearActive();              // 清本机恢复锚点
-  broadcastEnded(timerId);    // 广播 ended（带 timerId），另一端合并后清本地态、不二次入库
+  clearActive();              // Clear the local restore anchor
+  broadcastEnded(timerId);    // Broadcast ended (with the timerId); the other side clears local state after merging and does not persist again
   const d = window.active; window.active = null;
   window.__timerActive = false;
-  // 通知首页/侧边栏刷新「今日已学」
+  // Notify the home page / sidebar to refresh "today's study"
   document.dispatchEvent(new CustomEvent('hub:session-saved', { detail: { date: todayKey() } }));
-  document.dispatchEvent(new CustomEvent('hub:timer-state'));   // 通知全局徽标消失
-  const aiEl2 = $('#activeInfo'); if(aiEl2) aiEl2.textContent = '当前没有进行中的学习';   // 9/17 判空：计划页也可结束计时
+  document.dispatchEvent(new CustomEvent('hub:timer-state'));   // Notify the global badge to disappear
+  const aiEl2 = $('#activeInfo'); if(aiEl2) aiEl2.textContent = '当前没有进行中的学习';   // 9/17 null check: the timer can also be ended on the plan page
   const foEl2 = $('#focusInfo'); if(foEl2) foEl2.textContent = '';
   const stEl2 = $('#stopBtn'); if(stEl2) stEl2.disabled = true;
   const paEl2 = $('#pauseBtn'); if(paEl2){ paEl2.disabled = true; paEl2.textContent = '暂停'; paEl2.className = 'btn'; }
   const lvEl2 = $('#liveTimer'); if(lvEl2){ lvEl2.textContent = '00:00:00'; lvEl2.style.color = ''; }
   renderTimer();
-  renderMiniRecords();   // 入库后刷新「今日学习记录」列表（Bug：此前不刷新）
+  renderMiniRecords();   // After persisting, refresh the "Today's study records" list (Bug: it didn't refresh before)
   if(already){
     toast('该段计时已在其他设备结算，本端不再重复记录');
   } else {
@@ -630,12 +630,12 @@ function stopSession(){
     toast('已保存 ' + d.subName + '：学习 ' + fmtHM(durationSec) + (pauseSec > 0 ? ' · 暂停 ' + fmtHM(pauseSec) + ' · 专注度 ' + focusPct + '%' : ''));
   }
 }
-window.stopSession = stopSession;   // 供全站计时悬浮标签的「结束」按钮调用（计时页内）
+window.stopSession = stopSession;   // For the "End" button of the site-wide timer floating label to call (within the timer page)
 
 function updateTimer(){
   if(!window.active) return;
   const liveTimer = $('#liveTimer');
-  if(!liveTimer){ stopTick(); return; }   // 已软导航离开计时页：DOM 没了就停掉心跳
+  if(!liveTimer){ stopTick(); return; }   // Soft navigation has left the timer page: stop the heartbeat if the DOM is gone
   const elapsed = activeMs()/1000;
   const pg = $('#timerProgress');
   if(window.active.paused){
@@ -655,7 +655,7 @@ function updateTimer(){
       window.active._done = true;
       doneNotify('🎉 专注目标达成', '本次计划专注已结束，休息一下吧～');
       toast('🎉 本次目标达成！');
-      // 到点后自动结束并入库（否则计时仍在后台跑、关页面会丢记录）
+      // Auto-end and persist when the time is up (otherwise the timer keeps running in the background and closing the page loses the record)
       stopSession();
     }
   } else {
@@ -670,25 +670,25 @@ function updateTimer(){
   $('#focusInfo').textContent = p > 0 ? '中途暂停过 ' + fmtHM(p/1000) : '';
 }
 
-/* 心跳续租：owner 每 5s 刷新 mirror.lastBeat，让另一端能判断「本机在线」 */
+/* Heartbeat renewal: the owner refreshes mirror.lastBeat every 5s so the other side can judge "this device is online" */
 function startHeartbeat(){
   stopHeartbeat();
   window.__timerBeat = setInterval(() => {
-    if(window.active && !window.active.paused){ persistMirrorBeat(); }   // 暂停时不续租：留给另一端判定托管（9/18 起整库落盘 30s 节流，见 persistMirrorBeat）
+    if(window.active && !window.active.paused){ persistMirrorBeat(); }   // Don't renew while paused: leave it for the other side to judge takeover (since 9/18 the full-database disk write is throttled to 30s; see persistMirrorBeat)
   }, 5000);
 }
 function stopHeartbeat(){
   if(window.__timerBeat){ clearInterval(window.__timerBeat); window.__timerBeat = null; }
 }
-/* 跨端接管：打开计时页时，若云端镜像由「他人」持有但已离线（lastBeat 过期），
-   本机作为新 owner 接管该计时（保留 startTs/暂停累积，不重复起算） */
+/* Cross-device takeover: when opening the timer page, if the cloud mirror is held by "someone else" but is offline (lastBeat expired),
+   this device takes over that timer as the new owner (keeping startTs / pause accumulation; doesn't restart the count) */
 function maybeTakeover(){
   const m = DATA.activeTimer;
   if(!m || m.ended || !m.timerId) return false;
   const me = getDeviceId();
-  if((m.ownerDevice || '') === me) return false;          // 自己拥有：不接管
-  if(!shouldTakeover(m)) return false;                    // 他人仍在线或已暂停：不抢
-  // 他人离线 → 接管：用镜像数据重建本机 window.active，owner 改为本机
+  if((m.ownerDevice || '') === me) return false;          // Owned by this device: don't take over
+  if(!shouldTakeover(m)) return false;                    // The other side is still online or paused: don't grab it
+  // The other side is offline → take over: rebuild this device's window.active from the mirror data, with owner switched to this device
   const names = resolveTimerNames(m);
   window.active = { timerId: m.timerId, ownerDevice: me,
     moduleId: m.moduleId, moduleName: names.moduleName,
@@ -698,17 +698,17 @@ function maybeTakeover(){
     targetSec: m.targetSec || null, mode: m.mode || 'up',
     updatedAt: Date.now(), lastBeat: Date.now() };
   persistLocalActive();
-  persistMirror();   // 接管后立即可信源刷新为「本机拥有」
+  persistMirror();   // After takeover, immediately refresh the source of truth to "owned by this device"
   return true;
 }
 
 ready(() => {
-  stopTick();   // 进页面第一件事：清掉上一次 eval 遗留的孤儿心跳
+  stopTick();   // First thing on page entry: clear the orphaned heartbeat left over from the previous eval
   stopHeartbeat();
-  /* 9/17：本文件现也在计划页加载（任务行「直接计时」用）。非计时页跳过计时页专属的
-     DOM 绑定与恢复 UI；若刷新/直入时本机还有未结束的计时（window.active 已随页面重载丢失，
-     云端镜像 owner=me 仍在），重建活跃态并续上心跳——否则 lastBeat 90s 过期会被另一端
-     判离线接管、10 分钟被遗弃结算。锚点/镜像仍在，行按钮与悬浮标签照常可结束。 */
+  /* 9/17: this file is now also loaded on the plan page (for the task row's "time directly"). Non-timer pages skip the timer-page-specific
+     DOM bindings and restore UI; if on refresh/direct entry this device still has an unfinished timer (window.active is lost with the page reload,
+     but the cloud mirror with owner=me is still there), rebuild the active state and resume the heartbeat — otherwise lastBeat expiring at 90s would be
+     judged offline and taken over by the other side, and the timer would be abandoned and settled at 10 minutes. The anchor / mirror are still there, and the row button and floating label can still end it as usual. */
   if(!document.getElementById('liveTimer')){
     try{
       const mv = DATA.activeTimer;
@@ -730,12 +730,12 @@ ready(() => {
     }catch(e){}
     return;
   }
-  // 运行中不自动 reload——reload 会导致页面频繁刷新（手机端切前台触发 visibilitychange→cloudDownload→merged→reload 循环）。
-  // 跨设备计时恢复改为仅在页面加载时（ready）从镜像恢复，运行中不自动重载。手动刷新即可看到最新状态。
+  // No auto reload while running — reload would make the page refresh frequently (on mobile, switching to the foreground triggers a visibilitychange→cloudDownload→merged→reload loop).
+  // Cross-device timer recovery now only restores from the mirror at page load (ready); no auto reload while running. A manual refresh shows the latest state.
   document.removeEventListener('hub:data-merged', window.__timerMerged);
   window.__timerMerged = () => {
     const m = DATA.activeTimer;
-    // 场景A：另一端结束（ended 广播），本机仍持同 timerId 活跃态 → 清掉、不二次入库
+    // Scenario A: the other side ends (ended broadcast), and this device still holds an active state with the same timerId → clear it, don't persist again
     if(m && m.ended && window.active && m.timerId && window.active.timerId === m.timerId){
       stopTick(); stopHeartbeat();
       clearActive();
@@ -749,48 +749,48 @@ ready(() => {
       toast('该段计时已在其他设备结束');
       return;
     }
-    // 场景B：本机无活跃态，但镜像显示他人正计时 → 实时只读展示（不刷新打断）
+    // Scenario B: this device has no active state, but the mirror shows someone else is timing → real-time read-only display (no refresh interruption)
     if(!window.active && m && !m.ended && m.timerId && (m.ownerDevice || '') !== getDeviceId()){
       renderRemoteActive();
     }
-    // 云端合并可能带来新的/更新的今日计时记录，刷新记录区
+    // The cloud merge may bring new/updated today's timer records; refresh the records area
     renderMiniRecords();
   };
   document.addEventListener('hub:data-merged', window.__timerMerged);
   $('#stopBtn').addEventListener('click', stopSession);
   $('#pauseBtn').addEventListener('click', togglePause);
-  /* W-TIMER（10-25）：bar 里那颗「开始」的绑定。这里再调一次是**保险**——
-     renderTimer() 里已经调过，但如果它某次跑在 DOM 就绪之前（元素还没在），
-     绑定就会落空；这里（ready 之后）补一次，靠元素标记幂等，不会重复绑。 */
+  /* W-TIMER (10-25): the binding for the "Start" button in the bar. Calling it again here is **insurance** —
+     renderTimer() already calls it, but if it ever ran before the DOM was ready (the element wasn't there yet),
+     the binding would be lost; here (after ready) we do one extra pass, idempotent via the element marker, so it won't bind twice. */
   assertModuleCustom();
   bindStartBtn();
   renderTsToday();
   document.querySelectorAll('#modeSeg .seg-btn').forEach(b => {
     b.addEventListener('click', () => {
       setModeUI(b.dataset.mode);
-      if(window.active) window.active.mode = b.dataset.mode;   // 运行中可即时切换模式
+      if(window.active) window.active.mode = b.dataset.mode;   // The mode can be switched instantly while running
       persistLocalActive();
       persistMirror();
       updateTimer();
     });
   });
 
-  /* ── 恢复逻辑（单一可信源 = 云端镜像 DATA.activeTimer） ──
-     优先级：
-       1) 镜像 ended          → 本机若有同 timerId 活跃态则清掉（防二次入库），不恢复
-       2) 镜像由他人持有且在线 → 只读展示「他人进行中」，本机禁止开新计时
-       3) 镜像由他人持有但离线 → maybeTakeover 接管为本地活跃
-       4) 镜像由本机持有（owner=me）→ 直接用镜像恢复为本地活跃
-       5) 本机仅有 ACTIVE_KEY 锚点（未同步过云端，如离线起步）→ 以本地锚点恢复
-     跨天：镜像 startTs 非今日 → 结算昨日段，今日 0 点起重开（沿用旧逻辑） */
+  /* ── Restore logic (single source of truth = the cloud mirror DATA.activeTimer) ──
+     Priority:
+       1) Mirror ended          → if this device has an active state with the same timerId, clear it (prevents double persistence); don't restore
+       2) Mirror held by someone else and online → read-only "others in progress"; this device may not start a new timer
+       3) Mirror held by someone else but offline → maybeTakeover takes it over as local active
+       4) Mirror held by this device (owner=me) → restore directly from the mirror as local active
+       5) This device only has the ACTIVE_KEY anchor (never synced to the cloud, e.g. started offline) → restore from the local anchor
+     Day crossing: mirror startTs not today → settle yesterday's span and restart from today's 0:00 (old logic retained) */
 
   const mirror = DATA.activeTimer || null;
   const localSaved = loadActive();
   const me = getDeviceId();
   let restored = false;
 
-  // 1) 已结束：清本机活跃态，不恢复（镜像 timerId 与本机活跃态同 id 的「本机仍持有」情形
-  //    在 ready 时不会发生——window.active 此时必为空，故无需再判）
+  // 1) Already ended: clear the local active state, don't restore (the "this device still holds it" case where the mirror timerId is the same id as the local active state
+  //    cannot happen at ready — window.active must be empty then, so no further check is needed)
   if(mirror && mirror.ended){
     if(localSaved && mirror.timerId && localSaved.timerId === mirror.timerId) clearActive();
     else if(localSaved) clearActive();
@@ -799,14 +799,14 @@ ready(() => {
     return;
   }
 
-  // 2) 他人持有且可显示：只读展示（实时 tick，与拥有端一致）
+  // 2) Held by someone else and displayable: read-only display (real-time tick, consistent with the owning side)
   if(remoteShowable(mirror)){
     renderRemoteActive();
     renderMiniRecords();
     return;
   }
 
-  // 3) 他人持有但已离线（运行态 lastBeat 过期）→ 接管
+  // 3) Held by someone else but offline (running state, lastBeat expired) → take over
   if(shouldTakeover(mirror)){
     if(maybeTakeover()){
       const mod = MODULES.find(x => x.id === window.active.moduleId);
@@ -825,10 +825,10 @@ ready(() => {
     }
   }
 
-  // 4) 本机是 owner（含镜像无 ownerDevice 的旧数据）→ 用镜像恢复
-  // 5) 仅有本地锚点（离线起步、云端无镜像）→ 用本地锚点恢复
-  // ── 已结算防护：本机锚点的 timerId 已在 sessions 中结算过（如导航栏结束但云端镜像尚未同步回来）
-  //    则视为「已结束」，只清本地态、不二次恢复，避免叠加两段计时。
+  // 4) This device is the owner (including old mirror data without ownerDevice) → restore from the mirror
+  // 5) Only the local anchor exists (started offline, no cloud mirror) → restore from the local anchor
+  // ── Settled-already guard: the timerId in the local anchor has already been settled in sessions (e.g. ended via the nav bar but the cloud mirror hasn't synced back)
+  //    then treat it as "already ended": only clear local state, don't restore again, to avoid stacking two timer spans.
   if(localSaved && localSaved.timerId && DATA.sessions.some(s => s.timerId && s.timerId === localSaved.timerId)){
     clearActive();
     renderTimer();
@@ -840,16 +840,16 @@ ready(() => {
   if(mirror && mirror.timerId && (mirror.ownerDevice || '') === me){
     saved = mirror;
   } else if(localSaved && localSaved.timerId){
-    saved = localSaved;   // 离线起步：本地锚点优先，进入后 persistMirror 会补回云端
+    saved = localSaved;   // Offline start: the local anchor takes priority; after entry, persistMirror will backfill it to the cloud
   } else if(mirror && mirror.timerId){
-    saved = mirror;       // 旧镜像无 ownerDevice 字段：兼容恢复
+    saved = mirror;       // Old mirror without the ownerDevice field: compatible restore
   }
 
   if(saved){
     const mod = MODULES.find(x => x.id === saved.moduleId);
     const startDay = todayKey(_num(saved.startTs));
     const sameDay = startDay === todayKey();
-    // 跨天结算（沿用旧逻辑）
+    // Day-crossing settlement (old logic retained)
     if(!sameDay){
       const startOfToday = new Date(); startOfToday.setHours(0,0,0,0);
       const endPrev = startOfToday.getTime();
@@ -866,7 +866,7 @@ ready(() => {
           startTs: _num(saved.startTs), endTs: endPrev, durationSec, pauseSec });
         hubSave();
       }
-      // 今日从 0 点重新计时（owner 改本机）
+      // Restart timing from today's 0:00 (owner switched to this device)
       window.active = { timerId: saved.timerId || uid(), ownerDevice: me, moduleId: saved.moduleId,
         moduleName: names.moduleName, subId: saved.subId || saved.moduleId, subName: names.subName,
         startTs: startOfToday.getTime(), startMonoNs: safeMonoNowNs().toString(), paused: false, pauseStart: null, pauseStartMonoNs: null,
@@ -884,7 +884,7 @@ ready(() => {
       window.__timerActive = true;
       return;
     }
-    // 同日恢复
+    // Same-day restore
     const sameDayNames = resolveTimerNames(saved);
     window.active = { timerId: saved.timerId || uid(), ownerDevice: (saved.ownerDevice || me),
       moduleId: saved.moduleId, moduleName: sameDayNames.moduleName,
@@ -896,7 +896,7 @@ ready(() => {
       targetSec: saved.targetSec || null, mode: saved.mode || 'up',
       updatedAt: Date.now(), lastBeat: Date.now() };
     persistLocalActive();
-    persistMirror();   // 无论镜像 owner 是否本机都刷新：旧镜像无 ownerDevice 时借此补写 owner 回云端
+    persistMirror();   // Refresh regardless of whether the mirror owner is this device: for old mirrors without ownerDevice, this also writes the owner back to the cloud
     { const g4 = $('#goalMin'); if(window.active.targetSec && g4) g4.value = Math.round(window.active.targetSec/60); }
     setModeUI(window.active.mode || 'up');
     $('#activeInfo').innerHTML = '<strong>' + window.active.moduleName + '</strong> 进行中';
@@ -910,7 +910,7 @@ ready(() => {
     return;
   }
 
-  // 无任何活跃源
+  // No active source at all
   renderTimer();
-  renderMiniRecords();   // 进入计时页即渲染已有「今日学习记录」
+  renderMiniRecords();   // On entering the timer page, render the existing "Today's study records"
 });

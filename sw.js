@@ -1,21 +1,21 @@
-/* ielts-hub Service Worker — 2026-09-20 重写（预缓存核心壳 + 分级缓存，弱网/离线可打开）
-   历史脉络（勿删注释，防后人再走弯路）：
-   - 8/30 旧版「network-first + 回退缓存」在农村弱网回退旧 JS/CSS →「改了不生效」顽疾；
-   - 9/4 改为「全网络直通 + 主动注销」——治了顽疾但离线完全不可用；
-   - 现版：HTML network-first（保部署后先拿新 HTML）+ 静态资源 stale-while-revalidate
-     （缓存键一律去 ?v= 的 pathname，不受手工版本号影响）+ 核心壳预缓存（离线首开可用）。
-     版本一致性兜底 = 页面侧 navDeployProbe / navSelfHealReload 自愈机制（common.js，禁删）。
-     离线态（design/79）由 common.js 的 online/offline 监听在页面侧驱动（状态灯 + 自愈离线闸），
-     SW 不参与离线态的判定与渲染，缓存策略本文件零改动。
-     本文件 activate 时发的 `SW_UPDATED` 消费端也在 common.js（maybeShowSwUpdatePrompt，
-     design/78）：页面收到后只弹提示条，**是否刷新由用户点击决定，SW 侧绝不自动 reload**。 */
-const CACHE = 'ielts-hub-v1003'; // 12-17 v1003 = 修 js/qrcode.js 尾部截断的 UMD 残片（window.qrcode 未定义 → 原生扫码二维码生成失败）； 12-16 v1002 = 新增微信 Native 自动扫码：本地二维码库、下单/回调路由与状态轮询后刷新离线缓存； 12-16 v1001 = 修 history/rec-all 脏数据 NaN、登录页加载 common-sync、SW 根路径离线兜底、补教师/材料等预缓存后刷新离线缓存； // 12-16 v1000 = 修写作草稿覆盖/交卷计时按钮/评分解锁、支付 submitted 取消入口、口语草稿离页落盘后刷新离线缓存； // 12-16 v999 = 模考倒计时切回前台补算与 current tick 修正后刷新离线缓存； // 12-15 v998 = 修反馈附件 TTL、后台账号转义、AI 上游配置校验与模考倒计时后台漂移后刷新离线缓存； // 12-15 v997 = 修公共 JS 版本串、KV 限流与 AI 任务牌签名、同步/合并边界后刷新离线缓存； // 12-15 v996 = 修回顾页整卷记录分类； // 12-15 v995 = 修 AI 讲解 HTML 注入与计时提示分钟； // 12-15 v994 = 修关页上传 token 进 body、退出登录残留 AI Key/角色缓存； // 12-15 v993 = 再修回顾页脏数据白屏与倒计时/历史筛选； // 12-15 v992 = 修复后台存储型 XSS、订单状态边界、看板漏新单、beacon token 泄漏后刷新离线缓存； // 12-15 v991 = 商业化整改（订单/注销/埋点/同步节流/CORS）后刷新离线缓存； // 12-14 v990 = 删除服药功能，清理页面/脚本/样式与预缓存清单； // 12-14 v989 = 单词模块交互与设置显示修复后刷新离线缓存； // 12-10 v988 = 全站 21 页样式壳从 common.css 换成压缩副本 common.min.css（离线预缓存清单同步换源），引用串统一升 20261210a； // 12-06 v987 = 体验细节修复（落地页 hero 数字与权益表列宽、顶栏搜索与铃铛、首页 0 词、词库商城、口语筛选框）；历史版本注记沉 memories/ielts-study-hub/archive/sw_历史注记_2026-12-10.md
-/* 核心壳预缓存清单（Node 脚本枚举目录生成，2026-09-20；与 14 页实际引用核对无遗漏）。
-   不含 js/vendor/xlsx.full.min.js（861KB 体积大 → 走运行时 SWR 缓存）。 */
-  /* SW-INSTALL-SLIM-1（11-04 夜，领头牛终裁 47 条/2504KB 版）：install 只装 47 条，按「掉了最疼」排序——
-     core js 9 → common.css → sfx 12 → 25 个 html 放尾（network-first 被 abort 损失最小）。
-     配套：6 条一波分波下发 + 单条超时 min(20s,剩余deadline) + 全局 30s deadline；idle 补装 92 条属第二批（A1）。
-     红线：html 一条不许摘——fetch 处 isKnownPage 查本数组判「登记过的真页面」，摘了离线 503 退化成冒充首页。 */
+/* ielts-hub Service Worker — rewritten 2026-09-20 (precache core shell + tiered caching, openable on weak networks/offline)
+   History (do not delete these comments, so future maintainers don't repeat the mistake):
+   - 8/30 old version "network-first + cache fallback" fell back to stale JS/CSS on weak rural networks → the chronic "changes don't take effect" bug;
+   - 9/4 switched to "all network passthrough + active unregister" — cured the chronic bug but offline was completely unusable;
+   - current version: HTML network-first (get the new HTML first after a deploy) + static assets stale-while-revalidate
+     (cache keys always use the pathname with ?v= stripped, unaffected by manual version bumps) + core shell precache (works on first open offline).
+     Version-consistency fallback = page-side navDeployProbe / navSelfHealReload self-healing mechanism (common.js, do not delete).
+     Offline state (design/79) is driven on the page side by common.js's online/offline listener (status light + self-healing offline gate);
+     the SW does not participate in determining or rendering offline state, and the cache strategy in this file is unchanged.
+     The consumer of the `SW_UPDATED` message sent by this file's activate is also in common.js (maybeShowSwUpdatePrompt,
+     design/78): after the page receives it, it only shows a prompt bar — **whether to refresh is decided by the user's click; the SW side never auto-reloads**. */
+const CACHE = 'ielts-hub-v1003'; // 12-17 v1003 = fix truncated UMD fragment at the tail of js/qrcode.js (window.qrcode undefined → native scanner QR generation failed); 12-16 v1002 = added WeChat Native auto-scan: local QR library, order/callback routes, and refresh offline cache after status polling; 12-16 v1001 = fix NaN from dirty data in history/rec-all, load common-sync on the login page, SW root-path offline fallback, and refresh offline cache after adding teacher/materials etc. to precache; // 12-16 v1000 = fix writing-draft overwrite / submit timer button / score unlock, payment submitted cancel entry, and refresh offline cache after speaking drafts are saved on page leave; // 12-16 v999 = refresh offline cache after mock-exam countdown back-to-foreground recalculation and current tick correction; // 12-15 v998 = fix feedback attachment TTL, admin account escaping, AI upstream config validation, and mock-exam countdown background drift, then refresh offline cache; // 12-15 v997 = fix shared JS version string, KV rate limiting and AI task-card signature, sync/merge boundaries, then refresh offline cache; // 12-15 v996 = fix review-page full-paper record categorization; // 12-15 v995 = fix AI explanation HTML injection and timer prompt minutes; // 12-15 v994 = fix upload token in body on page close, and leftover AI Key/role cache on logout; // 12-15 v993 = fix review-page dirty-data white screen and countdown/history filters again; // 12-15 v992 = fix admin stored XSS, order-status boundaries, dashboard missing new orders, and beacon token leak, then refresh offline cache; // 12-15 v991 = commercialization fixes (orders/account deletion/analytics/sync throttling/CORS), then refresh offline cache; // 12-14 v990 = removed the medication feature, cleaned up pages/scripts/styles and the precache list; // 12-14 v989 = fix vocabulary module interactions and settings display, then refresh offline cache; // 12-10 v988 = switched the style shell of all 21 site pages from common.css to the minified copy common.min.css (offline precache list switched source accordingly), bumped all reference strings to 20261210a; // 12-06 v987 = UX detail fixes (landing-page hero numbers and benefits-table column widths, top-bar search and bell, homepage 0 words, word-bank store, speaking filter box); historical version notes archived at memories/ielts-study-hub/archive/sw_history-notes_2026-12-10.md
+/* Core-shell precache list (generated by a Node script enumerating the directory, 2026-09-20; cross-checked against the actual references on 14 pages with nothing missing).
+   Excludes js/vendor/xlsx.full.min.js (861KB, too large → goes through runtime SWR caching). */
+  /* SW-INSTALL-SLIM-1 (night of 11-04, the lead's final ruling: 47 entries / 2504KB version): install only installs 47 entries, ordered by "hurts most if dropped" —
+     core js 9 → common.css → sfx 12 → 25 html files at the end (least loss if aborted by network-first).
+     Companion changes: dispatch in waves of 6 + per-entry timeout min(20s, remaining deadline) + global 30s deadline; the 92 idle-install entries are the second batch (A1).
+     Red line: not a single html may be removed — fetch's isKnownPage checks this array to decide "registered real pages"; removing one degrades offline 503 into impersonating the homepage. */
 const PRECORE = [
   '/js/common.js',
   '/js/common-shell.js',
@@ -26,8 +26,8 @@ const PRECORE = [
   '/js/common-sync.js',
   '/js/common-ai.js',
   '/js/common-cloud.js',
-  // —— 9 条 core js（common*/data* 家族 0.61MB）：任何页面开机都要 ——
-  '/css/common.min.css',  // 12-10 v988 全站样式壳改用压缩副本（136KB，源 common.css 保留可维护）
+  // —— 9 core js entries (common*/data* family, 0.61MB): needed by every page at startup ——
+  '/css/common.min.css',  // 12-10 v988 the site-wide style shell switched to the minified copy (136KB; source common.css kept for maintainability)
   '/sfx/bubble/8.wav',
   '/sfx/bubble/1.wav',
   '/sfx/bubble/6.wav',
@@ -40,7 +40,7 @@ const PRECORE = [
   '/sfx/correct.mp3',
   '/sfx/keys/default.mp3',
   '/sfx/error.mp3',
-  // —— sfx 12（bubble 9 + default/correct/error）：原 138 条并发时排 76+ 位被淘汰，听写首键无声 ——
+  // —— 12 sfx (9 bubble + default/correct/error): with the original 138 concurrent entries, those ranked 76+ were evicted, causing silence on the first dictation keypress ——
   '/speaking.html',
   '/bank.html',
   '/practice.html',
@@ -67,33 +67,33 @@ const PRECORE = [
   '/errorbook.html',
   '/announce.html',
   '/teacher.html',
-  // —— 26 个 html（1.16MB）放尾；isKnownPage 依赖本数组，一条不许少 ——
+  // —— 26 html files (1.16MB) at the end; isKnownPage depends on this array, not one may be missing ——
 ];
 
-/* HTML 导航 network-first 的网络超时（弱网 4s 拿不到就回退缓存，绝不让用户干等白屏） */
-/* 10/8 晚 4s→10s：她的网络到 pages.dev 经常 >4s，此前每次加载都在 4s 处放弃回落旧缓存，
-   = 她永远拿不到新版 HTML 的第二把锁（第一把 = install 挂起，已修）。race 首个成功即返回，
-   快网络不受影响；只有慢网络时多等几秒换来「必然拿到新版」。 */
+/* Network timeout for HTML navigation network-first (on a weak network, fall back to cache if nothing within 4s — never leave users staring at a white screen) */
+/* Night of 10/8, 4s→10s: her network to pages.dev is often >4s, and previously every load gave up at 4s and fell back to stale cache,
+   = the second lock preventing her from ever getting the new HTML (the first = install hanging, already fixed). The race returns as soon as one succeeds,
+   so fast networks are unaffected; only on slow networks does it wait a few seconds longer in exchange for "definitely getting the new version". */
 const NAV_TIMEOUT_MS = 10000;
 
-let _swIsUpdate = false;   // 10/8 晚：install 时记录本次是「更新」还是「首次安装」，activate 只在更新时迁移旧页面
-// 10-24 W-1（A3 报的真 bug「ready is not defined」，全文见 交接/方案/ready未定义根因与修复-2026-10-24.md）：
-// install 里 PRECORE 预缓存的 Promise 存到模块级，activate 先 await 它再删旧缓存。
-// 病根：原来 activate 一进门就 caches.delete 掉所有非当前版本缓存，而新缓存可能还没落盘完
-//   → 窗口期内页面请求 /js/common-shell.js?v=xxx：缓存里没有、网络又一抖 → 拿到 503 的 JS。
-//   浏览器把 503 的 script 当执行成功 → window.ready 从未定义 → 25 个页面脚本集体罁绎。
-// 线上实证：vip.html 40 轮 1 次异常（typeof ready=undefined、价格卡 0 张）。
-// 不动单条超时钳位（10/8 晚修 install 挂起的，动了回归）；不动 skipWaiting 位置。
+let _swIsUpdate = false;   // Night of 10/8: at install, record whether this is an "update" or a "first install"; activate migrates old pages only on an update
+// 10-24 W-1 (real bug reported by A3, "ready is not defined"; full write-up at handoff/plan/ready-undefined-root-cause-and-fix-2026-10-24.md):
+// Store the PRECORE precache Promise from install at module scope; activate awaits it before deleting old caches.
+// Root cause: activate used to delete all non-current-version caches immediately on entry, while the new cache might not have finished writing to disk
+//   → during that window, a page request for /js/common-shell.js?v=xxx finds nothing in cache and hits network jitter → gets a 503 JS.
+//   The browser treats a 503 script as a successful load → window.ready was never defined → all 25 page scripts crashed together.
+// Confirmed in production: 1 anomaly in 40 runs of vip.html (typeof ready=undefined, 0 pricing cards).
+// Don't touch the per-entry timeout clamp (fixed the install hang on the night of 10/8; changing it regresses); don't move skipWaiting either.
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
-    _swIsUpdate = !!self.registration.active;   // 已有 active SW = 本次是版本更替；无 = 首次安装
+    _swIsUpdate = !!self.registration.active;   // Existing active SW = this is a version change; none = first install
     const cache = await caches.open(CACHE);
-    // 逐条预缓存且单条失败不炸整体（cache:'reload' 绕过 HTTP 缓存拿部署源最新）：
-    // 某一条 404/弱网失败只丢那一条的离线可用，不能让整个 install 失败导致 SW 永远装不上
-    // ⚠️ 10/8 晚致命修复：慢网络下单条 fetch 可能无限挂起（不报错不返回）→ await 永远不结束
-    //    → skipWaiting 永远不执行 → 新版本永远不接管 → 用户无论怎么刷新都卡旧版（她 10/8 晚实锤，
-    //    无痕窗口正常+正常窗口卡旧版=唯一能解释的机制）。每条加 10s 硬超时。
+    // Precache entry by entry, and one failure doesn't blow up the whole thing (cache:'reload' bypasses the HTTP cache to get the freshest deployed source):
+    // A 404/weak-network failure on one entry only loses that entry's offline availability; it must not fail the whole install and leave the SW permanently uninstallable
+    // ⚠️ Fatal fix on the night of 10/8: on a slow network, a single fetch could hang forever (no error, no return) → await never finished
+    //    → skipWaiting never ran → the new version never took over → users stayed on the old version no matter how they refreshed (confirmed by her on the night of 10/8,
+    //    incognito window fine + normal window stuck on the old version = the only mechanism that explains it). Added a 10s hard timeout to each entry.
     const fetchPrecache = async (u, timeoutMs) => {
       try{
         const ctl = new AbortController();
@@ -101,32 +101,32 @@ self.addEventListener('install', e => {
         const res = await fetch(u, { cache: 'reload', signal: ctl.signal });
         clearTimeout(timer);
         if(res && res.ok){ await cache.put(u, res); }
-      }catch(_){ /* 单条失败/超时静默：只丢该条的离线可用 */ }
+      }catch(_){ /* A single failure/timeout stays silent: only that entry's offline availability is lost */ }
     };
-    // SW-INSTALL-SLIM-1（11-04 夜定稿，领头牛裁定=三方案合并）：6 条一波分波下发——原 138 条 Promise.all
-    // 并发时每条的 10s 定时器同时起跑，排队时间全算进自己的超时窗口，sfx 排 76+ 位 fetch 还没开始 timer
-    // 已数完（实测装成 0~2/17 随机态、听写首键无声）。分波后排队病自愈，单条超时恢复 20s 弱网保护：
-    // （原写「30KB/s 下波2 10s 会整波 abort」——30KB/s 源自流体模型推算，已被 B1 实测长尾 2.58/2.64
-    //  否掉：均分模型预测 2.89、流体模型预测 1.00，现实贴近均分端。真实门槛 65~73KB/s，
-    //  台账口径=「40KB/s 以下不承诺保命底线，只承诺 core 6 条」。20s 钳位仍是对的方向，只是别拿 30KB/s 当承诺。）
-    // 且每波单条用 min(20s, 剩余 deadline) 钳住（B1 合并方案）——只查波首会把最坏耗时拖到 40s，钳住后=30s 整。
-    // allSettled 在这里是纯防御层，不是承重件（11-04 B2 审计 + A1 复核）：
-    //   真正让「单条 abort 不炸整波」的是 fetchPrecache 自带的 try/catch（sw.js:582-593）——
-    //   它是 async 函数、catch 吞掉全部异常、永不 reject，所以 map 出来的 6 个 promise 100% fulfilled，
-    //   Promise.all 与 allSettled 在上面的输入下行为完全一致、零可观测差异。
-    //   保留 allSettled 的收益只有一个：以后有人往 map 里塞可能 reject 的东西，也不会炸整波。
-    //   不要把 allSettled 写成「承重件」——将来要么误以为改回 all 会坏，要么在别处依赖错对象。
-    // deadline break 后代码直接掉出循环走 skipWaiting，_precoreReady 循环外赋值一次、break 后必 resolve
-    // ——activate（下方 await _precoreReady）绝不挂死，10/8「怎么刷都卡旧版」底线不变。
-    // 47 条装完耗时：B1 线上实测 10.0s（v763）/ 9.1s（v4 定稿），本机乐观值，她的网络未知；
-    //   ~17s 是 151KB/s 的推算值，别当实测引用。
-    // 验收：装成条数必须=47 整（防最后一波 await 漏写提前 resolve）。
+    // SW-INSTALL-SLIM-1 (finalized night of 11-04, the lead's ruling = three proposals merged): dispatch in waves of 6 — previously 138 entries with Promise.all
+    // With full concurrency, each entry's 10s timer started at the same time, counting queue time into its own timeout window; for sfx ranked 76+, the timer expired before fetch even started
+    // had already run out (verified: 0~2/17 installed at random, silence on the first dictation keypress). With waves, the queueing sickness heals itself, and the per-entry timeout restores 20s weak-network protection:
+    // (Originally written "at 30KB/s, wave 2 would abort entirely after 10s" — the 30KB/s came from a fluid-model estimate and was refuted by B1's measured long tail of 2.58/2.64
+    //  the even-split model predicted 2.89 and the fluid model predicted 1.00; reality is closer to the even-split end. The real threshold is 65~73KB/s,
+    //  ledger position = "below 40KB/s we don't promise the keep-alive baseline, only the core 6 entries". The 20s clamp is still the right direction, just don't treat 30KB/s as a promise.)
+    // And each entry in each wave is clamped with min(20s, remaining deadline) (B1's merged proposal) — checking only the wave head would drag worst-case time to 40s; with the clamp it's exactly 30s.
+    // allSettled here is purely a defensive layer, not a load-bearing part (11-04 B2 audit + A1 review):
+    //   what actually keeps "one abort from blowing up the whole wave" is fetchPrecache's own try/catch (sw.js:582-593) —
+    //   it's an async function whose catch swallows every exception and never rejects, so the 6 promises from map are 100% fulfilled,
+    //   Promise.all and allSettled behave identically on the above input, with zero observable difference.
+    //   The only benefit of keeping allSettled: if someone later puts something into map that can reject, it still won't blow up the whole wave.
+    //   Don't document allSettled as "load-bearing" — later, people will either wrongly think switching back to all would break things, or depend on the wrong thing elsewhere.
+    // After a deadline break, the code falls straight out of the loop to skipWaiting; _precoreReady is assigned once outside the loop and always resolves after a break
+    // —— activate (await _precoreReady below) never hangs; the 10/8 bottom line "stuck on the old version no matter how you refresh" stays fixed.
+    // Time to install all 47 entries: B1 production measurements 10.0s (v763) / 9.1s (final v4), optimistic local values; her network is unknown;
+    //   ~17s is a projected value at 151KB/s, don't cite it as a measurement.
+    // Acceptance: the number of installed entries must be exactly 47 (guards against omitting the last wave's await and resolving early).
     const _slimT0 = Date.now();
     _precoreReady = (async () => {
       for(let i = 0; i < PRECORE.length; i += 6){
-        const remain = 30000 - (Date.now() - _slimT0);   // 30s 全局 deadline
-        if(remain <= 0) break;                            // 弱网弃装尾部（html 掉了不心疼，卡旧版才是大忌）
-        const per = Math.min(20000, remain);              // 单条 20s 上限，但不超过剩余 deadline
+        const remain = 30000 - (Date.now() - _slimT0);   // 30s global deadline
+        if(remain <= 0) break;                            // On a weak network, drop the tail entries (losing html is no big deal; being stuck on the old version is the cardinal sin)
+        const per = Math.min(20000, remain);              // 20s cap per entry, but never beyond the remaining deadline
         await Promise.allSettled(PRECORE.slice(i, i + 6).map(u => fetchPrecache(u, per)));
       }
     })();
@@ -135,8 +135,8 @@ self.addEventListener('install', e => {
   })());
 });
 
-/* 10/15 修「模考突然刷新跳出」：记录哪些页面正在考试中（由页面主动上报）。
-   SW 更新时跳过这些页面，避免把正在答题的人刷出去。 */
+/* 10/15 fix for "mock exam suddenly refreshes and kicks you out": track which pages are currently in an exam (reported proactively by the page).
+   Skip those pages when the SW updates, to avoid refreshing someone who is mid-answer out of the exam. */
 const _examClients = new Set();
 self.addEventListener('message', function(ev){
   const d = ev && ev.data;
@@ -149,24 +149,24 @@ self.addEventListener('message', function(ev){
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    // 10-24 W-1：先等新 PRECORE 真的落盘，再删旧缓存。
-    //    否则「先删后取」的窗口期里，页面拿不到 JS/CSS（缓存空的、网络抖）→ 503 script → ready 未定义。
-    //    _precoreReady 在 install 里就建好，正常情况下到这里早已 resolve，几乎零延迟；
-    //    只有「install 还没跑完就 activate」的病态场景才会真的等 —— 那正是要治的。
+    // 10-24 W-1: wait until the new PRECORE has really landed on disk before deleting old caches.
+    //    otherwise, in the "delete first, fetch later" window, pages can't get JS/CSS (empty cache, jittery network) → 503 script → ready undefined.
+    //    _precoreReady is created back in install and normally has already resolved by here, with near-zero delay;
+    //    only the pathological case of "activate running before install finishes" actually waits — and that's exactly what we're fixing.
     try{ await _precoreReady; }catch(_){}
-    // 删除所有非当前版本缓存（含历史 v1~v13）
+    // Delete all non-current-version caches (including historical v1~v13)
     const keys = await caches.keys();
     await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
     await self.clients.claim();
-    // 通知已打开页面「SW 已更新」。
-    // 🔴 10-23 HOTFIX 部署风暴：撤掉 activate 的 Client.navigate 强制刷新，只发提示条。
-    // 原设计（10/8 晚）：仅版本更替时把已打开页面 c.navigate(c.url) 直接刷到新版，用户零操作。
-    // 问题 = 施工进入多窗口流水线后一天 bump 31 次 SW（平均 23 分钟一次）：她每次切回标签页
-    // 都可能被「无声刷新」一次 —— 页面突然重载 = 她报的「UI 一会有问题一会又恢复 / 点进子页弹回别的页」
-    // （c.navigate 落在页面当前 URL 上，若那一刻她正在旧页链接上，就被刷回旧页）。
-    // 现在：activate 只 postMessage；前端 common-pwa.js 的「发现新版本」条每会话最多弹 1 次、
-    // 真正的版本收口交给 common-shell.js 的部署探针（10 分钟一轮、软导航中不打断、页面稳定才刷）。
-    // （10/15 考试中不发强刷的守卫随之失效为纯提示，保留 _examClients 记录不动。）
+    // Notify already-open pages that "SW has been updated".
+    // 🔴 10-23 HOTFIX deployment storm: removed activate's forced refresh via Client.navigate; only send a prompt bar.
+    // Original design (night of 10/8): on a version change only, refresh open pages straight to the new version via c.navigate(c.url), zero user action.
+    // Problem = after construction moved to a multi-window pipeline, the SW was bumped 31 times a day (average once every 23 minutes): every time she switched back to a tab
+    // she could get "silently refreshed" once — a sudden page reload = the "UI breaks then recovers / tapping into a subpage bounces back to another page" she reported
+    // (c.navigate lands on the page's current URL, so if at that moment she was on an old-page link, she got refreshed back to the old page).
+    // Now: activate only postMessage; the frontend common-pwa.js "new version found" bar shows at most once per session,
+    // Actual version closure is handed to common-shell.js's deploy probe (one round every 10 minutes, no interruption during soft navigation, refresh only when the page is stable).
+    // (The 10/15 guard against forced refresh during exams consequently degrades to a pure prompt; keep the _examClients record untouched.)
     try{
       const cs = await self.clients.matchAll({ type: 'window' });
       cs.forEach(c => {
@@ -175,31 +175,31 @@ self.addEventListener('activate', e => {
         }catch(_){}
       });
     }catch(_){}
-    // SLIM-2：activate 全部收尾（含旧 cache 清理与 claim）之后才排 idle 补装。
-    // 放这里是刻意的：补装若跑在 activate 前面，就等于把瘦身又拖回原样。
+    // SLIM-2: schedule the idle supplementary install only after activate has fully wrapped up (including old-cache cleanup and claim).
+    // Placing it here is deliberate: if supplementary install ran before activate, it would drag the slimming right back to where it started.
     _idleKick();
   })());
 });
 
-/* ---- 分级③：idle 补装 92 条 / 4039KB（SLIM-2，11-04 夜）-----------------------------
-   ⚠️ 红线：本段的 Promise 是独立的，**绝不并入 _precoreReady**。
-   _precoreReady 一旦被拖到补装完成，activate 的 await（上面那行）就会挂到补装结束，
-   瘦身当场白做 —— 这是第一批定的硬红线，谁改谁负责。
-   ⚠️ 为什么补装：install 只装 47 条（2504KB）。原 138 条里剩下 91 条（3611KB）+ v769 新增的查词索引 1 条（428KB）
-   = 本批 92 条 / 4039KB（PRECORE 47 + IDLE 92 = 139 条，比原 138 条多的那 1 条就是 _index.json）
-   在线时 89 条裸路径命中率为零（页面请求带 ?v= 走精确键），只在断网时兜底。
-   放 idle 装的收益不是「打开更快」，是「部署重装窗口不被这 3.5MB 拖长」。
-   纪律：导航 fetch 进行中时暂停（不跟页面抢带宽）、3g/slow-2g 不补、
-   单条失败同会话内退避最多 3 次。
+/* ---- Tier ③: idle supplementary install of 92 entries / 4039KB (SLIM-2, night of 11-04) -----------------------------
+   ⚠️ Red line: the Promise in this section is independent — **never merge it into _precoreReady**.
+   If _precoreReady ever gets dragged until supplementary install finishes, activate's await (the line above) will hang until that install ends,
+   and the slimming is wasted on the spot — this is the hard red line set by the first batch; whoever changes it owns the consequences.
+   ⚠️ Why supplement: install only installs 47 entries (2504KB). Of the original 138 entries, 91 remain (3611KB) + 1 new word-lookup index entry added in v769 (428KB)
+   = 92 entries / 4039KB in this batch (PRECORE 47 + IDLE 92 = 139 entries; the one extra over the original 138 is _index.json)
+   While online, the 89 bare-path entries have a zero hit rate (page requests carry ?v= and use exact keys); they only serve as a fallback when offline.
+   The benefit of installing them at idle is not "faster opening", but "the deploy/reinstall window isn't stretched by this 3.5MB".
+   Discipline: pause while a navigation fetch is in progress (don't compete with the page for bandwidth), skip on 3g/slow-2g,
+   and back off at most 3 times within a session per failed entry.
 */
 const IDLE_PRECACHE = [
-  '/js/teacher.js', '/css/p/teacher.css', '/css/p/materials-workbench.css', '/css/p/landing-fonts.css',   // 12-16 补：教师面板/材料工作台/落地页字体，离线兜底
-  '/js/bank-records.js', '/js/bank-side.js',   // 11-13 BANK-EXTEND-1 第 1 期：机经三板块增强模块，离线兜底；上方 92 条 / 139 条为 v764 当时账面，不篡改历史叙述
-  '/js/es-b.js',   // 11-12 笔8 新增：空状态 B 共享增强模块，离线兜底；上方 92 条 / 139 条为 v764 当时账面，不篡改历史叙述
-  '/js/phrase-drill.js', '/css/p/phrase-drill.css', '/data/phrase-drill.json',   // 12-02 单词模块侧栏「词组」：脚本/样式/角色表，离线兜底
-  '/js/analytics.js',   // 12-02 v985 漏斗埋点：离线兜底
-  '/css/common.min.css', '/css/p/home.min.css',   // 12-02 v986 首页 CSS 发布副本：离线兜底
-  '/data/official-banks/_index.json',   // SS-DICT-LOCAL-1：查词本地索引（6462 词 / 418KB）
+  '/js/teacher.js', '/css/p/teacher.css', '/css/p/materials-workbench.css', '/css/p/landing-fonts.css',   // 12-16 addition: teacher panel / materials workbench / landing-page fonts, offline fallback
+  '/js/bank-records.js', '/js/bank-side.js',   // 11-13 BANK-EXTEND-1 phase 1: enhanced modules for the three recalled-question-bank sections, offline fallback; the 92 / 139 entries above were the v764-era figures, historical narrative left untouched
+  '/js/es-b.js',   // 11-12 item 8 addition: shared enhancement module for empty state B, offline fallback; the 92 / 139 entries above were the v764-era figures, historical narrative left untouched
+  '/js/phrase-drill.js', '/css/p/phrase-drill.css', '/data/phrase-drill.json',   // 12-02 vocabulary module sidebar "Phrases": script / styles / role table, offline fallback
+  '/js/analytics.js',   // 12-02 v985 funnel analytics: offline fallback
+  '/css/common.min.css', '/css/p/home.min.css',   // 12-02 v986 homepage CSS release copy: offline fallback
+  '/data/official-banks/_index.json',   // SS-DICT-LOCAL-1: local word-lookup index (6462 words / 418KB)
   '/css/exam-shell.css', '/css/shell-unify.css', '/css/p/bank.css', '/css/p/beginner.css', '/css/p/corpus.css', '/css/p/corpus-main.css', '/css/p/home.css',
   '/css/p/login.css', '/css/p/materials.css', '/css/p/pay.css',
   '/css/p/hub-shell.css', '/css/p/plans.css', '/css/p/practice.css', '/css/p/review.css', '/css/p/review-main.css', '/css/p/route.css', '/css/p/settings.css',
@@ -225,36 +225,36 @@ const IDLE_PRECACHE = [
   '/sfx/mechanical/3.wav', '/sfx/mechanical/4.wav', '/sfx/mechanical/5.wav',
 ];
 
-let _idleStarted = false;          // 同会话只启一次
-const _idleFail = Object.create(null);   // path -> 已失败次数（退避用，最多 3）
-let _navInFlight = 0;              // 进行中的页面导航数，>0 时补装让路
+let _idleStarted = false;          // Start only once per session
+const _idleFail = Object.create(null);   // path -> number of failures so far (for backoff, max 3)
+let _navInFlight = 0;              // Number of in-progress page navigations; supplementary install yields when >0
 
 function _idleNetOk(){
   try{
     const c = self.navigator && self.navigator.connection;
-    if(!c) return true;            // 老浏览器无 connection API：按可补装处理
+    if(!c) return true;            // Old browsers with no connection API: treat as eligible for supplementary install
     const t = c.effectiveType || '';
     if(t === 'slow-2g' || t === '2g' || t === '3g') return false;
-    if(c.saveData) return false;   // 她开了省流量：不补
+    if(c.saveData) return false;   // She enabled data saver: skip supplementing
     return true;
   }catch(_){ return true; }
 }
 
-/* 单条补装：失败记一次，同一会话最多试 3 次 */
+/* Single-entry supplementary install: record one failure each time, at most 3 attempts per session */
 async function _idleOne(u){
   const tried = _idleFail[u] | 0;
   if(tried >= 3) return;
   try{
     const hit = await caches.match(u);
-    if(hit) return;                            // 已有副本（install 装的或导航顺手写的）
+    if(hit) return;                            // A copy already exists (installed at install time or written opportunistically during navigation)
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 20000);
     let res = null;
     try{
       res = await fetch(u, { cache: 'reload', signal: ctl.signal });
     }finally{
-      clearTimeout(timer);   // 11-04 B2 指出：原来只在成功路径 clear，fetch 抛异常时 timer 白跑 20 秒，
-                             // 会把 SW 存活期拖长（SW 空闲 30 秒就会被浏览器回收，这 20 秒很贵）
+      clearTimeout(timer);   // 11-04 B2 pointed out: originally clear only ran on the success path, so when fetch threw, the timer burned 20 seconds for nothing,
+                             // extending the SW's lifetime (an idle SW is reclaimed by the browser after 30 seconds, so those 20 seconds are expensive)
     }
     if(res && res.ok){
       const cache = await caches.open(CACHE);
@@ -265,24 +265,24 @@ async function _idleOne(u){
   }
 }
 
-/* 补装主循环：一条一条来（不并发，绝不跟页面抢带宽），每步前查让路条件 */
+/* Supplementary-install main loop: one entry at a time (no concurrency, never compete with the page for bandwidth); check yield conditions before each step */
 async function _idleRun(){
   for(const u of IDLE_PRECACHE){
-    if(_navInFlight > 0){                      // 页面正在拉东西：等它，最多等 5 秒再试
+    if(_navInFlight > 0){                      // Page is fetching something: wait for it, retry after at most 5 seconds
       let waited = 0;
       while(_navInFlight > 0 && waited < 5000){
         await new Promise(r => setTimeout(r, 200));
         waited += 200;
       }
     }
-    if(!_idleNetOk()) return;                  // 网络变差：本次不补了
+    if(!_idleNetOk()) return;                  // Network degraded: skip supplementing this round
     if((_idleFail[u] | 0) >= 3) continue;
     await _idleOne(u);
-    await new Promise(r => setTimeout(r, 60));  // 条间小间隔，留出主线程
+    await new Promise(r => setTimeout(r, 60));  // Small gap between entries to leave room on the main thread
   }
 }
 
-/* 启动：activate 完成后（clients.claim 之后）才排 idle，绝不早于 install/activate */
+/* Startup: schedule idle only after activate completes (after clients.claim), never earlier than install/activate */
 function _idleKick(){
   if(_idleStarted) return;
   _idleStarted = true;
@@ -290,20 +290,20 @@ function _idleKick(){
   if(self.requestIdleCallback) self.requestIdleCallback(go, { timeout: 8000 });
   else setTimeout(go, 8000);
 }
-/* ---- 工具：响应是否可入缓存（只缓存同源 200 全量响应，防 206/opaque 混入） ---- */
+/* ---- Utility: whether a response may be cached (only cache same-origin 200 full responses, keep out 206/opaque) ---- */
 function cacheable(res){
   return res && res.status === 200 && res.type === 'basic';
 }
 
-/* ---- 工具：把响应写入缓存 ----
-   ⚠️ 10/8 晚 关键修复：此前一律按「去掉 ?v= 的 pathname」存 —— 于是版本号形同虚设：
-   只要缓存里有一份旧副本，请求任何 ?v= 都命中它、拿到旧文件（她侧「线上是对的/我这边是旧的」
-   这个持续两个月的病灶的技术根基之一；Workbox 的默认行为是按**完整 URL 含 query** 缓存）。
-   现在：带 ?v= 的按完整 URL 存（各自独立），不带 query 的仍按 pathname 存（预缓存/离线兜底）。 */
+/* ---- Utility: write a response into the cache ----
+   ⚠️ Key fix on the night of 10/8: previously everything was stored under "pathname with ?v= stripped" — which made version strings meaningless:
+   as long as an old copy was in cache, any ?v= request hit it and got the old file (one technical root of her two-month-long
+   "it's right online / stale on my side" symptom; Workbox's default behavior is to cache by **full URL including query**).
+   Now: requests with ?v= are stored by full URL (independent of each other), and requests without query are still stored by pathname (precache/offline fallback). */
 function putInCache(url, res){
   const key = url.search ? (url.pathname + url.search) : url.pathname;
-  /* ⚠️ 必须先同步 clone：放进 .then 里再造副本时，响应体可能已被页面读走 →
-     clone 抛「body already used」被 catch 静默吞掉 = 什么都没缓存（vsemantics 探针②实抓）。 */
+  /* ⚠️ Must clone synchronously first: if you make the copy inside .then, the response body may already have been consumed by the page →
+     clone throws "body already used", silently swallowed by catch = nothing was cached (caught by vsemantics probe ②). */
   let copy;
   try{ copy = res.clone(); }catch(_e){ return Promise.resolve(); }
   return caches.open(CACHE)
@@ -311,42 +311,42 @@ function putInCache(url, res){
     .catch(() => {});
 }
 
-/* ---- 分级①：页面导航 network-first（4s 超时）→ 缓存该页 → 缓存 /home.html ---- */
+/* ---- Tier ①: page navigation network-first (4s timeout) → cache that page → cache /home.html ---- */
 async function handleNavigate(req, url){
-  // 网络请求竞速 4s；成功顺手写缓存（后台继续，不阻塞响应路径）
+  // Race the network request for 4s; on success, write to cache opportunistically (continues in the background, doesn't block the response path)
   const netPromise = fetch(req).then(res => {
     if(cacheable(res)) putInCache(url, res);
     return res;
   }).catch(() => null);
-  // ⚠️ fetch 离线/失败时 netPromise 是「resolve(null)」而非 reject——
-  //    必须对「拿到 null」也走缓存兜底，绝不能把 null 交给 respondWith（= 网络错误页）
+  // ⚠️ When fetch is offline/fails, netPromise is "resolve(null)", not a reject —
+  //    a null result must also go through the cache fallback; never hand null to respondWith (= network error page)
   let net = null;
   try{
     net = await Promise.race([
       netPromise,
       new Promise((_, rej) => setTimeout(() => rej(new Error('nav timeout')), NAV_TIMEOUT_MS))
     ]);
-  }catch(_){ /* 超时 → 走缓存兜底；netPromise 继续后台完成写缓存 */ }
+  }catch(_){ /* On timeout → use the cache fallback; netPromise keeps writing to cache in the background */ }
   if(net) return net;
   let cached = await caches.match(url.pathname);
-  /* 10/5 15:25 站长面板：CF 把 /admin.html **308 跳到 /admin**（无扩展名），
-     而 putInCache 的键是 pathname —— 首次网络失败时 caches.match('/admin') 拿不到
-     （预缓存里存的是 '/admin.html'），就掉进下面的 home 兜底 → 手机上「打不开/莫名跳主页」。
-     这里补一次「去扩展名再试」，覆盖所有同类 308 页面（不是只给 admin 打补丁）。 */
+  /* 10/5 15:25 admin panel: CF **308-redirects /admin.html to /admin** (extensionless),
+     while putInCache keys by pathname — on a first network failure, caches.match('/admin') finds nothing
+     (precache stored '/admin.html'), so it falls into the home fallback below → "won't open / inexplicably jumps to homepage" on mobile.
+     Add a "strip extension and retry" pass here, covering all similar 308 pages (not just a patch for admin). */
   if(!cached && /\.html$/.test(url.pathname) === false){
     const alt = await caches.match(url.pathname + '.html');
     if(alt) cached = alt;
   }
-  /* 根路径离线兜底：访问 '/' 时 pathname 是 '/'，预缓存里存的是 '/index.html'，上面两处都命中不到
-     （'/' 既不是 .html，'/'+'.html'='/..html' 也不存在）→ 离线打开首页会掉进 503。补一次目录索引查询。 */
+  /* Root-path offline fallback: when visiting '/', the pathname is '/' while precache stores '/index.html', so neither of the two lookups above hits
+     ('/' isn't .html, and '/'+'.html'='/..html' doesn't exist) → opening the homepage offline falls into 503. Add one directory-index lookup. */
   if(!cached && /\/$/.test(url.pathname)){
     const idx = await caches.match(url.pathname + 'index.html');
     if(idx) cached = idx;
   }
   if(cached) return cached;
-  /* 10/5：管理员页面**绝不能回退到学习主页** —— 那既是误导（她会以为自己在看学习站）
-     也等于把一个内部工具暴露给误点的人。给它明确 503，附一句人话说明。 */
-  /* 已下线页面的老链接兜底：离线/弱网时回落到写作页，避免白屏。 */
+  /* 10/5: admin pages **must never fall back to the study homepage** — that's both misleading (she'd think she was looking at the study site)
+     and effectively exposes an internal tool to anyone who misclicked. Give it an explicit 503 with a plain-language explanation. */
+  /* Fallback for old links to retired pages: fall back to the writing page when offline/on a weak network, to avoid a white screen. */
    if(url.pathname === '/wrongbook.html' || url.pathname === '/wrongbook'){
      const wbShell = await caches.match('/writing.html');
      if(wbShell) return wbShell;
@@ -357,75 +357,75 @@ async function handleNavigate(req, url){
     return finalAdmin || new Response('站长面板暂时离线（网络未连通）。连上网络后重试；完整网址 + Ctrl+F5 可强制刷新。',
       { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   }
-   /* 🔴 10-23 HOTFIX-2：这里原来是 `await caches.match('/home.html')` 无条件兜底 ——
-     即**任何页面**在「网络失败/超时 + 该页不在缓存」时都会拿到**首页文档**当自己的内容。
-     客户端 softNavigate 拿到后 DOMParser 解析，把首页的 <main> 塞进当前页 ——
-     结果是「地址与标题是模考、内容却是别的页」，且完全无声（她报「点模考出现别的页面」的第二条根因）。
-     现在按目标身份分开处理：
-       ① 目标是**登记过的真页面**（PRECORE 里的 .html）→ 只认它自己的缓存副本；
-          拿不到返回 503 + 人话文案，让客户端走「整页跳转」兜底 —— 绝不拿别的页冒充，
-          因为静默错页比报错难查一百倍（这次就是这么被藏住的）。
-       ② 目标是未知路径（手输 / 老书签 / 拼错）→ 保留退回首页，那是「友好的 404」，
-          不是把首页冒充成她点的页面。
-     判据直接复用 PRECORE 名单，不另造一份清单（漏维护就会重新长出这个 bug）。 */
+   /* 🔴 10-23 HOTFIX-2: this used to be an unconditional `await caches.match('/home.html')` fallback —
+     meaning **any page**, on "network failure/timeout + page not in cache", received the **homepage document** as its own content.
+     The client's softNavigate parsed it with DOMParser and shoved the homepage's <main> into the current page —
+     resulting in "URL and title say mock exam, content is some other page", completely silently (the second root cause of her "tapping mock exam shows another page" report).
+     Now handle by target identity:
+       ① Target is a **registered real page** (.html in PRECORE) → only accept its own cached copy;
+          if unavailable, return 503 + plain-language text so the client falls back to a "full-page navigation" — never impersonate with another page,
+          because a silent wrong page is a hundred times harder to debug than an error (that's exactly how this one stayed hidden).
+       ② Target is an unknown path (typed by hand / old bookmark / typo) → keep the fallback to homepage; that's a "friendly 404",
+          not passing the homepage off as the page she clicked.
+     Reuse the PRECORE list directly as the criterion; don't create a second list (missing maintenance would grow this bug back). */
   const asPagePath = url.pathname.replace(/\/$/, '/index.html');
   const isKnownPage = PRECORE.some(f => f === url.pathname || f === asPagePath);
   if(isKnownPage){
-    const selfRetry = await netPromise;            // 再给后台那次网络请求一次收口机会
+    const selfRetry = await netPromise;            // Give that background network request one more chance to wrap up
     if(selfRetry && selfRetry.status === 200) return selfRetry;
     return new Response('这一页暂时没能加载出来（网络没连上，本地也还没有它的副本）。检查网络后重试即可。',
       { status: 503, statusText: 'Offline', headers: { 'content-type': 'text/plain; charset=utf-8' } });
   }
-   const shell = await caches.match('/404.html');   // 未知路径的友好兜底，返回真正的 404 页
+   const shell = await caches.match('/404.html');   // Friendly fallback for unknown paths, return a real 404 page
    if(shell) return shell;
-  // 缓存全无（如首次访问即弱网）：等网络最终结果，仍失败给明确 503（绝不白屏无响应）
+  // Nothing in cache at all (e.g., first visit on a weak network): wait for the network's final result; if it still fails, give an explicit 503 (never a blank, unresponsive screen)
   const final = await netPromise;
   return final || new Response('离线', { status: 503, statusText: 'Offline' });
 }
 
-/* ---- 分级②：静态资源 stale-while-revalidate ----
-   ⚠️ 10/8 晚 关键修复（?v= 语义）：带版本号的请求 = 内容契约，**精确键未命中必须走网络**
-   （CF Pages 对任意 ?v= 都返回当前部署的文件体，所以旧页面请求旧 ?v= 也能立刻拿到新代码）。
-   此前无脑 caches.match(pathname) 会把旧副本灌给新/旧任何 ?v= 的请求 → 版本号被架空。 */
+/* ---- Tier ②: static assets stale-while-revalidate ----
+   ⚠️ Key fix on the night of 10/8 (?v= semantics): a versioned request = a content contract, **an exact-key miss must go to the network**
+   (CF Pages returns the currently deployed file body for any ?v=, so an old page requesting an old ?v= still immediately gets the new code).
+   Previously blindly calling caches.match(pathname) fed a stale copy to any ?v= request, new or old → version strings were rendered meaningless. */
 async function handleStatic(req, url){
   if(url.search){
     const exact = await caches.match(url.pathname + url.search);
     if(exact){
-      fetch(req).then(res => { if(cacheable(res)) putInCache(url, res); }).catch(() => {});   // 后台刷新同 ?v= 副本
+      fetch(req).then(res => { if(cacheable(res)) putInCache(url, res); }).catch(() => {});   // Background-refresh the copy with the same ?v=
       return exact;
     }
     const net = await fetch(req).then(res => { if(cacheable(res)) putInCache(url, res); return res; }).catch(() => null);
     if(net) return net;
-    const bare = await caches.match(url.pathname);   // 离线：回落预缓存的裸路径副本
-    // 10-24 W-1 ②：.js/css 硬走一次网络，让浏览器报明确网络错误（不给 503 script）
+    const bare = await caches.match(url.pathname);   // Offline: fall back to the precached bare-path copy
+    // 10-24 W-1 ②: .js/css go to the network unconditionally once, so the browser reports a clear network error (no 503 script)
     if(/\.(js|css)$/.test(url.pathname)){
       const hard = await fetch(req).catch(() => null);
-      return hard || bare || Response.error();   // Response.error() = 网络故障，浏览器会当脚本加载失败处理
+      return hard || bare || Response.error();   // Response.error() = network failure; the browser treats it as a script load failure
     }
     return bare || new Response('离线', { status: 503, statusText: 'Offline' });
   }
   const cached = await caches.match(url.pathname);
-  /* T18（v768）：Audio/Video 元素的 media 请求命中缓存时直接返回，**不再后台重拉**。
-     为什么单挑 audio：
-       · `destination === 'audio'` 只可能来自 Audio/Video 元素，页面自己的 fetch 恒为 ''，
-         所以带 Range 的 fetch 也不会被误判（B2 实测确认）。
-       · 这批流量是实打实的浪费：只播 Audio、完全不碰 warmCache 的对照组 = 11 笔 / 505246B，
-         与「进一次听写」的总流量一模一样（她一天开十次听写就是 5MB）。
-       · 音效是「播一次就完」的即时文件，不 revalidate 没有陈旧风险；
-         真要换音效，warmCache 的显式 fetch+put（destination=''）仍走原路径，能补写。
-     禁区：非 audio 的资源（js/css/json/png/ico/mp3/webmanifest）SWR 行为一字不动。
-     安全性已实测：Audio 要 Range 却收到 200 全量时可以正常播放
-     （playing=true、duration=0.348866、readyState=4、error=null、currentTime 走完）。 */
+  /* T18 (v768): on a cache hit for a media request from an Audio/Video element, return directly, **no background re-fetch**.
+     Why single out audio:
+       · `destination === 'audio'` can only come from Audio/Video elements; the page's own fetch is always '',
+         so a Range-bearing fetch won't be misclassified either (confirmed by B2 measurement).
+       · This traffic is a real waste: a control group playing only Audio and never touching warmCache = 11 requests / 505246B,
+         exactly the same as the total traffic of "entering dictation once" (ten dictations a day for her = 5MB).
+       · Sound effects are one-shot, play-and-done files, so not revalidating carries no staleness risk;
+         if a sound effect really needs changing, warmCache's explicit fetch+put (destination='') still takes the original path and can overwrite.
+     No-go zone: SWR behavior for non-audio resources (js/css/json/png/ico/mp3/webmanifest) is untouched, not one word changed.
+     Safety verified: when Audio asks for Range but receives a full 200 response, it still plays normally
+     (playing=true, duration=0.348866, readyState=4, error=null, currentTime runs to completion). */
   if(cached && req.destination === 'audio') return cached;
   const netPromise = fetch(req).then(res => {
     if(cacheable(res)) putInCache(url, res);
     return res;
   }).catch(() => null);
   if(cached){
-    netPromise.catch(() => {});   // 后台 revalidate，失败静默
+    netPromise.catch(() => {});   // Background revalidate, failures stay silent
     return cached;
   }
-  // 10-24 W-1 ②：同上 —— js/css 不给 503，让浏览器自己报网络错误
+  // 10-24 W-1 ②: same as above — don't give js/css a 503, let the browser report the network error itself
   const net = await netPromise;
   if(net) return net;
   if(/\.(js|css)$/.test(url.pathname)) return Response.error();
@@ -434,23 +434,23 @@ async function handleStatic(req, url){
 
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if(req.method !== 'GET') return;                    // 非 GET 透传
+  if(req.method !== 'GET') return;                    // Pass non-GET requests through
   let url;
   try{ url = new URL(req.url); }catch(_){ return; }
-  if(url.origin !== location.origin) return;          // 跨域（api.deepseek.com 等）透传，不缓存不回退
-  if(url.pathname.startsWith('/api/')) return;        // 云同步 API 永远透传
-  if(url.search.indexOf('_probe') > -1) return;       // navDeployProbe 部署探针永远透传（保自愈机制有效）
+  if(url.origin !== location.origin) return;          // Cross-origin (api.deepseek.com etc.) passthrough: no caching, no fallback
+  if(url.pathname.startsWith('/api/')) return;        // Cloud-sync API always passes through
+  if(url.search.indexOf('_probe') > -1) return;       // navDeployProbe deploy probe always passes through (keeps the self-healing mechanism effective)
 
-  // ① 页面导航（request.mode==='navigate' 或 .html）→ network-first
+  // ① Page navigation (request.mode==='navigate' or .html) → network-first
   if(req.mode === 'navigate' || /\.html$/.test(url.pathname)){
-    _navInFlight++;                     // SLIM-2：页面导航进行中，idle 补装让路
+    _navInFlight++;                     // SLIM-2: while a page navigation is in progress, idle supplementary install yields
     e.respondWith(handleNavigate(req, url).finally(() => { _navInFlight--; }));
     return;
   }
-  // ①-b 题库数据（答案 / 原文 / 时间轴 / 目录）：network-first，别再让 SWR 把旧答案灌给她
-  //    她 11-05「答案改了没生效 / 说过好几遍」：这些文件不带 ?v=，原走 ② 的 SWR ——
-  //    handleStatic 命中旧缓存就直接返回（后台才 revalidate），改了键她浏览器当天都拿不到。
-  //    现在优先走网络、拿到就顺手更新缓存；断网才回落缓存副本（离线做题不受影响）。
+  // ①-b Question-bank data (answers / source text / timeline / index): network-first — don't let SWR feed her stale answers again
+  //    Her 11-05 "answer changes didn't take effect / I've said this several times": these files carry no ?v= and originally went through ②'s SWR —
+  //    handleStatic returned a stale cache hit immediately (revalidation happened only in the background), so a changed key wouldn't reach her browser that day.
+  //    Now the network is preferred and the cache is updated opportunistically on success; only when offline does it fall back to the cached copy (offline practice is unaffected).
   if(url.pathname.startsWith('/bank/') && /\.json$/.test(url.pathname)){
     e.respondWith(
       fetch(req).then(res => { if(cacheable(res)) putInCache(url, res); return res; })
@@ -458,12 +458,12 @@ self.addEventListener('fetch', e => {
     );
     return;
   }
-  // ② 静态资源 → stale-while-revalidate
+  // ② Static assets → stale-while-revalidate
   if(/\.(js|css|json|png|jpg|jpeg|svg|ico|webp|gif|woff2?|ttf|mp3|wav|webmanifest)$/.test(url.pathname)){
     e.respondWith(handleStatic(req, url));
     return;
   }
-  // ③ 其他同源 GET → network-first 失败回退缓存
+  // ③ Other same-origin GET → network-first, fall back to cache on failure
   e.respondWith(
     fetch(req).then(res => {
       if(cacheable(res)) putInCache(url, res);

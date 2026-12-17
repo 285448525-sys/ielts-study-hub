@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="light">
 <head>
-<script>/* 10/4 10:20 加 js 类：只有 JS 可用时 .rv 才隐藏（无 JS / 脚本失败 → 内容默认可见）
-   10/4 11:25 加自愈：页尾那段「负责显示」的程序若没跑起来（页面与样式版本不匹配等），自动解除隐藏，
-   宁可没有进场动画，也绝不让内容永久空白。 */
+<script>/* 10/4 10:20 Added the js class: .rv is hidden only when JS is available (no JS / script failure → content stays visible by default)
+   10/4 11:25 Added self-healing: if the script at the bottom responsible for "showing" content never runs (e.g. page and style versions mismatch), automatically remove the hidden state;
+   better to skip the entrance animation than to leave content permanently blank. */
 document.documentElement.className+=" js";
 window.__rvAlive=false;
 function __rvRescue(){ if(!window.__rvAlive){ document.documentElement.className=document.documentElement.className.replace(/\bjs\b/,'').trim(); } }
@@ -13,7 +13,7 @@ setTimeout(__rvRescue,2500);
 
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.deepseek.com; object-src 'none'; base-uri 'none'" />
-<!-- frame-ancestors 只由 HTTP 响应头下发（CF Pages 根目录 _headers）：按 CSP 规范它写在 meta 里会被浏览器忽略，本页 meta CSP 不再包含该指令 -->
+<!-- frame-ancestors is delivered only via the HTTP response header (root _headers on CF Pages): per the CSP spec, writing it in meta is ignored by browsers, so this page's meta CSP no longer contains that directive -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
@@ -31,21 +31,21 @@ setTimeout(__rvRescue,2500);
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <style>
-/* ===== 10/1 晚 · 设置页 v2 重排（她拍板）：账号状态置顶深色卡 + 分区重组 =====
-   内容一项不删；全部 DOM 钩子保留，settings.js 零改动（renderAuthUI 除未登录回填「未登录」外）。 */
+/* ===== Evening of 10/1 · Settings page v2 rearrangement (she approved): dark account-status card pinned to top + sections regrouped =====
+   Not a single content item was removed; all DOM hooks are preserved, settings.js needs zero changes (renderAuthUI except for prefilling "Not logged in" in the logged-out state). */
 .acct-card{position:relative;background:linear-gradient(168deg,#1f5350,#12332f 72%);border:none;color:#fff;box-shadow:0 24px 48px -26px rgba(18,51,47,.55)}
 .acct-card::before{content:'';position:absolute;inset:0;border-radius:inherit;background:radial-gradient(420px 200px at 85% -60px,rgba(122,220,210,.16),transparent 70%);pointer-events:none}
 .acct-row{display:flex;align-items:center;gap:16px;position:relative}
 .acct-avatar{flex:none;width:52px;height:52px;border-radius:16px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);display:grid;place-items:center;color:rgba(255,255,255,.92)}
 .acct-avatar svg{width:26px;height:26px}
-/* 10/3 头像选择器（设置页）：DiceBear CC0 素材，网格 + 选中环 */
+/* 10/3 avatar picker (settings page): DiceBear CC0 assets, grid + selected ring */
 .av-sec{margin:0 0 14px}
 .av-sec:last-child{margin-bottom:0}
 .av-sec-t{font-size:12.5px;font-weight:700;color:var(--ink-2);margin-bottom:9px;display:flex;align-items:center;gap:8px}
 .av-sec-hint{font-size:11px;font-weight:500;color:var(--muted);background:var(--n-100);border-radius:999px;padding:2px 9px}
 .av-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:9px}
 .av-grid-exam{grid-template-columns:repeat(8,1fr)}
-/* 10/20 晚：陪练页签（2 个卡通，固定 4 列，与口语陪练页弹层一致） */
+/* Evening of 10/20: practice-partner tab (2 cartoons, fixed 4 columns, consistent with the speaking-practice page popup) */
 .av-grid-coach{grid-template-columns:repeat(4,1fr)}
 @media(max-width:640px){
   .av-grid,.av-grid-exam{grid-template-columns:repeat(4,1fr)}
@@ -59,9 +59,9 @@ setTimeout(__rvRescue,2500);
 .av-opt.on .av-box{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
 .av-opt.on .av-box::after{content:'';position:absolute;right:4px;top:4px;width:14px;height:14px;border-radius:50%;
   background:var(--primary) no-repeat center/9px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5 9.5 18 20 6'/%3E%3C/svg%3E")}
-/* 10/13 她要求「头像下不写男生女生1234，直接显示头像」→ .av-lb 文字标签已删（死样式一并清）；
-   .av-opt 的 gap:5px 原是「图+文字」间距，现单子项无副作用保留 */
-/* 陪练气泡里的用户头像（coach.js 用） */
+/* 10/13 she requested "don't write boy/girl/1234 under the avatars, just show the avatar" → the .av-lb text label was removed (dead styles cleaned up too);
+   the gap:5px on .av-opt used to be the spacing between "image + text"; with only an image per item now, it is harmless and kept */
+/* User avatar inside the practice bubble (used by coach.js) */
 .coach-av-user{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
 
 .acct-main{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -81,44 +81,44 @@ setTimeout(__rvRescue,2500);
 .acct-input::placeholder{color:rgba(255,255,255,.42)}
 #syncUserBox{position:relative;margin-top:16px}
 
-/* ===== 10/3 22:55 B 版重设计（她拍板单页分组）===== */
+/* ===== 10/3 22:55 version B redesign (she approved single-page grouping) ===== */
 .set-head{margin:0 0 16px}
 .set-head h1{margin:0;font-size:21px;font-weight:800;letter-spacing:-.03em;color:var(--n-900)}
 .set-head p{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
 .set-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
 @media(max-width:900px){.set-grid{grid-template-columns:1fr}}
-/* 10-23 T-002 步2：分组卡片改「上下收紧、左右 20px」（方案 §0.1，视觉更透气） */
+/* 10-23 T-002 step 2: section cards changed to "tighter top/bottom, 20px left/right" (plan §0.1, more breathable visually) */
 .set-card{padding:6px 20px 8px;margin:0}
 .set-card h2{font-size:15.5px;margin:0 0 4px}
 .set-fields{display:flex;flex-direction:column;gap:11px}
 .set-fields>div{display:flex;flex-direction:column;gap:5px}
 .set-fields label{font-size:12px;font-weight:600;color:var(--muted)}
-/* ⚠️ common.css:452 裸 input/select 规则权重 (0,1,3) 压得住这里的 (0,1,0)，
-   必须同权重 :not() 链提权，否则输入框被撑成 44px 高白底边框 */
+/* ⚠️ The bare input/select rule in common.css:452 has specificity (0,1,3) and overrides the (0,1,0) rule here;
+   we must raise specificity with an equal-specificity :not() chain, otherwise the input is stretched to 44px tall with a white background and border */
 .set-fields input:not([type=checkbox]):not([type=radio]):not([type=file]),
 .set-card .form-row input:not([type=checkbox]):not([type=radio]):not([type=file]){
   height:44px;border:1px solid var(--neutral);border-radius:10px;background:var(--surface);
   color:var(--ink);padding:0 12px;font:inherit;font-size:13.5px;width:100%;
 }
-/* 10-23 T-002 步2：行级形态「一行一个设置项」（方案 §四）
-   结构 = <div class="set-row"><div class="set-row-t">标题</div>
-              <div class="set-row-c">控件</div></div>
-   行高 56px 保证触控命中区；最后一行无分隔线。 */
+/* 10-23 T-002 step 2: row-level layout "one setting item per row" (plan §4)
+   Structure = <div class="set-row"><div class="set-row-t">title</div>
+              <div class="set-row-c">control</div></div>
+   Row height 56px ensures a 44px-equivalent touch target; the last row has no divider. */
 .set-row{display:flex;align-items:center;gap:14px;min-height:56px;padding:10px 2px;
   border-bottom:1px solid var(--line)}
 .set-row:last-child{border-bottom:0}
 .set-row-t{min-width:0}
 .set-row-t>b{display:block;font-size:14.5px;font-weight:600;color:var(--ink);line-height:1.4}
 .set-row-c{margin-left:auto;flex:none;display:flex;align-items:center;gap:8px}
-/* 行内输入框：高 36 / 圆角 10 / 宽 190（方案 §0.1）。
-   ⚠️ 必须同权重 :not() 链提权 —— common.css:452 裸 input 规则权重 (0,1,3) 压得住 (0,1,0)，
-      不提权会被撑成 44px 高白底边框（settings.html 既有注释里记着这个坑）。 */
+/* Inline inputs: height 36 / radius 10 / width 190 (plan §0.1).
+   ⚠️ Specificity must be raised with an equal-specificity :not() chain — the bare input rule in common.css:452 has specificity (0,1,3) and beats (0,1,0);
+      without the boost, the input is stretched to 44px tall with a white background and border (this pitfall is already recorded in existing settings.html comments). */
 .set-row-c input:not([type=checkbox]):not([type=radio]):not([type=file]){
   height:36px;border:1px solid var(--neutral);border-radius:10px;background:var(--surface);
   color:var(--ink);padding:0 11px;font:inherit;font-size:13.5px;width:190px;max-width:100%;
 }
 .set-row-c .btn{height:36px}
-/* 375：控件掉到第二行、左对齐占满（方案 §四 / 图 4），不让它挤成窄条 */
+/* 375px: controls drop to the second line, left-aligned and full width (plan §4 / figure 4); do not squeeze them into a narrow strip */
 @media(max-width:640px){
   .set-row{flex-wrap:wrap;gap:4px 10px}
   .set-row-c{margin-left:0;flex:1 1 100%;justify-content:flex-start}
@@ -128,36 +128,36 @@ setTimeout(__rvRescue,2500);
   .set-band-item{flex:1 1 0;min-width:0}
   .set-ro{text-align:left}
 }
-/* 🔴 10-23 T-002 步4：危险区独立卡片（方案 §六：1px 红边 + 红浅底 + 圆角 12）。
-   与上面正常区至少 18px 间距（.set-pane .set-card+.set-card 已有 18px）。
-   颜色全部走现有 --danger* token，不造新色。 */
+/* 🔴 10-23 T-002 step 4: danger zone as a standalone card (plan §6: 1px red border + light red background + 12px radius).
+   At least 18px gap from the normal section above (.set-pane .set-card+.set-card already provides 18px).
+   All colors use the existing --danger* tokens; no new colors. */
 .set-danger{border:1px solid var(--danger);background:var(--danger-soft)}
 .set-danger h2{color:var(--danger-text)}
-/* 未输入「清空」二字时按钮置灰（不是隐藏）—— 让她知道「差一步」 */
+/* The button is grayed out (not hidden) until the user types the confirmation word "Clear" — so she knows "one step is missing" */
 .set-danger .btn:disabled{background:var(--neutral);border-color:transparent;color:var(--muted);cursor:not-allowed}
-/* 确认输入框：宽 110，与「确认清空」按钮同行 */
+/* Confirmation input: width 110, on the same line as the "Confirm Clear" button */
 .set-confirm{height:36px;border:1px solid var(--danger);border-radius:10px;background:var(--surface);
   color:var(--ink);padding:0 11px;font:inherit;font-size:13.5px;width:110px;max-width:100%}
 .set-confirm:focus{outline:2px solid var(--danger);outline-offset:1px}
-/* 四科/口语自评：一行排开的小输入框组（不是四行）—— 同为「按科拆」的一组数，
-   拆四行反而难横向比较。每个框宽 66px，placeholder 当标签（听/阅/写/口、流利度/发音）。 */
+/* Four-skills / speaking self-assessment: a group of small inputs laid out in one row (not four rows) — they are one set of numbers split by skill,
+   and splitting into four rows makes lateral comparison harder. Each box is 66px wide; placeholders act as labels (Listening/Reading/Writing/Speaking, Fluency/Pronunciation). */
 .set-row-c--band{gap:6px}
 .set-row-c--band input:not([type=checkbox]):not([type=radio]):not([type=file]){width:66px;text-align:center;padding:0 4px}
 .set-row-c--band input::placeholder{color:var(--muted);font-size:12px}
-/* 口语自评：输入框下挂常驻标签。没有这条时 .set-band-item 是裸 div，
-   手机端 input width:100% 会环回父级内容宽度，把两个框压成小方块。 */
+/* Speaking self-assessment: persistent labels hung below the inputs. Without this rule .set-band-item is a bare div,
+   and on mobile input width:100% resolves against the parent's content width, squeezing the two boxes into tiny squares. */
 .set-band-item{display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 auto}
 .set-band-lab{font-size:11px;line-height:1.35;color:var(--muted);white-space:nowrap}
-/* 只读值（同步状态 / 版本号）：不是输入框，就是一段文字 */
+/* Read-only values (sync status / version number): not inputs, just a piece of text */
 .set-ro{font-size:13px;color:var(--ink-2);text-align:right;line-height:1.5}
-/* 🔴 10-24 17:5x 修「版本号整列中文竖排」（她截图报）：#setVerText 的内容是 20+ 个
-   ?v= 指纹拼成的一长串（data.js:… · common.js:… · …），而 .set-row-c 是 flex:none
-   → 长串把 .set-row-t 挤到 min-width:0 见底 → 「版本号」三个字逐字竖排成一条。
-   修法：只给这个只读值加宽度上限 + 允许断行，行结构（.set-row / .set-row-t / .set-row-c）
-   一律不动 —— 动结构会影响同卡片里其它 5 行。 */
+/* 🔴 10-24 17:5x fixed "the version number renders vertically in Chinese column" (she reported via screenshot): #setVerText contains a long string of 20+
+   ?v= fingerprints concatenated (data.js:… · common.js:… · …), while .set-row-c is flex:none
+   → the long string squeezes .set-row-t down to min-width:0 → the "Version Number" label stacks vertically, one character per line, into a column.
+   Fix: only add a max width and allow wrapping for this read-only value; leave the row structure (.set-row / .set-row-t / .set-row-c)
+   untouched — changing the structure would affect the other five rows in the same card. */
 #setVerText{max-width:min(560px,52vw);text-align:left;white-space:normal;word-break:break-all;overflow-wrap:anywhere;line-height:1.7}
 .set-ro:empty::after{content:'—';color:var(--muted)}
-/* 头像行右侧小缩略图（方案 §0.1：28-32px，大头像只在顶部深绿身份条） */
+/* Small thumbnail on the right of the avatar row (plan §0.1: 28-32px; the large avatar appears only in the dark green identity bar at the top) */
 .set-row-c .set-av-mini{width:30px;height:30px;border-radius:9px;overflow:hidden;
   border:1px solid var(--line);background:var(--surface-2);flex:none}
 .set-row-c .set-av-mini img{width:100%;height:100%;object-fit:cover;display:block}
@@ -168,8 +168,8 @@ setTimeout(__rvRescue,2500);
   color:var(--warn-ink);font-size:12px;line-height:1.6}
 .set-switches{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);
   display:flex;flex-direction:column;gap:12px}
-/* 10/13 触控：开关行原本高 22px（手机难点中，违反 44px 铁律）——
-   给整行加 min-height + 上下 padding，点哪儿都命中；checkbox 本体 16px 不动（标准做法）。 */
+/* 10/13 touch: the toggle row used to be only 22px tall (hard to hit on mobile, violating the 44px rule) —
+   add min-height and vertical padding to the whole row so any tap lands on it; keep the checkbox itself at 16px (standard practice). */
 .set-sw-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13.5px;
   min-height:44px;padding:6px 2px}
 .set-sw-check{justify-content:flex-start;cursor:pointer}
@@ -178,8 +178,8 @@ setTimeout(__rvRescue,2500);
 .set-btns .btn-sm{flex:1 1 96px;white-space:nowrap}
 .set-dgr{color:var(--danger-text)!important;background:var(--danger-soft)!important;border-color:transparent!important}
 
-/* ===== ACCT-01（12-15）：账号自助注销（危险操作区 + 二次确认弹层）=====
-   皮子沿用现有 .set-danger / .av-pop / .set-pop-backdrop / .set-reset-pop 组合，不新造组件。 */
+/* ===== ACCT-01 (12-15): self-service account deletion (danger zone + secondary confirmation popup) =====
+   Skin reuses the existing .set-danger / .av-pop / .set-pop-backdrop / .set-reset-pop combo; no new component. */
 .set-danger-desc{margin:2px 0 6px;font-size:12.5px;line-height:1.7;color:var(--danger-text)}
 .set-danger-note{margin:2px 0 4px;font-size:12px;line-height:1.6;color:var(--muted)}
 .set-del-list{margin:0 0 12px;padding-left:18px;font-size:12.5px;line-height:1.75;color:var(--ink-2)}
@@ -198,7 +198,7 @@ setTimeout(__rvRescue,2500);
 .set-del-email{font-weight:700;color:var(--danger-text)}
 .set-reset-pop-f .btn:disabled{background:var(--neutral);border-color:transparent;color:var(--muted);cursor:not-allowed}
 
-/* 账户横条：头像改可点按钮 + 引导块 */
+/* Account horizontal bar: avatar becomes a clickable button + guidance block */
 .acct-avatar{position:relative;border:0;padding:0;cursor:pointer;background:rgba(255,255,255,.12);
   width:52px;height:52px;border-radius:16px;flex:none;overflow:visible}
 .acct-avatar-in{display:block;width:100%;height:100%;border-radius:inherit;overflow:hidden;
@@ -207,15 +207,15 @@ setTimeout(__rvRescue,2500);
 .acct-avatar:hover .acct-avatar-in{border-color:rgba(122,220,210,.85)}
 .acct-guest-tip{margin:12px 0 0;font-size:12.5px;line-height:1.6;color:rgba(255,255,255,.72)}
 
-/* 头像弹层（从「一整卡」缩成弹层） */
+/* Avatar popup (shrunken from a full card into a popup) */
 #avatarCard[hidden]{display:none}
-/* SET-AV-POP-FIX-1（10/29）：她 16:1x「点了一下头像，结果出来是这样的」（弹层错位铺开整条宽）。
-   🔴 根因：#avatarCard 是个 0 宽、无定位的空 div（.av-pop 是 absolute），
-      所以 .av-pop 的 left:0;right:0 是相对**整条 .set-topbar** 解析的 →
-      弹层被拉成 1130px 宽、掉在账号卡下方，而不是贴着头像按钮。
-   ✅ 改法：卡片自己变成锚点（inline-block + relative + 宽度为 0，不占位、不影响顶栏排布），
-      弹层改成相对**按钮**定位的定宽 360px 浮层，left:-8px 让左边缘与头像圆按钮对齐。
-      陪练页早就用 fixed+定宽 420 修过同一处（speaking.html:1270），这里跟它一个思路、只是跟着按钮走。 */
+/* SET-AV-POP-FIX-1 (10/29): at 16:1x she said "I tapped the avatar and this came out" (the popup was mispositioned and stretched across the full width).
+   🔴 Root cause: #avatarCard is an empty div with width 0 and no positioning (.av-pop is absolute),
+       so .av-pop's left:0;right:0 resolves against **the entire .set-topbar** →
+       the popup is stretched to 1130px wide and drops below the account card instead of hugging the avatar button.
+   ✅ Fix: make the card itself the anchor (inline-block + relative + width 0, taking no space and not affecting topbar layout),
+       then make the popup a fixed-width 360px layer positioned relative to the **button**, with left:-8px aligning its left edge to the round avatar button.
+       The practice page already fixed the same issue with fixed + 420px width (speaking.html:1270); same idea here, just following the button. */
 #avatarCard{position:relative;display:inline-block;width:0;height:0;vertical-align:top}
 .av-pop{position:absolute;left:-8px;right:auto;top:calc(100% + 14px);width:360px;max-width:calc(100vw - 32px);z-index:30;
   background:var(--surface);color:var(--ink);border:1px solid var(--line);
@@ -230,31 +230,31 @@ setTimeout(__rvRescue,2500);
 .av-tab{flex:1;height:32px;border:0;border-radius:8px;background:transparent;color:var(--muted);
   font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .av-tab.on{background:var(--surface);color:var(--primary-800);box-shadow:var(--shadow)}
-/* ===== SET-RE-BRK-1（10/28）：设置页三组分段控件改用专属类 =====
-   🔴 为什么不能复用 .av-tab：js/av-picker.js:318 有一条**全局 document 点击委托**
-   （`var tab = t.closest('.av-tab'); if(tab){ avSwitchTab(tab.getAttribute('data-avtab')); }`），
-   而设置页这三组也挂了 .av-tab、却没有 data-avtab → 每点一下就跑 avSwitchTab(null)，
-   把所有 .av-tab 里 data-avtab 为 null 的那些全部 toggle 成 on（实测三档全亮），
-   同时 aria-selected 全被写成 false。这是她「主题外观换不了 / 三个全坏」的真根因之一。
-   ⇒ 三组控件换成 .set-seg / .set-seg-btn，彻底脱离 av-picker 的委托命中面；
-     视觉照抄原 .av-pop-tabs/.av-tab 的每个值，肉眼零变化。 */
+/* ===== SET-RE-BRK-1 (10/28): the three segmented-control groups on the settings page switch to dedicated classes =====
+   🔴 Why .av-tab cannot be reused: js/av-picker.js:318 has a **global document click delegation**
+   (`var tab = t.closest('.av-tab'); if(tab){ avSwitchTab(tab.getAttribute('data-avtab')); }`),
+   and these three groups on the settings page also carry .av-tab but have no data-avtab → every click runs avSwitchTab(null),
+   toggling every .av-tab whose data-avtab is null to on (in testing all three options light up),
+   while aria-selected is all set to false. This is one of the real root causes of her "theme appearance won't change / all three broken".
+   ⇒ The three groups switch to .set-seg / .set-seg-btn, completely outside the av-picker delegation's hit area;
+     visually every value is copied from the original .av-pop-tabs/.av-tab, with zero visible change. */
 .set-seg{display:flex;gap:6px;margin-bottom:11px;padding:3px;background:var(--n-100);border-radius:10px}
 .set-seg-btn{flex:1;height:32px;border:0;border-radius:8px;background:transparent;color:var(--muted);
   font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .set-seg-btn.on{background:var(--surface);color:var(--primary-800);box-shadow:var(--shadow)}
-/* 行内三段：不弹层 → inline-flex 定宽（沿用原 .set-font-tabs / .set-theme-tabs 的既有口径） */
+/* Inline three-way segment: no popup → inline-flex with a fixed width (following the existing convention of the original .set-font-tabs / .set-theme-tabs) */
 .set-seg.set-font-tabs{display:inline-flex;width:190px;padding:3px;margin:0}
 .set-seg.set-font-tabs .set-seg-btn{height:30px}
 .set-seg.set-theme-tabs{display:inline-flex;width:auto;padding:3px;margin:0}
 .set-seg.set-theme-tabs .set-seg-btn{height:30px;flex:none}
 .set-seg.set-scheme-tabs .set-seg-btn{height:30px;display:inline-flex;align-items:center;gap:6px}
-/* 弹层从 1130px 收到 360px 后，8 列会挤成 33px 一个、6 列还剩 2 个断在下一行：
-   改 4 列正好两整行（8 个头像 4+4），每个约 72px，比原来挤成一排好点。 */
+/* After the popup shrinks from 1130px to 360px, 8 columns would be squeezed to 33px each and 6 columns still leave 2 items wrapping to the next line:
+   4 columns gives exactly two full rows (8 avatars as 4+4), about 72px each, better than cramming them into one row. */
 .av-pop .av-grid{grid-template-columns:repeat(4,1fr);gap:9px}
 @media(max-width:640px){
   .av-pop .av-grid{grid-template-columns:repeat(4,1fr)}
-  /* 窄屏：弹层改为屏幕中间弹出（账户卡片下方空间不足，且露在卡片外的部分此前会被整块裁掉）。
-     ⚠️ .acct-card 的 :hover 位移动画会让 fixed 的包含块变成卡片本身 → 一并清掉，否则定位会错到卡片上。 */
+  /* Narrow screens: the popup now appears in the middle of the screen (not enough space under the account card, and the part outside the card used to be clipped wholesale).
+     ⚠️ .acct-card's :hover transform animation would turn the fixed containing block into the card itself → remove it as well, or positioning will be wrong relative to the card. */
   .acct-card{transform:none}
   .av-pop{position:fixed;left:12px;right:12px;top:50%;transform:translateY(-50%);
     max-height:84vh;overflow-y:auto;z-index:80}
@@ -265,14 +265,14 @@ setTimeout(__rvRescue,2500);
 .av-pop-done{height:32px;padding:0 14px;border-radius:8px;border:0;background:var(--primary-500);
   color:#fff;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .av-pop-done:hover{background:var(--primary-600)}
-/* 旧 .av-sec* / .av-grid-exam 规则保留无害（弹层不再用 .av-sec） */
+/* Old .av-sec* / .av-grid-exam rules are harmless to keep (the popup no longer uses .av-sec) */
 [data-theme="dark"] .av-pop{background:var(--n-50)}
 [data-theme="dark"] .av-pop-done{background:var(--primary-500)}
 
-/* ===== 10/4 改版（她拍板方向二）：顶部状态行 + 左目录 + 右内容 =====
-   🔄 SET-1（10-26）：深绿渐变身份卡 → 稿子白卡形态。**数值逐项照抄 _S-SET2 基线**（红线 6 · 1:1 还原）：
-   身份卡 padding 22/24 · gap 16 · radius 16 · 正文字号 14 · 行高 21.7 · 头像 56 圆 · 用户名 17/700 · 
-   小按钮 12.5/600 · radius 9 · padding 0 12 · 幽灵键 13/600 · radius 12 · padding 0 14。 */
+/* ===== 10/4 redesign (she approved direction 2): top status row + left nav + right content =====
+   🔄 SET-1 (10-26): dark green gradient identity card → mockup-style white card. **Every value copied item by item from the _S-SET2 baseline** (red line 6 · 1:1 restoration):
+   identity card padding 22/24 · gap 16 · radius 16 · body font-size 14 · line-height 21.7 · avatar 56 round · username 17/700 ·
+   small button 12.5/600 · radius 9 · padding 0 12 · ghost button 13/600 · radius 12 · padding 0 14. */
 .set-topbar{position:relative;display:flex;align-items:center;gap:16px;padding:22px 24px;margin-bottom:18px;
   background:linear-gradient(115deg,var(--primary-50) 0%,var(--surface) 52%,var(--surface) 100%);
   border:1px solid var(--primary-200);border-radius:14px;
@@ -290,12 +290,12 @@ setTimeout(__rvRescue,2500);
 .set-profile-actions{margin:0 0 0 auto;flex-wrap:nowrap;align-self:center;flex:none;display:flex;flex-direction:row;white-space:nowrap}
 #setMe .acct-btn{height:34px;padding:0 13px;border-radius:9px;font-size:12px;font-weight:600;white-space:nowrap}
 .acct-main{flex:1 1 auto;min-width:0;font-size:14px;line-height:21.7px}
-/* 头像：稿子 56px 圆形（底色 --primary-200，字色 --primary-text） */
+/* Avatar: 56px round as in the mockup (background --primary-200, text color --primary-text) */
 #acctAvatarBtn{flex:0 0 auto;width:56px;height:56px;border-radius:50%;background:var(--primary-200);
   border:0;padding:0;display:grid;place-items:center;color:var(--primary-text);font-weight:700;
   font-size:20px;line-height:31px;cursor:pointer;overflow:hidden}
 #acctAvatarBtn .acct-avatar-in,#acctAvatarBtn img{width:100%;height:100%;object-fit:cover;display:block}
-/* 用户名 = 可点改名入口：17px/700 · padding 1px 4px · radius 6 */
+/* Username = clickable rename entry: 17px/700 · padding 1px 4px · radius 6 */
 .me-name-row{display:flex;align-items:center;gap:8px;font-size:14px;line-height:21.7px}
 .me-name{font-size:17px;font-weight:700;line-height:26.35px;color:var(--ink);cursor:pointer;
   border-radius:6px;padding:1px 4px;transition:background .15s}
@@ -305,7 +305,7 @@ setTimeout(__rvRescue,2500);
 .me-edit-row input{height:34px;padding:0 10px;border:1px solid var(--line);border-radius:9px;
   background:var(--surface);color:var(--ink);font:inherit;font-size:14px;max-width:240px}
 .me-edit-row input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
-/* 小按钮（保存/取消）：12.5/600 · padding 0 12 · radius 9 */
+/* Small buttons (Save/Cancel): 12.5/600 · padding 0 12 · radius 9 */
 .me-mini{height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--primary);
   background:var(--primary);color:#fff;font:inherit;font-size:12.5px;font-weight:600;line-height:19.375px;cursor:pointer}
 .me-mini--ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
@@ -313,9 +313,9 @@ setTimeout(__rvRescue,2500);
 .acct-main .acct-sub{font-size:12.5px;color:var(--muted);line-height:1.5}
 .acct-main .acct-sub2{font-size:11.5px;color:var(--muted);opacity:.8;line-height:1.5}
 .acct-sync{font-size:12px;color:var(--muted);margin:6px 0 0;line-height:1.5}
-/* 右侧次操作（操作组）：gap 8 */
+/* Secondary actions on the right (action group): gap 8 */
 .me-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;font-size:14px;line-height:21.7px}
-/* 幽灵键（修改密码/退出登录）：13/600 · padding 0 14 · radius 12 */
+/* Ghost buttons (Change Password/Log Out): 13/600 · padding 0 14 · radius 12 */
 .set-topbar .acct-btn{height:34px;padding:0 14px;border-radius:12px;font-size:13px;font-weight:600;
   line-height:20.15px;border:1px solid var(--line);background:transparent;color:var(--muted);
   cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:normal;text-decoration:none}
@@ -370,44 +370,44 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
   .set-pane .set-card{padding:4px 14px 6px}
 }
 @media(max-width:640px){
-  /* 11-23：手机端身份卡从根瘦身。原 ≤640px 档两条规则是死规则——
-     .set-topbar .acct-avatar 被 #acctAvatarBtn（ID 权重 1,0,0）压住，头像仍是 56px；
-     .set-topbar .acct-main>b 匹配不到任何元素（名字是 span.me-name）。
-     改法：选择器提到 #setMe / .set-topbar .me-name，让 44px 头像与 15px 名字真正生效；
-     同时去掉 min-height:100px 的人工撑高、收紧 padding/gap，卡片回到内容自然高度。 */
+  /* 11-23: slim down the mobile identity card from the root. The two rules in the old ≤640px breakpoint were dead rules —
+     .set-topbar .acct-avatar was overridden by #acctAvatarBtn (ID specificity 1,0,0), so the avatar was still 56px;
+     .set-topbar .acct-main>b matched nothing (the name is a span.me-name).
+     Fix: raise the selectors to #setMe / .set-topbar .me-name so the 44px avatar and 15px name actually take effect;
+     also remove the artificial min-height:100px and tighten padding/gap, letting the card return to its natural content height. */
   .set-topbar.set-profile{padding:14px;gap:10px;min-height:0}
-  /* 11-26：头像从「整块居中」改顶对齐——原 align-items:center 让头像对整块
-     （名字+状态）居中，名字在顶部时头像下坠约 25px。改 align-self:flex-start
-     后头像与名字顶对齐，回到标准「头像贴名字」形态。 */
+  /* 11-26: avatar changed from "centered in the whole block" to top-aligned — the old align-items:center centered the avatar against the whole
+     block (name + status), so when the name was at the top the avatar dropped about 25px. Switching to align-self:flex-start
+     top-aligns the avatar with the name, back to the standard "avatar next to name" look. */
   #setMe .acct-avatar{width:44px;height:44px;border-radius:13px;align-self:flex-start}
   .set-topbar .me-name{font-size:15px}
   .set-profile-status{margin-top:4px;flex-wrap:wrap;gap:2px 6px;font-size:11px;line-height:1.35}
-  /* 11-26：syncState 从 flex:1 1 100% 改 1 1 auto——100% 强制占满整行，把
-     lastSyncTs 永远挤到下一行并留 14px 怪缩进。改 auto 后能和 lastSyncTs 同排
-     就同排、放不下再自然折行，折行也顶对齐无缩进。 */
+  /* 11-26: syncState changed from flex:1 1 100% to 1 1 auto — 100% forced a full row, pushing
+     lastSyncTs to the next line forever with a strange 14px indent. With auto it shares a row with lastSyncTs when there's room,
+     and wraps naturally when there isn't; wrapped lines are also top-aligned with no indent. */
   .set-profile-status #syncState{overflow:visible;text-overflow:clip;min-width:0;flex:1 1 auto;white-space:nowrap}
   .set-profile-status .status-sep{display:none}
   .set-profile-status #lastSyncTs{font-size:10.5px;flex:none}
-  /* 数据管理三个按钮手机端各自整行占满：文字不被折行、也不溢出，顺带减少误触「清空」 */
+  /* The three data-management buttons each fill a full row on mobile: text neither wraps nor overflows, and this also reduces accidental taps on "Clear" */
   .set-btns .btn-sm{flex:1 1 100%}
 }
 @media(max-width:520px){
   .set-topbar.set-profile{flex-wrap:wrap;gap:10px 8px;padding:12px 14px}
-  /* 11-26：恢复 11-23「按钮同行」口径——上一版把按钮改成 flex:0 0 100% 整行，
-     卡片从 ~84px 涨到 147px（卡片太高）。改回 acct-main flex:1 1 0 + 按钮
-     flex:0 0 auto 右置，按钮与头像名字同排，卡片回到内容自然高度；状态行自带
-     flex-wrap，文字窄了自动折行不溢出。 */
+  /* 11-26: restore the 11-23 "buttons on the same row" convention — the previous version set buttons to flex:0 0 100% for a full row,
+     which grew the card from ~84px to 147px (too tall). Back to acct-main flex:1 1 0 + buttons
+     flex:0 0 auto on the right, so buttons share a row with the avatar and name and the card returns to natural content height; the status row has its own
+     flex-wrap, so narrow text wraps automatically without overflow. */
   .acct-main{flex:1 1 0;min-width:0}
   .set-profile-actions{flex:0 0 auto;justify-content:flex-end;margin:0 0 0 auto}
   #setMe .acct-btn{height:32px;padding:0 12px}
-  /* 11-26：登录态窄屏重构——状态行与同步错误从 acct-main 窄列里「破」出来整行下沉。
-     根因：修改密码/退出登录两个按钮约 156px，加 44px 头像把 acct-main 挤到 ~120px
-     （320px 时仅 ~50px），「已登录：camille@example.com」nowrap 溢出被裁，同步错误
-     <p> 折成 6 行，卡片飙到 206px（320px 时 336px）。
-     修法：acct-main 改 display:contents，其子元素升为身份卡的直接 flex 项；order 把
-     按钮拉回第一行（与头像名字同行），状态行、同步错误各自整行。仅登录态生效
-     （#syncGuestBox[hidden]），游客态 79px 紧凑版不动；就地改名/改密表单打开时
-     同样整行，不破坏第一行。按钮再收紧一档，保证 320px 下也不折行。 */
+  /* 11-26: logged-in narrow-screen refactor — the status row and sync errors "break out" of the narrow acct-main column and drop down as full rows.
+     Root cause: the Change Password / Log Out buttons take about 156px, plus a 44px avatar squeezes acct-main to ~120px
+     (~50px at 320px), so "Logged in: camille@example.com" overflows its nowrap and is clipped, and the sync error
+     <p> wraps into 6 lines, ballooning the card to 206px (336px at 320px).
+     Fix: set acct-main to display:contents, promoting its children to direct flex items of the identity card; use order to pull
+     the buttons back to the first row (alongside avatar and name), with the status row and sync error each on their own full row.
+     Only applies when logged in (#syncGuestBox[hidden]); the compact 79px guest state is untouched; when the inline rename/change-password form opens
+     it also uses full rows, without breaking the first row. Buttons are tightened one more notch so they do not wrap even at 320px. */
   #setMe:has(#syncGuestBox[hidden]){justify-content:flex-start}
   #setMe:has(#syncGuestBox[hidden]) .acct-main{display:contents}
   #setMe:has(#syncGuestBox[hidden]) .me-name-row{order:1;flex:0 0 auto;align-self:flex-start}
@@ -418,12 +418,12 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
   #setMe:has(#syncGuestBox[hidden]) #syncChangeForm{order:5;flex:1 1 100%}
   #setMe:has(#syncGuestBox[hidden]) .acct-btn{font-size:11px;padding:0 9px}
 }
-/* ===== 10-23 T-002 步5：字号三档分段控件 =====
-   SET-RE-BRK-1（10/28）：这组已改用 .set-seg/.set-seg-btn（见 :196 一带），
-   下面两行原 .av-tab 覆盖保留无害（选择器不再命中），但宽度口径已挪进 .set-seg 那组。 */
+/* ===== 10-23 T-002 step 5: three-level font-size segmented control =====
+   SET-RE-BRK-1 (10/28): this group now uses .set-seg/.set-seg-btn (see around :196),
+   the two old .av-tab override lines below are harmless to keep (the selector no longer matches), but the width convention has moved into the .set-seg group. */
 .set-font-tabs{display:inline-flex;width:190px;padding:3px;margin:0}
-/* ===== 10-23 T-002 步3：保存反馈浮条（方案 §五）=====
-   右上角 fixed top:64px right:24px；白底 + 1px 边 + 圆角 10 + 中阴影；左侧 8px 绿点。 */
+/* ===== 10-23 T-002 step 3: save-feedback floating bar (plan §5) =====
+   fixed at top-right top:64px right:24px; white background + 1px border + radius 10 + medium shadow; 8px green dot on the left. */
 .set-save-strip{position:fixed;top:calc(44px + env(safe-area-inset-top) + 20px);right:24px;z-index:120;
   display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;
   background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-md);
@@ -436,7 +436,7 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
 @media(max-width:640px){
   .set-save-strip{right:14px;left:14px;justify-content:center}
 }
-/* ===== 10-23 T-002 步4：危险区确认弹层（复用 .av-pop 视觉，不引新组件）===== */
+/* ===== 10-23 T-002 step 4: danger-zone confirmation popup (reuses .av-pop visuals, no new component) ===== */
 .set-pop-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:90}
 .set-pop-backdrop[hidden]{display:none}
 .set-reset-pop{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:95;
@@ -454,7 +454,7 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
   <script defer src="js/common-shell.js?v=20261129b"></script>
   <script defer src="js/common-pwa.js?v=20261129b"></script>
   <script defer src="js/feedback.js?v=20261111b"></script>
-  <!-- 10/3 头像选择（DiceBear CC0 素材；必须在 data.js/common.js 之后 —— 它读 DATA.settings.avatar） -->
+  <!-- 10/3 avatar picker (DiceBear CC0 assets; must come after data.js/common.js — it reads DATA.settings.avatar) -->
   <script defer src="js/av-picker.js?v=20261107d"></script>
   <script src="js/settings.js?v=20261215c" defer></script>
 <style id="bootLoaderStyle">
@@ -462,14 +462,14 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
 #bootLoader.hide{opacity:0;pointer-events:none}
 #bootLoader .ui-loader{margin-bottom:8px}
 @media (prefers-reduced-motion: reduce){#bootLoader .ui-loader-dot,#bootLoader .ui-loader-shadow{animation:none}#bootLoader .ui-loader-dot{top:20px;height:20px;border-radius:50%;transform:none}#bootLoader .ui-loader-shadow{opacity:.5;transform:scaleX(1)}}
-/* ===== 16:45 她 16:40 报「设置页面改了个寂寞，依旧点不动」——修「点了看不出变化」=====
-   诊断（tests/_diag_settings_touch.cjs，真·手指 tap）：四个标签 4/4 切组**全部成功**，
-   事件委托也正常。→ 她手机上跑的是旧版。
-   本批三件事：
-   ① 加一个**常驻版本标记**（右上角极小字），她一眼能自证跑的是哪一版 —— 以后再怀疑缓存不用来回猜。
-   ② 标签按下时给**明确的视觉冲击**（整块变深 + 轻微缩放 + 标签下方指示条滑动），
-      手指点下去立刻有反馈，不会再有「点了像没反应」。
-   ③ 切组后把新面板**从上方淡入**，配合视口归位，形成「换了一屏」的明确感知。 */
+/* ===== 16:45 At 16:40 she reported "I changed the settings page and nothing happened, still can't tap" — fixing "taps show no visible change" =====
+   Diagnosis (tests/_diag_settings_touch.cjs, real finger taps): all four tabs 4/4 switched groups **successfully**,
+   and event delegation works too. → She was running an old version on her phone.
+   Three things in this batch:
+   ① Add a **persistent version marker** (tiny text at top-right) so she can self-verify at a glance which version is running — no more back-and-forth guessing about cache.
+   ② Give tabs **clear visual impact when pressed** (whole block darkens + slight scale + indicator bar slides below the tab),
+      so a finger tap gets immediate feedback and no longer feels like "nothing happened".
+   ③ After switching groups, fade the new panel **in from above**, combined with viewport repositioning, to create a clear sense that "the screen changed". */
 .set-nav-item{transition:background .16s,color .16s,border-color .16s,transform .1s}
 .set-nav-item:active{background:var(--primary-700)!important;color:#fff!important;transform:scale(.94)}
 .set-pane{animation:setPaneIn .22s ease}
@@ -490,23 +490,23 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
 
 <main class="container">
 
-  <!-- ① 顶部极简状态行（10/4 改版方向二：原深绿账户横条压成一行，账号明细收进「账号与同步」分组）
-       —— DOM 钩子全保留：syncUserAcct/syncState/lastSyncTs/syncStatus/syncUserBox/
+  <!-- ① Minimal top status row (10/4 redesign direction 2: the old dark green account bar compressed into one row, account details moved into the "Account & Sync" section)
+       —— all DOM hooks preserved: syncUserAcct/syncState/lastSyncTs/syncStatus/syncUserBox/
           syncChangeBtn/syncLogoutBtn/syncChangeForm/sOldPass/sNewPass/syncChangeSave/acctAvatarImg -->
-  <!-- ═══ SET-1（10-26 · 她 18:2x 拍板「差不多就这样」）═══
-       身份卡 = 头像 + **可点用户名**（点了就地变输入框，Enter 保存 / Esc 取消）+ 邮箱 + 同步状态，
-       右侧安静的次操作（修改密码 / 退出登录）。原「我的账号」整组并进这里。
-       🔴 DOM 钩子一个没少：#syncUserAcct / #syncStatus / #syncUserBox / #syncChangeBtn /
+  <!-- ═══ SET-1 (10-26 · she approved at 18:2x with "close enough")═══
+       Identity card = avatar + **clickable username** (click turns it into an inline input, Enter saves / Esc cancels) + email + sync status,
+       with quiet secondary actions on the right (Change Password / Log Out). The old "My Account" group is merged here.
+       🔴 Not a single DOM hook missing: #syncUserAcct / #syncStatus / #syncUserBox / #syncChangeBtn /
           #syncLogoutBtn / #syncChangeForm / #sOldPass / #sNewPass / #syncChangeSave /
-          #syncGuestBox / #syncGoLogin / #sName —— renderAuthUI() 与 authLogout() 零改动。
-       🔴 稿子来源：design/_样子稿-设置页合并账号-2026-10-26.html（1:1） -->
+          #syncGuestBox / #syncGoLogin / #sName —— renderAuthUI() and authLogout() need zero changes.
+       🔴 Source mockup: design/_mockup-settings-page-merged-account-2026-10-26.html (1:1) -->
   <div class="set-topbar set-profile" id="setMe">
     <button class="acct-avatar" id="acctAvatarBtn" type="button" aria-haspopup="dialog"
             aria-controls="avatarPop" aria-expanded="false" title="点击更换头像">
       <span class="acct-avatar-in"><img id="acctAvatarImg" src="img/avatars/user-f1.svg" alt="" /></span>
     </button>
     <div class="acct-main">
-      <!-- 就地改名：默认显示 span（点它 → 输入框）；#sName 仍是同一份取值入口 -->
+      <!-- Inline rename: a span is shown by default (click it → input); #sName remains the same value entry point -->
       <div class="me-name-row" id="nameRow">
         <span class="me-name" id="nameTxt" title="点击改名" role="button" tabindex="0">未登录</span>
       </div>
@@ -559,8 +559,8 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
     </div>
   </div>
 
-  <!-- ② 主体：10/4 改版方向二「左目录 + 右内容」——每张卡内容一项不删，DOM 钩子全保留 -->
-  <!-- 14:15 她拍板：深绿框下面「设置」标题 + 「共 4 组 · 数据只存在本机…」两行删掉（要清爽） -->
+  <!-- ② Main body: 10/4 redesign direction 2 "left nav + right content" — no content removed from any card, all DOM hooks preserved -->
+  <!-- 14:15 she approved: delete the two lines below the dark green box, the "Settings" title and "4 groups total · data stays only on this device…" (wanted it cleaner) -->
   <div class="set-layout set-shell">
     <aside class="hub-side">
       <div class="hub-side-scroll">
@@ -576,13 +576,13 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
     </aside>
 
     <div class="set-panes hub-main">
-      <!-- ===== 我的账号（T-002 步1：原「个人设置」拆开，昵称留下；深绿卡整块搬入）===== -->
-      <!-- SET-1（10-26）：原「我的账号」组整组删掉 —— 昵称并进顶部身份卡（就地改名），
-           改密/退出/未登录引导也一并搬进身份卡右侧。四个 DOM 钩子全部保留、只换位置。 -->
-      <!-- ===== 备考目标（T-002 步1：原「分数自评」整体搬来 + 原「个人设置」的考期）===== -->
+      <!-- ===== My Account (T-002 step 1: split out of the old "Personal Settings"; nickname stays; the dark green card moved here as a whole)===== -->
+      <!-- SET-1 (10-26): the old "My Account" group was deleted entirely — the nickname moved into the top identity card (inline rename),
+           and Change Password / Log Out / logged-out guidance also moved into the right side of the identity card. All four DOM hooks preserved, only their positions changed. -->
+      <!-- ===== Prep Goals (T-002 step 1: the old "Score Self-Assessment" moved here as a whole + the exam date from the old "Personal Settings")===== -->
       <section class="set-pane on" data-pane="targets">
-    <!-- SET-TARGET-1（11-17 · 她点头「可以」）：四科目标收成四张横卡（科目 / 目标 / 当前），
-         日期与总分并排，口语自评标签移到框上方。id 与读写路径一个没动。 -->
+    <!-- SET-TARGET-1 (11-17 · she nodded "OK"): the four skill goals are collapsed into four horizontal cards (skill / target / current),
+          date and overall score sit side by side, and the speaking self-assessment label moves above the input. No id or read/write path changed. -->
     <section class="card set-card st-card rv" data-d="1">
       <div class="st-meta">
         <div class="st-field">
@@ -632,8 +632,8 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
     </section>
       </section>
 
-      <!-- ===== 学习偏好（T-002 步1 新增组：每日目标 + 原「个人设置」的三个开关原样搬来）=====
-           月亮云朵动画那段 #sThemeToggle 的 HTML/CSS **一行没动**（验收第 7 条） -->
+      <!-- ===== Study Preferences (new group in T-002 step 1: daily goal + the three toggles from the old "Personal Settings" moved over unchanged)=====
+           The moon-and-cloud animation block for #sThemeToggle has **not changed a single line** (acceptance item 7) -->
       <section class="set-pane" data-pane="prefs" hidden>
     <section class="card set-card rv">
       
@@ -641,11 +641,11 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
         <div class="set-row-t"><b>每日目标小时</b></div>
         <div class="set-row-c"><input id="sGoal" type="number" min="1" max="16" aria-label="每日目标小时" /></div>
       </div>
-      <!-- SET-2（10-26 · 她 18:2x 拍板）：「深色模式（月亮开关）+ 跟随系统两行」→ **一行三档滑块**（日间/夜间/跟随系统）。
-           两行三个控件表达一个三态就是乱。表观与「主题外观」「正文字号」的 .av-pop-tabs 完全同款（复用现成类，不新造 seg 样式）。
-           🔴 值仍写 DATA.settings.theme = light|dark|auto；applyTheme() 的 auto 分支与 TH-SYS 监听一行不动。
-           🔴 选中态初始化读 DATA.settings.theme（auto 时高亮「跟随系统」，不再按当前屏幕深浅点亮月亮 —— 那是旧语义）。
-           🔴 月亮开关 #sThemeToggle 与「跟随系统」#sThemeAuto 的元素已删（grep 确认 theme-switch 仅本页使用）。 -->
+      <!-- SET-2 (10-26 · she approved at 18:2x): "Dark Mode (moon toggle) + Follow System, two rows" → **a single three-option slider row** (Day / Night / Follow System).
+           Using two rows and three controls to express one tri-state is messy. Appearance is exactly the same as the .av-pop-tabs used by "Theme Appearance" and "Body Font Size" (reuse the existing classes, no new seg styles).
+           🔴 Values are still written to DATA.settings.theme = light|dark|auto; applyTheme()'s auto branch and the TH-SYS listener are untouched.
+           🔴 Selected-state initialization reads DATA.settings.theme (auto highlights "Follow System", no longer lighting the moon based on the current screen brightness — that was the old semantics).
+           🔴 The moon toggle #sThemeToggle and "Follow System" #sThemeAuto elements were deleted (grep confirmed theme-switch is used only on this page). -->
       <div class="set-row">
         <div class="set-row-t"><b>深色模式</b></div>
         <div class="set-row-c">
@@ -656,11 +656,11 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
           </div>
         </div>
       </div>
-      <!-- KIMI-THEME-1（10-26）· 主题外观三选一。
-           她 07:3x 看过样子稿（design\_样子稿-设置页主题外观-2026-10-26.html）后点头「就按这个做」。
-           皮子完全复用下面的「正文字号」那组（.av-pop-tabs / .av-tab，settings.html:196-199），不新造组件。
-           ⚠️ 本行只负责**选哪个**；三套色值本身由 A 在 css/common.css 里写成四块变量组 ——
-              变量没落地前这一行点了不会变颜色，但也不会报错（这是按领地拆分后的中间态，已写进协商文件）。 -->
+      <!-- KIMI-THEME-1 (10-26) · Theme appearance, choose one of three.
+           She looked at the mockup at 07:3x (design\_mockup-settings-page-theme-appearance-2026-10-26.html) and approved it: "build it like this".
+           The skin fully reuses the "Body Font Size" group below (.av-pop-tabs / .av-tab, settings.html:196-199); no new component.
+           ⚠️ This row is only responsible for **which one is selected**; the three color sets themselves are written by A in css/common.css as four variable groups —
+              before the variables land, clicking this row will not change colors but will not throw either (this is the intermediate state after splitting by territory, already written into the coordination doc). -->
       <div class="set-row">
         <div class="set-row-t"><b>主题外观</b></div>
         <div class="set-row-c">
@@ -671,7 +671,7 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
           </div>
         </div>
       </div>
-      <!-- 10-23 T-002 步5：新增两项（方案 §七；她 10-22 23:5x「全部默认按推荐来」→ 标准字号 + 关） -->
+      <!-- 10-23 T-002 step 5: two new items (plan §7; she said at 10-22 23:5x "make everything default to the recommended option" → standard font size + off) -->
       <div class="set-row">
         <div class="set-row-t"><b>正文字号</b></div>
         <div class="set-row-c">
@@ -682,14 +682,14 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
           </div>
         </div>
       </div>
-      <!-- 🔴 S-1b（10-25）：原「减少动效」开关整块删掉（她 S-1 时说要删，当时漏了）。
-           删的只是**设置页上这个开关**：
-             · DATA.settings.reduceMotion 字段保留（仍在 common-sync.js 同步白名单里）
-             · applyReduceMotion() 函数保留（js/common.js，每页都要能用；系统偏好也能触发）
-             · data-reduce-motion 的 CSS 保留
-           ⚠️ JS 不用改：settings.html 里是 `var rm = getElementById('sReduceMotion');
-              if(rm && !rm.__t002Bound)` —— 带判空，元素没了自动跳过，不抛错。
-              （与 S-2 那个裸绑定雷不同，那条必须同时改 JS。） -->
+      <!-- 🔴 S-1b (10-25): the old "Reduce Motion" toggle was deleted wholesale (she asked to delete it during S-1, we missed it then).
+           What was deleted is only **the toggle on the settings page**:
+             · the DATA.settings.reduceMotion field is kept (still in the common-sync.js sync whitelist)
+             · the applyReduceMotion() function is kept (js/common.js, must be available on every page; system preference can also trigger it)
+             · the CSS for data-reduce-motion is kept
+           ⚠️ No JS change needed: settings.html uses `var rm = getElementById('sReduceMotion');
+              if(rm && !rm.__t002Bound)` — with a null guard, so a missing element is skipped automatically and no error is thrown.
+              (Unlike the bare-binding landmine in S-2, which required a JS change at the same time.) -->
     </section>
       </section>
 
@@ -697,11 +697,11 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
     
       </section>
 
-      <!-- 数据管理 -->
+      <!-- Data Management -->
       
-      <!-- ===== 反馈关于（T-002 步1：原「意见反馈」更名；步 7 在这里加「版本号」一行）=====
-           ⭐ 按钮直接带 data-fb-open → js/feedback.js 的 document 级委托（closest('[data-fb-open]')）接管，
-              **零 JS 改动**，弹层/截图/联系方式/加微信那条全都原样保留。 -->
+      <!-- ===== Feedback & About (T-002 step 1: renamed from "Feedback"; step 7 adds a "Version Number" row here)=====
+           ⭐ The button carries data-fb-open directly → js/feedback.js's document-level delegation (closest('[data-fb-open]')) takes over,
+              **zero JS changes**, and the popup / screenshot / contact info / Add WeChat entry all stay exactly as they were. -->
       <section class="set-pane" data-pane="about" hidden>
         <section class="card set-card rv" data-d="1">
           
@@ -709,13 +709,13 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
             <div class="set-row-t"><b>写反馈</b></div>
             <div class="set-row-c"><button class="btn btn-sm" data-fb-open type="button">打开</button></div>
           </div>
-          <!-- W-UI-1（10-25）公告的第三入口（前两条 = 顶部公告条 / 消息中心）。
-               成熟站口径：公告不放一级导航，但要在设置里留一行常驻入口（多邻国/扇贝同款）。 -->
+          <!-- W-UI-1 (10-25) third entry point for announcements (the first two = top announcement bar / message center).
+               Mature-site convention: announcements do not go in primary nav, but a persistent entry stays here in settings (same as Duolingo/Shanbay). -->
           <div class="set-row">
             <div class="set-row-t"><b>更新日志</b></div>
             <div class="set-row-c"><a class="btn btn-sm" href="announce.html">打开</a></div>
           </div>
-          <!-- W-UI-1（10-26）帮助页入口（另一条在消息中心底部） -->
+          <!-- W-UI-1 (10-26) help-page entry (the other one is at the bottom of the message center) -->
           <div class="set-row">
             <div class="set-row-t"><b>帮助</b></div>
             <div class="set-row-c"><a class="btn btn-sm" href="help.html">打开</a></div>
@@ -726,10 +726,10 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
           </div>
         </section>
 
-        <!-- ===== ACCT-01（12-15）：账号自助注销（危险操作区）=====
-             后端 functions/api/auth.js: delete_account（登录态 + 密码或 6 位邮箱验证码）。
-             🔴 入口只负责打开确认弹层；删除请求必须由用户在弹层里点「确认注销」才会发出。
-             未登录时按钮置灰（不是隐藏），让她知道「差一步登录」。 -->
+        <!-- ===== ACCT-01 (12-15): self-service account deletion (danger zone)=====
+              Backend functions/api/auth.js: delete_account (logged in + password or 6-digit email verification code).
+              🔴 The entry only opens the confirmation popup; the delete request is sent only when the user clicks "Confirm Deletion" in the popup.
+              When logged out the button is grayed out (not hidden), so she knows "one step is missing: log in". -->
         <section class="card set-card set-danger rv" data-d="1" id="deleteAcctCard">
           <h2>危险操作 · 注销账号</h2>
           <p class="set-danger-desc">注销后，以下数据会被永久删除且无法恢复：</p>
@@ -748,7 +748,7 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
           <p class="set-danger-note" id="deleteAcctHint">登录后才能注销账号。</p>
         </section>
 
-        <!-- ACCT-01 二次确认弹层：默认聚焦「取消」，输入密码或邮箱验证码前「确认注销」一直置灰 -->
+        <!-- ACCT-01 secondary confirmation popup: "Cancel" is focused by default, and "Confirm Deletion" stays grayed out until a password or email code is entered -->
         <div class="set-pop-backdrop" id="deleteAcctBackdrop" hidden></div>
         <div class="av-pop set-reset-pop" id="deleteAcctPop" role="dialog" aria-modal="true"
              aria-labelledby="deleteAcctTitle" hidden>
@@ -783,16 +783,16 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
     </div>
   </div>
 
-  <!-- AI 接口设置模块已下线（她 10/1 拍板）。id=ai 锚点空壳防外链死跳 -->
+  <!-- AI API settings module was retired (she decided on 10/1). The id=ai anchor is an empty shell to prevent dead jumps from external links -->
   <div id="pwaCard"></div>
 
 
 </main>
 
 <script>
-/* 10/4 01:45 丙方案：.rv 进场动画 */
+/* 10/4 01:45 plan C: .rv entrance animation */
 (function(){
-  window.__rvAlive = true;   /* 自愈标记：本程序跑到了，head 的兜底不必接管 */
+  window.__rvAlive = true;   /* Self-healing marker: this script ran, the head fallback need not take over */
   var els = document.querySelectorAll('.rv');
   if(!els.length) return;
   if(!('IntersectionObserver' in window)){ els.forEach(function(e){ e.classList.add('in'); }); return; }
@@ -800,15 +800,15 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
     es.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } });
   }, { threshold:.12 });
   els.forEach(function(e){ io.observe(e); });
-  /* 🚨 SET-BLANK-1（10-27）硬兜底：软导航场景下 IntersectionObserver 对新注入的 .rv
-     可能不触发（html 上已有 .js 类 → .rv 一出生就是 opacity:0，但 observer 的 callback
-     在软导航换壳后没正常跑）—— 直接同步强制全部显示。
-     observer 仍保留给整页首次加载的渐入动画；这行让任何情况下内容都立即可见。 */
+  /* 🚨 SET-BLANK-1 (10-27) hard fallback: in soft-navigation scenarios IntersectionObserver may not fire for newly injected .rv
+     (the html already has the .js class → .rv is born at opacity:0, but the observer callback did not run properly after the shell swap)
+     — force everything visible synchronously right away.
+     The observer is kept for the entrance animation on a full first page load; this line makes content immediately visible in any case. */
   els.forEach(function(e){ e.classList.add('in'); });
-  /* 🚨 兜底：observer 失效也要全部显示（动画只是锦上添花，不能永久藏内容） */
+  /* 🚨 Fallback: show everything even if the observer fails (animation is only a nice-to-have, content must never stay hidden) */
   setTimeout(function(){
     document.querySelectorAll('.rv').forEach(function(e){ e.classList.add('in'); });
-    /* 仍有 .rv 没显示 → 摘掉 js 类让 CSS 回落到「默认可见」，宁可没动画也不能隐形 */
+    /* If any .rv is still hidden → remove the js class so CSS falls back to "visible by default"; better no animation than invisible content */
     if(document.querySelectorAll('.rv:not(.in)').length){
       document.documentElement.className = document.documentElement.className.replace(/\bjs\b/,'').trim();
     }
@@ -816,16 +816,16 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
 })();
 </script>
 <script>
-/* 6-x 步3+4+6：设置页保存反馈 / 危险区确认 / ?pane= 直达 + replaceState
-   方案 §五（保存反馈三层）、§六（危险区）、§八（?pane=）
-   全部挂在 settings.html 页内（页内件，不引全站组件）。 */
+/* 6-x steps 3+4+6: settings-page save feedback / danger-zone confirmation / ?pane= direct entry + replaceState
+   Plan §5 (three layers of save feedback), §6 (danger zone), §8 (?pane=)
+   All attached inside settings.html itself (page-local pieces, no site-wide component). */
 (function(){
   'use strict';
   var $ = function(s){ return document.querySelector(s); };
 
-  /* ============ 步3 ①：保存成功 = 右上角浮条（不是全局 toast 一闪而过）============
-     方案 §五：position:fixed; top:64px; right:24px；白底 + 1px 边 + 圆角 10 + 中阴影；
-     左侧 8px 绿点；1.5s 自动消失；1s 内多次保存只弹一次（合并窗口）。 */
+  /* ============ Step 3 ①: save success = floating bar at top-right (not a global toast that flashes by) ============
+     Plan §5: position:fixed; top:64px; right:24px; white background + 1px border + radius 10 + medium shadow;
+     8px green dot on the left; auto-dismiss after 1.5s; multiple saves within 1s show only one bar (coalescing window). */
   var _saveEl = null, _saveAt = 0, _saveHideT = 0;
   function saveStrip(msg, kind){
     if(!_saveEl){
@@ -837,7 +837,7 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
       document.body.appendChild(_saveEl);
     }
     var now = Date.now();
-    if(now - _saveAt < 1000 && kind !== 'err') return;   // 1s 合并窗口：不刷屏
+    if(now - _saveAt < 1000 && kind !== 'err') return;   // 1s coalescing window: don't flood the screen
     _saveAt = now;
     _saveEl.innerHTML = '<i class="set-save-dot"></i><span>' + String(msg || '已保存').replace(/[<>&]/g, function(c){
       return { '<':'&lt;', '>':'&gt;', '&':'&amp;' }[c];
@@ -847,7 +847,7 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
     if(kind !== 'err'){
       _saveHideT = setTimeout(function(){ _saveEl.classList.remove('on'); }, 1500);
     }
-    /* 失败不自动消失（方案 §五）：下次成功覆盖或她手动点一下消掉 */
+    /* Failures do not auto-dismiss (plan §5): overwritten by the next success, or dismissed manually by her */
     if(kind === 'err'){
       _saveEl.onclick = function(){ _saveEl.classList.remove('on'); };
     } else {
@@ -855,9 +855,9 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
     }
   }
 
-  /* ============ 步3 ②：保存失败 = 红条不消失 ============
-     saveSettings() 在 js/settings.js 里，hubSave() 内部已 try/catch 且自身 alert 配额满。
-     这里补的是「云端上传失败」这一类：包一层 scheduleCloudUpload 前后的可见反馈。 */
+  /* ============ Step 3 ②: save failure = persistent red bar ============
+     saveSettings() lives in js/settings.js; hubSave() already has try/catch internally and alerts on quota full by itself.
+     What we add here is the "cloud upload failed" category: visible feedback wrapped around scheduleCloudUpload. */
   function wrapSaveFeedback(){
     if(typeof window.saveSettings !== 'function') return false;
     if(window.saveSettings.__t002Wrapped) return true;
@@ -876,9 +876,9 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
     window.saveSettings.__t002Wrapped = true;
     return true;
   }
-  /* ⚠️ js/settings.js 是 defer，本段是**内联非 defer**（比 defer 先跑）——
-     第一次进来时 window.saveSettings 还是 undefined，包不上。
-     改到 DOMContentLoaded（defer 全部执行完）再包；软导航会重跑本段，用 __t002Wrapped 幂等。 */
+  /* ⚠️ js/settings.js is defer, while this block is **inline non-defer** (it runs before defer) —
+     on first entry window.saveSettings is still undefined, so it cannot be wrapped.
+     Move the wrapping to DOMContentLoaded (after all defer scripts have run); soft navigation re-runs this block, so use __t002Wrapped for idempotence. */
   if(document.readyState === 'loading'){
     document.addEventListener('DOMContentLoaded', function(){
       if(!wrapSaveFeedback()){
@@ -890,14 +890,14 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
     wrapSaveFeedback();
   }
 
-  /* 全局保存错误钩子：hubSave 的 alert 路径（配额满等）也走红条 */
+  /* Global save-error hook: hubSave's alert path (quota full, etc.) also goes through the red bar */
   window.addEventListener('error', function(e){
     if(/保存失败|QuotaExceeded/i.test(String(e.message || ''))) saveStrip('没保存成功：存储空间或权限有问题', 'err');
   });
 
-  /* ============ 步3 ③：未保存改动离开 = 防抖立刻落地 ============
-     600ms 防抖窗口内切组 / 切页 → 先把防抖立刻落地再放行。
-     实现：在切组按钮的 pointerdown 上抢先 flush（比 click 更早，切组前一定跑到）。 */
+  /* ============ Step 3 ③: leaving with unsaved changes = flush the debounce immediately ============
+     Switching groups / pages within the 600ms debounce window → flush the debounce first, then allow navigation.
+     Implementation: flush early on the group buttons' pointerdown (earlier than click, guaranteed to run before the switch). */
   function flushPendingSave(){
     try{
       if(window.__setSaveTimer){ clearTimeout(window.__setSaveTimer); window.__setSaveTimer = null; }
@@ -908,12 +908,12 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
     var b = e.target && e.target.closest ? e.target.closest('.set-nav-item') : null;
     if(b) flushPendingSave();
   }, true);
-  /* 切页（软导航/整页离开）前也落地一次。不弹原生框（自动保存设计下弹框是倒退） */
+  /* Also flush once before page navigation (soft nav / full page exit). No native confirm dialog (under auto-save design, a dialog would be a regression) */
   window.addEventListener('pagehide', flushPendingSave);
 
-  /* ============ 步4：危险区 = 输入「清空」才启用确认按钮 ============
-     方案 §六：不弹系统 confirm；输入正确前 disabled（视觉置灰而非隐藏）；
-     弹层默认聚焦「取消」。resetData() 本身（js/settings.js:251）一行不动。 */
+  /* ============ Step 4: danger zone = confirmation button enabled only after typing "Clear" ============
+     Plan §6: no system confirm; disabled until the correct text is entered (visually grayed out, not hidden);
+     the popup focuses "Cancel" by default. resetData() itself (js/settings.js:251) is untouched. */
   function bindDanger(){
     var inp = $('#resetConfirm'), btn = $('#resetBtn');
     if(!inp || !btn) return;
@@ -924,8 +924,8 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
     inp.addEventListener('input', sync);
     inp.addEventListener('change', sync);
     sync();
-    /* 确认弹层：复用 .av-pop 视觉语言（方案 §六），不引新组件。
-       ⚠️ 默认聚焦「取消」—— 误触时按 Enter 不会直接炸数据。 */
+    /* Confirmation popup: reuses .av-pop visual language (plan §6), no new component.
+       ⚠️ Focus "Cancel" by default — an accidental Enter press will not blow away data. */
     btn.addEventListener('click', function(){
       if(btn.disabled) return;
       var back = $('#resetBackdrop'), pop = $('#resetPop');
@@ -957,7 +957,7 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
       }
       back.hidden = false; pop.hidden = false;
       var c = pop.querySelector('#resetCancel');
-      if(c && c.focus) c.focus();               // 默认聚焦取消（防误触）
+      if(c && c.focus) c.focus();               // Focus Cancel by default (guard against accidental taps)
     });
     function closeReset(){
       var b = $('#resetBackdrop'), p = $('#resetPop');
@@ -966,32 +966,32 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
       if(inp) inp.value = '';
       sync();
     }
-    /* Esc = 取消 */
+    /* Esc = cancel */
     document.addEventListener('keydown', function(e){
       if(e.key === 'Escape' && $('#resetPop') && !$('#resetPop').hidden) closeReset();
     });
   }
   bindDanger();
 
-  /* ============ 步6：?pane= 直达 + replaceState 同步 ============
-     方案 §八：五个值固定 profile/targets/prefs/data/about（T-003 头像菜单按这个写）。
-     replaceState 只动 search 不动 path → 软导航的 _hubCurrentFile 与部署探针靠 URL 判版本，安全。
-     🔴 不用 pushState（污染后退栈，她一按后退以为在跳页）。 */
-  /* 🔴 S-2（10-25）：data 那组删掉了（她 00:4x「叫你把数据备份页删掉啊」），
-     PANES 名单跟着改成四组。
-     ⚠️ 但**老书签 / 别人分享出去的 ?pane=data 链接仍然会进来**，直接落空页很糟 →
-        加一层映射：pane=data → profile（账号本身就在 profile 里，语义最近）。
-        与 10-23 已有的 ?pane=fb → about 是同一套兼容做法。
-     🔴🔴 **作用域陷阱（踩到才改的）**：本文件里「分组切换」与「?pane= 直达」是
-        **两个各自独立的 IIFE**（见下方 1040 行那段），前一个 IIFE 里的 var 在后一个里
-        **拿不到** —— 我一开始只在这里定义 PANES，结果那边整段抛
-        `PANES is not defined`（实测 9 次 pageerror）。
-        ⇒ 正确做法：**两个 IIFE 各自定义一份**（值完全相同，改要一起改），
-          不挂 window（不污染全局，也避免和别的页撞名）。
-        这是 AGENTS.md §12.3 硬规则 2「禁止调用后面才声明的名字」的翻版：
-        跨 IIFE 等于跨作用域，var 提升只在自己的那个 IIFE 内生效。 */
-  var PANES = ['targets', 'prefs', 'about'];   /* SETTINGS-BLANK-1：'profile' 面板已不存在（SET-1 并进顶部身份卡），留在名单里会让 go('profile') 判 hit=false 直接 return，右侧全空 */
-  var PANE_ALIAS = { data: 'targets', fb: 'about', profile: 'targets' };   /* SETTINGS-BLANK-1：别名链必须一步到**现存**分组。原来 data→profile→prefs 是两跳，中继态 'profile' 已不在 PANES 里；?pane=profile 落 prefs 语义也更远（那是学习偏好，不是账号）。现在统一落「备考目标」= 导航第一项、默认组，身份卡就在它上方常驻。 */
+  /* ============ Step 6: ?pane= direct entry + replaceState sync ============
+     Plan §8: the five values are fixed to profile/targets/prefs/data/about (T-003 avatar menu is written against this).
+     replaceState changes only search, not path → soft navigation's _hubCurrentFile and the deploy probe determine version from the URL, so this is safe.
+     🔴 Do not use pushState (it pollutes the back stack; when she presses Back she thinks the page jumped). */
+  /* 🔴 S-2 (10-25): the data group was deleted (she said at 00:4x "I told you to delete the data backup page"),
+     and the PANES list was changed to four groups accordingly.
+     ⚠️ But **old bookmarks / ?pane=data links shared by others will still come in**, and landing on an empty page is bad →
+        add a layer of mapping: pane=data → profile (the account itself is in profile, the closest semantics).
+        Same compatibility approach as the existing ?pane=fb → about from 10-23.
+     🔴🔴 **Scope trap (only fixed after hitting it)**: in this file, "group switching" and "?pane= direct entry" are
+        **two independent IIFEs** (see the block around line 1040 below); a var declared in the first IIFE is
+        **not accessible** in the second — I initially defined PANES only here, and that whole block threw
+        `PANES is not defined` (9 pageerrors observed in testing).
+        ⇒ Correct approach: **define a separate copy in each IIFE** (identical values, change both together),
+          do not attach to window (no global pollution, and avoids name collisions with other pages).
+        This is a variant of AGENTS.md §12.3 hard rule 2 "never call a name declared later":
+        crossing IIFEs means crossing scopes, and var hoisting only works inside its own IIFE. */
+  var PANES = ['targets', 'prefs', 'about'];   /* SETTINGS-BLANK-1: the 'profile' panel no longer exists (SET-1 merged it into the top identity card); keeping it in the list makes go('profile') see hit=false and return immediately, leaving the right side empty */
+  var PANE_ALIAS = { data: 'targets', fb: 'about', profile: 'targets' };   /* SETTINGS-BLANK-1: the alias chain must land on an **existing** group in one step. The original data→profile→prefs was two hops, and the intermediate 'profile' is no longer in PANES; ?pane=profile landing on prefs was also semantically further away (that's study preferences, not account). Now everything lands on "Prep Goals" = first nav item and default group, with the identity card permanently above it. */
   function paneFromUrl(){
     try{
       var v = new URLSearchParams(location.search).get('pane') || '';
@@ -1006,23 +1006,23 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
       history.replaceState(null, '', u.pathname + '?' + u.searchParams.toString() + u.hash);
     }catch(e){}
   }
-  /* 目录按钮点击后同步 URL（pointerdown 已 flush 保存，这里只记状态） */
+  /* Sync the URL after a nav button click (pointerdown already flushed the save; here we only record state) */
   document.addEventListener('click', function(e){
     var b = e.target && e.target.closest ? e.target.closest('.set-nav-item') : null;
     if(b) syncPaneUrl(b.getAttribute('data-goto'));
   });
-  /* 顶栏头像菜单 / Ctrl+, 的 sessionStorage 交接（T-003 已写）
-     🔴 10-24 G4：**暗号必须比 URL 优先读**。
-     软导航换 <main> 时，pushState 排在 runPageScript **之后**（common-shell.js 那句），
-     所以页面脚本跑起来的那一刻，location.search 里还是**上一个**分栏的参数。
-     原来的顺序是「先读 URL，读到了就不看暗号」→ 已在设置页里再点头像菜单时，
-     URL 里躺着旧的 pane=targets（合法值），于是新意图 data 永远读不到 → 点了停在原处。
-     ⇒ 顺序反过来：暗号是「本次点击的真实意图」，URL 只是「整页直达/收藏/刷新」的兜底。 */
+  /* Topbar avatar menu / Ctrl+, sessionStorage handoff (already written in T-003)
+     🔴 10-24 G4: **the signal must be read before the URL**.
+     When soft navigation swaps <main>, pushState runs **after** runPageScript (the call in common-shell.js),
+     so at the moment the page script starts, location.search still holds the **previous** panel's parameter.
+     The old order was "read URL first, ignore the signal if found" → when she clicked the avatar menu again while already on settings,
+     the URL contained an old but valid pane=targets, so the new data intent was never read → the click stayed put.
+     ⇒ Reverse the order: the signal is "the real intent of this click", the URL is only a fallback for full-page direct entry/bookmarks/refresh. */
   function applyPendingPane(){
-    /* 🔴 10-24 G4：本段跑在 defer 之后、pushState 之前 —— 此刻 location.search 还是
-       **上一个**分栏的旧参数。若拿它当依据，会把分组切换脚本刚切好的结果拉回去。
-       ⇒ 本段已经是「兜底位」，先认切换脚本落下的标记：本次已经有结论了就别再动。
-       其余不变：暗号（本次点击意图）优先，URL 只用于整页直达/刷新。 */
+    /* 🔴 10-24 G4: this block runs after defer but before pushState — at this moment location.search still holds
+       the **old** parameter from the previous panel. If used as the basis, it would pull back the result the switching script just set.
+       ⇒ This block is already the "fallback position": first honor the marker left by the switching script; if this click already has a conclusion, don't touch it again.
+       Everything else unchanged: the signal (this click's intent) takes priority, the URL is only for full-page direct entry/refresh. */
     if(window.__hubPaneApplied && PANES.indexOf(window.__hubPaneApplied) >= 0) return;
     var want = '';
     try{ want = sessionStorage.getItem('hub_set_pane') || ''; }catch(e){}
@@ -1041,17 +1041,17 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
   } else {
     applyPendingPane();
   }
-  /* ============ 步5：正文字号三档 + 减少动效 ============
-     字号：点分段即存即生效（applyFontScale 挂 html[data-font]，common.css 接手）；
-     减少：开关即存即生效（applyReduceMotion）。两项都走 saveSettings 的 _fieldTs 通道落库。 */
+  /* ============ Step 5: three-level body font size + reduce motion ============
+     Font size: clicking a segment saves and applies immediately (applyFontScale hooks html[data-font], common.css takes over);
+     Reduce Motion: the toggle saves and applies immediately (applyReduceMotion). Both persist via saveSettings's _fieldTs channel. */
   function bindStep5(){
-    /* 🔴 SET-RE-BRK-1（10/28）：「正文字号」这里原来还绑了一份点击处理，和 js/settings.js
-       的 bindFontSizeSeg 是**两份重复绑定**（同一组按钮、两套 paint 逻辑、两次落盘）。
-       实测：点一下两个 handler 都跑 → 两份 setSaveSoon、两次 applyFontScale，
-       且两份选择器不同（这里的 .av-tab / 那边的 [data-font]），互相覆盖高亮态。
-       ⇒ 内联这份整段退役，字号只由 js/settings.js 的 bindFontSizeSeg 一处负责
-         （它同时写 DATA.settings.fontScale + _fieldTs + setSaveSoon，路径更完整）。
-       ⚠️ 只删字号那半段；下面的「减少动效」#sReduceMotion 开关保持原样绑定。 */
+    /* 🔴 SET-RE-BRK-1 (10/28): "Body Font Size" here still had another click handler bound, duplicating the one in js/settings.js
+       bindFontSizeSeg (**two bindings on the same group of buttons, two paint paths, two writes to storage**).
+       In testing: one click ran both handlers → two setSaveSoon calls, two applyFontScale calls,
+       and the two selectors differed (.av-tab here / [data-font] there), overwriting each other's highlight state.
+       ⇒ Retire this entire inline block; font size is handled in one place only by js/settings.js's bindFontSizeSeg
+         (which also writes DATA.settings.fontScale + _fieldTs + setSaveSoon, a more complete path).
+       ⚠️ Delete only the font-size half; keep the "Reduce Motion" #sReduceMotion toggle below bound as before. */
     var rm = document.getElementById('sReduceMotion');
     if(rm && !rm.__t002Bound){
       rm.__t002Bound = 1;
@@ -1072,9 +1072,9 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
   } else {
     bindStep5();
   }
-  /* ===== 步8：关于组版本号行（#setVerText）=====
-     显示当前文档的资产指纹（common.js / common-*系列 / data.js / common.css 的 ?v= 串拼接），
-     与 js/common-shell.js 的 navDeployProbe 同口径 —— 她报问题时这行就是「你跑到哪个版本」的凭据。 */
+  /* ===== Step 8: About group version-number row (#setVerText)=====
+     Displays this document's asset fingerprint (concatenated ?v= strings for common.js / common-* series / data.js / common.css),
+     using the same convention as navDeployProbe in js/common-shell.js — when she reports a problem, this row is the evidence of "which version you are running". */
   function fillVerText(){
     var el = document.getElementById('setVerText');
     if(!el || el.textContent) return;
@@ -1096,7 +1096,7 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
   } else {
     fillVerText();
   }
-  /* 首次进入若 URL 无 pane，补一个（刷新后停在同一组） */
+  /* On first entry, if the URL has no pane, add one (so a refresh stays on the same group) */
   setTimeout(function(){
     var on = document.querySelector('.set-nav-item.on');
     if(on && !paneFromUrl()) syncPaneUrl(on.getAttribute('data-goto'));
@@ -1105,8 +1105,8 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
 
 </script>
 <script>
-/* 10/4 改版方向二：设置页分组切换（左目录 / 窄屏顶部标签，默认「个人设置」）
-   —— 只切分组显示，不动任何表单行为；全部分组都在 DOM 里，切线不丢数据。 */
+/* 10/4 redesign direction 2: settings-page group switching (left nav / top tabs on narrow screens, default "Personal Settings")
+   — only switches which group is shown, no form behavior is touched; all groups stay in the DOM, so switching never loses data. */
 (function(){
   var nav = document.querySelector('.set-nav');
   var panes = document.querySelectorAll('.set-pane');
@@ -1115,12 +1115,12 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
     var hit = false;
     for(var i = 0; i < panes.length; i++){
       var on = panes[i].getAttribute('data-pane') === name;
-      /* 16:45：只切 hidden 会让「窄屏换了一屏」几乎无感 → 命中的面板重播一次入场动画
-         （CSS @keyframes setPaneIn，淡入 + 轻微下移），配合视口归位形成明确「换屏」感知。 */
+      /* 16:45: switching only hidden makes "the screen changed" on narrow screens almost imperceptible → replay the entrance animation on the matched panel
+         (CSS @keyframes setPaneIn, fade in + slight downward move), combined with viewport repositioning, to give a clear sense of "screen changed". */
       if(on){
         panes[i].hidden = false;
         panes[i].style.animation = 'none';
-        void panes[i].offsetWidth;        /* 强制回流，让 animation 能重播 */
+        void panes[i].offsetWidth;        /* Force reflow so the animation can replay */
         panes[i].style.animation = '';
         hit = true;
       } else {
@@ -1136,13 +1136,13 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
     }
     moveHit(name);
   }
-  /* 16:45：标签下方滑动指示条（微信分段控件同款）。
-     ⚠️ 偏移量算法踩过一次坑：nav 自身有 `padding:8px 14px`，`getBoundingClientRect().x`
-        量到的是**边框盒左缘**，而按钮的 br.left 也是相对视口 —— 直接相减得到的是
-        「按钮距 nav 左缘」，但指示条是 nav 的**绝对定位子元素**，它的坐标原点是
-        nav 的 **padding box 左缘**（= nav 左缘 + border-width，没有 padding）。
-        两者差值就是 14px 的 padding。**正确做法：用 offsetLeft 而不是 rect 相减** ——
-        offsetLeft 已经是相对 offsetParent 的定位原点的距离，天然不含自身 padding 的坑。 */
+  /* 16:45: sliding indicator bar below the tabs (same style as WeChat's segmented control).
+     ⚠️ The offset calculation bit us once: nav itself has `padding:8px 14px`, and `getBoundingClientRect().x`
+        measures the **outer edge of the border box**, while the button's br.left is also viewport-relative — subtracting directly gives
+        "button distance from nav's left edge", but the indicator is an **absolutely positioned child of nav**, whose coordinate origin is
+        nav's **padding box left edge** (= nav left edge + border-width, no padding).
+        The difference is exactly 14px of padding. **Correct approach: use offsetLeft instead of subtracting rects** —
+        offsetLeft is already the distance relative to the offsetParent's positioning origin, so it naturally avoids the self-padding pitfall. */
   function moveHit(name){
     var hit = document.getElementById('setNavHit');
     if(!hit) return;
@@ -1152,19 +1152,19 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
     hit.style.width = Math.round(w * 0.56) + 'px';
     hit.style.transform = 'translateX(' + Math.round(left + w * 0.22) + 'px)';
   }
-  /* 🔴 10/5 16:05 她第三次报「左边这几个按钮点不了」——
-     页面代码我已逐项验过都是好的（1050/900/800/700/600 五种宽度都能点、无遮挡、pointer-events 正常、
-     无报错、go() 逻辑完整），所以**问题在「点击事件没送达页面」**（旧缓存 / 扩展拦截 / 非页面元素压住）。
-     但页面不该把可用性押在「click 一定送达」上 —— 加 pointerdown 兜底：
-     很多浏览器插件只拦 click（保留 pointerdown），或反过来。双保险 + 去重，
-     同一按钮 500ms 内只切一次，不会有「切两遍」的闪。 */
-  var _hitAt = {};                       // 按钮 → 上次处理时间戳（去重）
+  /* 🔴 10/5 16:05 For the third time she reported "the buttons on the left can't be clicked"——
+     I've verified every piece of page code is fine (clickable at all five widths 1050/900/800/700/600, no overlay, normal pointer-events,
+     no errors, complete go() logic), so **the problem is that "the click event isn't reaching the page"** (stale cache / extension interception / a non-page element covering it).
+     But the page shouldn't stake usability on "click always arrives" —— add a pointerdown fallback:
+     many browser extensions intercept only click (leaving pointerdown), or vice versa. Double coverage + deduplication,
+     the same button switches at most once within 500ms, so there's no "double-switch" flicker. */
+  var _hitAt = {};                       // button → last handled timestamp (deduplication)
   function handleNavActivate(e){
     if(!e.target || !e.target.closest) return;
     var b = e.target.closest('.set-nav-item');
     if(!b) return;
     if(e.type === 'click'){
-      // pointerdown 已处理过的，这次 click 直接忽略（否则会连切两次）
+      // already handled by pointerdown: ignore this click (otherwise it would switch twice)
       var last = _hitAt[b.__k || (b.__k = Math.random().toString(36).slice(2))];
       if(last && (Date.now() - last) < 600) return;
     }
@@ -1177,10 +1177,10 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
       return true;
     })();
     go(name);
-    /* 14:15 她报「点了没反应 + 很卡顿」的真凶：切组只换内容、**不调视口**。
-       窄屏导航条已改 sticky，若此刻页面还滚在下面，用户看到的就是「内容变了但我站在原地」
-       → 观感等于没反应。**必须把视口拉回导航条下方**，并用 instant 不用 smooth
-       （smooth 在弱网低端机上会明显卡顿）。已点击当前组则不重复滚动。 */
+    /* 14:15 The real culprit behind her report "clicking does nothing + very laggy": switching groups only swaps content, **it doesn't adjust the viewport**.
+       The narrow-screen nav bar is now sticky; if the page is still scrolled down at that moment, what the user sees is "the content changed but I stayed put"
+       → which looks exactly like nothing happened. **The viewport must be pulled back to just below the nav bar**, using instant, not smooth
+       (smooth is noticeably laggy on weak networks and low-end devices). If the current group was already clicked, don't scroll again. */
     if(before) return;
     var top = 0;
     try{
@@ -1190,12 +1190,12 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
     try{ window.scrollTo({ top: top, behavior: 'auto' }); }
     catch(_){ window.scrollTo(0, top); }
   }
-  /* 双事件绑定：pointerdown 先走（插件常只拦 click），click 再走（没被 pointerdown 拦的正常路径），
-     靠 _hitAt 的 600ms 去重保证同一次点击只切一次。pointerdown 用 capture 以保证最先把事件抓到。
-     🔴 10/6 00:45 幂等重绑：软导航现在也会重跑本段内联脚本（见 common.js pageInlineScripts），
-        每次进来 nav/panes 都是**新 <main> 里的新节点**，但 document 级监听不会自动消失 ——
-        不先移除旧的，就会残留一批闭包指向已被替换掉的旧节点（操作幽灵 DOM，点了零变化），
-        且同一点击会被多个 handler 各切一次。保留上一次的引用以便精确解绑。 */
+  /* Dual-event binding: pointerdown runs first (extensions often intercept only click), then click runs (the normal path when pointerdown didn't intercept),
+     with _hitAt's 600ms deduplication ensuring one click switches only once. pointerdown uses capture to grab the event as early as possible.
+     🔴 10/6 00:45 Idempotent rebinding: soft navigation now re-runs this inline script too (see common.js pageInlineScripts),
+        each entry gets **new nodes inside a new <main>** for nav/panes, but document-level listeners don't disappear on their own ——
+        if we don't remove the old ones first, a batch of closures pointing at replaced old nodes remains (operating on ghost DOM, clicks produce zero change),
+        and the same click gets switched once by each of multiple handlers. Keep the previous references so we can unbind precisely. */
   if(window.__hubSetNavHandler){
     try{
       document.removeEventListener('pointerdown', window.__hubSetNavHandler, true);
@@ -1205,62 +1205,62 @@ html[data-theme="dark"] .set-topbar .acct-btn--light{color:#123f3a}
   window.__hubSetNavHandler = handleNavActivate;
   document.addEventListener('pointerdown', handleNavActivate, true);
   document.addEventListener('click', handleNavActivate);
-  /* 🔴 SETTINGS-BLANK-1（11-01 她 09:47 报障「设置页打开右侧全空」）：
-     原来这里 go('profile') —— 但 SET-1（10-26）把「我的账号」整组并进了顶部身份卡，
-     DOM 里只剩 targets / prefs / about 三个 pane。go() 找不到同名面板 → 三个全 hidden=true、
-     hit=false 直接 return → 右侧一片空白，而左侧高亮还停在 HTML 写死的 targets。
-     现在默认落「备考目标」：它就是 HTML 里 .set-pane.on / .set-nav-item.on 的那一个
-     （导航第一项），不再切换 → 首帧零跳动。账号相关内容在顶部身份卡里常驻可见，
-     所以「个人设置」这个默认值已经没有对应内容了。 */
+  /* 🔴 SETTINGS-BLANK-1 (11-01 she reported at 09:47 "the right side is completely blank when Settings opens"):
+     It used to call go('profile') here —— but SET-1 (10-26) folded the entire "My Account" group into the top identity card,
+     leaving only three panes in the DOM: targets / prefs / about. go() couldn't find a matching panel → all three set hidden=true,
+     hit=false and returned immediately → the right side went blank while the left highlight stayed on targets, hardcoded in the HTML.
+     Default to "Study Goals" now: it's the one with .set-pane.on / .set-nav-item.on in the HTML
+     (the first nav item), so no switch → zero jump on the first frame. Account content is always visible in the top identity card,
+     so the old default "Personal Settings" no longer has corresponding content. */
   go('targets');
   moveHit('targets');
-  /* 🔴 10-23 T-003：顶栏头像菜单 / Ctrl+, 带 ?pane=profile|targets|data|fb 来的时候
-     要直接落在那一组（任务书验收第 2 条：「不是停在默认第一组」）。
-     ⚠️ **本段是内联非 defer 脚本，比 common.js（defer）先跑** —— 不能在这里直接调
-     tbPanePending()（那时还没定义，typeof 判不出来 → 静默落回 profile，硬加载实测栽过一次）。
-     做法：URL 参数立刻读（不依赖外部函数），sessionStorage 那份等 DOMContentLoaded
-     （defer 脚本全部执行完之后）再读一次。两次都走 go() + moveHit()，幂等。 */
+  /* 🔴 10-23 T-003: when the top-bar avatar menu / Ctrl+, arrives with ?pane=profile|targets|data|fb,
+     it must land directly on that group (task spec acceptance item 2: "not staying on the default first group").
+     ⚠️ **This is an inline, non-defer script, so it runs before common.js (defer)** —— can't call
+     tbPanePending() here (it isn't defined yet; typeof can't detect it → silently falls back to profile, which failed once in a hard-load test).
+     Approach: read the URL parameter immediately (no external function dependency), then read the sessionStorage copy once more at DOMContentLoaded
+     (after all defer scripts have executed). Both paths go through go() + moveHit(), idempotently. */
    function _applyPane(){
     var want = '';
-    /* 🔴🔴 本 IIFE 与上面「步 6」那段**不是同一个作用域** —— PANES / PANE_ALIAS /
-       paneFromUrl 必须在这里**重新声明一份**（原因见步 6 那处的详细注释）。
-       值必须与那边完全一致，改要一起改。 */
-    var PANES = ['targets', 'prefs', 'about'];   /* SETTINGS-BLANK-1：'profile' 面板已不存在（SET-1 并进顶部身份卡），留在名单里会让 go('profile') 判 hit=false 直接 return，右侧全空 */
-    var PANE_ALIAS = { data: 'targets', fb: 'about', profile: 'targets' };   /* SETTINGS-BLANK-1：别名链必须一步到**现存**分组。原来 data→profile→prefs 是两跳，中继态 'profile' 已不在 PANES 里；?pane=profile 落 prefs 语义也更远（那是学习偏好，不是账号）。现在统一落「备考目标」= 导航第一项、默认组，身份卡就在它上方常驻。 */
+    /* 🔴🔴 This IIFE is **not in the same scope** as the "step 6" block above —— PANES / PANE_ALIAS /
+       paneFromUrl must be **redeclared here** (see the detailed comment at step 6 for the reason).
+       The values must match that block exactly; change them together. */
+    var PANES = ['targets', 'prefs', 'about'];   /* SETTINGS-BLANK-1: the 'profile' panel no longer exists (SET-1 folded it into the top identity card); keeping it in the list makes go('profile') return with hit=false and leaves the right side blank */
+    var PANE_ALIAS = { data: 'targets', fb: 'about', profile: 'targets' };   /* SETTINGS-BLANK-1: the alias chain must land in one step on a **surviving** group. Originally data→profile→prefs was two hops, and the intermediate 'profile' is no longer in PANES; ?pane=profile landing on prefs is also further semantically (that's study preferences, not account). Now everything lands on "Study Goals" = the first nav item and default group, with the identity card permanently right above it. */
     function paneFromUrl(){
       try{
         var v = new URLSearchParams(location.search).get('pane') || '';
         return PANE_ALIAS[v] || v;
       }catch(e){ return ''; }
     }
-    /* 🔴 10-24 G4：顺序改成「暗号优先、URL 兜底」（理由见步 6 的 applyPendingPane）。
-       同页软导航时 pushState 还没落，location.search 里是上一个分栏的旧参数 ——
-       先读它会把本次点击的意图整个盖掉（实测：点头像菜单「账号数据」，仍停在 targets）。 */
+    /* 🔴 10-24 G4: switched the order to "secret marker first, URL fallback" (reason see applyPendingPane at step 6).
+       On same-page soft navigation pushState hasn't landed yet, so location.search still holds the old parameter from the previous section ——
+       reading it first completely overrides this click's intent (verified: clicking "Account Data" in the avatar menu stayed on targets). */
     try{ want = sessionStorage.getItem('hub_set_pane') || ''; }catch(_){}
     if(PANES.indexOf(want) >= 0){ try{ sessionStorage.removeItem('hub_set_pane'); }catch(_){} }
     else{ want = paneFromUrl(); }
-    /* 10-23 6-x2 名单 + S-2（10-25）data 组删除：
-       兼容老书签 / 老交接 —— ?pane=fb（反馈组旧名）→ about；
-       ?pane=data（数据备份组，本批已删）→ profile（账号本身在 profile 里）。 */
+    /* 10-23 6-x2 list + S-2 (10-25) data group removal:
+       keep compatibility with old bookmarks / old handoffs —— ?pane=fb (old name of the feedback group) → about;
+       ?pane=data (the data backup group, removed in this batch) → profile (the account itself lives in profile). */
     if(PANE_ALIAS[want]) want = PANE_ALIAS[want];
     if(PANES.indexOf(want) < 0 && typeof tbPanePending === 'function'){
       try{ want = tbPanePending() || ''; }catch(_){}
       if(PANE_ALIAS[want]) want = PANE_ALIAS[want];
     }
-    /* SETTINGS-BLANK-1：原来这里还有 `&& want !== 'profile'` 这半句 —— profile 已不在 PANES
-       名单里，那个例外条件永远为真，留着会让下一个人以为 profile 还是个合法分组。 */
+    /* SETTINGS-BLANK-1: there used to be `&& want !== 'profile'` here as well —— profile isn't in the PANES
+       list anymore, so that exception was always true; leaving it would make the next person think profile is still a valid group. */
     if(PANES.indexOf(want) >= 0){
       try{ go(want); moveHit(want); }catch(_){}
     }
-    /* 🔴 10-24 G4：落个标记给下面步 6 的 applyPendingPane 用。
-       软导航时 pushState 排在页面脚本之后 → 那段若去读 location.search，读到的是
-       **上一个**分栏的旧参数，会把这里刚切好的分组又拉回去（实测：切到 profile，
-       地址栏写对了、内容还停在 data）。标记只在本文档内有效，整页刷新自然消失。 */
-    window.__hubPaneApplied = (PANES.indexOf(want) >= 0) ? want : 'targets';   /* SETTINGS-BLANK-1：兜底也要是**存在**的分组，否则步6 的守卫 PANES.indexOf(...) 认不出、白跑一遍 */
+    /* 🔴 10-24 G4: leave a marker for applyPendingPane in step 6 below to consume.
+       During soft navigation pushState is queued after the page scripts → if that block reads location.search, it gets the
+       **previous** section's old parameter and drags the group we just switched back (verified: switched to profile,
+       address bar was correct but content stayed on data). The marker lives only in this document and disappears naturally on a full reload. */
+    window.__hubPaneApplied = (PANES.indexOf(want) >= 0) ? want : 'targets';   /* SETTINGS-BLANK-1: the fallback must also be a **surviving** group, otherwise step 6's guard PANES.indexOf(...) won't recognize it and the whole run is wasted */
   }
   _applyPane();
   document.addEventListener('DOMContentLoaded', _applyPane);
-  /* 窄屏横向滚动时指示条跟随（标签等分铺满，正常不触发；大字号/极窄屏会触发） */
+  /* indicator follows horizontal scrolling on narrow screens (tabs split evenly fill the row, normally not triggered; triggers with large fonts or extremely narrow screens) */
   nav.addEventListener('scroll', function(){
     var on = nav.querySelector('.set-nav-item.on');
     if(on) moveHit(on.getAttribute('data-goto'));

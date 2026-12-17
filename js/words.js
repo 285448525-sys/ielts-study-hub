@@ -1,4 +1,4 @@
-// 9/24：等级（Lv）筛选已下线——DHP 上线后 Lv 只是半衰期的显示代理，筛选它没有实际意义。
+// 9/24: Level (Lv) filtering has been retired — since DHP launched, Lv is only a display proxy for half-life, so filtering by it has no real meaning.
 const WORD_FILTERS = { type: 'all', err: 'all' };
 
 function setWordFilterType(type){
@@ -10,16 +10,16 @@ function setWordFilterErr(err){
   document.querySelectorAll('#filterErr .chip').forEach(b => b.classList.toggle('active', b.dataset.err === err));
 }
 
-/* ===== 词库列表：分组折叠 + 分页渲染 + 勾选练习（1400+ 词防卡顿，9/17）=====
-   渲染策略：默认按大类折叠（组头可点展开/收起），展开时每组先渲染 30 条、
-   「展开更多」按钮逐步追加；收起时清空组体释放 DOM。搜索时平铺分页。
-   删除/勾选/展开全部走 #wordList 容器级事件委托，不再逐条绑定。 */
-const BANK_PAGE_SIZE = 30;              // 每组首屏条数 / 「展开更多」步长
-let _bankExpanded = {};                 // 组折叠状态 {groupKey:bool}，默认全折叠
-let _bankShown = {};                    // 各组已渲染条数 {groupKey:n}
-let _bankChecked = new Set();           // 勾选中的词 id（内存，跨筛选保留）
-let _bankGroups = {};                   // 当前渲染的分组快照 {groupKey:[word,...]}，供「展开更多」取数
-let _bankReadonly = false;              // design/78：官方词库视图=只读行（无勾选/删除），renderWords 按词库设置
+/* ===== Word bank list: group collapse + paged rendering + checkbox practice (prevents lag with 1400+ words, 9/17) =====
+   Rendering strategy: collapsed by major category by default (click a group header to expand/collapse); when expanded, each group first renders 30 entries,
+   and the "Load more" button appends progressively; collapsing clears the group body to release DOM. Search uses a flat paged list.
+   Delete/check/expand all go through container-level event delegation on #wordList, no more per-entry binding. */
+const BANK_PAGE_SIZE = 30;              // Initial entries per group / "Load more" step size
+let _bankExpanded = {};                 // Group collapse state {groupKey:bool}, all collapsed by default
+let _bankShown = {};                    // Rendered entry count per group {groupKey:n}
+let _bankChecked = new Set();           // Checked word ids (in memory, preserved across filters)
+let _bankGroups = {};                   // Snapshot of the currently rendered groups {groupKey:[word,...]}, used by "Load more" to fetch entries
+let _bankReadonly = false;              // design/78: official word bank view = read-only rows (no checkboxes/delete); renderWords follows the word bank setting
 
 function bankErrTier(w){
   const e = Number((w.errTotal != null) ? w.errTotal : (w.mcLapses || 0)) || 0;
@@ -28,12 +28,12 @@ function bankErrTier(w){
 }
 function errTierLabel(t){ return t === '5p' ? '错 5 次及以上' : '错 ' + t + ' 次'; }
 
-/* 「错误」筛选 chips（带各档词数）。chips 随词库变化重建，调用点=renderWords 开头。 */
+/* "Error" filter chips (with word counts per bucket). Chips are rebuilt when the word bank changes; call site = start of renderWords. */
 function initErrFilter(){
   const box = $('#filterErr');
   if(!box) return;
   const counts = { '1':0, '2':0, '3':0, '4':0, '5p':0 };
-  // design/78：数据源走 wbWords()（custom=DATA.words / official=内存词包）；ensureWordV12 迁移仅 custom 需要
+  // design/78: data source goes through wbWords() (custom=DATA.words / official=in-memory word bank); ensureWordV12 migration is only needed for custom
   const _ob = wbActive() !== 'custom';
   (wbWords() || []).forEach(w => { if(!_ob) ensureWordV12(w); const t = bankErrTier(w); if(t) counts[t]++; });
   let html = '<button class="chip" data-err="all">全部</button>';
@@ -41,7 +41,7 @@ function initErrFilter(){
     if(counts[t] > 0) html += `<button class="chip" data-err="${t}">${errTierLabel(t)}（${counts[t]}）</button>`;
   });
   box.innerHTML = html;
-  // 该档已无词（删光）时回退「全部」（重建 chips 后若当前档位已无对应词，筛选会空列表）
+  // Fall back to "All" when the bucket has no words left (all deleted) — after rebuilding chips, if the current bucket has no matching words, the filter would show an empty list
   if(WORD_FILTERS.err !== 'all' && !box.querySelector(`[data-err="${WORD_FILTERS.err}"]`)){
     WORD_FILTERS.err = 'all';
   }
@@ -60,10 +60,10 @@ function groupByType(list){
   return groups;
 }
 /* ============================================================
-   10/3 A 版「按学习状态分组」—— 借鉴竞品的「优先复习」思路
-   五组：今天要复习 / 答错过的词 / 学习中 / 已掌握 / 词组·短语
-   **数据全部来自现有字段**（wordIntervalDesc / errTotal / level / cleared / en 含空格），
-   与筛选/搜索正交：只在「custom 视图 + 无搜索词 + 无筛选」时启用，其余走原分组。
+   10/3 A version "group by learning status" — borrowing the competitor's "review first" approach
+   Five groups: due today / previously wrong / learning / mastered / phrases·expressions
+   **All data comes from existing fields** (wordIntervalDesc / errTotal / level / cleared / en containing spaces),
+   orthogonal to filters/search: enabled only in "custom view + no search term + no filter"; otherwise use the original grouping.
    ============================================================ */
 var WB_STATUS_ICONS = {
   due:   '<path d="M12 3 2 8l10 5 10-5-10-5Z"/>',
@@ -81,21 +81,21 @@ function groupByStatus(list){
   list.forEach(w => {
     if(!w) return;
     const en = String(w.en || '');
-    if(/\s/.test(en)){ phrase.push(w); return; }   // 词组独立成组，不进学习状态
+    if(/\s/.test(en)){ phrase.push(w); return; }   // Phrases form their own group and don't participate in learning status
     const lv = Number(w.level) || 0;
     const errN = Number(w.errTotal != null ? w.errTotal : (w.mcLapses || 0)) || 0;
     const info = wbWordDue(w);
     if(errN > 0) wrong.push(w);
-    /* 「今天要复习」= 真的到期（含逾期）且尚未掌握。
-       ⚠️ 10-23 修：原来判的是 `info.overdue || info.next`，而 info.next 是**文案**——
-       只要排期没空着它就有值（连「70 天后」也算），于是「今天要复习」把所有未掌握词
-       全装了进来（实测 24 词：今日卡说 19、书卡说 14、列表组里也 19，三个数三个样）。
-       现在统一用与书卡/胶囊同一个判定 wbWordState().due，三处口径一致。 */
+    /* "Due today" = actually due (including overdue) and not yet mastered.
+       ⚠️ 10-23 fix: previously checked `info.overdue || info.next`, but info.next is a **display string** —
+       it has a value whenever the schedule isn't empty (even "in 70 days" counted), so "Due today" pulled in all unmastered words
+       (measured 24 words: today card said 19, book card said 14, list group also 19 — three numbers, three different results).
+       Now it uniformly uses the same check as the book card/capsule: wbWordState().due, so all three stay consistent. */
     if(w.cleared !== true && wbWordState(w).due) due.push(w);
     if(w.cleared === true){ (lv >= 5) ? mastered.push(w) : learning.push(w); }
     else learning.push(w);
   });
-  /* 组内排序：今天要复习按到期紧急度（过期优先）→ 答错次数多在前 */
+  /* Within-group sort: due-today by due urgency (overdue first) → more wrong answers first */
   const urg = w => { const i = wbWordDue(w); return (i && i.overdue) ? 0 : 1; };
   due.sort((a,b) => urg(a) - urg(b) || ((Number(b.errTotal)||0) - (Number(a.errTotal)||0)));
   wrong.sort((a,b) => (Number(b.errTotal)||0) - (Number(a.errTotal)||0));
@@ -125,7 +125,7 @@ function statusGroupHeadHtml(g){
 function groupByErr(list){
   const buckets = { '5p':[], '4':[], '3':[], '2':[], '1':[] };
   list.forEach(w => { const t = bankErrTier(w); if(t && buckets[t]) buckets[t].push(w); });
-  // 错得多的档在前；同档内错误次数多的词排前
+  // Higher error buckets first; within the same bucket, words with more errors come first
   return ['5p','4','3','2','1'].filter(t => buckets[t].length).map(t => {
     buckets[t].sort((a,b) => (Number(b.errTotal) || 0) - (Number(a.errTotal) || 0));
     return { key:'e' + t, name:errTierLabel(t), items:buckets[t] };
@@ -147,7 +147,7 @@ function groupHeadHtml(g){
 
 function bankItemHtml(w){
   const lv = (w.level != null) ? (Number(w.level) || 0) : 0;
-  // design/58 块3：词库行内展示下次复习时间（只读，wordIntervalDesc 定义在 practice.js，同页全局可用）
+  // design/58 block 3: show next review time inline in word bank rows (read-only; wordIntervalDesc is defined in practice.js and globally available on the same page)
   const _info = (typeof wordIntervalDesc === 'function') ? wordIntervalDesc(w) : null;
   const dueText = (_info && _info.next) ? _info.next : '';
   const dueCls = (_info && _info.overdue) ? ' overdue' : '';
@@ -156,9 +156,9 @@ function bankItemHtml(w){
     ? `<span class="wl-sense"><span class="wl-sense-pos">phrase.</span><span class="wl-sense-cn">${escapeHtml(w.cn || '')}</span></span>`
     : formatMean(w.pos, w.cn);
   const errN = Number((w.errTotal != null) ? w.errTotal : (w.mcLapses || 0)) || 0;
-  /* 10/3 A 版：词条改横向行布局（.row）—— 勾选 + 单词（定宽 132px）+ 释义（占满）+ 标签组 + 删除。
-     标签从原来孤零零一个「Lv N」扩到最多 3 个（到期/过期 · 错 N · Lv N），三个维度一眼可辨。
-     官方词包仍走 obBankItemHtml（只读行，无 checkbox/删除），那边不受影响。 */
+  /* 10/3 A version: word entries switched to a horizontal row layout (.row) — checkbox + word (fixed width 132px) + definition (fills remaining space) + tag group + delete.
+     Tags expanded from the lone "Lv N" to up to 3 (due/overdue · wrong N · Lv N), so all three dimensions are visible at a glance.
+     The official word bank still uses obBankItemHtml (read-only rows, no checkbox/delete); that side is unaffected. */
   const tg = [];
   if(dueCls === ' overdue') tg.push('<span class="wl-tg over">已过期</span>');
   else if(dueText) tg.push('<span class="wl-tg due">' + escapeHtml(dueText) + '</span>');
@@ -176,14 +176,14 @@ function bankItemHtml(w){
     </li>`;
 }
 
-/* design/78：官方词包按 sl 子列表分组（awl.json sl 1–10，第 1 组=最高频 60 词，第 10 组=30 词）。
-   组名不带词数——wl-group-count 徽标已显示 items.length。
-   10-24：题干高频词（qstem）50 章，组名要显示「535次及以上」「47~70次」这类频次区间 ——
-   词包里带了 meta.chapters（idx→name），有就优先用它，没有就退回「第 N 组」。 */
+/* design/78: official word bank grouped by sl sub-list (awl.json sl 1–10; group 1 = top-frequency 60 words, group 10 = 30 words).
+   Group names don't include word counts — the wl-group-count badge already shows items.length.
+   10-24: question-stem high-frequency words (qstem) have 50 chapters; group names must show frequency ranges like "535 times and above" and "47~70 times" —
+   the word bank carries meta.chapters (idx→name); use it when present, otherwise fall back to "Group N". */
 function groupBySl(list){
   const buckets = {};
   list.forEach(w => { const s = Number(w.sl) || 10; (buckets[s] || (buckets[s] = [])).push(w); });
-  /* 取当前活动词包的 chapters 映射（仅官方包有；custom 不走到这） */
+  /* Get the chapters mapping of the currently active word bank (official banks only; custom never reaches here) */
   let chName = null;
   try{
     const id = (typeof OB_BANKS !== 'undefined' && typeof wbActive === 'function') ? wbActive() : '';
@@ -202,11 +202,11 @@ function groupBySl(list){
   }));
 }
 
-/* design/78：官方词包只读行——复用 bankItemHtml 的 Lv / 下次复习 / 错次展示，
-   去掉 checkbox 与删除按钮，行点击无操作（详情面板是以后的任务）。 */
+/* design/78: read-only rows for the official word bank — reuse bankItemHtml's Lv / next review / wrong count display,
+   removing the checkbox and delete button; clicking a row does nothing (the detail panel is a future task). */
 function obBankItemHtml(w){
   const lv = (w.level != null) ? (Number(w.level) || 0) : 0;
-  // design/58 块3：词库行内展示下次复习时间（只读，wordIntervalDesc 定义在 practice.js，同页全局可用）
+  // design/58 block 3: show next review time inline in word bank rows (read-only; wordIntervalDesc is defined in practice.js and globally available on the same page)
   const _info = (typeof wordIntervalDesc === 'function') ? wordIntervalDesc(w) : null;
   const dueText = (_info && _info.next) ? _info.next : '';
   const dueCls = (_info && _info.overdue) ? ' overdue' : '';
@@ -222,7 +222,7 @@ function obBankItemHtml(w){
     </li>`;
 }
 
-/* 向组体追加下一页条目，并维护「展开更多」按钮 */
+/* Append the next page of entries to the group body and maintain the "Load more" button */
 function renderGroupSlice(gkey, items, body){
   if(!body) return;
   const shown = _bankShown[gkey] || 0;
@@ -259,7 +259,7 @@ function toggleBankGroup(gkey){
     body.dataset.init = '1';
     renderGroupSlice(gkey, _bankGroups[gkey] || [], body);
   } else if(!open){
-    // 收起时清空组体释放 DOM（防展开过多后 DOM 常驻拖慢页面）
+    // Clear the group body on collapse to release DOM (prevents DOM pile-up from slowing the page after heavy expansion)
     body.innerHTML = '<ul class="wl-group-list"></ul>';
     delete body.dataset.init;
     _bankShown[gkey] = 0;
@@ -275,14 +275,14 @@ function bankUpdateActionBar(){
   if(el) el.textContent = n;
 }
 
-/* 勾选词 id → 小写 en 列表（供 startSessionFromPool） */
+/* Checked word ids → lowercase en list (for startSessionFromPool) */
 function bankCheckedEns(){
   const ids = Array.from(_bankChecked);
   return (DATA.words || []).filter(w => ids.includes(w.id)).map(w => String(w.en || '').trim().toLowerCase());
 }
 
-/* ===== 大分类折叠面板（9/17 定稿：类型/等级/错误三个大分类按钮，默认全收起，
-   点哪个展开哪个的小分类 chips 行；筛选非「全部」时按钮高亮并显示当前值）===== */
+/* ===== Major-category collapse panel (finalized 9/17: three major category buttons — type/level/error; all collapsed by default,
+   clicking one expands its sub-category chip row; when a filter is not "All", the button stays highlighted and shows the current value) ===== */
 let _bankOpenCat = null;   // 'type' | 'err' | null
 
 function catBtnValue(cat){
@@ -313,7 +313,7 @@ function toggleCatPanel(cat){
 
 ready(() => {
   $('#smartImport').addEventListener('click', importSmart);
-  /* 10/3 A 版：今日复习卡「开始复习」+ AI 导入折叠条展开/收起（两个纯 UI 状态，无数据改动） */
+  /* 10/3 A version: today's review card "Start review" + AI import collapsible bar expand/collapse (two pure UI states, no data changes) */
   const wbGo = $('#wbTodayGo'); if(wbGo) wbGo.addEventListener('click', todayCardGo);
   const impBar = $('#wlImpBar'), impBody = $('#wlImpBody'), impCard = $('#bankImportCard');
   if(impBar && impBody && impCard){
@@ -325,13 +325,13 @@ ready(() => {
     });
   }
   $('#searchWord').addEventListener('input', renderWords);
-  /* 🔴 10/20 深夜（她拍板）：词库自己整理，不给按钮。
-     原「AI 补全」按钮删除；我上一批加的「合并重复词」按钮也一并删除 —— 她的原话：
-     「我其实想把 AI 补全这个按钮去掉，你还给我又加一个按钮，我希望这个功能导入的时候就是完全体」。
-     两者的作用全部下沉到这里：**进页面自动静默跑一遍**（重复词合并 + 释义清洗 + 词组词性归一）。 */
+  /* 🔴 10/20 late night (she approved): the word bank tidies itself; no buttons.
+     The original "AI fill-in" button was removed; the "Merge duplicate words" button I added last batch was removed too — her exact words:
+     "I actually wanted to remove the AI fill-in button, and you added another button on top; I want this feature to be complete as soon as it's imported."
+     Both functions now moved down here: **run silently once on page entry** (duplicate merge + definition cleanup + phrase POS normalization). */
   try{ if(typeof autoTidyWords === 'function') autoTidyWords(); }catch(e){ console.warn('[ready:autoTidyWords]', e); }
-  /* 云端合并完成后再跑一次：跨设备重复词恰恰是合并那一刻并进来的（两端各一个 id）。
-     autoTidyWords 幂等，第二次若已无重复则零改动、不落盘、不重渲染。 */
+  /* Run once more after cloud merge completes: cross-device duplicates are exactly what gets merged in at that moment (one id on each end).
+     autoTidyWords is idempotent; on the second pass, if there are no duplicates left it makes zero changes, doesn't write to disk, and doesn't re-render. */
   document.addEventListener('hub:data-merged', function(){
     try{ if(typeof autoTidyWords === 'function') autoTidyWords(); }catch(e){ console.warn('[merged:autoTidyWords]', e); }
   });
@@ -343,7 +343,7 @@ ready(() => {
   document.querySelectorAll('.wl-cat-btn').forEach(btn => {
     btn.addEventListener('click', () => toggleCatPanel(btn.dataset.cat));
   });
-  // 词库列表事件委托（一次绑定，替代旧版逐条 addEventListener —— 1400+ 词不再卡顿）
+  // Word bank list event delegation (one binding instead of the old per-entry addEventListener — no more lag with 1400+ words)
   const listBox = $('#wordList');
   if(listBox){
     listBox.addEventListener('click', e => {
@@ -370,33 +370,33 @@ ready(() => {
       else _bankChecked.delete(cb.dataset.check);
       bankUpdateActionBar();
     });
-    /* 🔴 10/6 02:25 修「学习中 / 已掌握 / 词组短语 点了没反应」。
-       这五个状态分组是用**原生 <details> + <summary>** 渲染的（statusGroupHeadHtml），
-       而条目是**懒渲染**的 —— 只有展开那一刻才 renderGroupSlice 往 <ul> 里塞词。
-       此前唯一会触发填充的入口是 `.wl-group-head` 那条 click 委托（那是**普通分组**用的自定义按钮），
-       <summary> 点开的 details 走浏览器原生展开，谁也不去填 → 组体里只有一个空 <ul>
-       → 展开了个寂寞，看起来就是「点了没反应」。
-       默认展开的两组（s-due「今天要复习」/ s-wrong「答错过的词」）因为渲染时就填过，所以只有那两组正常
-       —— 和她「就这三个模块点不动」完全对上。
-       ⚠️ toggle 事件**不冒泡**，只能在捕获阶段（第三参 true）从祖先上接到。
-       顺带把 _bankExpanded 同步了：以前用原生 details 展开后，下次 renderWords 又把它收回去。 */
+    /* 🔴 10/6 02:25 fix for "clicking Learning / Mastered / Phrases does nothing".
+       These five status groups are rendered with **native <details> + <summary>** (statusGroupHeadHtml),
+       while entries are **lazy-rendered** — only on expansion does renderGroupSlice insert words into the <ul>.
+       Previously the only entry point that triggered filling was the `.wl-group-head` click delegation (a custom button used by **normal groups**);
+       a <summary> opening its details goes through native browser expansion, and nobody fills it → the group body has only an empty <ul>
+       → it expands into nothing, which looks like "clicking does nothing".
+       The two groups expanded by default (s-due "Due today" / s-wrong "Previously wrong") were filled at render time, so only those two worked
+       — exactly matching her "only these three modules don't respond".
+       ⚠️ toggle events **don't bubble**, so they can only be caught on ancestors during the capture phase (third arg true).
+       Also syncs _bankExpanded: previously, after expanding with native details, the next renderWords would collapse it again. */
     listBox.addEventListener('toggle', e => {
       const d = (e.target && e.target.closest) ? e.target.closest('details.wb-grp') : null;
       if(!d) return;
       const key = d.dataset.group || '';
-      /* ⚠️ 类名是 wb-grp-body（**wb**），别写成 wl-group-body —— 那是 groupHeadHtml 那套
-         「官方词包/筛选分组」用的容器名。两个函数各写各的，20261006 踩过一次：
-         写成 wl- → querySelector 返回 null → 下面 if(!body) return 直接静默退出
-         → 展开是个空壳，正是「这三个模块点了没反应」的成因。 */
+      /* ⚠️ The class name is wb-grp-body (**wb**), don't write it as wl-group-body — that's the container name used by
+         the groupHeadHtml "official word bank/filter group" set. The two functions each have their own, and this bit us on 20261006:
+         writing wl- → querySelector returns null → the `if(!body) return` below silently exits
+         → expansion is an empty shell, exactly the cause of "these three modules don't respond". */
       const body = d.querySelector('.wb-grp-body');
       if(!body) return;
       _bankExpanded[key] = !!d.open;
       if(d.open){
-        if(body.querySelector('.wl-group-list li')) return;   // 渲染时就展开的组已填过，别重复塞
+        if(body.querySelector('.wl-group-list li')) return;   // Groups expanded at render time are already filled; don't insert again
         body.dataset.init = '1';
         renderGroupSlice(key, _bankGroups[key] || [], body);
       }else{
-        body.innerHTML = '<ul class="wl-group-list"></ul>';   // 收起即释放 DOM，与 toggleBankGroup 同策略
+        body.innerHTML = '<ul class="wl-group-list"></ul>';   // Collapse releases DOM immediately, same strategy as toggleBankGroup
         delete body.dataset.init;
         _bankShown[key] = 0;
       }
@@ -427,19 +427,19 @@ ready(() => {
       bankUpdateActionBar();
     });
   }
-  // ── design/78：官方词库视图按钮 ──
+  // ── design/78: official word bank view buttons ──
   const offStart = $('#officialStartBtn');
   if(offStart){
     offStart.addEventListener('click', () => {
       if(wbActive() !== 'awl') wbSetActive('awl');
       pq = null;
-      switchWordTab('study');   // pq 为空 → switchWordTab 内部 autoStartSeeWord() 出题，不重复调用
+      switchWordTab('study');   // pq is empty → switchWordTab internally calls autoStartSeeWord() to generate questions; don't call it again
     });
   }
   const offReset = $('#officialResetBtn');
   if(offReset){
     offReset.addEventListener('click', () => {
-      // 两步内联确认：首次点击进入武装态（3 秒不复点自动还原），再点才真正重置
+      // Two-step inline confirmation: first click enters armed state (auto-reverts after 3s without a second click); a second click actually resets
       if(offReset.dataset.armed !== '1'){
         offReset.dataset.armed = '1';
         offReset.classList.add('wb-danger-armed');
@@ -462,9 +462,9 @@ ready(() => {
       renderWords();
     });
   }
-  // 切换词库：重置筛选与折叠/分页/勾选状态后重渲（renderWords 按 wbActive 取数）
-  // 11-01 卡死修复：换库瞬间主线程刚经历序列化落盘，立即全量重渲（2779 词整包 DOM 重建）
-  // 会把点击响应整段堵死 → 「页面无响应」。先让浏览器出一帧再重渲，点击立刻有反馈。
+  // Switch word bank: reset filters and collapse/paging/check state, then re-render (renderWords pulls data according to wbActive)
+  // 11-01 freeze fix: at the moment of switching banks the main thread has just gone through serialization and disk write; an immediate full re-render (rebuilding the DOM for all 2779 words)
+  // would block click response entirely → "page not responding". Let the browser paint one frame before re-rendering so clicks get instant feedback.
   document.addEventListener('wb:switched', () => {
     setWordFilterType('all'); setWordFilterErr('all');
     _bankExpanded = {}; _bankShown = {}; _bankGroups = {};
@@ -480,15 +480,15 @@ ready(() => {
   renderWords();
 });
 
-/* 从任意文本抽取英文词、原文中文释义与行首词性标记（不翻译，只取原文已有内容）：
-   供「无 Key 降级」与复用。中英文混排时取中文前面的英文片段作词、中文部分作释义；
-   纯英文行只取首个英文词/词组，释义为空。英文尾部的词性标记（n./v./adj./phrase. 等）
-   剥离为 pos、不并入词形——避免「algorithm n. 算法」被存成「algorithm n.」；词性信息
-   也不浪费，降级导入时一并补全，导入即完全体。 */
+/* Extract English words, original Chinese definitions, and leading POS markers from arbitrary text (no translation, only take what's already in the source):
+   for the "no Key fallback" and reuse. In mixed Chinese/English, take the English fragment before the Chinese as the word and the Chinese part as the definition;
+   pure English lines take only the first English word/phrase, with an empty definition. English trailing POS markers (n./v./adj./phrase. etc.)
+   are stripped into pos and not merged into the word form — avoids storing "algorithm n. <Chinese definition>" as "algorithm n."; the POS info
+   isn't wasted either: fallback import fills it in too, so import is complete. */
 function extractWords(raw){
   const rows = [];
   const seen = new Set();
-  /* 尾部词性标记：n. v. adj. adv. prep. conj. pron. num. phrase.，可多个以 ; , 分隔 */
+  /* Trailing POS markers: n. v. adj. adv. prep. conj. pron. num. phrase., possibly multiple separated by ; , */
   const POS_TAIL = /\s+(?:(?:n|v|adj|adv|prep|conj|pron|num|phrase)\.?\s*[;,]?\s*)+$/i;
   raw.split(/\n/).forEach(line => {
     line = line.trim(); if(!line) return;
@@ -501,8 +501,8 @@ function extractWords(raw){
     } else {
       headPart = line;
     }
-    /* 先剥离尾部词性标记再提取英文：修正词形，顺带提取为 pos（词性信息不浪费，
-       且 ; , 分隔的多个词性不会因英文正则不匹配 ; 而被截断） */
+    /* Strip trailing POS markers before extracting English: fixes the word form and also extracts pos (POS info isn't wasted,
+       and multiple POS separated by ; , won't be truncated because the English regex doesn't match ;) */
     const pm = headPart.match(POS_TAIL);
     if(pm){
       pos = pm[0].trim().replace(/[;,]/g, ';');
@@ -519,7 +519,7 @@ function extractWords(raw){
   return rows;
 }
 
-/* 新建单词对象（v1.2 字段默认值）。新词 level=0、nextReview=今天、lastReview=null（未学过）。 */
+/* Create a new word object (v1.2 field defaults). New words have level=0, nextReview=today, lastReview=null (never studied). */
 function newWordV12(en, cn){
   const w = {
     id: uid(), en, cn: cn || '', ts: Date.now(),
@@ -528,18 +528,18 @@ function newWordV12(en, cn){
   return resetWordProgress(w);
 }
 
-/* 把单词进度归零到第一阶段（level 0 / 今天到期）。
-   🔴 10/20 深夜起**只给「新建词」用**：已有词重新导入改走 demoteWordProgress（降一级，见下方）。
-   两处共用同一口径写字段，保证永不漂移。
-   只动客观进度字段：cn/pos/ipa 属内容、由调用方处理；hardWord / keyWord 是她的主观
-   标注（词还是难的、还是重点），重置进度时保留；ts / id / en 一律不动。
-   ⚠️ resetEpoch（9/17）：每次重置 +1。云合并 _mergeWords 对 level/errTotal/nextReview 等
-   字段走「取较大/较晚」单向收敛，导致本机重置出来的 0 会被另一端旧的最大值拉回去
-   ——表现为「重新导入想从头背，过一会儿进度又变回去了」。epoch 让「重置」这个
-   主观意图能跨设备传播：epoch 大者该组进度字段整组胜出，epoch 相同才走原 max 口径。 */
+/* Reset word progress to the first stage (level 0 / due today).
+   🔴 Since 10/20 late night, **only used for "new words"**: re-importing existing words goes through demoteWordProgress (drop one level, see below).
+   Both places share the same field-writing convention so they never drift.
+   Only objective progress fields are touched: cn/pos/ipa are content handled by the caller; hardWord / keyWord are her subjective
+   annotations (word is still hard, still important) and are kept on progress reset; ts / id / en are never touched.
+   ⚠️ resetEpoch (9/17): +1 on every reset. Cloud merge _mergeWords converges level/errTotal/nextReview and similar fields
+   one-way via "take larger/later", so a local reset to 0 gets pulled back by an older max from another device
+   — manifesting as "re-imported to study from scratch, but a while later progress reverts". epoch lets the "reset" subjective
+   intent propagate across devices: the larger epoch wins the whole group of progress fields; equal epochs use the original max rule. */
 function resetWordProgress(w){
   w.resetEpoch = (Number(w.resetEpoch) || 0) + 1;
-  w.lastPracticeAt = null;   // design/84：重置后清「最后练习时间」，避免旧值在同世代合并时把过期状态判为新
+  w.lastPracticeAt = null;   // design/84: after reset, clear "last practice time" so stale values don't make expired state look new in same-generation merges
   w.level = 0;
   w.nextReview = todayKey();
   w.errTotal = 0;
@@ -550,18 +550,18 @@ function resetWordProgress(w){
   w.shortCount = 0;
   w.lastShortTouch = null;
   w.cleanRounds = 0;
-  w.hist = [];   // design/59：重置进度=从零开始，作答历史随 resetEpoch 组语义一并清空
+  w.hist = [];   // design/59: resetting progress = starting from zero; answer history is cleared along with the resetEpoch group semantics
   return w;
 }
 
-/* 🔴 10/20 深夜（她拍板）：已有词「重新导入」= 降一级，不是归零。
-   旧口径是 resetWordProgress（level 0 + 今天重背）——她记着的规矩是「合并的话原来的单词会降一个等级」，
-   归零太狠：一个已经 Lv 6（60 天档）的词，只是列表里又出现一次，就被打回今天重背。
-   新口径：等级 -1，最早降到 0；下次复习按降后那档的标准间隔排（Lv 0 = 1 天）。
-   ⚠️ 必须同时动 dh：design/77 起 level 只是 dh 的显示代理（displayLevelFromH 由 dh 反推），
-      只改 level 不动 dh → 下次答对时 `w.level = displayLevelFromH(w.dh)` 会把它又算回原等级，降级等于没发生。
-   ⚠️ resetEpoch 照旧 +1：让「降级」这个意图能跨设备传播（epoch 大者整组进度字段胜出，见上方注释）。
-   只动记忆强度这一条轴：errTotal / hist / lastReview / dd / hardWord / keyWord 是「历史与主观标注」，一律保留。 */
+/* 🔴 10/20 late night (she approved): re-importing an existing word = drop one level, not reset to zero.
+   The old rule was resetWordProgress (level 0 + relearn today) — the rule she remembers is "when merged, the original word drops one level";
+   resetting was too harsh: a word already at Lv 6 (60-day bucket) that merely appears in the list again would be knocked back to relearning today.
+   New rule: level -1, floor at 0; next review scheduled by the standard interval of the new level (Lv 0 = 1 day).
+   ⚠️ dh must be updated at the same time: since design/77 level is only a display proxy for dh (displayLevelFromH derives it from dh),
+      changing only level without dh → the next correct answer does `w.level = displayLevelFromH(w.dh)` and computes it back to the old level, so the demotion never happened.
+   ⚠️ resetEpoch still +1: lets the "demotion" intent propagate across devices (larger epoch wins the whole progress field group, see the comment above).
+   Only the memory-strength axis is touched: errTotal / hist / lastReview / dd / hardWord / keyWord are "history and subjective annotations" and are all kept. */
 function demoteWordProgress(w){
   w.resetEpoch = (Number(w.resetEpoch) || 0) + 1;
   const lv = Math.max(0, (Number(w.level) || 0) - 1);
@@ -570,23 +570,23 @@ function demoteWordProgress(w){
   w.level = lv;
   w.dh = gap;
   w.nextReview = (typeof addDays === 'function') ? addDays(todayKey(), gap) : todayKey();
-  w.cleared = false;      // 降过级的词一律回复习队列（否则 Lv 5/6/7 仍标「已掌握」不会再来）
-  w.okStreak = 0;         // 连击属短期状态，退一档即断开；累计错次 errTotal 不抹
+  w.cleared = false;      // Demoted words always return to the review queue (otherwise Lv 5/6/7 still marked "mastered" never come back)
+  w.okStreak = 0;         // Streak is a short-term state; dropping one level breaks it; cumulative error count errTotal is not erased
   w.errStreak = 0;
   return w;
 }
 
-/* 主入口：粘贴任意内容 → AI 挑出所有英文词 + 直出中文释义 → 批量导入。
-   未配置 DeepSeek Key 时降级为纯正则抽取（不翻译），保证无 Key 也能用。 */
+/* Main entry: paste arbitrary content → AI picks out all English words + outputs Chinese definitions directly → batch import.
+   When no DeepSeek Key is configured, degrades to pure regex extraction (no translation), so it still works without a Key. */
 async function importSmart(){
   const raw = $('#smartInput').value.trim();
   const hint = $('#importHint');
   const btn = $('#smartImport');
   if(!raw){ toast('先粘贴点内容（单词 / 句子 / 段落都行）'); return; }
 
-  // ── 降级：AI 不可用（未登录且没自备 Key）→ 正则抽取，不翻译 ──
-  // 🔴 10/20 深夜修：原来判 `!DATA.settings.relayToken`（自备 Key 时代的字段，10/1 已下线）
-  //    → 已登录用户也永远走这条降级路，表现为「AI 翻译补全没了」。改用 aiAvailable()（common-ai.js）。
+  // ── Fallback: AI unavailable (not logged in and no own Key) → regex extraction, no translation ──
+  // 🔴 10/20 late night fix: previously checked `!DATA.settings.relayToken` (a field from the bring-your-own-Key era, retired on 10/1)
+  //    → logged-in users also always took this fallback path, manifesting as "AI translation/fill-in is gone". Now uses aiAvailable() (common-ai.js).
   if(!aiAvailable()){
     const rows = extractWords(raw);
     if(!rows.length){ toast('没有识别到有效英文单词'); return; }
@@ -596,14 +596,14 @@ async function importSmart(){
     rows.forEach(r => {
       const key = r.en.toLowerCase();
       const tomb = 'en:' + key;
-      if((DATA.deletedIds || []).includes(tomb)){ skippedDeleted++; return; }   // 已掌握/已删除：不复活
-      /* 降级路径也从原文提取中文释义与词性（extractWords 现在返回 cn/pos），与 AI 路径
-         同口径清洗，导入即完全体，不再把释义/词性丢掉。 */
+      if((DATA.deletedIds || []).includes(tomb)){ skippedDeleted++; return; }   // Mastered/deleted: don't revive
+      /* The fallback path also extracts Chinese definitions and POS from the source text (extractWords now returns cn/pos), cleaned with
+         the same rules as the AI path, so import is complete and definitions/POS are no longer dropped. */
       const clean = salvageWordCn(r.cn || '', '', /\s/.test(r.en)).cn || (r.cn || '');
       const pos = r.pos ? normPos(r.pos) : '';
       const exist = byKey.get(key);
       if(exist){
-        /* 已有词：原文带了中文就补释义、带了词性就补词性（都只补空、不覆盖已有），再降一级。 */
+        /* Existing word: if the source has Chinese, fill in the definition; if it has POS, fill in POS (only fill empty fields, never overwrite existing), then drop one level. */
         if(clean && (!exist.cn || !exist.cn.trim())){ exist.cn = clean; }
         if(pos && (!exist.pos || !exist.pos.trim())){ exist.pos = pos; }
         demoteWordProgress(exist);
@@ -620,16 +620,16 @@ async function importSmart(){
     let msg = '成功导入 ' + added + ' 个（AI 暂不可用，已从原文提取释义）';
     if(updated) msg += '，降级 ' + updated + ' 个已有词（各降一级，最早到 Lv 0）';
     if(skippedDeleted) msg += '，跳过已掌握 ' + skippedDeleted + ' 个';
-    /* 降级路径现在从原文提取中文释义；原文没有中文的纯英文词仍无释义，
-       登录后重新导入一次即可让 AI 补全（且按新口径只是降一级，不会归零）。 */
+    /* The fallback path now extracts Chinese definitions from the source; pure English words without Chinese still have no definition —
+       re-import once after logging in and AI will fill it in (and under the new rule it only drops one level, never resets to zero). */
     const guestTip = '。当前未登录，已从原文提取中文释义；原文没有中文的词，登录后重新导入一次即可自动补全。';
     toast(msg); if(hint) hint.textContent = msg + guestTip;
     return;
   }
 
-  // ── 正常：调 DeepSeek 抽词 + 直出中文释义 → 再自动补词性/音标（导入即完全体，9/17 之之：
-  //    不再要求她导入后手动点「AI 补全」。两阶段制：阶段①抽词+释义输出小、绝不截断；
-  //    阶段②完全体（含 ipa/pos）按 20/批走「AI 补全」同一套批量逻辑，批间落盘渐进渲染。 ──
+  // ── Normal: call DeepSeek to extract words + output Chinese definitions → then automatically fill POS/phonetics (complete on import, 9/17 Zhizhi:
+  //    no longer requires her to manually click "AI fill-in" after import. Two phases: phase ① extracts words + definitions with small output, never truncated;
+  //    phase ② complete data (including ipa/pos) goes through the same batch logic as "AI fill-in" at 20/batch, writing to disk and rendering progressively between batches. ──
   btn.disabled = true; btn.textContent = 'AI 提取中…';
   if(hint) hint.textContent = 'AI 正在从内容里挑英文词并翻译…';
   const sys = '你是一个英文词库助手。从用户输入（可能是单个单词、一行词表、整段英文、或中英文混排）中，抽取所有值得记忆的英文单词或词组。' +
@@ -643,19 +643,19 @@ async function importSmart(){
     const byKey = new Map();
     DATA.words.forEach(w => { const k = String(w.en || '').toLowerCase(); if(k && !byKey.has(k)) byKey.set(k, w); });
     let added = 0, updated = 0, skippedDeleted = 0;
-    const touched = [];   // 本次导入涉及（新增+重置）的词对象：阶段②只对这批补全，不碰全库
+    const touched = [];   // Word objects involved in this import (new + reset): phase ② only fills these, doesn't touch the whole bank
     for(const item of arr){
       const en = String((item && item.en) || '').trim();
       const cn = String((item && item.cn) || '').trim();
       if(!en) continue;
       const key = en.toLowerCase();
       const tomb = 'en:' + key;
-      if((DATA.deletedIds || []).includes(tomb)){ skippedDeleted++; continue; }   // 已掌握/已删除：不复活
-      const clean = salvageWordCn(cn, '', /\s/.test(en)).cn || cn;   // 修复：旧代码调 isPhrase(en)，但该标识符在词法作用域内不存在 → ReferenceError 导致 AI 导入永远失败
+      if((DATA.deletedIds || []).includes(tomb)){ skippedDeleted++; continue; }   // Mastered/deleted: don't revive
+      const clean = salvageWordCn(cn, '', /\s/.test(en)).cn || cn;   // Fix: old code called isPhrase(en), but that identifier didn't exist in the lexical scope → ReferenceError made AI import always fail
       const exist = byKey.get(key);
       if(exist){
-        exist.cn = clean;          // 已有词：覆盖释义（同口径清洗）
-        demoteWordProgress(exist); // + 进度降一级（最早到 Lv 0；hardWord/keyWord 保留）
+        exist.cn = clean;          // Existing word: overwrite definition (same cleanup rules)
+        demoteWordProgress(exist); // + drop progress one level (floor at Lv 0; hardWord/keyWord kept)
         touched.push(exist);
         updated++;
       } else {
@@ -666,15 +666,15 @@ async function importSmart(){
         added++;
       }
     }
-    // 词组词性本地即统一 phrase.（与 autoTidyWords 同口径）：列表渲染本就自动显示 phrase.，
-    // 这里补齐字段让背词/练习页同源，且词组不进阶段②（cn 已有即完全体，音标可选不阻塞）
+    // Phrase POS is normalized locally to phrase. (same rule as autoTidyWords): the list rendering already auto-displays phrase.,
+    // here we fill the field so the flashcard/practice pages share the same source, and phrases skip phase ② (cn present = complete; IPA optional and non-blocking)
     touched.forEach(w => { if(/\s/.test(w.en) && w.pos !== 'phrase.') w.pos = 'phrase.'; });
     hubSave(); $('#smartInput').value = '';  renderWords();
     let msg = '成功导入 ' + added + ' 个';
     if(updated) msg += '，降级 ' + updated + ' 个已有词（释义已更新，各降一级）';
     if(skippedDeleted) msg += '，跳过已掌握 ' + skippedDeleted + ' 个';
     toast(msg); if(hint) hint.textContent = msg;
-    // ── 阶段②：自动补全词性/音标（只对本次导入的词；失败不影响已导入的释义） ──
+    // ── Phase ②: auto-fill POS/phonetics (only for words from this import; failure doesn't affect imported definitions) ──
     const miss2 = touched.filter(wordNeedsFill);
     if(miss2.length){
       try{
@@ -689,16 +689,16 @@ async function importSmart(){
           toast(okMsg); if(hint) hint.textContent = okMsg;
         }
       }catch(e2){
-        /* AI-ERR-RELAY-1：阶段②（补全词性/音标）失败同样不许透原始串 —— 释义已经导进来了，
-           这句话的顺序要先说「词已经导好」，再说补全没成，别让她以为整批白导。 */
+        /* AI-ERR-RELAY-1: if phase ② (POS/phonetics fill-in) fails, the raw string must likewise never leak through — the definitions are already imported;
+           sentence order must say "the words have been imported" first, then that fill-in didn't succeed, so she doesn't think the whole batch failed. */
         console.error('[words] 词性/音标补全失败', e2);
         const fMsg = msg + '；词性/音标补全没成（' + ((typeof aiErrMsg === 'function') ? aiErrMsg(e2) : '过一分钟可重试') + '），不影响已经导进来的词';
         toast(fMsg); if(hint) hint.textContent = fMsg;
       }
     }
   }catch(e){
-    /* AI-ERR-RELAY-1（11-01）：原来把 e.message 原样拼给用户（「AI 提取失败：站内 AI 通道返回 502」），
-       既不说人话也不说下一步。改走共享层 aiErrMsg()：原因说人话 + 带下一步 + 原始串只进 console。 */
+    /* AI-ERR-RELAY-1 (11-01): previously stitched e.message verbatim into the user message ("AI extraction failed: in-site AI channel returned 502"),
+       which was neither plain language nor a next step. Now goes through the shared layer aiErrMsg(): plain-language reason + next step + raw string only in console. */
     console.error('[words] AI 导入失败', e);
     const fMsg = 'AI 提取失败：' + ((typeof aiErrMsg === 'function') ? aiErrMsg(e) : '过一分钟可重试');
     toast(fMsg);
@@ -708,8 +708,8 @@ async function importSmart(){
   }
 }
 
-/* 词性归一化：把 AI 返回的各种写法规范为标准缩写（n./v./adj./adv./prep./conj./pron./num.），
-   多个词性用分号连接（如 n.;v.）。兼容英文全写 / 中文 / 带不带点。 */
+/* POS normalization: normalize the various forms returned by the AI into standard abbreviations (n./v./adj./adv./prep./conj./pron./num.),
+   multiple POS joined with semicolons (e.g. n.;v.). Compatible with full English words / Chinese / with or without periods. */
 function normPos(s){
   s = String(s || '').trim().toLowerCase();
   if(!s) return '';
@@ -741,34 +741,34 @@ function normPos(s){
       else if(/^num/.test(p)) v = 'num.';
       else if(/^int/.test(p)) v = 'int.';
       else if(/^art/.test(p)) v = 'art.';
-      else v = p; // 兜底保留原值
+      else v = p; // Keep the original value as a fallback
     }
     if(v && !out.includes(v)) out.push(v);
   }
   return out.join(';');
 }
 
-/* 判断一个词是否「仍需 AI 补全」（抽成独立函数便于单测）：
-   - 词组（含空格）：只需中文释义，音标可选（模型常查不到，不应阻塞"已补全"）；
-   - 单词：需 cn + pos + ipa 三者齐全。 */
+/* Determine whether a word "still needs AI fill-in" (extracted into its own function for unit testing):
+   - Phrases (containing spaces): only need a Chinese definition; IPA is optional (models often can't find it and it shouldn't block "filled").
+   - Single words: need cn + pos + ipa all present. */
 function wordNeedsFill(w){
   const isPhrase = en => /\s/.test(String(en || ''));
   const phrase = isPhrase(w.en);
   const missCn = !(w.cn && w.cn.trim());
-  if(phrase) return missCn;                                   // 词组只看释义，音标可选
+  if(phrase) return missCn;                                   // Phrases only check definition; IPA optional
   return missCn || !(w.pos && w.pos.trim()) || !(w.ipa && w.ipa.trim());
 }
 
-/* AI 完全体填充一批词（cn/pos/ipa），每批 20 个防超 token。
-   只补缺失字段、绝不覆盖已有数据；词组（含空格）词性统一为 phrase.，音标可选
-   （模型对词组常查不到，不作为「已补全」的阻塞条件）。
-   「AI 导入」的阶段②用它（9/17 之之：导入时就该是完全体，不要二次点补全）；
-   🔴 10/20 深夜起它是**唯一的调用方** —— 原「AI 补全」按钮连同 backfillCn() 已按她要求删除。
-   返回 'ok' | 'format'（AI 返回无法解析为 JSON 数组，已打印控制台并中断）；
-   网络/接口异常直接 throw，由调用方定提示语。 */
+/* Fill a batch of words with complete AI data (cn/pos/ipa), 20 per batch to avoid exceeding tokens.
+   Only fill missing fields, never overwrite existing data; phrase (containing spaces) POS is uniformly phrase., IPA optional
+   (models often can't find it for phrases, so it's not a blocking condition for "filled").
+   Phase ② of "AI import" uses it (9/17 Zhizhi: import should be complete right away, no second click on fill-in);
+   🔴 Since 10/20 late night it is the **only caller** — the original "AI fill-in" button and backfillCn() were deleted at her request.
+   Returns 'ok' | 'format' (AI response couldn't be parsed as a JSON array; already logged to console and aborted);
+   network/API exceptions are thrown directly; the caller decides the message. */
 async function aiFillWords(words, hint){
   const isPhrase = en => /\s/.test(String(en || ''));
-  for(let i=0; i<words.length; i+=20){      // 每批 20 个，防超 token
+  for(let i=0; i<words.length; i+=20){      // 20 per batch to avoid exceeding tokens
     const chunk = words.slice(i, i+20);
     const enList = chunk.map(w => w.en).join('\n');
     const sys = '你是英文词库助手。下面每行一个英文单词或词组。请给每个词返回：' +
@@ -784,7 +784,7 @@ async function aiFillWords(words, hint){
       console.error('[aiFillWords] AI 返回无法解析为 JSON 数组：', content);
       return 'format';
     }
-    // 两端都 trim，避免模型在 en 上附带首尾空格导致匹配失败（旧逻辑因此漏填）
+    // Trim both sides to avoid the model adding leading/trailing spaces to en and breaking matching (old logic missed fills because of this)
     const map = {};
     arr.forEach(x => { if(x && x.en) map[String(x.en).toLowerCase().trim()] = x; });
     let filled = 0;
@@ -793,7 +793,7 @@ async function aiFillWords(words, hint){
       if(!it) return;
       if(!w.cn || !w.cn.trim()){ const c = String(it.cn || '').trim(); if(c){ w.cn = (salvageWordCn(c, w.ipa, isPhrase(w.en)).cn || c); filled++; } }
       if(isPhrase(w.en)){
-        if(w.pos !== 'phrase.'){ w.pos = 'phrase.'; filled++; }   // 词组词性统一为 phrase.
+        if(w.pos !== 'phrase.'){ w.pos = 'phrase.'; filled++; }   // Phrase POS uniformly phrase.
       } else if(!w.pos || !w.pos.trim()){ const p = normPos(it.pos); if(p){ w.pos = p; filled++; } }
       if(!w.ipa || !w.ipa.trim()){ const ipa = String(it.ipa || '').trim(); if(ipa){ w.ipa = ipa; filled++; } }
     });
@@ -803,14 +803,14 @@ async function aiFillWords(words, hint){
   return 'ok';
 }
 
-/* 🔴 10/20 深夜：原 `backfillCn()`（「AI 补全」按钮的处理器）已整体删除。
-   她的原话：「我其实想把 AI 补全这个按钮去掉……我希望这个功能导入的时候就是完全体」。
-   它里面唯一有长期价值的东西 = **全库释义过 salvageWordCn 重洗**（她 9/7 要的「一劳永逸」格式化），
-   已搬进 autoTidyWords 的 ②③ 步，由进页面自动执行接管 —— 功能不丢，只是不用她点。
-   ⚠️ aiFillWords() 保留：AI 导入的「阶段②」还要用它把词性/音标一次补齐（导入即完全体的关键）。 */
+/* 🔴 10/20 late night: the original `backfillCn()` (handler for the "AI fill-in" button) was removed entirely.
+   Her exact words: "I actually wanted to remove the AI fill-in button... I want this feature to be complete as soon as it's imported."
+   The only thing in it with lasting value = **re-cleaning all definitions in the bank through salvageWordCn** (her 9/7 request for "once and for all" formatting),
+   now moved into steps ②③ of autoTidyWords and run automatically on page entry — the feature isn't lost, she just doesn't have to click.
+   ⚠️ aiFillWords() stays: phase ② of AI import still uses it to fill POS/phonetics in one pass (key to "complete on import"). */
 
-/* 拖文件进框：读取纯文本文件内容并填入输入框，随后走原「导入」流程（importSmart）。
-   .txt/.md/.csv/.json 走文本；.xlsx/.xls/.xlsm 由 SheetJS 解析（按需懒加载 js/vendor/xlsx.full.min.js）。 */
+/* Drag a file into the box: read plain-text file content into the input, then go through the original "Import" flow (importSmart).
+   .txt/.md/.csv/.json use text; .xlsx/.xls/.xlsm are parsed by SheetJS (lazy-loaded on demand from js/vendor/xlsx.full.min.js). */
 function bindDrop(){
   const box = $('#smartInput');
   const zone = $('#dropZone') || box;
@@ -831,7 +831,7 @@ function bindDrop(){
   });
 }
 
-/* 按需加载 Excel 解析库（约 880KB，只在拖入 Excel 时才下载一次，之后浏览器缓存）。 */
+/* Load the Excel parsing library on demand (about 880KB, downloaded only when an Excel file is dropped in, then cached by the browser). */
 function ensureXLSX(){
   if(window.XLSX) return Promise.resolve();
   return new Promise((resolve, reject) => {
@@ -843,9 +843,9 @@ function ensureXLSX(){
   });
 }
 
-/* Excel 文件导入：读第一个 Sheet → 行转词条。
-   全部行都带中文释义 → 直接入库（释义原样保留，不走 AI、不耗额度）；
-   有行缺释义 → 转文本填框，点「AI 导入」补全翻译。 */
+/* Excel file import: read the first sheet → convert rows to word entries.
+   If all rows have Chinese definitions → import directly (definitions kept as-is, no AI, no quota usage);
+   if any row lacks a definition → convert to text and fill the box, then click "AI import" to complete translations. */
 async function handleExcelFile(f){
   const hint = $('#importHint');
   try{
@@ -865,14 +865,14 @@ async function handleExcelFile(f){
       entries.forEach(e => {
         const key = e.en.toLowerCase();
         const tomb = 'en:' + key;
-        if((DATA.deletedIds || []).includes(tomb)){ skippedDeleted++; return; }   // 已掌握/已删除：不复活
-        const r = salvageWordCn(e.cn, e.ipa, /\s/.test(e.en));   // 直读释义同口径清洗（例句/词频/屈折说明等）
+        if((DATA.deletedIds || []).includes(tomb)){ skippedDeleted++; return; }   // Mastered/deleted: don't revive
+        const r = salvageWordCn(e.cn, e.ipa, /\s/.test(e.en));   // Directly read definitions with the same cleanup rules (example sentences/frequency/inflection notes, etc.)
         const exist = byKey.get(key);
         if(exist){
-          exist.cn = r.cn;                                       // 已有词：覆盖释义
-          if(e.pos) exist.pos = normPos(e.pos);                  // 顺带补词性/音标
+          exist.cn = r.cn;                                       // Existing word: overwrite definition
+          if(e.pos) exist.pos = normPos(e.pos);                  // Also fill in POS/phonetics
           if(e.ipa) exist.ipa = e.ipa; else if(r.ipa) exist.ipa = r.ipa;
-          demoteWordProgress(exist);   // 进度降一级（最早到 Lv 0）
+          demoteWordProgress(exist);   // Drop progress one level (floor at Lv 0)
           updated++;
         } else {
           const w = newWordV12(e.en, r.cn);
@@ -895,9 +895,9 @@ async function handleExcelFile(f){
     const msg = '已读入 ' + entries.length + ' 行（' + miss + ' 行缺释义），点「AI 导入」补全翻译';
     toast(msg); if(hint) hint.textContent = msg;
   }catch(err){
-    /* AI-ERR-RELAY-1（11-01）：Excel 这条不是 AI 失败（是解析库下载 / 表格格式），不套 aiErrMsg
-       的 AI 话术；但同一条口径要守：**原始报错串绝不拼进界面**。解析库下载失败和表格异常
-       我们自己都写了中文原因，直接透出；其它（第三方解析库抛的英文串）走通用句。 */
+    /* AI-ERR-RELAY-1 (11-01): the Excel path isn't an AI failure (it's the parser library download / spreadsheet format), so don't apply aiErrMsg's
+       AI wording; but the same rule applies: **the raw error string must never be spliced into the UI**. Parser download failures and spreadsheet
+       errors have our own Chinese reasons, shown directly; everything else (English strings thrown by third-party parser libs) uses a generic sentence. */
     console.error('[words] Excel 导入失败', err);
     const m = String((err && err.message) || '');
     const why = (/[\u4e00-\u9fa5]/.test(m) && m) || '文件打不开，确认是 .xlsx / .xls 表格后可重试';
@@ -906,9 +906,9 @@ async function handleExcelFile(f){
   }
 }
 
-/* Excel 行数组 → 词条：每行取第一个纯英文词/词组单元格为 en；含中文的单元格为释义
-   （行首词性标记如 "n. " 拆出归 pos）；纯词性单元格（如 "n."）归 pos；自动剥行首序号。
-   老词库工具导出表的元数据 cell（词频/时间戳/音标/例句等）一律过滤，不进释义。 */
+/* Excel row array → word entries: take the first pure-English word/phrase cell in each row as en; a cell containing Chinese is the definition
+   (leading POS markers like "n. " are split into pos); pure POS cells (e.g. "n.") go to pos; leading row numbers are stripped automatically.
+   Metadata cells from old word-bank tool exports (frequency/timestamp/phonetics/example sentences etc.) are filtered out and never become definitions. */
 function excelRowsToEntries(rows){
   const out = [];
   const seen = new Set();
@@ -924,17 +924,17 @@ function excelRowsToEntries(rows){
       const hasCn = /[一-鿿]/.test(v);
       if(!en && !hasCn && /^[A-Za-z][A-Za-z'.\-]*(?:\s+[A-Za-z][A-Za-z'.\-]*)*$/.test(v)){ en = v; continue; }
       if(hasCn){
-        if(/^(?:词组|单词)?\d+(?:\s*[~～]\s*\d+)?\s*次(?:\s*(?:及以上|以上|\+))?$/.test(v)) continue;      // 词频 120~149次 / 词组11~19次 / 词组20次及以上
-        if(/\d{4}-\d{1,2}-\d{1,2}/.test(v)) continue;          // 日期时间戳
-        const ph = v.match(/^(?:phrase|phr|短语)\s*[.、:：]?\s*([一-鿿].*)$/i);   // phrase. 标签 → 剥掉，词组不留词性
+        if(/^(?:词组|单词)?\d+(?:\s*[~～]\s*\d+)?\s*次(?:\s*(?:及以上|以上|\+))?$/.test(v)) continue;      // Word frequency 120~149 / phrase 11~19 / phrase 20 and above
+        if(/\d{4}-\d{1,2}-\d{1,2}/.test(v)) continue;          // Date timestamp
+        const ph = v.match(/^(?:phrase|phr|短语)\s*[.、:：]?\s*([一-鿿].*)$/i);   // phrase. tag → strip it; phrases keep no POS
         if(ph){ cnParts.push(ph[1]); continue; }
         const pm = v.match(/^((?:[A-Za-z]{1,4}\.\s*)+)([一-鿿].*)$/);
         if(pm){ posParts.push(pm[1].trim()); cnParts.push(pm[2]); } else cnParts.push(v);
         continue;
       }
       if(/^[A-Za-z]{1,4}\.$/i.test(v)){ posParts.push(v); continue; }
-      if(!ipa && /[ˈˌːəɪʊɛɔæʃŋθðɑʌɜˑʒʤ]/.test(v)){ ipa = v.replace(/^[/\s]+|[/\s]+$/g, ''); continue; }  // 音标 cell → ipa 字段
-      /* 其余纯英文 cell（例句/错误数/误拼记录等元数据）→ 丢弃，不进释义 */
+      if(!ipa && /[ˈˌːəɪʊɛɔæʃŋθðɑʌɜˑʒʤ]/.test(v)){ ipa = v.replace(/^[/\s]+|[/\s]+$/g, ''); continue; }  // Phonetic cell → ipa field
+      /* Other pure-English cells (example sentences/error counts/misspelling records and other metadata) → discard, never become definitions */
     }
     if(!en) return;
     const key = en.toLowerCase();
@@ -945,14 +945,14 @@ function excelRowsToEntries(rows){
   return out;
 }
 
-/* 合并重复词（10/20 深夜她报「词库越导越多，按理大部分该被合并掉」后加；同夜改为**自动执行**）。
-   重复是怎么来的：导入路径本身按「英文小写」去重（实测连导 3 次同一份表，词数不变），
-   但**云同步是按 id 合并**的 —— 在两台设备上各导一次同一个词，两端会各生成一个 id，
-   合并时两条都留下 → 词库里出现同一个词的多个副本。这个函数就是清这种账的。
-   口径：每组保留「练得最久的那条」（level 高 → 最近练习 → 最早创建），
-   把其余条目的主观标注（难词/重点）和缺失字段并进来再删；答案/进度存在词自己身上，不涉及外部引用。
-   ⚠️ **不写墓碑**：墓碑按 en 过滤（'en:'+小写），合并时写墓碑会把保留下来的那条一起抹掉 —— 这是「合并」不是「删除」。
-   opts.silent=true → 只返回条数，不落盘不重渲染（给 autoTidyWords 凑一次批量写用）。 */
+/* Merge duplicate words (added after she reported late on 10/20 that "the word bank grows with every import; most of them should have been merged"; changed to **automatic** the same night).
+   Where duplicates come from: the import path itself dedupes by "lowercase English" (tested importing the same sheet 3 times, word count unchanged),
+   but **cloud sync merges by id** — importing the same word once on each of two devices generates one id per side,
+   and both are kept on merge → multiple copies of the same word appear in the bank. This function settles that account.
+   Rule: per group keep "the one practiced longest" (higher level → most recent practice → earliest created),
+   merge the other entries' subjective annotations (hard/important) and missing fields into it, then delete; answers/progress live on the word itself, no external references.
+   ⚠️ **No tombstones written**: tombstones filter by en ('en:'+lowercase); writing a tombstone during merge would wipe out the retained entry too — this is a "merge", not a "delete".
+   opts.silent=true → only return the count, no disk write and no re-render (for autoTidyWords to batch a single write). */
 function mergeDuplicateWords(opts){
   const ws = DATA.words || [];
   const groups = new Map();
@@ -970,7 +970,7 @@ function mergeDuplicateWords(opts){
       || (Number(a.ts) || 0) - (Number(b.ts) || 0));
     const keep = list[0];
     list.slice(1).forEach(w => {
-      if(w.hardWord) keep.hardWord = true;      // 她的主观标注不能因为合并弄丢
+      if(w.hardWord) keep.hardWord = true;      // Her subjective annotations must not be lost through merging
       if(w.keyWord) keep.keyWord = true;
       if(w.pos && !keep.pos) keep.pos = w.pos;
       if(w.ipa && !keep.ipa) keep.ipa = w.ipa;
@@ -983,13 +983,13 @@ function mergeDuplicateWords(opts){
   return removed;
 }
 
-/* 🔴 10/20 深夜（她拍板）：进词库页**自动静默整理一遍**，取代原来的「AI 补全」按钮
-   （我上一批加的「合并重复词」按钮也一并撤销 —— 她要的是「导入的时候就是完全体」，不是更多按钮）。
-   三步合一，只在真的有改动时才落盘 + 重渲染（幂等，第二次进来必定零改动）：
-     ① 合并重复词（同一英文小写只留练得最久的一条，难词/重点/缺失字段并入保留项）
-     ② 全库释义过 salvageWordCn 重洗（例句残片 / 词频 / 屈折说明 / 未闭合语法标注等老垃圾；幂等）
-     ③ 词组（含空格）词性统一为 phrase.
-   ⚠️ 全程只写本机 localStorage（hubSave）；云同步有 2.5s 节流 + 自适应间隔，不会因此多打 KV。 */
+/* 🔴 10/20 late night (she approved): entering the word bank page **automatically tidies silently**, replacing the original "AI fill-in" button
+   (the "Merge duplicate words" button I added last batch is also withdrawn — what she wants is "complete on import", not more buttons).
+   Three steps in one, writing to disk + re-rendering only when there are actual changes (idempotent; the second visit is guaranteed zero-change):
+     ① Merge duplicate words (keep only the longest-practiced entry per lowercase English word; hard/important/missing fields merged into the kept one)
+     ② Re-clean all definitions in the bank through salvageWordCn (example sentence fragments / word frequency / inflection notes / unclosed grammar tags and other legacy junk; idempotent)
+     ③ Normalize phrase (containing spaces) POS to phrase.
+   ⚠️ Only ever writes local localStorage (hubSave) throughout; cloud sync has a 2.5s throttle + adaptive interval, so no extra KV hits from this. */
 function autoTidyWords(){
   let dirty = false;
   try{
@@ -1014,14 +1014,14 @@ function autoTidyWords(){
 function deleteWord(id){
   const w = DATA.words.find(x => x.id === id);
   DATA.words = DATA.words.filter(x => x.id !== id);
-  // 统一走 addWordTombstone：写 'en:'+小写墓碑的同时撤销反向墓碑，
-  // 保证「删除 → 加回来 → 再删除」这条链闭得上（否则加回来过一次的词就永远删不掉了）。
+  // Always go through addWordTombstone: while writing the 'en:'+lowercase tombstone, it also revokes the reverse tombstone,
+  // ensuring the "delete → add back → delete again" chain closes (otherwise a word added back once can never be deleted again).
   if(w && w.en && typeof addWordTombstone === 'function') addWordTombstone(w.en);
   hubSave();  renderWords();
 }
 
-/* 把 pos + cn 拆成「词性+中文」释义块，多词性横向排列。
-   例如 pos="n.;v." cn="算法；运转" → n.算法 / v.运转 */
+/* Split pos + cn into "POS+Chinese" definition chunks, multiple POS laid out horizontally.
+   e.g. pos="n.;v." cn="algorithm; operate" → n.algorithm / v.operate */
 function formatMean(pos, cn){
   const cnStr = String(cn || '').trim();
   if(!cnStr) return '<span class="wl-sense"><span class="wl-sense-cn" style="color:var(--muted-light)">无释义</span></span>';
@@ -1036,23 +1036,23 @@ function formatMean(pos, cn){
   return `<span class="wl-sense"><span class="wl-sense-pos">${escapeHtml(posList[0])}</span><span class="wl-sense-cn">${escapeHtml(cnStr)}</span></span>`;
 }
 
-// design/59 · 词库掌握度统计条（纯只读，无事件绑定）。口径写死：
-// 已掌握 = cleared===true 且 level≥5（进入 30 天档）；学习中 = cleared===true 且 level<5；未掌握 = 其余（减法兜底，三项和恒等于总数）。
-// 全库口径：不受搜索/筛选影响，永远统计整个 DATA.words。
+// design/59 · Word bank mastery stats bar (pure read-only, no event binding). Rules are fixed:
+// Mastered = cleared===true and level≥5 (entered the 30-day bucket); learning = cleared===true and level<5; unmastered = the rest (subtraction fallback; the three sum to the total).
+// Whole-bank scope: unaffected by search/filter, always counts all of DATA.words.
 function renderBankStats(){
   const box = document.getElementById('bankStats');
   if(!box) return;
-  const ws = wbWords() || [];   // design/78：数据源走 wbWords()，计数随词库切换变化
+  const ws = wbWords() || [];   // design/78: data source goes through wbWords(), so counts change with the word bank
   let mastered = 0, learning = 0;
   ws.forEach(w => { if(!w) return; const lv = Number(w.level) || 0; if(w.cleared === true){ (lv >= 5) ? mastered++ : learning++; } });
   const fresh = ws.length - mastered - learning;
   const pct = n => ws.length ? (n / ws.length * 100) : 0;
-  // 今日错词入口（9/21）：与学习页空态同口径；design/78 起按词库路由（wbTodayWrongEns），N=0 不渲染按钮
+  // Today's wrong-words entry (9/21): same rule as the study page empty state; since design/78 routed by word bank (wbTodayWrongEns); N=0 doesn't render the button
   let wrongEns = [];
   try{ wrongEns = wbTodayWrongEns() || []; }catch(e){ wrongEns = []; }
   const pc = n => pct(n).toFixed(1) + '%';
-  /* 10/3 A 版：进度条放大（原 5px → 11px）+ 图例带百分比。
-     原来那行「已掌握 1275 · 学习中 273 · 未掌握 236」是 12px 小字，扫一眼看不到。 */
+  /* 10/3 A version: progress bar enlarged (from 5px → 11px) + legend with percentages.
+     The old line "Mastered 1275 · Learning 273 · Unmastered 236" was 12px small text, invisible at a glance. */
   box.classList.add('amp');
   box.innerHTML = '<span class="wl-stats-bar">' +
       '<i class="wl-stats-seg s-ok" style="width:' + pc(mastered) + '"></i>' +
@@ -1065,8 +1065,8 @@ function renderBankStats(){
       '<span class="wb-ml"><i style="background:var(--line)"></i>未掌握 <b>' + fresh + '</b> <span class="pct">' + pc(fresh) + '</span></span>' +
       (wrongEns.length ? '<button class="btn btn-sm" id="dailyWrongBankBtn" style="margin-left:auto;flex:none" title="重练今天答错/不认识的词">今日错词（' + wrongEns.length + '）</button>' : '') +
     '</span>';
-  // 点击按 en 取活词对象（已不在词库的自动过滤）走通用重练通道；重练不修改/不清空 dailyWrong。
-  // 词库 tab 发起：先建 pq（题渲染在学习视图）再切回学习 tab（pq.queue 非空，switchWordTab 不会重开出题）
+  // Click looks up the live word object by en (words no longer in the bank are filtered out) and goes through the generic practice-again channel; practicing again doesn't modify/clear dailyWrong.
+  // Initiated from the word bank tab: build pq first (questions render in the study view), then switch back to the study tab (pq.queue is non-empty, so switchWordTab won't regenerate questions)
   const dwb = document.getElementById('dailyWrongBankBtn');
   if(dwb && typeof startWrongReview === 'function'){
     dwb.addEventListener('click', () => {
@@ -1077,27 +1077,27 @@ function renderBankStats(){
       }
     });
   }
-  renderTodayCard();   // 10/3 A 版：今日复习卡（与统计条同源数据）
+  renderTodayCard();   // 10/3 A version: today's review card (data from the same source as the stats bar)
 }
 
 /* ============================================================
-   10/3 A 版「今日复习卡」—— 借鉴墨墨「当日记忆曲线，红色段=优先复习」
-   **数据全部来自现有字段，零新增存储**：
-     overdue/fresh ← wordIntervalDesc(w).next / .overdue（practice.js，同页全局可用）
-     wrong       ← wbTodayWrongEns()（今日错词，与 renderBankStats 同口径）
-     learnedToday← w.cleared===true 且有当天时间戳（clearedAt/clearedDate 兜底）
-   官方词包（只读、无个人进度）不渲染这张卡。
+   10/3 A version "Today's review card" — borrowing from MoMo's "daily memory curve, red segment = priority review"
+   **All data comes from existing fields, zero new storage**:
+     overdue/fresh ← wordIntervalDesc(w).next / .overdue (practice.js, globally available on the same page)
+     wrong       ← wbTodayWrongEns() (today's wrong words, same rule as renderBankStats)
+     learnedToday← w.cleared===true and has a timestamp from today (clearedAt/clearedDate fallback)
+   The official word bank (read-only, no personal progress) doesn't render this card.
    ============================================================ */
 function renderTodayCard(){
   const card = document.getElementById('wbTodayCard');
   if(!card) return;
-  // 官方词包视图：renderBankHead 会把 bankOfficialBtns 显出来 → 据此判断
+  // Official word bank view: renderBankHead reveals bankOfficialBtns → use that to detect it
   const offBtn = document.getElementById('bankOfficialBtns');
   const official = !!(offBtn && !offBtn.hidden);
   const ws = wbWords() || [];
   if(official || !ws.length){ card.hidden = true; return; }
 
-  // 背词成品优化 T-08：今日卡数字改读统一快照，不再在词库页另算一套。
+  // Flashcard polish T-08: today-card numbers now read from the unified snapshot instead of a separate calculation on the word bank page.
   if(typeof wbTodaySnapshot === 'function'){
     const snap = wbTodaySnapshot();
     const setSnap = (id, n) => {
@@ -1148,19 +1148,19 @@ function renderTodayCard(){
       }
     }
     if(!hasInfo) return;
-    /* ⚠️ 10-23 修：原来这里用 wordIntervalDesc().overdue 数「已过期」，再拿「有 next 文案」当「新高频」，
-       两样都不是「今天到不到期」——后者连「70 天后」也算，导致今日卡标题比书卡多出一截（19 vs 14）。
-       现在与书卡/胶囊/列表组完全同源：到期 = wbWordState().due，其中逾期单列、其余算新到期。 */
+    /* ⚠️ 10-23 fix: this used to count "expired" with wordIntervalDesc().overdue, and treated "has next text" as "new high-frequency";
+       neither is "due today" — the latter even counted "in 70 days", making the today card title exceed the book card (19 vs 14).
+       Now fully same-source as the book card/capsule/list group: due = wbWordState().due, with overdue counted separately and the rest as newly due. */
     const st = wbWordState(w);
     if(!st.due) return;
     if(st.overdue) overdue++;
     else if((Number(w.level) || 0) < 5) fresh++;
-    else maybe++;   // 已到期但 Lv≥5 且未掌握：既不逾期也算不上「新」，单独记着，别从总数里漏掉
+    else maybe++;   // Due but Lv≥5 and not mastered: neither overdue nor "new"; track it separately so it isn't missed from the total
   });
   let wrong = 0;
   try{ wrong = (wbTodayWrongEns() || []).length; }catch(e){ wrong = 0; }
 
-  /* 10-23 T-018：计数为 0 时压暗一行（0 = 今天没东西要处理，压暗才传达对）；四个格子统一适用。 */
+  /* 10-23 T-018: dim the row when the count is 0 (0 = nothing to handle today; dimming conveys that correctly); applies uniformly to all four cells. */
   const set = (id, n) => {
     const el = document.getElementById(id);
     if(!el) return;
@@ -1194,7 +1194,7 @@ function renderTodayCard(){
   card.hidden = false;
 }
 
-/* 「开始复习」：有错词先重练错词，否则进学习页（新词/到期词由学习页既有逻辑排） */
+/* "Start review": if there are wrong words, practice them again first; otherwise go to the study page (new/due words are scheduled by the study page's existing logic) */
 function todayCardGo(){
   let wrongEns = [];
   try{ wrongEns = wbTodayWrongEns() || []; }catch(e){ wrongEns = []; }
@@ -1209,19 +1209,19 @@ function todayCardGo(){
   if(typeof switchWordTab === 'function') switchWordTab('study');
 }
 
-/* ===== 10-23 4-3 词书库（版一：词书卡片网格）=====
-   她 10-5x 拍板：「我是想着后续要多加很多词书进去，所以现在这样两个栏切换完全不行」。
-   ⇒ 词库 tab 顶部不再是「二选一切换条」，而是「所有词书一张卡」的网格 + 末尾「+ 添加词书」。
-   🔴 加新词书 = 网格里多一张卡，结构永远不变 —— 这是本方案的命门，别为了某本书改布局。
-   数据全部来自现有字段（每本书的 words / 进度 / 待复习数本来就在算），零新增存储：
-     count   ← 书内词数
-     due     ← 同 wbDueCount 口径（en 非空 且 无排程或已到期）
-     overdue ← 同 renderTodayCard 口径（wordIntervalDesc 的 overdue）
-     mastered← 同 wbMasteredCount 口径（cleared===true 且 level>=5）
-     wrong   ← 该书今日错词数（wbRecordWrong 落的账）
-   ⚠️ 官方词包（awl）只读、不记到期 → 它的卡显示「已学 N%」而不是「待复习 N」，也不出过期小签。 */
+/* ===== 10-23 4-3 Word book library (version one: word book card grid) =====
+   She approved in 10-5x: "I'm thinking we'll add many more word books later, so the current two-tab switcher simply won't work."
+   ⇒ The top of the word bank tab is no longer a "choose one of two" switch bar, but a grid of "one card per word book" + "+ Add word book" at the end.
+   🔴 Adding a new word book = one more card in the grid; the structure never changes — this is the crux of the design, don't change the layout for any particular book.
+   All data comes from existing fields (each book's words / progress / due count were already being computed), zero new storage:
+     count   ← words in the book
+     due     ← same rule as wbDueCount (en non-empty and no schedule or already due)
+     overdue ← same rule as renderTodayCard (wordIntervalDesc's overdue)
+     mastered← same rule as wbMasteredCount (cleared===true and level>=5)
+     wrong   ← that book's wrong-word count for today (recorded by wbRecordWrong)
+   ⚠️ The official word bank (awl) is read-only and doesn't track due dates → its card shows "Learned N%" instead of "Due N", and has no overdue badge. */
 
-// 一本书的统计（纯读，不写库）
+// Stats for one book (pure read, no writes)
 function wbDeckStats(key){
   const t = todayKey();
   const isCustom = key === 'custom';
@@ -1238,10 +1238,10 @@ function wbDeckStats(key){
     const n = ws.length;
     return { count: n, total: n, due, overdue, mastered, pct: n ? Math.round(mastered * 100 / n) : 0, loaded: true };
   }
-  // 官方词包：**不依赖词包是否已加载** —— 进度本来就落在 localStorage 的 prog（键 = 小写 en），
-  // 用它反推「已学 / 待复习 / 已掌握」。全部词都没练过时 prog 为空 → 整本都算待复习，与学习页口径一致。
-  /* 11-20 智能模式：三本合计口径，统计走 wordbank.js 的 wbSmartStats（词书卡 / 词书详情同源）。
-     total = 合并去重词数；mastered / learned = 三本 prog 合计；due = total - 未到期。 */
+  // Official word bank: **doesn't depend on whether the bank is loaded** — progress lives in localStorage prog (key = lowercase en),
+  // derive "learned / due / mastered" from it. When no word has ever been practiced, prog is empty → the whole book counts as due, consistent with the study page.
+  /* 11-20 Smart mode: combined stats across all three books; stats go through wordbank.js's wbSmartStats (same source for book cards / book details).
+     total = deduplicated merged word count; mastered / learned = combined prog across the three books; due = total - not yet due. */
   if(key === 'smart'){
     var ss = (typeof wbSmartStats === 'function') ? wbSmartStats() : { total: 0, mastered: 0, learning: 0, notDue: 0 };
     return { count: ss.total, total: ss.total, due: Math.max(0, ss.total - ss.notDue), overdue: 0, mastered: ss.mastered, learned: ss.learning, pct: ss.total ? Math.round(ss.learning * 100 / ss.total) : 0, loaded: true };
@@ -1263,7 +1263,7 @@ function wbDeckStats(key){
 }
 
 
-// 全部词书（custom 恒第一本，其后按官方词包注册表顺序 —— 以后加包只加一行注册表，这边自动多一张卡）
+// All word books (custom is always first, then official word banks in registry order — adding a pack later only adds one line to the registry, and a card appears here automatically)
 function wbDecks(){
   const out = [];
   const cs = wbDeckStats('custom');
@@ -1274,7 +1274,7 @@ function wbDecks(){
   });
   const banks = (typeof OB_BANKS !== 'undefined' && Array.isArray(OB_BANKS)) ? OB_BANKS : [];
   banks.forEach(ent => {
-    // 11-20 智能模式：插在 lstans 之后、phr 之前（用户习惯：答案词旁边就是智能模式）
+    // 11-20 Smart mode: inserted after lstans and before phr (user habit: smart mode sits right next to answer words)
     if(ent.id === 'phr'){
       const st = wbDeckStats('smart');
       out.push({
@@ -1283,7 +1283,7 @@ function wbDecks(){
         count: st.count, due: st.due, overdue: 0, mastered: st.mastered, pct: st.pct
       });
     }
-    // 11-20：smart 是虚拟库，上面已在 phr 前插入一张卡；OB_BANKS 里的这条跳过，避免重复出卡
+    // 11-20: smart is a virtual bank; a card was already inserted before phr above; skip this entry in OB_BANKS to avoid a duplicate card
     if(ent.id === 'smart') return;
     let meta = null;
     try{ meta = (typeof wbBankMeta === 'function') ? wbBankMeta(ent.id) : null; }catch(e){ meta = null; }
@@ -1296,8 +1296,8 @@ function wbDecks(){
   return out;
 }
 
-/* 图标用函数而不是 const：这两个变量若写成 const，页面初始化时（renderWords 早于本段执行）
-   会撞上 TDZ 报「Cannot access before initialization」。函数声明会提升，安全。 */
+/* Icons use functions instead of const: if these two variables were const, page initialization (renderWords runs before this section)
+   would hit a TDZ error "Cannot access before initialization". Function declarations are hoisted, so they're safe. */
 function wbDeckIcon(kind){
   return kind === 'official'
     ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/></svg>'
@@ -1338,8 +1338,8 @@ function wbRenderDeckGrid(){
   box.innerHTML = decks.map(wbDeckCardHtml).join('') +
     '<button type="button" class="wb-deck--add" id="wbDeckAdd" aria-label="添加词书">' +
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>添加词书</button>';
-  /* 11-20 智能模式：虚拟库词数要等三本加载完才准。若三本里已有加载过的，加载完成后补渲一次网格，
-     让智能模式卡的词数从占位合计刷新成合并去重后的真实词数。只补一次，不反复触发。 */
+  /* 11-20 Smart mode: the virtual bank's word count isn't accurate until all three books are loaded. If any of the three was already loaded, re-render the grid once
+     after loading completes, so the smart mode card's count refreshes from the placeholder total to the real deduplicated count. Only once, no repeated triggering. */
   if(typeof obBankReady === 'function' && !window.__wbSmartDeckLoaded){
     var _smartHas = ['rdtext','lstext','lstans'].some(function(h){ return typeof wbLoaded === 'function' && wbLoaded(h); });
     if(_smartHas){
@@ -1351,8 +1351,8 @@ function wbRenderDeckGrid(){
   }
 }
 
-/* 点书卡：切到那本书 → 展开它的词列表（软切，不换页）。
-   点「+ 添加词书」：展开上面的导入折叠条并聚焦输入框（与空态那个按钮同一条路）。 */
+/* Click a book card: switch to that book → expand its word list (soft switch, no page change).
+   Click "+ Add word book": expand the import collapsible bar above and focus the input (same path as the button in the empty state). */
 if(!window.__wbDeckBound){
   window.__wbDeckBound = true;
   document.addEventListener('click', function(e){
@@ -1377,9 +1377,9 @@ if(!window.__wbDeckBound){
       let name = '我的词库';
       try{ const m = wbBankMeta(id); name = (id === 'custom') ? '我的词库' : ((m && m.name) ? m.name : id); }catch(e2){}
       try{ wbSetActive(id); }catch(err){}
-      wbSetStatusMode('all');   // 10-23 4-4：换书时筛子回「全部」——不然带着上一本的「已过期」进新书，可能一片空白
-      // 官方词包是异步 fetch 的：切过去时词还没到，直接重渲会得到空列表。
-      // 先等词包 ready 再渲（加载期间列表给一行中文占位，不是空白）。
+      wbSetStatusMode('all');   // 10-23 4-4: reset the filter to "All" when switching books — otherwise carrying "expired" from the previous book into the new one may show a blank list
+      // Official word banks are fetched asynchronously: when switching over, the words haven't arrived yet; re-rendering directly would produce an empty list.
+      // Wait for the word bank to be ready before rendering (during loading the list shows a one-line Chinese placeholder, not blank).
       const needFetch = (id !== 'custom') && !(typeof wbLoaded === 'function' && wbLoaded(id));
       if(needFetch){
         const box = document.getElementById('wordList');
@@ -1393,7 +1393,7 @@ if(!window.__wbDeckBound){
       }
       try{ toast('已切换到「' + name + '」'); }catch(e3){}
     }
-    // 把视线带到这本的词列表
+    // Bring the view to this book's word list
     const listSec = document.getElementById('wordList');
     if(listSec && listSec.scrollIntoView) listSec.scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
@@ -1406,21 +1406,21 @@ if(document.readyState === 'loading'){
 }
 
 function renderWords(){
-  wbRenderDeckGrid();   // 10-23 4-3：词书网格每次重渲都跟着刷新（切库/导入/删词后数字要跟上）
-  wbRenderCrumb();      // 10-23 4-4：面包屑（空库不出，进书后显示这本书名）
-  const official = wbActive() !== 'custom';   // design/78：词库 tab 双视图
+  wbRenderDeckGrid();   // 10-23 4-3: the word book grid refreshes on every re-render (numbers must keep up after switching banks/importing/deleting words)
+  wbRenderCrumb();      // 10-23 4-4: breadcrumb (hidden for an empty bank; shows the book name after entering a book)
+  const official = wbActive() !== 'custom';   // design/78: word bank tab dual view
   _bankReadonly = official;
-  initErrFilter();   // 错误档 chips 随词库变化重建（带各档词数）
-  renderBankHead(official);   // design/78：词库卡标题/按钮组/导入区按词库切换
+  initErrFilter();   // Error bucket chips rebuilt when the word bank changes (with per-bucket word counts)
+  renderBankHead(official);   // design/78: word bank card title/button group/import area switch with the word bank
   const kw = ($('#searchWord').value || '').toLowerCase();
   const src = wbWords() || [];
   let list = src.slice();
   if(official){
-    // 官方词包保持 json 顺序（sl 1→10 已是文件序），仅按等级稳定排序（稳定排序不破坏组内 sl 序）
+    // Official word bank keeps json order (sl 1→10 is already file order); only stable-sort by level (stable sort doesn't break the in-group sl order)
     list.sort((a,b) => (a.level || 0) - (b.level || 0));
   } else {
     list.reverse();
-    list.sort((a,b) => (a.level || 0) - (b.level || 0)); // 等级低的排在前面
+    list.sort((a,b) => (a.level || 0) - (b.level || 0)); // Lower levels come first
   }
   const type = WORD_FILTERS.type;
   if(!official && type !== 'all'){
@@ -1434,33 +1434,33 @@ function renderWords(){
     list = list.filter(w => bankErrTier(w) === err);
   }
   if(kw) list = list.filter(w => (w.en+' '+w.cn).toLowerCase().includes(kw));
-  // 10-23 4-4：状态胶囊筛选（全部/待复习/已过期/答错/已掌握）。
-  // 放在最后，且**统计胶囊时用未筛前的 src**——否则点「已过期」后「全部」的数字会跟着掉，看着像词变少了。
+  // 10-23 4-4: status capsule filters (All / Due / Overdue / Wrong / Mastered).
+  // Placed last, and **count capsules using src before filtering** — otherwise after clicking "Overdue" the "All" number drops and it looks like words disappeared.
   wbRenderStatusChips(wbStatusCounts(src));
   list = wbApplyStatusFilter(list);
-  // 旧 mc* → v1.2 迁移（幂等），迁移后落盘——官方词包运行时只读，迁移仅 custom
+  // Old mc* → v1.2 migration (idempotent), write to disk after migration — official word banks are read-only at runtime, migration only for custom
   if(!official){
     let migrated = false;
     list.forEach(w => { const b = JSON.stringify(w); ensureWordV12(w); if(JSON.stringify(w) !== b) migrated = true; });
     if(migrated) hubSave();
   }
   $('#wordCount').textContent = src.length;
-  renderBankStats();   // design/59：统计条在 early return 之前渲染，空列表也显示 0/0/0
+  renderBankStats();   // design/59: stats bar renders before the early return, so an empty list still shows 0/0/0
 
   const box = $('#wordList');
-  _bankShown = {};   // 重置各组分页计数；折叠状态 _bankExpanded 保留
+  _bankShown = {};   // Reset per-group paging counts; keep collapse state _bankExpanded
   if(list.length === 0){
     _bankGroups = {};
-    /* 10/10 批④ 空态修正：原来一律显示「没有匹配的单词。」——那是**搜索无结果**的文案，
-       出现在「整个词库为空」（用户根本没搜）时，会让人以为是自己搜错了、找不到入口。
-       现在分三种：官方词包未加载 / 词库为空（给导入指路）/ 有词但筛选无结果。 */
+    /* 10/10 batch ④ empty-state fix: it used to always show "No matching words." — that's the **search-no-results** copy,
+       shown when "the whole word bank is empty" (the user didn't search at all), making people think they searched wrong and couldn't find the entry.
+       Now three cases: official word bank not loaded / word bank empty (point to import) / words exist but filter has no results. */
     const _hasFilter = !!kw || WORD_FILTERS.err !== 'all' || WORD_FILTERS.type !== 'all' || wbStatusMode() !== 'all';
     if(official && src.length === 0){
-      // 官方词包固定 570 词不应为空；src 为空 = 词包尚未加载成功（走加载失败重试流程中）
+      // Official word bank is fixed at 570 words and shouldn't be empty; src empty = bank hasn't loaded successfully yet (in the load-failure retry flow)
       box.innerHTML = renderEmpty('词包加载中…');
     } else if(src.length === 0){
-      // 10-23 4-2：空词库给一条能直接动手的出口（原来只有一句指路文案，新用户还得自己找按钮）。
-      // 结构 = 全站 .empty + 一句主文案 + 一个「去导入」按钮（点了就地展开上面那条导入条，不换页）。
+      // 10-23 4-2: give the empty bank an actionable exit (previously just a line of guidance; new users still had to find the button themselves).
+      // Structure = site-wide .empty + one main line + one "Go to import" button (clicking it expands the import bar above in place, no page change).
       box.innerHTML = renderEmpty(
         '<div class="empty-t">还没有单词</div>' +
         '<div class="empty-s">把词粘进来（一行一个，中文意思跟在后面）就能开始背，也可以先背官方 570 个学术高频词。</div>' +
@@ -1490,22 +1490,22 @@ function renderWords(){
   }
 
   if(kw || wbStatusMode() !== 'all'){
-    // 搜索 / 状态胶囊筛选：平铺一页（不再套分组头，否则「只看已过期」里面还挂一个「已过期」组头，纯属废话）
+    // Search / status capsule filter: flat single page (no more group headers, otherwise "Overdue only" would still have an "Overdue" group header — pure nonsense)
     _bankGroups = { flat: list };
     box.innerHTML = '<div class="wl-group open" data-group="flat"><div class="wl-group-body" data-body="flat"><ul class="wl-group-list"></ul></div></div>';
     renderGroupSlice('flat', list, box.querySelector('.wl-group-body'));
   } else {
-    /* 10/3 A 版：custom 视图 + 三个筛选都在「全部」时，按**学习状态**分五组
-       （今天要复习 / 答错过 / 学习中 / 已掌握 / 词组），默认展开前两组。
-       ⚠️ 任何筛选或搜索激活时一律走原分组（类型/错误/sl）—— 不改既有筛选行为。 */
+    /* 10/3 A version: in custom view with all three filters on "All", group into five groups by **learning status**
+       (Due today / Previously wrong / Learning / Mastered / Phrases); the first two groups expand by default.
+       ⚠️ Any filter or search active always uses the original grouping (type/error/sl) — don't change existing filter behavior. */
     const useStatus = !official && err === 'all' && wbStatusMode() === 'all' && (!WORD_FILTERS || WORD_FILTERS.type === 'all');
     if(useStatus){
       const groups = groupByStatus(list);
       _bankGroups = {};
       groups.forEach(g => { _bankGroups[g.key] = g.items; });
-      /* 默认展开「今天要复习」和「答错过的词」；其余组若用户显式收起过（===false）则保持收起，
-         否则（undefined，从未点过）默认收起 —— 五组全展开 1784 条太长，默认只看重点两组。
-         ⚠️ 用 ===false 判定而非 !xxx，这样「从未点过」与「手动收起」能区分开。 */
+      /* Expand "Due today" and "Previously wrong" by default; other groups stay collapsed if the user explicitly collapsed them (===false),
+         otherwise (undefined, never clicked) default to collapsed — all five groups expanded is 1784 entries, too long; by default show only the two key groups.
+         ⚠️ Test with ===false rather than !xxx, so "never clicked" and "manually collapsed" remain distinguishable. */
       if(groups[0] && groups[0].key === 's-due' && _bankExpanded['s-due'] !== false) _bankExpanded['s-due'] = true;
       if(groups[1] && groups[1].key === 's-wrong' && _bankExpanded['s-wrong'] !== false) _bankExpanded['s-wrong'] = true;
       box.innerHTML = '<div class="wb-groups">' + groups.map(g => statusGroupHeadHtml(g)).join('') + '</div>';
@@ -1516,32 +1516,32 @@ function renderWords(){
         }
       });
     } else {
-      // 错误筛选激活 → 按错误次数分组（错得多的在前）；官方 → 按 sl 子列表分组；custom → 单词/词组分组，默认全折叠
+      // Error filter active → group by error count (most errors first); official → group by sl sub-list; custom → word/phrase groups, all collapsed by default
       const groups = (err !== 'all') ? groupByErr(list) : (official ? groupBySl(list) : groupByType(list));
       _bankGroups = {};
       groups.forEach(g => { _bankGroups[g.key] = g.items; });
-      /* 10/3 A 版接入后修的坑：筛选激活时若该组从未展开过（_bankExpanded 为空），
-         组壳会渲染出来但组体是空的 → 「筛了却看不到词」。
-         修法：没手动折叠过的组（undefined）默认展开；只有显式 false（用户点过收起）才保持收起。
+      /* Pitfall fixed after the 10/3 A version landed: when a filter is active and a group has never been expanded (_bankExpanded empty),
+         the group shell renders but the group body is empty → "filtered but can't see any words".
+         Fix: groups never manually collapsed (undefined) expand by default; only explicit false (user clicked collapse) stays collapsed.
 
-         ═══ 11-02 WD-OPEN-LAG-1（她：「打开词库就是渲染几个词库的块就行了，又不是叫你渲染所有词」）═══
-         官方词库这条分支原来把**所有组**都设成默认展开：题干高频词 50 章 × 每组首屏 30 条
-         = 进词库页一次就塞 1500 行、13176 个 DOM 节点（实测 390 档），她手机上这就是那 705ms 长任务。
-         改成：默认只展开**第一组**，其余收起，点哪章展哪章。
-         用户手动点开过的组照旧尊重（=== true 保留展开，=== false 保留收起），只是「从没点过」的
-         从「默认展开」改成「默认收起」。
-         custom 视图那段（上一分支）不动，仍默认展开前两组。 */
+         ═══ 11-02 WD-OPEN-LAG-1 (she: "Opening the word bank just needs to render a few word-bank blocks, it's not like you have to render everything") ═══
+         The official word bank branch used to set **all groups** expanded by default: question-stem high-frequency words 50 chapters × 30 entries first screen each
+         = 1500 rows and 13176 DOM nodes (measured on the 390 build) in one visit to the word bank page; on her phone that was the 705ms long task.
+         Changed to: only **the first group** expands by default, the rest stay collapsed; click a chapter to expand that chapter.
+         Groups the user manually expanded are still respected (=== true stays expanded, === false stays collapsed); only "never clicked"
+         changes from "default expanded" to "default collapsed".
+         The custom view section (previous branch) is untouched and still expands the first two groups by default. */
       groups.forEach((g, gi) => {
-        if(!official){                      // custom / 筛选视图：沿用原口径
-          if(_bankExpanded[g.key] === false){ /* 用户显式收起过 → 尊重 */ }
+        if(!official){                      // custom / filter view: keep the original rule
+          if(_bankExpanded[g.key] === false){ /* User explicitly collapsed → respect it */ }
           else _bankExpanded[g.key] = true;
           return;
         }
-        // 官方词库：没点过的（undefined）只让第一组默认展开，其余收起
+        // Official word bank: never-clicked (undefined) groups only let the first group expand by default, rest collapsed
         if(_bankExpanded[g.key] === undefined) _bankExpanded[g.key] = (gi === 0);
       });
       box.innerHTML = groups.map(g => groupHeadHtml(g)).join('');
-      groups.forEach(g => {   // 恢复此前展开的组（只渲染首屏）
+      groups.forEach(g => {   // Restore previously expanded groups (only render the first screen)
         if(_bankExpanded[g.key]){
           const body = box.querySelector(`[data-body="${g.key}"]`);
           if(body){ body.dataset.init = '1'; renderGroupSlice(g.key, g.items, body); }
@@ -1550,12 +1550,12 @@ function renderWords(){
     }
   }
   bankUpdateActionBar();
-  syncCatBtns();   // 同步大分类按钮高亮/当前值（initErrFilter 可能回退 err=all）
+  syncCatBtns();   // Sync the major category button highlight/current value (initErrFilter may fall back to err=all)
 }
 
-/* design/78：词库卡头部按词库切换。custom 视图 DOM 与改造前逐字节等价（标题/按钮组还原）；
-   official：标题=meta.name、副标题=meta.desc（title 收 meta.source）、右侧「开始学习/重置进度」、
-   隐藏导入区/类型筛选/批量条/复习计划。（「AI 补全」按钮已于 10/20 深夜按她要求删除，故此表不再列它） */
+/* design/78: the word deck card header switches with the deck. The custom view DOM is byte-for-byte equivalent to the pre-refactor version (title/button group restored);
+   official: title=meta.name, subtitle=meta.desc (title carries meta.source), "Start learning/Reset progress" on the right,
+   import area/type filter/bulk bar/review plan hidden. (The "AI complete" button was removed late on 10/20 at her request, so it is no longer listed here) */
 function renderBankHead(official){
   const title = document.getElementById('bankTitle');
   const sub = document.getElementById('bankSub');
@@ -1565,7 +1565,7 @@ function renderBankHead(official){
   const planPanel = document.getElementById('planPanel');
   const typeCatBtn = document.querySelector('.wl-cat-btn[data-cat="type"]');
   const actionBar = document.getElementById('bankActionBar');
-  if(!title || !customBtns || !officialBtns) return;   // 元素未就绪（理论上不会发生）
+  if(!title || !customBtns || !officialBtns) return;   // Elements not ready (theoretically impossible)
   const isOff = !!official;
   if(isOff){
     const meta = (wbBankMeta(wbActive()) || {});
@@ -1580,18 +1580,18 @@ function renderBankHead(official){
   customBtns.hidden = isOff;
   officialBtns.hidden = !isOff;
   if(importCard) importCard.hidden = isOff;
-  if(typeCatBtn) typeCatBtn.hidden = isOff;   // 官方全是单词：类型筛选无意义
-  if(planPanel && isOff) planPanel.hidden = true;   // 复习计划面板官方视图不出现
-  if(actionBar && isOff) actionBar.hidden = true;   // 官方只读：批量条不出现
+  if(typeCatBtn) typeCatBtn.hidden = isOff;   // Official decks are all words: type filter is meaningless
+  if(planPanel && isOff) planPanel.hidden = true;   // Review plan panel does not appear in the official view
+  if(actionBar && isOff) actionBar.hidden = true;   // Official decks are read-only: bulk bar does not appear
 }
 
-/* ===== 10-23 4-4 进书视图：面包屑 + 状态胶囊 + 按状态筛 =====
-   把原来「类型 / 错误」两级展开（点大类→展小类→再筛）压成一行胶囊：
-   全部 / 待复习 / 已过期 / 答错 / 已掌握，点哪个筛哪批。
-   胶囊上的数字跟书卡上的数字同源同口径（都走 wbDeckStats 那套判定），不会互相对不上。 */
-/* ⚠️ 这里的「当前筛」和「清单」必须用函数/挂 window，不能写 const ——
-   本段在文件末尾，而 renderWords() 在页面初始化时就跑，那时 const 还在 TDZ 里会直接报错
-   （4-3 的 WB_DECK_ICON_* 已经踩过一次同样的坑）。函数声明会提升，安全。 */
+/* ===== 10-23 4-4 deck view: breadcrumb + status pills + filter by status =====
+   Collapse the old two-level "type / error" expansion (click a major category → expand minor categories → filter again) into one row of pills:
+   All / Due for review / Overdue / Wrong answers / Mastered; click one to filter that batch.
+   The numbers on the pills come from the same source and use the same criteria as the numbers on deck cards (both go through the wbDeckStats logic), so they cannot disagree. */
+/* ⚠️ The "current filter" and "list" here must be functions/attached to window, not const —
+   this block sits at the end of the file, while renderWords() runs during page initialization, at which point const would still be in the TDZ and throw directly
+   (the WB_DECK_ICON_* code at 4-3 already hit this same trap). Function declarations are hoisted, so they are safe. */
 function wbStatusMode(){ return window.__wbStatusMode || 'all'; }
 function wbSetStatusMode(m){ window.__wbStatusMode = m || 'all'; }
 function wbStatusDefs(){
@@ -1604,19 +1604,19 @@ function wbStatusDefs(){
   ];
 }
 
-/* 一个词的四个状态判定。custom 的词带完整调度字段（nextReview/level/cleared/errTotal），
-   官方词包是只读的，调度状态在 prog（键=小写 en）里，两边分别取，别混着用。
-   ⚠️ 11-26 修两处：
-     ① 智能模式：虚拟库自身 prog 恒空（进度按每词 _smartHome 落各 home 库），而词对象就是
-        各 home 库词对象的引用、自带完整进度字段 → 直接读词对象（与 custom 同口径）。
-        原来读 banks['smart'].prog（恒空）→ 所有词都被判「到期」、已掌握/答错/过期恒为 0。
-     ② 官方分支「答错」口径：prog 存的是 errTotal（PROG_FIELDS），原来只读 p.mcLapses
-        → 官方词库「答错」恒为 0。改为与 bankErrTier 等处一致：errTotal 优先、mcLapses 兜底。 */
+/* Four status checks for a word. Words in custom decks carry full scheduling fields (nextReview/level/cleared/errTotal),
+   official word packs are read-only, and scheduling state lives in prog (keyed by lowercase en); read each side separately, do not mix them.
+   ⚠️ 11-26 two fixes:
+     ① Smart mode: the virtual deck's own prog is always empty (progress is stored per word in _smartHome in each home deck), while the word object itself is
+        a reference to a word object in a home deck and already carries complete progress fields → read the word object directly (same criteria as custom).
+        Reading banks['smart'].prog (always empty) previously marked every word as "due", with mastered/wrong/overdue always 0.
+     ② Official branch "wrong answers" criteria: prog stores errTotal (PROG_FIELDS), but previously only p.mcLapses was read
+        → "wrong answers" was always 0 for official decks. Changed to match bankErrTier and other places: errTotal first, mcLapses as fallback. */
 function wbWordState(w){
   const t = todayKey();
   const bankId = (typeof wbActive === 'function') ? wbActive() : 'custom';
   const official = bankId !== 'custom';
-  /* 智能模式：词对象自带进度字段，走词对象分支 */
+  /* Smart mode: word objects carry progress fields, go through the word-object branch */
   if(!official || bankId === 'smart'){
     const nr = w && w.nextReview;
     const lv = Number(w && w.level) || 0;
@@ -1644,7 +1644,7 @@ function wbWordState(w){
   };
 }
 
-/* 当前这本书（当前词库）按状态各有多少词 —— 胶囊后面那个数字。 */
+/* How many words in the current deck (current word deck) are in each status — the number after the pill. */
 function wbStatusCounts(list){
   const c = { all: 0, due: 0, overdue: 0, err: 0, mastered: 0 };
   (list || []).forEach(w => {
@@ -1664,8 +1664,8 @@ function wbApplyStatusFilter(list){
   return (list || []).filter(w => wbWordState(w)[mode] === true);
 }
 
-/* 面包屑：词书库里显示「我的词书」，进了某一本显示「词书库 › 书名」。
-   空库时面包屑整条不显示（顶上就是网格，不需要告诉人自己在哪一层）。 */
+/* Breadcrumb: shows "My word decks" in the deck library view, and "Word decks › Deck name" after entering a deck.
+   When the library is empty the entire breadcrumb is hidden (the grid is at the top; no need to tell people which level they are on). */
 function wbRenderCrumb(){
   const nav = document.getElementById('wbCrumb');
   const cur = document.getElementById('wbCrumbCur');
@@ -1682,7 +1682,7 @@ function wbRenderCrumb(){
   if(cur) cur.textContent = name;
 }
 
-/* 状态胶囊。点一下就地换筛选并重渲列表，不整页跳。 */
+/* Status pills. Click one to change the filter in place and re-render the list, without a full page navigation. */
 function wbRenderStatusChips(counts){
   const box = document.getElementById('wbStatusChips');
   if(!box) return;
@@ -1702,7 +1702,7 @@ function wbRenderStatusChips(counts){
   });
 }
 
-/* 页面初始化：面包屑「词书库」点一下 = 回到卡片网格（清筛选、视线带回顶部网格） */
+/* Page initialization: clicking breadcrumb "Word decks" = return to the card grid (clear filters, bring the view back to the top grid) */
 function wbBindCrumbBack(){
   const back = document.getElementById('wbCrumbBack');
   if(!back) return;

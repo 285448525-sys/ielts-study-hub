@@ -255,7 +255,7 @@
 
   function show(){
     var view = $('phraseView');
-    if(!view) return;   /* 词组视图不在本页（软导航残留调用）→ 什么都不做，绝不把整页藏空 */
+    if(!view) return;   /* The phrase view isn't on this page (leftover call from soft navigation) → do nothing; never hide the whole page to blank */
     document.querySelectorAll('.hub-shell, #studyView, #bankView').forEach(function(el){
       el.hidden = true;
     });
@@ -284,8 +284,8 @@
     var opt = t.closest('[data-phr-opt]');
     if(opt){ answerAt(Number(opt.getAttribute('data-phr-opt'))); return; }
     if(t.closest('#phrNext')){ next(); return; }
-    /* 退出只有一个动作：收掉词组全屏、回到背词。首页态（还没开始练）原先没有任何可点的退出，
-       进得来退不出，所以把首页「返回」与答题态「结束」走同一条出口。 */
+    /* Exit has only one action: dismiss the phrase full-screen view and return to word memorization. The home state (practice not yet started) originally had no clickable exit at all —
+   you could get in but not out — so the home page's "Back" and the answering state's "End" now share the same exit. */
     if(t.closest('#phrExit')||t.closest('#phrHomeExit')){ hide(); if(window.__wbTabs) window.__wbTabs.show('study'); return; }
   }
 

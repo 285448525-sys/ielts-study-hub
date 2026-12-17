@@ -1,89 +1,89 @@
-/* RV-REBUILD-FULL-1：回顾页唯一展示层。只作用于 .rv2-wrap，不再叠加旧 rvx/rp 面板。 */
-.rv2-wrap{--rv2-bg:var(--bg);--rv2-surface:var(--surface);--rv2-ink:var(--ink);--rv2-muted:var(--muted);--rv2-line:var(--line);max-width:1160px;padding-top:26px;padding-bottom:64px;color:var(--rv2-ink)}.rv2-wrap *{box-sizing:border-box}.rv2-wrap button, .rv2-dialog button{font:inherit;cursor:pointer}/* PAGEHEAD-SLIM-1 第 2 笔（11-04，她点头定版第 5 节）：去掉 60px 装饰页头，成绩概览顶头。
-   只藏文字不删节点 —— h1 是本页唯一一级标题，视觉隐藏后仍留在无障碍树里。
-   「录入成绩」按钮 DOM 原地不动（事件委托按 [data-rv2-add] 认，见 js/rvx-data.js:221），
-   只在 CSS 里绝对定位到概览卡右上角；不加底色/阴影/圆角，按钮本身样式一个字没改。 */
+/* RV-REBUILD-FULL-1: the review page's only presentation layer. Only applies to .rv2-wrap, no more stacking old rvx/rp panels. */
+.rv2-wrap{--rv2-bg:var(--bg);--rv2-surface:var(--surface);--rv2-ink:var(--ink);--rv2-muted:var(--muted);--rv2-line:var(--line);max-width:1160px;padding-top:26px;padding-bottom:64px;color:var(--rv2-ink)}.rv2-wrap *{box-sizing:border-box}.rv2-wrap button, .rv2-dialog button{font:inherit;cursor:pointer}/* PAGEHEAD-SLIM-1 second stroke (11-04, approved final section 5): remove the 60px decorative page header, score overview goes to the top.
+   Only hide the text, don't delete the node — h1 is the page's only level-one heading, visually hidden but still in the accessibility tree.
+   The "Enter score" button stays put in the DOM (event delegation matches [data-rv2-add], see js/rvx-data.js:221),
+   only absolutely positioned via CSS to the overview card's top-right; no added background/shadow/radius, the button's own styles are untouched. */
 .rv2-head{position:relative;height:0;margin:0;padding:0;border:0}
-/* 文字块（h1 + 副标语）1px 裁剪：视觉消失，但节点与文字仍留在无障碍树里。 */
+/* Text block (h1 + subtitle) clipped to 1px: visually gone, but node and text remain in the accessibility tree. */
 .rv2-head>div{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0;padding:0}
-/* 概览卡成为按钮的定位参照（原本就在 rv2-head 之后紧邻，现在往上顶一头）。 */
+/* The overview card becomes the button's positioning reference (it was already right after rv2-head, now it butts up against the top). */
 .rv2-summary{position:relative}
-/* 按钮贴概览卡右上角：与卡内 padding（22px 24px）对齐，垂直居中在第一行文字的高度上。 */
+/* Button hugs the overview card's top-right corner: aligned with the card's padding (22px 24px), vertically centered on the first text line's height. */
 .rv2-head .rv2-primary{position:absolute;top:22px;right:24px;z-index:1}
-/* 空账号：rvx-data 把概览卡整块换成 .rv2-empty（自带一枚同功能的录入按钮），
-   这时页头那枚悬在空卡上会重复且像悬空按钮 —— 收掉它，功能由空态卡里那枚承担。 */
+/* Empty account: rvx-data replaces the whole overview card with .rv2-empty (which carries its own equivalent enter button),
+   in that case the header one would hang over the empty card and look duplicated/floating — hide it, the function is carried by the empty-state card's button. */
 .rv2-head:has(+ .rv2-summary > .rv2-empty) .rv2-primary{display:none}.rv2-primary{border:0;background:var(--primary);color:var(--on-primary);border-radius:9px;padding:10px 16px;font-weight:650;min-height:40px}.rv2-primary:hover{filter:brightness(1.06)}.rv2-summary{background:var(--rv2-surface);border:1px solid var(--rv2-line);border-radius:16px;padding:22px 24px;display:grid;grid-template-columns:1.25fr 2fr;gap:26px;align-items:center}.rv2-latest{display:flex;align-items:center;gap:18px;border-right:1px solid var(--rv2-line)}.rv2-muted{color:var(--rv2-muted);font-size:13px;margin-bottom:8px}.rv2-score{font-size:48px;font-weight:750;line-height:1;letter-spacing:-.05em;font-variant-numeric:tabular-nums}.rv2-score small{font-size:16px;color:var(--rv2-muted);letter-spacing:0;font-weight:500}.rv2-target{font-size:13px;margin-top:9px;line-height:1.65}.rv2-target .rvx-no{color:var(--warn)}.rv2-target .rvx-yes{color:var(--primary-700)}.rv2-subjects{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.rv2-subject{padding:4px 0 4px 15px;border-left:2px solid var(--rv2-line);min-width:0}.rv2-subject.rvx-weak{border-left-color:var(--warn)}.rv2-subject.rvx-ok{border-left-color:var(--primary)}.rv2-subject>span{font-size:12px;color:var(--rv2-muted)}.rv2-subject>b{display:block;font-size:24px;font-weight:700;line-height:1.35;font-variant-numeric:tabular-nums}.rv2-subject>small{display:block;font-size:11px;color:var(--rv2-muted);line-height:1.55;white-space:normal;overflow-wrap:anywhere}.rv2-subject.rvx-weak>small{color:var(--warn)}.rv2-subject.rvx-ok>small{color:var(--primary-700)}.rv2-subject small .rvx-no, .rv2-subject small .rvx-yes{font:inherit}.rv2-hint{display:block;font-size:12px;color:#6b7f7a;margin-top:3px}.rv2-segment{display:flex;background:#f6f8f7;border-radius:8px;padding:3px;gap:2px;flex-wrap:wrap}.rv2-segment button{border:0;background:transparent;padding:5px 10px;border-radius:6px;color:var(--rv2-muted);font-size:12px;min-height:28px}.rv2-segment button.active{background:var(--surface);color:var(--primary-700);box-shadow:0 1px 3px #22332f12;font-weight:650}.rv2-chart{height:230px;position:relative}.rv2-chart svg{width:100%;height:100%;display:block;overflow:visible}.rv2-chart-foot{display:flex;justify-content:space-between;gap:10px;color:var(--rv2-muted);font-size:11.5px;margin-top:5px}.rv2-weak .rv2-primary{width:100%;margin-top:14px}.rv2-records, .rv2-performance{margin-top:18px}.rv2-wrap select{border:1px solid var(--rv2-line);background:var(--surface);color:var(--ink);border-radius:8px;padding:7px 28px 7px 10px;max-width:160px}.rv2-rec-row{display:grid;grid-template-columns:125px minmax(0,1fr) 90px auto 70px;align-items:center;gap:14px;padding:15px 5px;border-top:1px solid var(--rv2-line)}
-/* RV-RECALL-KEEP-1（11-01）：整卷行补回「看上次结果 / 重新做一遍」两键 ——
-   重建时被 rec-all.js 的早退挡掉的真回归，文案与旧 rec-all.js 一字不差。
-   两键只在 gran=whole 且 src=bank 的行上出现，空 span 不留占位（:empty 不占格）。 */
+/* RV-RECALL-KEEP-1 (11-01): full-paper rows get back the two buttons "See last result / Do it again" —
+   a real regression that was blocked by rec-all.js's early return during the rebuild; copy is word-for-word identical to the old rec-all.js.
+   The two buttons only appear on rows with gran=whole and src=bank; empty spans take no space (:empty doesn't occupy a grid cell). */
 .rv2-rec-acts{display:flex;gap:6px;flex:none}
 .rv2-rec-acts:empty{display:none}
 .rv2-rec-acts button{border:1px solid var(--rv2-line);background:transparent;color:var(--primary-700);
  border-radius:7px;padding:6px 10px;font-size:12px;min-height:32px;white-space:nowrap}
 .rv2-rec-acts button:hover{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 6%,transparent)}
-/* ?rec= 定位后的临时高亮：2 秒自己淡掉，不改这条行的常态样子 */
-/* RV-REC-CHIP-1：记录卡右上角工具条（类型 chip + 时间下拉并排）。
-   chip 复用 .rv2-segment 的视觉规格（趋势卡的科目标签同一套），不新造控件样式。 */
+/* Temporary highlight after ?rec= positioning: fades out by itself in 2 seconds, doesn't change the row's normal appearance */
+/* RV-REC-CHIP-1: toolbar at the record card's top-right (type chip + time dropdown side by side).
+   The chip reuses .rv2-segment's visual spec (same as the trend card's subject tags), no new control styles. */
 .rv2-head-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 #recAllChips button{font-variant-numeric:tabular-nums}
 .rv2-rec-focus{background:color-mix(in srgb,var(--primary) 9%,transparent);transition:background .5s}.rv2-rec-date{font-variant-numeric:tabular-nums;color:var(--rv2-muted);font-size:13px}.rv2-rec-main b{display:block;font-size:14px}.rv2-rec-main span{font-size:12px;color:var(--rv2-muted);display:block;margin-top:3px}.rv2-rec-score{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}.rv2-rec-score small{display:block;font-size:10px;color:var(--rv2-muted);font-weight:400}.rv2-detail{border:0;background:transparent;color:var(--primary-700);padding:8px;min-height:36px}.rv2-rec-empty{padding:24px 4px;color:var(--rv2-muted);font-size:13px}.rv2-perf-item{border:1px solid var(--rv2-line);border-radius:11px;padding:15px}.rv2-perf-item h3{font-size:14px;margin:0}.rv2-perf-item b{display:block;font-size:21px;margin-top:4px}.rv2-perf-item p{font-size:12px;color:var(--rv2-muted);margin:6px 0 0}.rv2-bar{height:5px;border-radius:4px;background:var(--bg);margin-top:12px;overflow:hidden}.rv2-bar i{display:block;height:100%;background:var(--primary);border-radius:4px}.rv2-more .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}.rv2-more .stat-card{border:1px solid var(--rv2-line);border-radius:10px;padding:12px}.rv2-more .mk-grp{margin:16px 0}.rv2-dialog{border:0;padding:0;background:transparent;max-width:min(720px,calc(100vw - 28px));width:720px;max-height:90dvh;border-radius:18px;box-shadow:0 20px 70px #10211e33;color:var(--ink)}.rv2-dialog::backdrop{background:#14231f66}.rv2-dialog-shell{background:var(--surface);padding:26px;border-radius:18px;max-height:90dvh;overflow:auto}.rv2-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}.rv2-dialog-head h2{margin:0;font-size:18px}.rv2-close{border:0;background:var(--bg);width:36px;height:36px;border-radius:50%;font-size:22px;color:var(--muted);flex:none}.rv2-kind{margin-bottom:20px;width:max-content}.rv2-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px}.rv2-form-grid label, #mkPartPick label, #mkPartInputWrap label{display:block;font-size:12px;color:var(--muted)}.rv2-form-grid input, .rv2-form-grid select, #mkPartPick select, #mkPartInputWrap input{display:block;width:100%;margin-top:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:10px;min-height:42px}#mkPartPick, #mkPartInputWrap{margin-bottom:14px}.rv2-dialog .mk-parts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.rv2-dialog .mk-part-inline{display:flex;align-items:center;gap:7px}.rv2-dialog .mk-part-grid{display:flex;flex-direction:column;gap:6px}.rv2-dialog .mk-part-inputs{display:flex;gap:8px}.rv2-dialog .mk-part-inputs>div{flex:1}.rv2-dialog .mk-part-label{font-size:12px;font-weight:600}.rv2-dialog .mk-part input{width:100%;min-width:0}.rv2-dialog .mk-det-btn{margin-top:8px}.rv2-dialog .mk-det-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.rv2-dialog .mk-dq{border:1px solid var(--line);border-radius:6px;padding:5px}.rv2-dialog .mock-hist-card{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px}.rv2-dialog .mock-hist-body{margin-top:12px}.rv2-dialog .mock-hist-ops{display:flex;gap:8px;margin-top:10px}.rv2-dialog .rec-redo{display:flex;gap:8px;margin-top:12px}.rv2-dialog button.btn{min-height:36px}.rv2-dialog .rec-row{padding:12px 0;border-top:1px solid var(--line)}
 @media(max-width:760px){.rv2-wrap{padding:18px 14px 46px}.rv2-summary{padding:17px 16px;grid-template-columns:1fr;gap:17px}.rv2-head .rv2-primary{top:17px;right:16px}.rv2-latest{border-right:0;border-bottom:1px solid var(--rv2-line);padding-bottom:15px;gap:16px}.rv2-score{font-size:42px}.rv2-muted{margin-bottom:5px}.rv2-subjects{gap:6px}.rv2-subject{padding-left:9px}.rv2-subject>b{font-size:21px}.rv2-subject>small{font-size:10px;white-space:normal}.rv2-chart{height:190px}.rv2-rec-row{grid-template-columns:1fr auto;gap:6px 12px;padding:14px 3px}.rv2-rec-date{grid-column:1}.rv2-rec-main{grid-column:1/-1;grid-row:2}.rv2-rec-score{grid-column:2;grid-row:1;text-align:right}.rv2-rec-row .rv2-detail{grid-column:2;grid-row:2;align-self:start}.rv2-rec-acts{grid-column:1/-1;grid-row:3;flex-wrap:wrap}.rv2-rec-acts button{min-height:36px;flex:1}.rv2-more .stat-grid{grid-template-columns:1fr 1fr}.rv2-dialog-shell{padding:20px}.rv2-dialog{max-height:94dvh}.rv2-dialog-shell{max-height:94dvh}.rv2-form-grid{gap:12px}}
-/* ≤400 档：概览卡内宽约 300px，右上角那枚「录入成绩」会骑在「目标 x.x · 差 x.x」这行字的右端上
-   （360 实测压 8px，B2 在更长数据下量到 23px；390 起不重叠）。
-   不动按钮尺寸与字号，只让这行「目标」在窄档折到下一行、从卡片左内侧重新起排，右上角那块就空出来。 */
+/* ≤400 tier: the overview card's inner width is about 300px, the "Enter score" button at the top-right will ride on the right end of the "Target x.x · Gap x.x" line.
+   (measured 8px overlap at 360, 23px at B2 with longer data; no overlap from 390).
+   Don't change button size or font; just let that "Target" line wrap to the next line on narrow tiers and restart from the card's left inner edge, freeing up the top-right area. */
 @media(max-width:400px){.rv2-latest{flex-wrap:wrap;gap:8px 18px}.rv2-latest>.rv2-target{flex:1 0 100%}}
 @media(max-width:370px){.rv2-subject>small{font-size:9px}.rv2-form-grid{grid-template-columns:1fr 1fr}.rv2-chart-foot{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.rv2-wrap *{scroll-behavior:auto!important;transition:none!important}}
 
-/* TREND-AXIS-1 1:1：趋势卡 hint 色按稿子（#6b7f7a），不改全局 --muted */
+/* TREND-AXIS-1 1:1: trend card hint color follows the mockup (#6b7f7a), don't change the global --muted */
 .rv2-card .rv2-hint{color:#6b7f7a}
 .rv2-card .rv2-chart-foot{color:#6b7f7a}
 
 /* ══════════════════════════════════════════════════════════════════════
-   COLOR-LAYER-1 第 6 单（11-05）回顾页配色层次
+   COLOR-LAYER-1 item 6 (11-05) Review page color hierarchy
    ══════════════════════════════════════════════════════════════════════
-   定版《配色层次-示意图-1104.html》口径：四科各有身份色，成绩一眼能分栏。
-   四科→令牌（定版写明可调的设计取舍，要换只改这一段的令牌、不动布局）：
-     听力 --mock 青 · 阅读 --corpus 靛 · 写作 --warn 橙 · 口语 --speak 粉
-   全部用 common.css 里已有的令牌（浅色 L61-86、深色覆盖 L270-287 都已存在），
-   一个新色值都没引入；深色档靠令牌自己的深色覆盖跟着变，不另写深色规则。
+   Per the approved 配色层次-示意图-1104.html ("color hierarchy diagram 1104"): each of the four subjects has an identity color, scores are distinguishable at a glance.
+   Four subjects → tokens (the approved doc states these are adjustable design trade-offs; to change, only edit this section's tokens, not the layout):
+     Listening --mock teal · Reading --corpus indigo · Writing --warn orange · Speaking --speak pink
+   All use tokens already in common.css (light L61-86, dark overrides L270-287 both exist),
+   not a single new color value introduced; the dark tier follows via the tokens' own dark overrides, no separate dark rules.
 
-   ⚠️ 特异度必须够（ssr 要点单第 2 条，实测确认）：本文件前面已有
+   ⚠️ Specificity must be sufficient (2nd point of the SSR key points, confirmed by measurement): this file already has
      .rv2-subject.rvx-ok{border-left-color:var(--primary)}  (0,2,0)
      .rv2-subject.rvx-weak{border-left-color:var(--warn)}    (0,2,0)
-   只写 .rv2-subject#rvxCellL（0, 1, 1）会被它们盖掉、色块被状态色吃掉。
-   所以身份色一律走 .rv2-subjects>#rvxCellX（id 特异度 1, 1, 0），稳压状态色。
-   分工：左条与底色 = 科目身份（固定不变）；>small 那枚达标徽章 = 状态（ok/weak）。 */
+   Writing only .rv2-subject#rvxCellL (0, 1, 1) would be overridden, the color block eaten by status colors.
+   So identity colors always go through .rv2-subjects>#rvxCellX (id specificity 1, 1, 0), decisively beating status colors.
+   Division of labor: left bar and background = subject identity (fixed); the >small pass badge = status (ok/weak). */
 
-/* 四科卡片外形：4px 左条 + 浅底 + 圆角（原为 2px 灰线 + 透明底 + 直角） */
+/* Four subject card shapes: 4px left bar + light background + radius (was 2px gray line + transparent background + square corners) */
 .rv2-subjects>.rv2-subject{padding:9px 11px 9px 13px;border-left-width:4px;border-radius:9px;min-width:0}
 .rv2-subjects>#rvxCellL{background:var(--mock-soft);border-left-color:var(--mock)}
 .rv2-subjects>#rvxCellR{background:var(--corpus-soft);border-left-color:var(--corpus)}
 .rv2-subjects>#rvxCellW{background:var(--warn-soft);border-left-color:var(--warn)}
 .rv2-subjects>#rvxCellS{background:var(--speak-soft);border-left-color:var(--speak)}
-/* 科目名跟着身份色走（原为统一的 --muted 灰） */
+/* Subject names follow the identity color (was a uniform --muted gray) */
 .rv2-subjects>#rvxCellL>span{color:var(--mock-text)}
 .rv2-subjects>#rvxCellR>span{color:var(--corpus-text)}
 .rv2-subjects>#rvxCellW>span{color:var(--warn-ink)}
 .rv2-subjects>#rvxCellS>span{color:var(--speak-text)}
 
-/* 达标小徽章：把原来那行纯文字（「目标 7 · 差 0.5」/「目标未设」）用 CSS 扮成小徽章。
-   零新增节点、零 js 改动 —— 只是给已有的 >small 加外形。
-   ok 用主青系、weak 用警示系，与左条的科目身份色分工不重叠。 */
+/* Pass mini badge: dress up the old plain-text line ("Target 7 · Gap 0.5" / "Target not set") as a small badge with CSS.
+   Zero new nodes, zero JS changes — just give the existing >small a shape.
+   ok uses the primary teal family, weak uses the warning family, no overlap with the left bar's subject identity color. */
 .rv2-subjects>.rv2-subject>small{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:6px;
  background:var(--rv2-line);line-height:1.7}
 .rv2-subjects>.rv2-subject.rvx-ok>small{background:var(--primary-50);color:var(--primary-700)}
 .rv2-subjects>.rv2-subject.rvx-weak>small{background:var(--warn-soft);color:var(--warn-ink)}
 
-/* 记录行按类型加左色条（领头牛裁定①：js 不动的降级做法 —— 记录行只有 data-cat 三类，
-   没有科目属性，所以按 整卷/分项/口语 三类着现有色，不按四科分色）。
-   用 inset box-shadow 不用 border-left：不动盒模型，手机窄档零横滑是硬红线。 */
+/* Record rows get left color bars by type (the lead decided ①: the downgrade fallback that needed no JS — record rows only have three data-cat types,
+   no subject attribute, so color by whole-paper/retake/speaking three types using existing colors, not by four subjects).
+   Use inset box-shadow instead of border-left: don't touch the box model, zero horizontal scroll on narrow mobile is a hard red line. */
 .rv2-rec-row[data-cat="whole"]{box-shadow:inset 3px 0 0 var(--primary)}
 .rv2-rec-row[data-cat="part"]{box-shadow:inset 3px 0 0 var(--corpus)}
 .rv2-rec-row[data-cat="speaking"]{box-shadow:inset 3px 0 0 var(--speak)}
 
-/* 趋势线加深：只加粗，**不覆写 stroke 颜色** —— js/rvx-data.js:128 的 color 是按五个科目标签
-   动态变的，覆写颜色会把「按科目变色」这条既有能力打坏。 */
+/* Trend line darkened: only make it thicker, **do not override the stroke color** — the color in js/rvx-data.js:128 changes dynamically
+   based on the five subject labels; overriding the color would break the existing "change color by subject" capability. */
 .rv2-chart svg polyline{stroke-width:3}
 
 @media(max-width:760px){

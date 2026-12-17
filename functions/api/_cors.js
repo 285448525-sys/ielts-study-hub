@@ -1,28 +1,28 @@
-// Cloudflare Pages Functions 共享模块（下划线开头 → 不参与路由）
-// CORS 来源白名单（SEC-01）。
+// Cloudflare Pages Functions shared module (leading underscore → not routed)
+// CORS origin whitelist (SEC-01).
 //
-// 背景：auth / sync / analytics / feedback / explain / roles 原先一律回 `Access-Control-Allow-Origin: *`。
-//   带 X-Session 的接口用 `*` 会让任何第三方页面都能借用户浏览器发起读写（仍需 token，但少了一道浏览器闸）；
-//   埋点接口用 `*` 也等于给别站开了免费写入。
-//   ai.js 10/10 已有同源判定（AI_ALLOW_ORIGIN / Origin.host == 请求 host），这里把同一套口径抽出来共用。
+// Background: auth / sync / analytics / feedback / explain / roles previously all returned `Access-Control-Allow-Origin: *`.
+//   Endpoints carrying X-Session with `*` let any third-party page make read/write requests through the user's browser (still needs a token, but one browser barrier less);
+//   tracking endpoints with `*` also mean free writes for other sites.
+//   ai.js has had the same-origin check since 10/10 (AI_ALLOW_ORIGIN / Origin.host == request host); the same rules are extracted here to share.
 //
-// 白名单来源（两项合并，精确匹配完整 origin）：
-//   ① 默认：本站主域名 + 明确列出的 Cloudflare Pages 预览域 + 本地开发端口
-//   ② 环境变量 ALLOW_ORIGIN（逗号分隔的具体域名，如 `https://yasihub.com,https://www.yasihub.com`）
-//   🔴 ORIGIN-01：不再对任意 https://*.pages.dev 兜底放行；没写进上面两张表的 origin 一律拒绝。
-// 额外规则：
-//   · Origin 的 host 与请求 host 相同（含自定义域走 CF 代理）→ 放行（同源永远合法）
-//   · Origin 缺失（curl / 服务端脚本 / 部分 sendBeacon）→ 不回 ACAO 头；
-//     这类请求本来就不受 CORS 约束，真正的防刷靠 Cloudflare 侧限流，不在这里假装能挡
-//   · Origin 不在白名单 → 不回 ACAO（浏览器拒绝），OPTIONS 直接 403
+// Whitelist origins (two sources merged, exact match on full origin):
+//   ① default: our main domain + explicitly listed Cloudflare Pages preview domains + local dev ports
+//   ② env var ALLOW_ORIGIN (comma-separated concrete domains, e.g. `https://yasihub.com,https://www.yasihub.com`)
+//   🔴 ORIGIN-01: no more blanket allowance for arbitrary https://*.pages.dev; any origin not in the two tables above is rejected.
+// Extra rules:
+//   · Origin host equals request host (including custom domains via CF proxy) → allow (same-origin is always legitimate)
+//   · Origin missing (curl / server scripts / some sendBeacon) → no ACAO header returned;
+//     these requests aren't subject to CORS anyway; real abuse prevention relies on Cloudflare-side rate limiting, not pretending to block here
+//   · Origin not in whitelist → no ACAO (browser rejects), OPTIONS directly 403
 
 const DEFAULT_ORIGINS = [
   'https://yasihub.com',
   'https://www.yasihub.com',
-  // Cloudflare Pages 预览域（项目名 ielts-study-hub / 历史 ielts-hub 都留着，预览随时可能换）
+  // Cloudflare Pages preview domains (project names ielts-study-hub / legacy ielts-hub both kept; previews can change anytime)
   'https://ielts-study-hub.pages.dev',
   'https://ielts-hub.pages.dev',
-  // 本地开发 / Playwright 探针（_with_server 默认 8778；wrangler pages dev 常见 8788/8898/8899）
+  // Local dev / Playwright probes (_with_server defaults to 8778; wrangler pages dev commonly 8788/8898/8899)
   'http://127.0.0.1:8778',
   'http://127.0.0.1:8788',
   'http://127.0.0.1:8898',
@@ -32,7 +32,7 @@ const DEFAULT_ORIGINS = [
   'http://localhost:8898',
   'http://localhost:8899',
 ];
-/* 白名单 = DEFAULT_ORIGINS + env.ALLOW_ORIGIN 中明确配置的具体域名（无通配、无兜底）。 */
+/* Whitelist = DEFAULT_ORIGINS + concrete domains explicitly configured in env.ALLOW_ORIGIN (no wildcards, no fallback). */
 function allowedList(env) {
   const list = DEFAULT_ORIGINS.slice();
   const raw = String((env && env.ALLOW_ORIGIN) || '').trim();
@@ -48,8 +48,8 @@ export function originAllowed(origin, request, env) {
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
   } catch (e) { return false; }
 
-  /* 同源：用完整 origin（协议 + 主机 + 端口）比较，避免 http 源在 https 站点上
-     仅凭 host 相同就被放行。本地探针、pages.dev 直连、自定义域仍按自身 origin 命中。 */
+  /* Same-origin: compare the full origin (protocol + host + port), avoiding an http origin on an https site
+     being allowed just because the host matches. Local probes, pages.dev direct access, and custom domains still match by their own origin. */
   try {
     const reqOrigin = new URL(request.url).origin.toLowerCase();
     if (reqOrigin && reqOrigin !== 'null' && new URL(o).origin.toLowerCase() === reqOrigin) return true;
@@ -59,8 +59,8 @@ export function originAllowed(origin, request, env) {
   return list.indexOf(o) >= 0;
 }
 
-/* 生成回给浏览器的 CORS 头。
-   opts.methods / opts.headers 由各接口按自己需要传（默认 POST, OPTIONS + X-Session）。 */
+/* Build the CORS headers returned to the browser.
+   opts.methods / opts.headers are passed by each endpoint as needed (default POST, OPTIONS + X-Session). */
 export function corsHeaders(request, env, opts) {
   opts = opts || {};
   const origin = String((request && request.headers.get('Origin')) || '').trim();
@@ -73,13 +73,13 @@ export function corsHeaders(request, env, opts) {
   if (origin && originAllowed(origin, request, env)) {
     h['access-control-allow-origin'] = origin;
   }
-  /* Origin 缺失：不回 ACAO（见文件头注释）。同源请求本来就不需要它。 */
+  /* Origin missing: no ACAO returned (see file header comment). Same-origin requests don't need it anyway. */
   if (opts.expose) h['access-control-expose-headers'] = opts.expose;
   return h;
 }
 
-/* OPTIONS 预检的统一处理：白名单内的 Origin → 204 + CORS 头；
-   白名单外 / 无 Origin → 204 但不带 ACAO（浏览器会拦），显式带 Origin 的越权请求直接 403。 */
+/* Unified handling of OPTIONS preflight: whitelisted Origin → 204 + CORS headers;
+   non-whitelisted / no Origin → 204 without ACAO (browser blocks it); explicit Origin requests outside the list get 403 directly. */
 export function preflight(request, env, opts) {
   const origin = String((request && request.headers.get('Origin')) || '').trim();
   if (origin && !originAllowed(origin, request, env)) {

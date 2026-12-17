@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.deepseek.com; object-src 'none'; base-uri 'none'" />
-<!-- frame-ancestors 只由 HTTP 响应头下发（CF Pages 根目录 _headers）：按 CSP 规范它写在 meta 里会被浏览器忽略，本页 meta CSP 不再包含该指令 -->
+<!-- frame-ancestors is delivered only via HTTP response headers (CF Pages root _headers): per the CSP spec, writing it in meta is ignored by browsers, so this page's meta CSP no longer includes that directive -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
@@ -16,16 +16,16 @@
     if(!raw) return;
     var parsed = JSON.parse(raw);
     if(!parsed || !Array.isArray(parsed.speaking)) return;
-    // ⚠️ 只精准清理已知旧脏框架题（特定 id），且只删这几条、绝不清空整个 HUB_KEY——
-    // 旧逻辑用 "early morning" 子串误杀正常雅思话题，会连带把手机号/API Key/发音分/全部学习数据一起抹掉。
-    // ⚠️ sb_p1_home 已于 9/19 移出剔除名单：它现在是官方题库 v10 的合法 P1 题
-    // （Home/accommodation，9 小问）。继续剔除会导致每次刷新永久丢 1 题（83→82）。
+    // ⚠️ Only precisely remove known old dirty skeleton questions (specific ids), and delete only those entries — never clear the whole HUB_KEY —
+    // The old logic used the "early morning" substring and killed legitimate IELTS topics by mistake, which also wiped phone number/API Key/pronunciation score/all study data.
+    // ⚠️ sb_p1_home was removed from the exclusion list on 9/19: it is now a legitimate P1 question in the official question bank v10
+    // (Home/accommodation, 9 sub-questions). Continuing to exclude it permanently loses 1 question on every refresh (83→82).
     var dirtyIds = ['sb_p2_travel','sb_p2_earlymorning'];
     var before = parsed.speaking.length;
     var kept = parsed.speaking.filter(function(s){ return !(s && dirtyIds.indexOf(s.id) >= 0); });
     if(kept.length !== before){
       parsed.speaking = kept;
-      localStorage.setItem(key, JSON.stringify(parsed)); // 仅覆盖，保留账号/Key/分数/学习数据
+      localStorage.setItem(key, JSON.stringify(parsed)); // Overwrite only; keep account/Key/scores/study data
     }
   }catch(e){}
 })();
@@ -71,17 +71,17 @@
 <nav class="top-nav" id="mainNav"><div class="top-nav-inner"></div></nav>
 
 <main class="container">
-  <!-- KIMI-P1-1（10-25）：整页按 design\kimi-visual-upgrade-2026-10-25\01-timer.html 1:1 重排。
-       结构原文 = design\kimi-visual-upgrade-2026-10-25\_KT-timer_结构原文.html（机器导出，前缀 kt-）
-       精确样式 = 同名 _KT-timer_精确样式.css（已整段追加到 css/p/timer.css）
-       验收基线 = 同名 _KT-timer_验收基线.json（29 元素；收尾跑 scripts/mockup-1to1-check.cjs）
-       🔴 下面这些 id 一个都没改：#liveTimer #activeInfo #focusInfo #stopBtn #pauseBtn
+  <!-- KIMI-P1-1 (10-25): whole page re-laid out 1:1 per design\kimi-visual-upgrade-2026-10-25\01-timer.html.
+       Original structure = design\kimi-visual-upgrade-2026-10-25\_KT-timer_structure-source.html (machine-exported, kt- prefix)
+       Exact styles = same-named _KT-timer_precise-styles.css (appended in full to css/p/timer.css)
+       Acceptance baseline = same-named _KT-timer_acceptance-baseline.json (29 elements; run scripts/mockup-1to1-check.cjs at the end)
+       🔴 Not one of these ids was changed: #liveTimer #activeInfo #focusInfo #stopBtn #pauseBtn
            #goalMin #modeSeg #timerProgress #tmTaskName #tmGo #tsToday #timerIdleHint
-           #recMiniGrid #recEmpty #recTotalMini #tmPanels #activeInfoWrap —— js/timer.js 全按这些 id 取值。
-       🔴 与上一版（W-TIMER 稿）的三处差别，都是 Kimi 稿要求的：
-          ① 页顶「计时」大标题与「填你在干什么…」那行删了 —— 稿子「页顶无页名标题，首卡贴顶」
-          ② 主卡 / 常用 / 最近 / 今日记录四块统一 .kt-card（14px 圆角 + 极淡投影），不再是渐变主卡
-          ③ 计时数字 76px 成主角；任务名 / 时长 / 正倒 / 开始 收进一条 grid 操作带 -->
+           #recMiniGrid #recEmpty #recTotalMini #tmPanels #activeInfoWrap — js/timer.js reads all values by these ids.
+       🔴 The three differences from the previous version (W-TIMER mockup) were all required by the Kimi mockup:
+          ① The big "Timer" title at the top and the "fill in what you're doing…" line were removed — mockup says "no page-name title at the top, first card flush to the top"
+          ② The four blocks (main card / Favorites / Recent / Today's records) all use .kt-card (14px radius + very faint shadow), no more gradient main card
+          ③ The 76px timer digits take center stage; task name / duration / count-up-down / start are gathered into one grid action bar -->
   <div class="kt-page">
     <section class="kt-card kt-stage" aria-label="专注计时">
       <div class="kt-stage-top"><span class="kt-state" id="activeInfoWrap"><i></i><span id="activeInfo">未开始</span></span><span class="kt-today" id="tsToday"></span></div>
@@ -108,10 +108,10 @@
       <div id="timerProgress" class="kt-timer-progress" aria-hidden="true"></div>
     </section>
 
-    <!-- 我的常用 + 最近用过（内容由页尾内联脚本渲染进 #tmPanels） -->
+    <!-- My favorites + recently used (content rendered into #tmPanels by the inline script at the bottom of the page) -->
     <div class="kt-two-col" id="tmPanels"></div>
 
-    <!-- 今日学习记录 -->
+    <!-- Today's study records -->
     <section class="kt-card kt-record">
       <div class="kt-record-head"><h2>今日学习记录</h2><span class="kt-total">总计 <b id="recTotalMini">0h0m</b></span></div>
       <div id="recMiniGrid"></div>
@@ -120,34 +120,34 @@
   </div>
 </main>
 
-<!-- ═══ A3 · 计时页页面层交互（T-1b / T-1c / T-1d）════════════════════════════════════
-     🔴 为什么这段写在 timer.html 里、而不是 js/timer.js：
-        启动口令「T-1a~T-1d 只许改 timer.html 的 DOM/CSS，不许碰 js/timer.js」（那归 A2）。
-        这里只做**页面层**的事：把点选结果写进已有输入框 / 渲染列表 / 存 localStorage。
-        开表仍调 js/timer.js 里现成的 startSession() —— 实测它在 window 上
-        （timer.js 是普通脚本，function 声明自动挂 window；DATA/MODULES 是词法绑定，
-        内联脚本裸写也能用），所以**没有复制任何计时逻辑**。
-     🔴 软导航（common-shell.js:825）只换 <main> 并 eval body 内联脚本 —— 本段会被重跑，
-        所以：① 事件一律委托到 document、绑前先摘同名 handler ② 每次进入都从存储重读、重渲染，
-        不依赖上一次的内存状态（幂等）。
+<!-- ═══ A3 · timer page page-level interactions (T-1b / T-1c / T-1d) ════════════════════════════════════
+     🔴 Why this block lives in timer.html instead of js/timer.js:
+        The standing order "T-1a~T-1d only allowed changes to timer.html's DOM/CSS, not js/timer.js" (that belongs to A2).
+        This only does **page-level** work: write selection results into existing inputs / render lists / store in localStorage.
+        Starting the timer still calls the existing startSession() in js/timer.js — verified that it's on window
+        (timer.js is a plain script, so function declarations auto-attach to window; DATA/MODULES are lexical bindings,
+        which inline scripts can use directly too), so **no timer logic was copied**.
+     🔴 Soft navigation (common-shell.js:825) only swaps <main> and evals body inline scripts — this block gets re-run,
+        so: ① all events are delegated to document, with same-named handlers removed before binding ② on every entry, re-read from storage and re-render,
+        not relying on the previous in-memory state (idempotent).
      ══════════════════════════════════════════════════════════════════════════════════ -->
 <script>
 (function(){
   'use strict';
 
-  /* ─────────── 通用小工具 ─────────── */
+  /* ─────────── General utilities ─────────── */
   var $id = function(id){ return document.getElementById(id); };
   var toast2 = function(msg){ try{ if(typeof toast === 'function') toast(msg); }catch(e){} };
 
-  /* T-1c 的存储 key。🔴 派活单原话：「只新增 key，不许塞进 DATA」—— 塞进 DATA 会被
-     common-sync.js 的合并逻辑卷到云端/其它端，预设是本机偏好，不该跟学习数据一起同步。 */
+  /* T-1c storage key. 🔴 Verbatim from the task order: "only add keys, don't stuff them into DATA" — putting them in DATA would get
+     swept to the cloud/other devices by common-sync.js's merge logic; presets are a local preference and shouldn't sync with study data. */
   var PRESET_KEY = 'hub_timer_presets';
   function loadPresets(){
     try{
       var raw = localStorage.getItem(PRESET_KEY);
       var arr = raw ? JSON.parse(raw) : [];
       if(!Array.isArray(arr)) return [];
-      // 容错：只留结构合法的（name 字符串 + min 数字或 null + mode 'up'|'down'）
+      // Tolerance: keep only structurally valid entries (name string + min number or null + mode 'up'|'down')
       return arr.filter(function(p){
         return p && typeof p.name === 'string' && p.name.trim();
       }).map(function(p){
@@ -163,14 +163,14 @@
     try{ localStorage.setItem(PRESET_KEY, JSON.stringify(list.slice(0, 20))); }catch(e){}
   }
 
-  /* ─────────── T-1b · 「最近用过」───────────
-     数据源 = 现成的 DATA.sessions（🔴 只读：一行都不写、不改结构）。
-     规则沿用 10/3 已拍板的去重口径（js/timer.js 的 sameRecProj）：**moduleId + subName 都相同算同一项**。
-     窗口 = 最近 7 天；最多 5 条；按最近一次排前面。
-     ⚠️ 时长**不从 session 反推**：`stopSession` 入库的字段只有 durationSec（真学了多久），
-        **没有 targetSec / mode**（那是 active 态才有的）。所以「再来一次」只能还原名字，
-        时长一律回到「不限时 · 正计时」—— 诚实地不给一个假数字。
-        界面上写的「学了 X 分」用的是 durationSec，即上次真实计时长度。 */
+  /* ─────────── T-1b · "Recently used" ───────────
+     Data source = the existing DATA.sessions (🔴 read-only: not a single write, no structure changes).
+     Deduplication follows the rule approved on 10/3 (js/timer.js's sameRecProj): **same moduleId + subName counts as the same entry**.
+     Window = the last 7 days; at most 5 entries; sorted by most recent first.
+     ⚠️ Duration is **not inferred from the session**: `stopSession` only stores durationSec (how long was actually studied),
+        **there is no targetSec / mode** (those exist only in the active state). So "do it again" can only restore the name;
+        duration always resets to "no time limit · count-up" — honestly, with no made-up number.
+        The "studied X minutes" shown in the UI uses durationSec, i.e. the real timer length from last time. */
   var RECENT_DAYS = 7, RECENT_MAX = 5;
   function collectRecent(){
     var list = [];
@@ -181,7 +181,7 @@
     var seen = {}, out = [];
     for(var i=0;i<arr.length && out.length<RECENT_MAX;i++){
       var s = arr[i];
-      var key = String(s.moduleId || '') + '\u0001' + String(s.subName || '');   // 与 sameRecProj 同口径
+      var key = String(s.moduleId || '') + '\u0001' + String(s.subName || '');   // Same criteria as sameRecProj
       if(seen[key]) continue;
       seen[key] = 1;
       var nm = String(s.subName || '').trim() || String(s.moduleName || '').trim();
@@ -189,7 +189,7 @@
       out.push({
         name: nm,
         moduleId: String(s.moduleId || ''),
-        durSec: Math.max(0, Math.round(Number(s.durationSec) || 0)),   // 上次真实学了多久
+        durSec: Math.max(0, Math.round(Number(s.durationSec) || 0)),   // How long was actually studied last time
         at: Number(s.startTs) || 0
       });
     }
@@ -211,12 +211,12 @@
       .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
-  /* 「开始」的公共落点：把名字+时长+模式回填到计时栏，再叫 timer.js 的开表入口。
-     ⚠️ 若 A2 还没把 #tmTaskName 接进 startSession（见 交接\A3回B窗口-T1接线缺口-2026-10-24.md），
-        名字会安全地停在输入框里、不报错 —— 用户多点一次「开始」即可，页面不会坏。
-     ⚠️ startSession 需要合法 moduleId（它内部 `MODULES.find(x=>x.id===id)`，找不到就 return）。
-        自定义任务名不属于 MODULES 里任何一项 → 记账归属取**第一个科目**，名字走第二个参数
-        subNameOpt。「最近用过」回放时也带上原 moduleId，让归属尽量还原。 */
+  /* Shared landing point for "Start": backfill the name + duration + mode into the timer bar, then call timer.js's start entry point.
+     ⚠️ If A2 has not yet wired #tmTaskName into startSession (see handoff\A3-reply-to-B-window-T1-wiring-gap-2026-10-24.md),
+        the name will safely stay in the input field without an error — the user just clicks "Start" once more; the page will not break.
+     ⚠️ startSession requires a valid moduleId (internally it does `MODULES.find(x=>x.id===id)` and returns if not found).
+        A custom task name does not belong to any item in MODULES → accounting is attributed to the **first subject**, and the name goes into the second parameter
+        subNameOpt. "Recently used" replays also carry the original moduleId so attribution is restored as closely as possible. */
   function beginWith(name, min, mode, moduleIdOpt){
     var ti = $id('tmTaskName'), goal = $id('goalMin');
     if(ti) ti.value = name || '';
@@ -241,18 +241,18 @@
     return false;
   }
 
-  /* ─────────── 渲染：「我的常用」+「最近用过」───────────
-     两块合并进一张卡（左侧预设 / 右侧最近），手机上下叠。整块由本函数重建 —— 幂等。 */
+  /* ─────────── Render: "My favourites" + "Recently used" ───────────
+     The two blocks are merged into one card (presets on the left / recent on the right), stacked vertically on mobile. The whole block is rebuilt by this function — idempotent. */
   function renderPanels(){
     var box = $id('tmPanels');
     if(!box) return;
     var presets = loadPresets();
     var recent = collectRecent();
 
-    /* 类名全部对应 design/kimi-visual-upgrade-2026-10-25/_KT-timer_结构原文.html：
-       面板 .kt-card.kt-panel / 头 .kt-panel-head / 小标题 .kt-panel-sub /
-       常用行 .kt-list-row / 最近行 .kt-list-row / 空态 .kt-empty。
-       🔴 data-act 一个没动 —— 事件委托下面全按这四组取值（pre-save / pre-del / pre-go / rec-go）。 */
+    /* All class names correspond to design/kimi-visual-upgrade-2026-10-25/_KT-timer_structure-source.html:
+       panel .kt-card.kt-panel / head .kt-panel-head / subheading .kt-panel-sub /
+       favourite row .kt-list-row / recent row .kt-list-row / empty state .kt-empty.
+       🔴 Not a single data-act was changed — event delegation below relies entirely on these four groups of values (pre-save / pre-del / pre-go / rec-go). */
     var preHtml = '';
     if(!presets.length){
       preHtml = '<p class="kt-empty">还没有常用。填好上面那条栏，点「＋ 存当前的」。</p>';
@@ -300,14 +300,14 @@
     box.__recent = recent;
   }
 
-  /* ─────────── 事件委托（绑前先摘，保证软导航重跑不叠加）─────────── */
+  /* ─────────── Event delegation (detach before binding so soft-navigation re-runs do not stack up) ─────────── */
   if(window.__tmPageClick){ document.removeEventListener('click', window.__tmPageClick); window.__tmPageClick = null; }
 
   window.__tmPageClick = function(ev){
     var t = ev.target;
     if(!t || !t.closest) return;
 
-    /* T-1c：「＋ 存当前的」 */
+    /* T-1c: "+ Save current" */
     if(t.closest('[data-act="pre-save"]')){
       ev.preventDefault();
       var ti = $id('tmTaskName'), goal = $id('goalMin');
@@ -318,8 +318,8 @@
       if(list.length >= 20){ toast2('常用最多存 20 条，先删一条'); return; }
       var gv = goal ? String(goal.value || '').trim() : '';
       var n = gv === '' ? null : (Number(gv) > 0 ? Math.round(Number(gv)) : null);
-      /* KIMI-P1-1（10-25）：分段按钮的类名随稿换成 .kt-seg-btn / .kt-active
-         （原来这里读的是旧稿的 .seg-btn，那颗类在 Kimi 结构里已经没了）。 */
+      /* KIMI-P1-1 (10-25): the class names of the segment buttons were changed with the design to .kt-seg-btn / .kt-active
+         (this code previously read the old draft's .seg-btn, a class that no longer exists in Kimi's structure). */
       var modeEl = document.querySelector('#modeSeg .kt-seg-btn.kt-active');
       list.push({ name: name, min: n, mode: (modeEl && modeEl.dataset.mode === 'down' && n) ? 'down' : 'up' });
       savePresets(list);
@@ -328,7 +328,7 @@
       return;
     }
 
-    /* T-1c：单条删除 */
+    /* T-1c: delete a single item */
     var del = t.closest('[data-act="pre-del"]');
     if(del){
       ev.preventDefault();
@@ -344,7 +344,7 @@
       return;
     }
 
-    /* T-1c：预设一键开始 */
+    /* T-1c: start a preset with one click */
     var pgo = t.closest('[data-act="pre-go"]');
     if(pgo){
       ev.preventDefault();
@@ -355,8 +355,8 @@
       return;
     }
 
-    /* T-1b：最近用过「再来一次」—— 只还原名字与归属科目，时长回「不限时 · 正计时」
-       （session 里没有 targetSec/mode，不给假数字，见 collectRecent 顶部注释）。 */
+    /* T-1b: "Do it again" for recently used — restore only the name and attributed subject; duration reverts to "No limit · count-up"
+       (the session has no targetSec/mode, so do not fabricate numbers — see the top comment of collectRecent). */
     var rgo = t.closest('[data-act="rec-go"]');
     if(rgo){
       ev.preventDefault();
@@ -369,16 +369,16 @@
   };
   document.addEventListener('click', window.__tmPageClick, true);
 
-  /* 手动改时长框 / 清空时，chip 高亮跟着同步（捕获 phase：input 事件不冒泡到 document 的委托要靠 capture） */
+  /* When the duration field is manually changed / cleared, chip highlighting stays in sync (capture phase: the input event does not bubble to the document delegation, so capture is needed) */
 
 
-  /* ─────────── 首次渲染 + 暴露给探针 ─────────── */
+  /* ─────────── First render + exposed for probes ─────────── */
   function boot(){
     renderPanels();
-    /* 🔴 直接打开/刷新计时页时 DATA 还没就绪：本段是解析即执行，js/data.js 是 defer（解析完才跑），
-       boot 那一刻 typeof DATA 是 undefined，「最近用过」读到空 → 面板只剩一句空态。
-       软导航进来不会有这个问题，所以只有直开时才看得见。
-       修法：等它加载完再重画一次（最多等 3 秒，拿不到就放弃 —— 页面本身已经能用）。 */
+    /* 🔴 When opening/refreshing the timer page directly, DATA is not ready yet: this block runs as soon as it is parsed, while js/data.js is defer (runs after parsing),
+       so at boot typeof DATA is undefined, "Recently used" reads empty → the panel shows only an empty-state line.
+       Soft navigation in does not have this problem, so it is visible only on direct opens.
+       Fix: wait for it to finish loading and redraw once (wait at most 3 seconds; give up if unavailable — the page itself is already usable). */
     if(!window.__tmDataReady){
       window.__tmDataReady = true;
       var tries = 0;
@@ -392,9 +392,9 @@
     }
   }
   boot();
-  window.__tmRenderPanels = renderPanels;   // 探针/调试用（DATA 变更后可手动重渲染）
+  window.__tmRenderPanels = renderPanels;   // For probes/debugging (allows manual re-render after DATA changes)
   window.__tmCollectRecent = collectRecent;
-  // 计时结束入库后 DATA.sessions 变了 → 让「最近用过」跟上（只在页面里监听，不改 timer.js）
+  // After a completed timer session is saved, DATA.sessions changes → let "Recently used" catch up (listener only in this page; timer.js is untouched)
   if(!window.__tmDataMerged){
     window.__tmDataMerged = function(){ try{ renderPanels(); }catch(e){} };
     document.addEventListener('hub:data-merged', window.__tmDataMerged);

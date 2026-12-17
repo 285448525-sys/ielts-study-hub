@@ -1,6 +1,6 @@
-/* 落地页字体：2026-12-10 自托管子集（只含 index.html 会渲染的字符）
-   原为 miaoda.feishu.cn 的 677KB 跨域阻塞样式表 + 800KB 第三方字体（15 个变量字体文件）。
-   源文件与生成方式见 memories/ielts-study-hub/archive/落地页字体自托管_2026-12-10.md */
+/* Landing page fonts: 2026-12-10 self-hosted subset (only characters rendered by index.html)
+   Originally a 677KB cross-origin blocking stylesheet from miaoda.feishu.cn plus an 800KB third-party font (15 variable font files).
+   Source files and generation method: memories/ielts-study-hub/archive/landing-page-font-self-hosting_2026-12-10.md (meaning "landing page font self-hosting - 2026-12-10") */
 
 @font-face{
   font-family:'Manrope';

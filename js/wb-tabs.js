@@ -74,8 +74,8 @@
   function wrongSnap(bankId, key){
     try{return (DATA.wrongSnaps||{})[bankId+'|'+key] || null;}catch(e){return null;}
   }
-  /* 存量裸错词兜底：ssDictLookup 是 common.js 私有函数，这里自己加载 _index.json，
-     只做「去词尾」方向的词形归一（与 common.js 同口径），不写库不广播。 */
+  /* Fallback for legacy bare wrong words: ssDictLookup is a private function in common.js, so this file loads _index.json itself,
+     doing only word-form normalization in the "strip suffix" direction (same rules as common.js); no storage writes, no broadcasts. */
   var _bankIdx = null, _bankIdxLoading = null;
   function loadBankIndex(){
     if(_bankIdx) return Promise.resolve(_bankIdx);
@@ -117,7 +117,7 @@
     try{return (window.__OB.banks[bankId].prog||{})[String(en).toLowerCase()]||{};}catch(e){return {};}
   }
   function counts(id){
-    /* 11-20 智能模式：三本合计，口径与词书卡同源（wbSmartStats） */
+    /* 11-20 smart mode: total across the three books, same source of truth as the wordbook card (wbSmartStats) */
     if(id === 'smart'){
       var ss = (typeof wbSmartStats === 'function') ? wbSmartStats() : { total:0, mastered:0, learning:0 };
       return { m: ss.mastered, l: ss.learning, n: Math.max(0, ss.total - ss.mastered - ss.learning), t: ss.total };
@@ -197,7 +197,7 @@
     try{var list=typeof wbWords==='function'?wbWords():[];word=list.filter(function(w){return w&&w.en&&w.cleared!==true;})[0]||list[0];}catch(e){}
     setText('wbPreviewWord',word?word.en:'—');setText('wbPreviewIpa',word?word.ipa||'':'');
     setText('wbPreviewCn',word?((word.pos?word.pos+' ':'')+(word.cn||'')):'');
-    /* 11-20 智能模式：预览卡显示该词实际练法（词的 _smartMode），不沿用全局题型 */
+    /* 11-20 smart mode: the preview card shows the word's actual practice method (the word's _smartMode), not the global question type */
     var previewMode=MODE[cfg().questionMode]||MODE.visual;
     if(current==='smart' && word && word._smartMode) previewMode=MODE[word._smartMode]||previewMode;
     setText('wbPreviewMode',previewMode);
@@ -225,8 +225,8 @@
     var token=++wrongLoadToken, ids=[];
     wrongData().forEach(function(x){if(x.bankId!=='custom'&&ids.indexOf(x.bankId)<0)ids.push(x.bankId);});
     var jobs=ids.map(function(id){return obBankReady(id).catch(function(){});});
-    /* 存量裸错词兜底：本地查词索引懒加载，第一次查词才 fetch；这里主动拉一次，
-       加载完 wrongData 里的 ssDictLookup 才能命中（含词形归一 conflicting→conflict）。 */
+    /* Fallback for legacy bare wrong words: the local lookup index loads lazily, fetched only on first lookup; this proactively pulls it once,
+       so that once loaded, ssDictLookup in wrongData can hit (including word-form normalization conflicting→conflict). */
     jobs.push(loadBankIndex());
     if(!jobs.length)return;
     Promise.all(jobs).then(function(){
@@ -341,8 +341,8 @@
     var streak=0;try{streak=(typeof wbStreakDays==='function')?wbStreakDays():0;}catch(e){}
     setText('wbStatStreak',streak+' 天');
     $('wbStatBars').innerHTML=days.map(function(d,index){var h=d.n?Math.max(7,Math.round(d.n/max*100)):0;return '<button type="button" class="wv-stat-bar'+(index===days.length-1?' today':'')+'" data-wb-stat-day="'+d.key+'" title="'+d.key+' · '+d.n+' 词"><em>'+(d.n||'')+'</em><i style="height:'+h+'%"></i><span>'+(index===days.length-1?'今天':(statRange===7||index%5===0?d.key.slice(5):''))+'</span></button>';}).join('');
-    /* 环图口径 = 全部词书合计，和下方「每本进度」是同一张总账；
-       只算当前词书会让人误以为换书后掌握量清零。 */
+    /* Ring chart total = all wordbooks combined, the same overall ledger as "progress per book" below;
+       counting only the current wordbook would make people think mastery resets to zero after switching books. */
     var c={m:0,l:0,n:0,t:0};
     books().forEach(function(b){var bc=counts(b.id);c.m+=bc.m;c.l+=bc.l;c.n+=bc.n;c.t+=bc.t;});
     var pct=c.t?Math.round(c.m/c.t*100):0;
@@ -361,14 +361,14 @@
     var seq = ++statSeq;
     statTries = 0;
     paintStat();
-    /* 官方词库是按需加载的：先画一帧现有值，等 7 本都就绪后重画，
-       否则「各词书进度」会整排 0%，环图也只算得到当前这本。 */
+    /* Official wordbooks load on demand: draw one frame with current values first, then redraw once all 7 books are ready,
+       otherwise "progress per wordbook" would show a row of 0% and the ring chart would only count the current book. */
     loadStatBanks(seq);
   }
   function loadStatBanks(seq){
     var list = books();
     if(!list.length){
-      /* 深链 #wb=data 会早于 __WM_BOOKS 初始化，稍等再取一次，最多约 3 秒。 */
+      /* The deep link #wb=data runs before __WM_BOOKS is initialized; wait a moment and fetch again, up to about 3 seconds. */
       if(statTries++ < 20) setTimeout(function(){ if(seq === statSeq) loadStatBanks(seq); }, 250);
       return;
     }

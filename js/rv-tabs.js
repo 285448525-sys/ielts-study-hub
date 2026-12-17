@@ -1,8 +1,8 @@
 (function(){
   'use strict';
-  /* 回顾 · 成品框架 1116
-     三页只展示当前动作需要的内容：总览看最近结果，趋势看变化，记录按类型与范围回看。
-     录入继续复用 #rv2AddDialog / scores.js，删除继续转发原列表按钮，不改存储口径。 */
+  /* Review · finished framework 1116
+     The three pages show only what the current action needs: overview shows recent results, trends show changes, records review by type and range.
+     Data entry continues to reuse #rv2AddDialog / scores.js; deletion continues to forward to the original list buttons; storage conventions unchanged. */
   var $=function(id){return document.getElementById(id)};
   var $$=function(sel,root){return Array.prototype.slice.call((root||document).querySelectorAll(sel))};
   var SUBS=[
@@ -49,8 +49,8 @@
     var p=kind==='ok'?'<path d="M20 6 9 17l-5-5"/>':'<path d="M12 8v5M12 17h.01"/><circle cx="12" cy="12" r="9"/>';
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
   }
-  /* rec-all.collect() 为兼容原删除转发，把「整卷机经」也标成 kind:'part'，真实粒度在 gran。
-     展示/筛选按 gran 归到整卷；data-kind 仍保留原 kind，详情与删除照旧定位 mockRecords。 */
+  /* rec-all.collect(), for compatibility with the original delete forwarding, also tags "full test bank questions" as kind:'part'; the real granularity is in gran.
+     Display/filter groups them under full test by gran; data-kind keeps the original kind, and details/deletion still locate mockRecords as before. */
   function displayKind(r){return (r&&(r.gran==='whole'||r.kind==='whole'))?'whole':(r&&r.kind)}
 
   function renderNav(){
@@ -340,9 +340,9 @@
     var d=$('rv2DetailDialog');if(d&&!d.open)d.showModal();
   }
   function deleteRecord(id,kind){
-    /* 11-18 她报「删除这条记录点了没反应」：旧写法去 #rvLegacy（hidden）里找对应按钮再 .click()，
-       但详情里的「模考自动记录」是 mock 类型，#mockHistoryList 没渲染出对应按钮 → orig 为 null，啥也不做。
-       改为直接改 DATA + hubSave + 重绘，不依赖隐藏 DOM（日期/确认文案按类型给）。 */
+    /* 11-18 She reported "clicking delete on this record did nothing": the old code looked for the matching button in hidden #rvLegacy and then .click()'d it,
+       but the "mock auto-record" in details is of type mock, and #mockHistoryList never rendered a matching button → orig was null, nothing happened.
+       Changed to directly modify DATA + hubSave + redraw, with no dependency on hidden DOM (date/confirmation text given by type). */
     if(id==null)return;
     var list=(kind==='whole'&&typeof DATA!=='undefined'&&DATA)?DATA.scores:DATA.mockRecords;
     if(!Array.isArray(list))return;
@@ -486,10 +486,10 @@
     if(window.__rvFinalResize)window.removeEventListener('resize',window.__rvFinalResize);
     window.__rvFinalResize=resize;window.addEventListener('resize',resize);
   }
-  /* 🔧 11-18 修（回归发现的产品问题）：11-16 重写后 `js/rvx-data.js` 已不再被 review.html 加载，
-     它的 deepLink() 一并失效 → 顶栏/侧栏给「轨迹」拼的 `?sub=record` 进来只停在总览块，
-     记录（#recAll）根本没被展开，书签等于白点。这里把 deep link 收进 rv-tabs 自己：
-     先按 ?sub= 选 pane（老值 breakdown/overall/speaking 仍归成绩），再滚动到对应块。 */
+  /* 🔧 11-18 fix (regression-discovered product issue): after the 11-16 rewrite `js/rvx-data.js` was no longer loaded by review.html,
+     its deepLink() stopped working too → the `?sub=record` that the top bar/sidebar builds for "trajectory" only landed on the overview block,
+     records (#recAll) were never expanded, so the bookmark was a wasted click. Here deep link is brought into rv-tabs itself:
+     first pick the pane by ?sub= (old values breakdown/overall/speaking still map to scores), then scroll to the corresponding block. */
   function subPane(){
     try{
       var sub=new URLSearchParams(location.search).get('sub');

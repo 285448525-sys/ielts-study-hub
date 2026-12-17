@@ -1,17 +1,17 @@
 /* ==========================================================================
-   sp-q.js · 口语页「题卡交互与提交记录」域（T-009 S-8 从 js/speaking.js 原样搬出）
+   sp-q.js · Speaking page "question-card interaction and submission records" domain (moved verbatim from js/speaking.js in T-009 S-8)
    --------------------------------------------------------------------------
-   函数：questionItemHtml / bindQuestionEvents / renderSubmitRecords / removeSubmitRecord
-   依赖：调 J 区（renderDiag 等）、E 区（refreshScoreAfterDiag）、A 区（escapeHtml 系）—— 全是全局 function，
-        defer 全部执行完才在 ready() 里首次调用，谁先定义不影响（施工书 §四）。
-   🔴 只换文件住址，函数体一个字没改（T-009 红线）。
-   🔴 顶层一律 var / function —— 软导航 window.eval 重跑时 const 只在当次 eval 的词法作用域里。
+   Functions: questionItemHtml / bindQuestionEvents / renderSubmitRecords / removeSubmitRecord
+   Dependencies: calls Section J (renderDiag etc.), Section E (refreshScoreAfterDiag), Section A (the escapeHtml family) — all global functions,
+        first called inside ready() only after defer has fully executed; definition order doesn't matter (construction spec §4).
+   🔴 Only the file address changed; not a single character of function bodies was modified (T-009 red line).
+   🔴 Top-level always var / function — when soft navigation re-runs via window.eval, const lives only in that eval's lexical scope.
    ========================================================================== */
 
-// 单题可点开项 HTML（text=可见文本，qi=题目索引）
+// HTML for a single clickable question item (text=visible text, qi=question index)
 function questionItemHtml(text, qi, s){
   const ans = (s && s.answers) ? s.answers[qi] : null;
-  // 9/15 之之：回答面板默认展开、取消折叠（去 caret 箭头与 hidden）
+  // 9/15 Zhizhi: answer panel expanded by default, folding removed (caret arrow and hidden removed)
   return '<li class="sp-q open" data-qi="' + qi + '">'
     + '<span class="sp-q-text">' + escapeHtml(text) + '</span>'
     + ttsBtnHtml()
@@ -24,18 +24,18 @@ function questionItemHtml(text, qi, s){
     +       '<button class="sp-diag" data-qi="' + qi + '" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:15px;height:15px;flex:none"><path d="M12 2l2.4 5.1 5.6.8-4 4.1 1 5.6-5-2.7-5 2.7 1-5.6-4-4.1 5.6-.8z"/></svg>AI 诊断</button>'
     +       '<button class="sp-ans-clear" data-qi="' + qi + '" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:15px;height:15px;flex:none"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>清空</button>'
     +     '</div>'
-    /* 10/2 她拍板：选填「想法」框——空着点 AI 辅助=AI 自己全想（与原先一致）；
-      填一句中文/碎片英文再点=AI 严格按她的思路组织，只帮她变成地道英文。
-      不填就完全不显影（placeholder 提示），不新增按钮、不加模式切换。
-      id="spIdea" 单题复用于每题（HTML id 不要求唯一，这里靠 data-qi 区分），目的是用 id 级
-      特异性压过 common.css:438 的全站表单重置 input:not():not() (0,2,1)——否则虚线边框会被吃成实线。 */
+    /* 10/2 she approved: the optional "idea" box — left empty and clicking AI assist = the AI thinks of everything itself (same as before);
+      typing one Chinese sentence / fragmentary English then clicking = the AI organizes strictly along her idea, only turning it into idiomatic English.
+      If left empty it doesn't show at all (placeholder hint); no new buttons, no mode switch.
+      id="spIdea" is reused across questions (HTML ids need not be unique; distinguished here by data-qi), purpose: use id-level
+      specificity to override the site-wide form reset input:not():not() (0,2,1) at common.css:438 — otherwise the dashed border gets eaten into a solid one. */
     +     '<input class="sp-idea" id="spIdea" data-qi="' + qi + '" type="text" maxlength="200" placeholder="想法（选填，中英文都行）" />'
     +     '<div class="sp-ai-result sp-q-result" data-qi="' + qi + '"></div>'
     +   '</div>'
     + '</div></li>';
 }
 
-// 绑定每题的展开/收起、语音、诊断、清空；并回填已存答案
+// Bind each question's expand/collapse, speech, diagnosis, clear; and backfill saved answers
 function bindQuestionEvents(id){
   const s = DATA.speaking.find(x => x.id === id);
   if(!s) return;
@@ -46,10 +46,10 @@ function bindQuestionEvents(id){
     const ta = li.querySelector('.sp-ans[data-qi="' + qi + '"]');
     const resultEl = li.querySelector('.sp-q-result[data-qi="' + qi + '"]');
 
-    // 9/13 修：输入即存草稿（原只有点 AI 诊断才落库，写完直接返回=白写）
+    // 9/13 fix: save draft on input (previously it only persisted when clicking AI diagnose; typing and going straight back = wasted writing)
     if(ta) ta.addEventListener('input', () => spDraftSave(id, qi, ta.value));
 
-    // 回填上次答案 + 诊断结果
+    // Backfill last answer + diagnosis result
     if(s.answers[qi]){
       if(ta && s.answers[qi].text) ta.value = s.answers[qi].text;
       if(resultEl && s.answers[qi].result){
@@ -61,18 +61,18 @@ function bindQuestionEvents(id){
           resultEl.style.display = 'block';
         }
       }
-      // 回填 AI 辅助结果（逻辑链 + 折叠参考英文，不自动填框）
+      // Backfill AI assist results (logic chain + collapsible reference English; does not auto-fill the box)
       const aiHelper = s.answers[qi].aiHelper;
       if(aiHelper && (aiHelper.logicChain || aiHelper.answer)){
         const aiRes = li.querySelector('.sp-q-result[data-qi="' + qi + '"]');
         if(aiRes) renderAIHelper(aiRes, aiHelper);
-        /* 10/2：把上次填过的「想法」回填进输入框——否则退出再进来她白填了一遍。 */
+        /* 10/2: backfill the previously entered "idea" into the input box — otherwise leaving and re-entering wastes her typing. */
         if(aiHelper.idea){
           const ideaEl = li.querySelector('.sp-idea[data-qi="' + qi + '"]');
           if(ideaEl && !ideaEl.value) ideaEl.value = aiHelper.idea;
         }
       }
-      // 渲染提交历史记录（每次手写提交都会记录，点击可回填，✕ 可删除）
+      // Render submission history (every manual submission is recorded; click to backfill, ✕ to delete)
       renderSubmitRecords(s.answers[qi].records, li.querySelector('.sp-rec-list[data-qi="' + qi + '"]'), (rec) => {
         if(ta && rec.text != null){ ta.value = rec.text; ta.dispatchEvent(new Event('input', { bubbles: true })); }
         if(resultEl && rec.result){
@@ -82,7 +82,7 @@ function bindQuestionEvents(id){
       }, (i) => removeSubmitRecord(s, qi, i));
     }
 
-    // 题目语音播放（点按钮朗读当前小问题，不触发展开）
+    // Question speech playback (clicking the button reads the current sub-question aloud without toggling expansion)
     const tts = li.querySelector('.sp-tts');
     if(tts) tts.addEventListener('click', e => {
       e.stopPropagation();
@@ -90,11 +90,11 @@ function bindQuestionEvents(id){
       if(txt && txt.textContent.trim()) speakQuestion.speak(txt.textContent.trim(), tts);
     });
 
-    // 9/15 之之：回答面板默认展开、取消折叠——原「点题干展开/收起」交互删除。
-    // SPK-AUTOSPEAK-OFF-1（10-31 A2）：朗读现在**只**由用户点这颗喇叭触发，
-    // 「切题时自动读一次」已在 sp-list.js 里删除（她「不要再播放了，我在看剧很烦」）。
+    // 9/15 Zhizhi: answer panel expanded by default, folding removed — the old "click the question stem to expand/collapse" interaction is gone.
+    // SPK-AUTOSPEAK-OFF-1 (10-31 A2): read-aloud is now triggered **only** by the user clicking this speaker button,
+    // "auto-read once on question switch" was removed in sp-list.js (her words: "stop playing it, I'm watching a show and it's annoying").
 
-    // AI 诊断
+    // AI diagnosis
     const diag = li.querySelector('.sp-diag[data-qi="' + qi + '"]');
     if(diag) diag.addEventListener('click', e => {
       e.stopPropagation();
@@ -108,34 +108,34 @@ function bindQuestionEvents(id){
       }
       diagnoseAnswer(id, qi, questionText, answer);
     });
-    // 9/22 之之：回车即 AI 诊断（Shift+Enter 换行；诊断中按钮 disabled 天然防连击）
+    // 9/22 Zhizhi: Enter triggers AI diagnosis (Shift+Enter for newline; the button is disabled during diagnosis, naturally preventing double-clicks)
     bindEnterSubmit(ta, diag);
 
-    // AI 辅助：按人设一键生成
+    // AI assist: one-click generation per persona
     const aiBtn = li.querySelector('.sp-ai-helper[data-qi="' + qi + '"]');
     if(aiBtn) aiBtn.addEventListener('click', e => {
       e.stopPropagation();
       generateAIHelper(id, qi);
     });
 
-    // 清空（仅清空当前编辑框与诊断结果，不删历史提交记录）
+    // Clear (clears only the current edit box and diagnosis result, does not delete submission history)
     const clr = li.querySelector('.sp-ans-clear[data-qi="' + qi + '"]');
     if(clr) clr.addEventListener('click', e => {
       e.stopPropagation();
-      if(ta){ ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); }   // 9/13：派发 input 让草稿保存同步清空，否则清空后点保存旧答案又回来
+      if(ta){ ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); }   // 9/13: dispatch input so the draft save clears in sync; otherwise the old answer comes back after clearing if you hit save
       if(resultEl){ resultEl.innerHTML = ''; resultEl.style.display = 'none'; }
     });
   });
 }
 
-// 提交历史渲染（每次手写提交都会记录，点击可回填到输入框 / 诊断结果；onDelete 提供则每条带删除按钮）
+// Submission history rendering (every manual submission is recorded; click to backfill into the input box / diagnosis result; if onDelete is provided, each entry gets a delete button)
 function renderSubmitRecords(records, container, onPick, onDelete){
   if(!container) return;
   const list = records || [];
   const html = [];
   for(let i = 0; i < list.length; i++){
     const r = list[i];
-    if(!r || !r.text) continue; // 旧录音记录（无 text）过滤掉
+    if(!r || !r.text) continue; // Filter out old recording entries (no text)
     const dt = new Date(r.ts).toLocaleString('zh-CN', {month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit'});
     const sc = (r.score && r.score.overall != null) ? ' · ' + scoreLabel(r.score.overall) + '分' : '';
     const preview = (r.text || '').slice(0, 28).replace(/\n/g, ' ');
@@ -147,7 +147,7 @@ function renderSubmitRecords(records, container, onPick, onDelete){
   if(onPick){
     container.querySelectorAll('.sp-rec-item').forEach(item => {
       item.addEventListener('click', (e) => {
-        if(e.target.closest('.sp-rec-del')) return; // 点删除按钮不触发回填
+        if(e.target.closest('.sp-rec-del')) return; // Clicking the delete button doesn't trigger backfill
         container.querySelectorAll('.sp-rec-item').forEach(x => x.classList.toggle('active', x === item));
         const rec = (records || [])[+item.dataset.idx];
         if(rec) onPick(rec);
@@ -164,7 +164,7 @@ function renderSubmitRecords(records, container, onPick, onDelete){
   }
 }
 
-// 删除一条提交历史（key 为 P1 小题序号或 'p2'），删除后重渲染列表并重算分数
+// Delete one submission history entry (key is the P1 sub-question index or 'p2'); after deletion re-render the list and recompute scores
 function removeSubmitRecord(s, key, idx){
   if(!s || !s.answers || !s.answers[key] || !s.answers[key].records) return;
   const recs = s.answers[key].records;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.deepseek.com; object-src 'none'; base-uri 'none'" />
-<!-- frame-ancestors 只由 HTTP 响应头下发（CF Pages 根目录 _headers）：按 CSP 规范它写在 meta 里会被浏览器忽略 -->
+<!-- frame-ancestors is delivered only via HTTP response headers (CF Pages root _headers): per the CSP spec, writing it in meta is ignored by browsers -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <title>学生数据 · 雅思备考 Hub</title>
@@ -24,13 +24,13 @@
 <div id="bootLoader" class="hub-loader show" aria-hidden="true"><div class="ui-loader" role="status" aria-label="Loading"><span class="ui-loader-dot"></span><span class="ui-loader-dot m2"></span><span class="ui-loader-dot m3"></span><span class="ui-loader-shadow"></span><span class="ui-loader-shadow m2"></span><span class="ui-loader-shadow m3"></span></div></div>
 <nav class="top-nav" id="mainNav"><div class="top-nav-inner"></div></nav>
 
-<!-- 三级权限第二批（2026-10-22）：老师端「学生数据」页。
-     🔴 整页只读：除了名单搜索框，没有任何可编辑控件；提交原文一律转义后渲染。
-     数据全部来自 /api/roles（白名单四块），**不读本地 DATA** —— 老师看的是学生云端的真数据，
-     不是自己浏览器里那份。 -->
+<!-- Tiered permissions, second batch (2026-10-22): teacher-side "Student Data" page.
+     🔴 Entire page is read-only: apart from the roster search box, there are no editable controls; all submitted text is escaped before rendering.
+     All data comes from /api/roles (whitelist of four blocks), **local DATA is not read** — the teacher sees the student's real cloud data,
+     not the copy in their own browser. -->
 <main class="container tch-wrap">
   <div id="tchRoot">
-    <!-- 骨架屏：形状 = 真实布局形状（左名单 + 右详情），内容到了不跳位 -->
+    <!-- Skeleton screen: shape = the real layout shape (roster on the left + details on the right), so nothing shifts when content arrives -->
     <div class="tch-skel" aria-hidden="true">
       <div class="skel-row"><span class="skel-av"></span><span class="skel-bar w42"></span></div>
       <div class="skel-bar w66"></div>

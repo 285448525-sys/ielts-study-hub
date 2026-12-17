@@ -1,33 +1,33 @@
-/* === js/sp-p3.js · 口语页 H 区：P3 追问与 AI ===
+/* === js/sp-p3.js · Speaking page Section H: P3 follow-ups and AI ===
  *
- * 10-24 T-009 S-4b：从 js/speaking.js 原样搬来，函数体一个字没改。
- * 本文件取自 speaking.js 的 12 段 / 363 行。
+ * 10-24 T-009 S-4b: moved verbatim from js/speaking.js; not a single character of function bodies changed.
+ * This file was taken from speaking.js's 12 blocks / 363 lines.
  *
- * 内容清单：
- *   renderP3Step            P3 逐题追问渲染（题号 + 朗读 + 题目 + 回答框 + AI辅助 + 结果容器）
- *   toggleTranslateP3Q      单题中文翻译开关
- *   renderP3All / p3Tier    整组渲染 / 档位判定
- *   p3HelperSys / p3ReviewSys    两个 AI 提示词
- *   parseP3Helper / generateP3Helper    AI 辅助解析与调用
- *   reviewP3Answer / parseP3Review / renderP3ReviewHtml   复盘解析与渲染
- *   renderP3Helper          辅助结果渲染
+ * Contents:
+ *   renderP3Step            P3 per-question follow-up rendering (question number + read-aloud + question + answer box + AI assist + result container)
+ *   toggleTranslateP3Q      single-question Chinese translation toggle
+ *   renderP3All / p3Tier    whole-group rendering / tier determination
+ *   p3HelperSys / p3ReviewSys    the two AI prompts
+ *   parseP3Helper / generateP3Helper    AI assist parsing and invocation
+ *   reviewP3Answer / parseP3Review / renderP3ReviewHtml   review parsing and rendering
+ *   renderP3Helper          assist-result rendering
  *
- * 🔴 红线一：只换文件住址，函数体一字未改（T-009 唯一要求）。
- * 🔴 红线二：所有顶层声明一律 var / function —— 软导航用 window.eval 逐文件重跑，
- *   const 只活在那一次 eval 的词法作用域，到隔壁文件里就是 undefined。
- *   （函数体内部的 const/let 不受影响，本文件保留原样。）
- * 🔴 红线三：不带 BOM。
+ * 🔴 Red line 1: only the file address changed; function bodies are untouched (T-009's only requirement).
+ * 🔴 Red line 2: all top-level declarations must be var / function — soft navigation re-runs each file via window.eval,
+ *   const only lives in that one eval's lexical scope and is undefined in the file next door.
+ *   (const/let inside function bodies are unaffected; this file keeps them as-is.)
+ * 🔴 Red line 3: no BOM.
  *
- * 依赖（全局 function，defer 全部执行完才调用，顺序不影响）：
- *   H → G  spTargetBand（5 处）
- *   另用 sp-core 的 $ / escapeHtml，sp-stats 的 aiJson / callRelay
+ * Dependencies (global functions; defer has fully executed before calls, so order doesn't matter):
+ *   H → G  spTargetBand (5 places)
+ *   Also uses sp-core's $ / escapeHtml and sp-stats's aiJson / callRelay
  *
- * 加载位置：speaking.html 里排在 sp-story.js 之后、sp-diag.js 之前。
+ * Load position: in speaking.html, after sp-story.js and before sp-diag.js.
  */
-/* === P3 逐题追问渲染 ===
-   行为：把第 i 题（已生成）渲染进 #p3List 末尾；首题无"上一题"标注，续题标注"追问 N"。
-   每题：题号 + 朗读 + 题目 + 回答框 + AI辅助按钮 + 结果容器。
-   绑定朗读 / AI辅助 / 回填已存辅助结果。保存事件（#p3SaveBtn）由 openDetail 统一绑定。 */
+/* === P3 per-question follow-up rendering ===
+   Behavior: renders question i (already generated) at the end of #p3List; the first question has no "previous" label, subsequent ones are labeled "follow-up N".
+   Each question: number + read-aloud + question + answer box + AI assist button + result container.
+   Binds read-aloud / AI assist / backfills saved assist results. The save event (#p3SaveBtn) is bound centrally by openDetail. */
 function renderP3Step(s, container, i){
   if(!container) return;
   const p3 = s.answers && s.answers.p2 && s.answers.p2.p3;
@@ -62,7 +62,7 @@ function renderP3Step(s, container, i){
   if(aiBtn) aiBtn.addEventListener('click', e => { e.stopPropagation(); generateP3Helper(s.id, i); });
   const reviewBtn = div.querySelector('.sp-p3-review-btn');
   if(reviewBtn) reviewBtn.addEventListener('click', e => { e.stopPropagation(); reviewP3Answer(s.id, i); });
-  // 9/22 之之：回车即「老师帮我改」（Shift+Enter 换行）
+  // 9/22 Zhizhi: Enter triggers "Teacher, help me revise" (Shift+Enter for a newline)
   bindEnterSubmit(div.querySelector('.sp-p3-textarea[data-i="' + i + '"]'), reviewBtn);
   const savedHelper = (Array.isArray(p3.aiHelper)) ? p3.aiHelper[i] : null;
   if(savedHelper && (savedHelper.main || savedHelper.extend || savedHelper.cn || savedHelper.raw)){
@@ -71,8 +71,8 @@ function renderP3Step(s, container, i){
   }
 }
 
-/* P3 单题翻译：点「译」把当前（已净化的）问题译为中文，内联显示在问题下方，不离开页面。
-   结果缓存进 p3.questionsCN[i]，刷新或重开详情仍可见；再次点击切换显隐。 */
+/* P3 single-question translation: click "Translate" to translate the current (sanitized) question into Chinese, shown inline below the question without leaving the page.
+   Results are cached in p3.questionsCN[i], so they remain visible after refresh or reopening the detail; clicking again toggles visibility. */
 async function toggleTranslateP3Q(id, i, btn){
   const s = DATA.speaking.find(x => x.id === id);
   if(!s) return;
@@ -81,7 +81,7 @@ async function toggleTranslateP3Q(id, i, btn){
   const qDisp = purifyP3Question(p3.questions[i]);
   const cnLine = document.querySelector('#p3List .sp-p3-q[data-i="' + i + '"] .sp-p3-cn-line');
   if(!cnLine) return;
-  // 已译过：切换显隐，不重复调接口
+  // Already translated: toggle visibility without calling the endpoint again
   if(p3.questionsCN && p3.questionsCN[i]){
     cnLine.hidden = !cnLine.hidden;
     return;
@@ -105,7 +105,7 @@ async function toggleTranslateP3Q(id, i, btn){
   }
 }
 
-/* 重新渲染整段（用于回填已有 P3 数据：已有几题就渲染几题，并显示"下一道追问"到当前步） */
+/* Re-render the whole section (used to backfill existing P3 data: render as many questions as exist, and show "next follow-up" up to the current step) */
 function renderP3All(s, container){
   if(!container) return;
   container.innerHTML = '';
@@ -114,33 +114,33 @@ function renderP3All(s, container){
   for(let i = 0; i < n; i++) renderP3Step(s, container, i);
 }
 
-/* P3 四档映射：L1≤5.0 / L2 5.5 / L3 6.0 / L4≥6.5（2026-10-12 取代 10/2 的 <6/≥6 二档；
-   分档设计与档位文案经 Camille 批准，见 design/口语AI目标分分档_实施方案_2026-10-12.md。
-   动机：原 prompt 按她个人 5.5 基础定制，宣发后涌入不同基础用户 → 按口语目标分分档。 */
+/* P3 four-tier mapping: L1≤5.0 / L2 5.5 / L3 6.0 / L4≥6.5 (2026-10-12 replaces the 10/2 two-tier <6/≥6 split;
+   the tier design and tier copy were approved by Camille, see design/speaking-ai-target-score-tiers_implementation-plan_2026-10-12.md.
+   Motivation: the original prompt was tailored to her personal 5.5 baseline; after launch users with different baselines poured in → tier by speaking target score. */
 function p3Tier(){
   const t = spTargetBand();
   return t <= 5 ? 'L1' : (t < 6 ? 'L2' : (t < 6.5 ? 'L3' : 'L4'));
 }
 
-// P3 单题 AI 辅助的 system prompt（四档化；结构仍是「锚句 + because 尾巴」，锚句库 8→12 条）
+// System prompt for P3 single-question AI assist (four tiers; structure still "anchor sentence + because tail", anchor library 8→12 entries)
 function p3HelperSys(){
   const t = spTargetBand(), tier = p3Tier();
   const head = `身份：雅思口语 Part 3 答题辅助工具，考生目标口语 ${t} 分（${tier} 档）。直接产出考场可说的完整英文回答——观点明确、带一个 because 拓展，词汇与句式严格匹配目标分，仍须口语化。`;
-  /* 规则1 词汇四档：L1 保留 24 词池硬锁（低分用户举例子易跑偏）；L2 池优先+少量高中词；L3/L4 按分匹配 */
+  /* Rule 1 vocabulary in four tiers: L1 keeps the hard-locked 24-word pool (low-score users drift when giving examples); L2 pool-first + a few upper-secondary words; L3/L4 matched by band */
   const p3Rule1 = {
     L1: '1. 词汇：只用初中-高中最基础词。because 后面的理由（即「尾巴」）只能用以下「词汇池」里的词或其最简单变形：happy, tired, relax, relaxed, bored, boring, easy, hard, same, different, need, want, like, feel, study, work, family, friends, food, money, time, life, people, day。严禁使用 pool 以外的任何抽象词、学术词、生僻形容词/副词（如 cognitive, flexible, enhance, identity, landmark, concrete, construct, symbolize 等）。',
     L2: '1. 词汇：优先用「词汇池」里的最简单词（happy, tired, relax, easy, hard, same, different, study, work, family, friends, time, life, people, day 等），允许少量高中常见词（如 popular, convenient, healthy, important, improve）；严禁学术词与生僻词（如 cognitive, enhance, identity, landmark, concrete）。',
     L3: `1. 词汇与句式：与目标口语 ${t} 分匹配——可使用该分数段地道、自然的词汇与搭配（如 essential, efficient, responsibility, technology, environment 这一档），允许 1 个从句展开；必须像真人聊天一样口语化，不许堆砌书面大词。锚句可按题目用同档词汇自然改写，但结构仍是「锚句 + because 尾巴」。`,
     L4: `1. 词汇与句式：与目标口语 ${t} 分匹配——地道习语与自然搭配，允许从句展开与较高级表达；但必须像真人聊天一样口语化，不许背书面语、不许堆砌大词。锚句仅作结构参考，可按题目用同档词汇自然改写。`
   }[tier];
-  /* 规则2 长度四档（10-15s → 20-30s 梯度） */
+  /* Rule 2 length in four tiers (10-15s → 20-30s gradient) */
   const p3Rule2 = {
     L1: '2. 输出只给「一句话英文」：结构 = 锚句 + 尾巴（尾巴里已含 because，直接拼接，绝对不要再额外写 because）。总长度 2 句以内、10-15 秒说完。',
     L2: '2. 输出只给「一句话英文」：结构 = 锚句 + 尾巴（尾巴里已含 because，直接拼接，绝对不要再额外写 because）。总长度 2 句、10-20 秒说完。',
     L3: '2. 输出给「一小段话英文」：结构 = 锚句 + because 尾巴（直接拼接，不要再额外写 because），再接一个泛化例子句。总长度 2-3 句、15-25 秒说完。',
     L4: '2. 输出给「一小段话英文」：结构 = 锚句 + because 尾巴（直接拼接，不要再额外写 because），再接一个例子或补充句。总长度 3 句左右、20-30 秒说完。'
   }[tier];
-  /* 规则3 例子环分档（原「全档禁 for example」是按 5.5 定制的短板：6 分最缺的正是展开一层） */
+  /* Rule 3 example loop by tier (the old "for example banned at all tiers" was a 5.5-tailored weakness: what a band 6 most lacks is exactly one layer of elaboration) */
   const p3Rule3 = {
     L1: '3. 绝对禁止：for example / for instance / such as（一个都不许出现）；禁止中文、禁止解释「为什么这样答」、禁止三段式拆解；禁止出现两个 because。',
     L2: '3. 绝对禁止：for example / for instance / such as（一个都不许出现）；禁止中文、禁止解释「为什么这样答」、禁止三段式拆解；禁止出现两个 because。',
@@ -148,14 +148,14 @@ function p3HelperSys(){
     L4: '3. 允许泛化例子环：可用 "for example, ..." 或 "such as" 引出概念性例子；仍禁止长篇个人故事；禁止中文与解释；禁止出现两个 because。'
   }[tier];
   const p3Rule4 = '4. 重复问题：若考生连续追问，可用 "Well, like I said..." / "Well, what I mean is..." 换词重复，但不超过两次，第三次直接简化。';
-  /* 答题逻辑的微调口径四档 */
+  /* Answer-logic tuning guidance in four tiers */
   const p3PoolLogic = {
     L1: '- 如需结合当前题目微调，只能把尾巴里的词换成「词汇池」内的其他简单词（例如题目谈学习，就把 tired 换成 study is hard），不可引入 pool 外词汇；',
     L2: '- 如需结合当前题目微调，优先把尾巴里的词换成池内简单词，允许用少量高中常见词改写（如 convenient, popular），不可引入学术词；',
     L3: '- 如需结合当前题目微调，可在保持「锚句 + because 尾巴」结构的前提下，用与目标分匹配的地道词汇改写尾巴；例子句须泛化、贴合题目主题；',
     L4: '- 如需结合当前题目微调，可在保持「锚句 + because 尾巴」结构的前提下，用地道搭配改写尾巴；例子句须泛化、贴合题目主题；'
   }[tier];
-  /* 输出格式示例随档位变（L3/L4 含例子环） */
+  /* Output-format examples vary by tier (L3/L4 include the example loop) */
   const tierOutEx = {
     L1: "锚句 + 尾巴，例如：Actually, I don't think there is much difference, because the feeling is the same.",
     L2: "锚句 + 尾巴，例如：Actually, I don't think there is much difference, because the feeling is the same.",
@@ -208,8 +208,8 @@ ${p3PoolLogic}
 <${tierOutEx}>`;
 }
 
-// P3「老师帮我改」：2026-10-12 四档化（取代 10/2 的 <6/≥6 二档，设计见 design/口语AI目标分分档_实施方案_2026-10-12.md）。
-// 🔴 输出格式两行也要按档参数化——原「（2句以内，无例子）」写死，L3/L4 放开例子环后会与规则互斥（10/2 互斥病同款）。
+// P3 "Teacher, help me revise": four tiers as of 2026-10-12 (replaces the 10/2 <6/≥6 two-tier split; see design/speaking-ai-target-score-tiers_implementation-plan_2026-10-12.md for the design).
+// 🔴 The two output-format lines must also be parameterized by tier — the original hardcoded "(within 2 sentences, no examples)" would contradict the rules once L3/L4 allow the example loop (same contradiction bug as 10/2).
 function p3ReviewSys(){
   const t = spTargetBand(), tier = p3Tier();
   const head = `你是雅思口语Part3答题老师，考生目标口语 ${t} 分（${tier} 档）。直接给一版与目标分匹配的改动后回答（英文），表达自然、准确即可，词汇句式严格匹配目标分。`;
@@ -226,7 +226,7 @@ function p3ReviewSys(){
     L3: '2. 主回答铁则：2-3句、15-25秒；观点明确并带原因展开，可再接1个泛化例子句（for example + 概念性例子，禁止个人具体故事）；允许与目标分匹配的复合结构。',
     L4: '2. 主回答铁则：3句左右、20-30秒；观点+原因展开+例子或补充；可用for example/such as引出概念性例子；允许自然长句。'
   }[tier];
-  /* 输出格式行四档（防互斥指令） */
+  /* Output-format lines in four tiers (to prevent contradictory instructions) */
   const rvFmt = {
     L1: '主回答：xxx（2句以内，无例子）',
     L2: '主回答：xxx（2句，无例子）',
@@ -247,7 +247,7 @@ ${rvFmt}
 追问拓展：xxx（3句以内，含because，可选）`;
 }
 
-// 把 AI 返回的 🔹 三段式文本拆成 {main, extend, cn}
+// Split the AI-returned 🔹 three-part text into {main, extend, cn}
 function parseP3Helper(content){
   const r = { main:'', extend:'', cn:'', raw: content || '' };
   if(!content) return r;
@@ -271,7 +271,7 @@ async function generateP3Helper(id, i){
   if(!p3 || !Array.isArray(p3.questions)){ toast('还没有 P3 题目，先点「P3追问」生成'); return; }
   const q = p3.questions[i];
   if(!q){ toast('题目为空'); return; }
-  // 考生 P2 回答文本：优先实时框内，否则已存
+  // Candidate's P2 answer text: prefer the live textarea contents, otherwise the saved one
   const ta = document.getElementById('p2Ans');
   const p2Text = (ta && ta.value && ta.value.trim()) || (s.answers.p2 && s.answers.p2.text) || '';
 
@@ -300,7 +300,7 @@ async function generateP3Helper(id, i){
   }
 }
 
-// 考生用同一个回答框里的内容，老师按 5.5 规则挑问题 + 给改后合规版本
+// The candidate uses the content of the same answer box; the teacher picks out problems per the 5.5 rules + gives a revised compliant version
 async function reviewP3Answer(id, i){
   const s = DATA.speaking.find(x => x.id === id);
   if(!s) return;
@@ -327,7 +327,7 @@ async function reviewP3Answer(id, i){
     const parsed = parseP3Review(content);
     resultEl.innerHTML = '<div class="sp-p3-result-tag">老师改动</div>' + renderP3ReviewHtml(parsed);
     resultEl.style.display = 'block';
-    // 绑定朗读
+    // Bind read-aloud
     resultEl.querySelectorAll('.sp-p3-tts').forEach(b => {
       const body = b.closest('.sp-p3-block').querySelector('.sp-p3-block-body');
       const txt = body ? body.textContent.trim() : '';
@@ -341,23 +341,23 @@ async function reviewP3Answer(id, i){
   }
 }
 
-// 把 AI 返回的「主回答：x / 追问拓展：y」拆成 {main, extend}
+// Split the AI-returned "Main answer: x / Follow-up extension: y" into {main, extend}
 function parseP3Review(content){
   const r = { main:'', extend:'', raw: content || '' };
   if(!content) return r;
   const txt = String(content);
-  // 抽「主回答：」段到「追问拓展：」或末尾之间
+  // Extract the "Main answer:" section up to "Follow-up extension:" or the end
   const mMain = txt.match(/主回答[：:]\s*([\s\S]*?)(?=(?:\n\s*追问拓展[：:])|$)/);
   if(mMain) r.main = mMain[1].trim();
-  // 抽「追问拓展：」段到末尾
+  // Extract the "Follow-up extension:" section to the end
   const mExtend = txt.match(/追问拓展[：:]\s*([\s\S]*?)$/);
   if(mExtend) r.extend = mExtend[1].trim();
-  // 兜底：若 AI 没按格式输出，整段当主回答
+  // Fallback: if the AI didn't follow the format, treat the whole text as the main answer
   if(!r.main && !r.extend) r.main = txt.trim();
   return r;
 }
 
-// 渲染「老师帮我改」结果：只一个块，里面包含主回答 + 追问拓展，整块可朗读
+// Render the "Teacher, help me revise" result: a single block containing the main answer + follow-up extension, the whole block readable aloud
 function renderP3ReviewHtml(r){
   if(!r) return '';
   const all = [];
@@ -374,11 +374,11 @@ function renderP3ReviewHtml(r){
   return h;
 }
 
-// 渲染 P3 单题 AI 辅助结果（极简：仅显示一句英文，不附加说明）
+// Render the P3 single-question AI assist result (minimal: shows only one English sentence, no extra explanation)
 function renderP3Helper(el, r){
   if(!el || !r) return;
   let h = '';
-  // 仅渲染主回答（英文，可朗读）；新 prompt 只返回一句英文，落在 main 上
+  // Render only the main answer (English, readable aloud); the new prompt returns just one English sentence, landing in main
   if(r.main){
     h += '<div class="sp-p3-block">';
     h += '<div class="sp-p3-block-title">AI 辅助 · 参考答案<span class="sp-p3-sub">考场直接说 · 一句即可</span></div>';
@@ -391,7 +391,7 @@ function renderP3Helper(el, r){
   }
   el.innerHTML = h;
   el.style.display = 'block';
-  // 绑定朗读（每个英文块右上角的 TTS 朗读该块正文）
+  // Bind read-aloud (the TTS button at the top-right of each English block reads that block's body)
   el.querySelectorAll('.sp-p3-tts').forEach(b => {
     const body = b.closest('.sp-p3-block').querySelector('.sp-p3-block-body');
     const txt = body ? body.textContent.trim() : '';

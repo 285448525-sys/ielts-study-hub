@@ -1,50 +1,50 @@
-// Cloudflare Pages Function: /api/roles —— 三级角色权限（普通用户 / 管理员（机构教师）/ 系统管理员）
+// Cloudflare Pages Function: /api/roles — three-tier role permissions (regular user / admin (institution teacher) / system administrator)
 //
-// ⭐ 2026-10-21 她拍板（导师要求每个系统至少三类权限，且上级能指定和取消下级）：
-//   普通用户 = 现有注册考生（role 缺省即此层）
-//   管理员（机构教师）= 由系统管理员指定；可绑定学生账号、只读查看学生学习数据与练习提交；
-//                       不参与系统配置、不能改任何账号权限
-//   系统管理员 = 现有站长台 admin.html；可指定与取消管理员、开通收回会员、账号身份判定、查看运行概览
+// ⭐ 2026-10-21 she approved (the mentor requires every system to have at least three permission tiers, with superiors able to assign and revoke subordinates):
+//   Regular user = existing registered test takers (default when role is absent)
+//   Admin (institution teacher) = assigned by the system administrator; can bind student accounts and read-only view students' learning data and practice submissions;
+//                       does not take part in system configuration and cannot change any account's permissions
+//   System administrator = existing owner console admin.html; can assign/revoke admins, grant/revoke membership, determine account identity, view the operations overview
 //
-// ⚠️ 角色**不进 DATA**：DATA 整份上云、会被云同步覆盖（用户可改本地数据）→ 权限必须只存服务端。
-//   角色写入只发生在站长台授权/取消那一刻（functions/api/admin.js 的 role_set / bind_set），
-//   本文件**只读不写**，零 KV 写 → 不增加每日 1000 次写的压力。
+// ⚠️ Roles **do not go into DATA**: DATA is uploaded to the cloud as a whole and can be overwritten by cloud sync (users can edit local data) → permissions must be stored server-side only.
+//   Role writes happen only at the moment of granting/revoking in the owner console (role_set / bind_set in functions/api/admin.js);
+//   this file is **read-only**, zero KV writes → adds no pressure on the 1000 writes/day limit.
 //
-// KV 键（SYNC_KV）：
-//   role:<email>       'teacher' | 'root'         —— 无此键 = 普通用户
-//   bind:<teacherEmail> ["student@x.com", ...]    —— 该管理员绑定的学生邮箱数组
+// KV keys (SYNC_KV):
+//   role:<email>       'teacher' | 'root'         — key absent = regular user
+//   bind:<teacherEmail> ["student@x.com", ...]    — array of student emails bound to this admin
 //
-// 接口（鉴权口径与 /api/sync 完全一致：X-Session 头 → sess:<token> → email）：
+// Endpoints (auth rules identical to /api/sync: X-Session header → sess:<token> → email):
 //   GET  /api/roles?action=me        → { ok, acct, role }
 //   GET  /api/roles?action=students  → { ok, students:[{email,nickname,lastActive}] }
-//        只回邮箱 + 最近活跃时间（nickname 恒为空串，10-22 起列表不再读学生 blob）；
-//        **绝不回任何学习数据**。
+//        returns only email + last active time (nickname is always an empty string; since 10-22 the list no longer reads student blobs);
+//        **never returns any learning data**.
 //   GET  /api/roles?action=perm      → { ok, acct, role, mine:{...}, all:{ user:{...}, teacher:{...}, root:{...} }, source }
-//        （11-14 第二批「身份规矩」）返回**当前生效的权限矩阵**——14 个站长台真实动作点
-//        × 三角色。11-14 第三批起可配置化：读 KV 配置键 permcfg（admin.js perm_set 写入），
-//        读不到 / 损坏 / 为空 → fail closed 整份回落本表（PERM_DEFAULTS）。
-//   GET  /api/roles?view=<email>     → 老师看学生（只读；必须在自己 bind 列表内）
-//       回包只搬白名单字段：成绩记录（分数与时间）/ 学习时长（按模块）/ 词汇掌握度（各级词量统计）/
-//       口语与写作提交原文（教学批改必要）。**绝不整包透传 DATA**，绝不回 token / settings / relayToken。
+//        (11-14 batch 2 "identity rules") returns the **currently effective permission matrix** — 14 real action points in the owner console
+//        × three roles. Configurable since 11-14 batch 3: reads KV config key permcfg (written by admin.js perm_set),
+//        unreadable / corrupt / empty → fail closed, fall back wholesale to this table (PERM_DEFAULTS).
+//   GET  /api/roles?view=<email>     → teacher views a student (read-only; must be in own bind list)
+//        response carries only whitelisted fields: score records (score and time) / study duration (by module) / vocabulary mastery (word counts by level) /
+//       raw speaking and writing submissions (needed for teaching feedback). **Never pass through DATA wholesale**, never return token / settings / relayToken.
 //
-// 🔴 安全铁律（fail closed）：无凭证、token 解析失败、角色读不到、任何未捕获异常 → 一律按无权限处理；
-//   绝不「查不到就放行」。本文件不含任何写学生数据的路径。
+// 🔴 Security iron rule (fail closed): no credentials, token parse failure, unreadable role, any uncaught exception → always treated as no permission;
+//   never "allow if not found". This file contains no path that writes student data.
 //
-// 账号格式：直接复用 /api/auth 的 ACCT_RE 与 acctKey()（**不在本文件重写正则**，
-//   历史上三处拷贝不同步 → 401 → token 被清）。
+// Account format: directly reuse ACCT_RE and acctKey() from /api/auth (**do not rewrite the regex in this file**,
+//   historically three copies drifted out of sync → 401 → token cleared).
 
 import { ACCT_RE, acctKey, readSession } from './auth.js';
 import { corsHeaders, preflight } from './_cors.js';
 
 const CORS_OPTS = { methods: 'GET, POST, OPTIONS' };
 
-/* 从 X-Session 解出邮箱；任何异常都返回空串（fail closed） */
+/* Decode email from X-Session; any exception returns an empty string (fail closed) */
 async function sessionEmail(request, env) {
   const sess = await readSession(env.SYNC_KV, request, null, false);
   return sess ? sess.acct : '';
 }
 
-/* 读角色。只认两个合法值，其余（含读失败）一律当普通用户 —— 升级靠站长台显式写，不靠推断 */
+/* Read role. Only two valid values recognized; anything else (including read failure) is treated as regular user — elevation requires an explicit write from the owner console, never inference */
 async function roleOf(kv, email) {
   if (!email) return '';
   try {
@@ -53,7 +53,7 @@ async function roleOf(kv, email) {
   } catch (e) { return ''; }
 }
 
-/* 读绑定学生列表（只保留合法邮箱、去重、限 50 个） */
+/* Read bound student list (keep only valid emails, dedupe, cap at 50) */
 async function bindOf(kv, email) {
   if (!email) return [];
   try {
@@ -70,24 +70,24 @@ async function bindOf(kv, email) {
   } catch (e) { return []; }
 }
 
-/* 邮箱账号 → 云端数据键（与 /api/auth 的 acctKey() 同族；数据键由 /api/sync 写） */
+/* Email account → cloud data key (same family as acctKey() in /api/auth; the data key is written by /api/sync) */
 function syncKeyOf(email) { return 'sync:e:' + String(email || '').trim().toLowerCase(); }
 function metaKeyOf(email) { return 'meta:e:' + String(email || '').trim().toLowerCase(); }
 
-/* ── 权限默认矩阵（11-14 第二批「身份规矩」）────────────────────────────────
-   14 个权限点 = functions/api/admin.js 现有动作（overview / probe_clean / invite_mint /
+/* ── Default permission matrix (11-14 batch 2 "identity rules") ────────────────
+   14 permission points = existing actions in functions/api/admin.js (of overview / probe_clean / invite_mint /
    invite_revoke / vip_grant / vip_revoke / price_set / price_clear / role_set / bind_set /
-   audit_list / fb_list / fb_get / fb_read / judge_set / fb_del 中取站长台界面真实暴露的 14 个，
-   与样子稿 ADMIN-PERM-3 一一对应），零凭空发明。
-   默认口径（她 10-21 拍板的三级定义 + 11-14 样子稿）：
-     user    = 全关（最小权限，fail closed）
-     teacher = 只读三处：查看总览 / 查看操作审计 / 读取反馈（与 teacher.html 只读定位一致，
-               不参与系统配置、不能改任何账号权限——price/role/vip/删除类一律不在）
-     root    = 全量 true（结构性锁死，配置界面不可改这一档）
-   🔴 本表只读、硬编码、不进 KV —— 后续配置化（第三批）落 KV 后，本表降级为回落默认；
-      在那之前它就是唯一权威。role_set / bind_set 行为一字不改。
-      11-14 第三批起本表导出给 admin.js 复用（perm_set 校验 / perm_get 回默认矩阵），
-      保证「默认口径」只有这一份来源。 */
+   audit_list / fb_list / fb_get / fb_read / judge_set / fb_del, the 14 actually exposed in the owner console UI,
+   matching mockup ADMIN-PERM-3 one-to-one), zero inventions.
+   Default policy (the three-tier definition she approved on 10-21 + the 11-14 mockup):
+     user    = all off (least privilege, fail closed)
+     teacher = read-only in three places: view overview / view operation audit / read feedback (consistent with teacher.html's read-only role,
+               does not take part in system configuration, cannot change any account's permissions — price/role/vip/delete are all excluded)
+     root    = all true (structurally locked; this tier cannot be changed in the config UI)
+   🔴 This table is read-only, hardcoded, and not stored in KV — once later configurability (batch 3) lands in KV, this table downgrades to the fallback default;
+      until then it is the sole authority. role_set / bind_set behavior is unchanged word for word.
+      Since 11-14 batch 3 this table is exported for admin.js to reuse (perm_set validation / perm_get returning the default matrix),
+      guaranteeing there is only one source for the "default policy". */
 export const PERM_DEFAULTS = {
   user: {
     overview: false, probe_clean: false,
@@ -115,16 +115,16 @@ export const PERM_DEFAULTS = {
   }
 };
 
-/* ── 权限配置读取与校验（11-14 第三批「两页接规矩」）────────────────────────
-   配置键 permcfg（admin.js perm_set 写入）形状：{ user:{14 键 bool}, teacher:{14 键 bool} }。
-   🔴 校验规则（fail closed，任何一条不满足整份丢弃 → 回落 PERM_DEFAULTS）：
-     · 不是合法 JSON / 不是对象 → 丢
-     · 缺 user 或 teacher 档 → 丢（配置必须是「整份」的，半份配置直接不用）
-     · 键集合与 PERM_DEFAULTS 不完全一致（多键少键都算坏）→ 丢
-     · 有一个值不是 boolean → 丢
-     · root 永远不在配置里（结构性锁死，写了也忽略）
-   🔴 读不到（无键）不算坏 —— 配置化的默认态就是「没写过配置」。
-   ⚠️ 每次多一次 KV 读：仅当配置键存在时。KV 读无每日硬限（写才有 1000/天），可接受。 */
+/* ── Permission config read and validation (11-14 batch 3 "both pages follow the rules") ────────────────────────
+   Config key permcfg (written by admin.js perm_set) shape: { user:{14 keys bool}, teacher:{14 keys bool} }.
+   🔴 Validation rules (fail closed; if any rule fails, discard the whole config → fall back to PERM_DEFAULTS):
+     · not valid JSON / not an object → discard
+     · missing the user or teacher tier → discard (config must be "complete"; a partial config is not used at all)
+     · key set does not exactly match PERM_DEFAULTS (extra or missing keys are both bad) → discard
+     · any value is not a boolean → discard
+     · root is never in the config (structurally locked; ignored even if present)
+   🔴 Unreadable (no key) is not an error — the default state of configurability is "no config has been written".
+   ⚠️ Adds one KV read each time: only when the config key exists. KV reads have no daily hard limit (only writes do, 1000/day), so acceptable. */
 const PERM_CFG_KEY = 'permcfg';
 export function parsePermCfg(raw) {
   if (!raw) return null;
@@ -136,10 +136,10 @@ export function parsePermCfg(raw) {
     for (const r of ['user', 'teacher']) {
       const src = o[r], dst = {};
       for (const k of Object.keys(PERM_DEFAULTS[r])) {
-        if (typeof src[k] !== 'boolean') return null;      // 缺键 / 非 bool → 整份丢
+        if (typeof src[k] !== 'boolean') return null;      // Missing key / non-bool → discard whole config
         dst[k] = src[k];
       }
-      if (Object.keys(src).length !== Object.keys(PERM_DEFAULTS[r]).length) return null;  // 多余键 → 整份丢
+      if (Object.keys(src).length !== Object.keys(PERM_DEFAULTS[r]).length) return null;  // Extra key → discard whole config
       out[r] = dst;
     }
     return out;
@@ -147,7 +147,7 @@ export function parsePermCfg(raw) {
 }
 export async function loadPermCfg(kv) {
   let raw = null;
-  try { raw = await kv.get(PERM_CFG_KEY); } catch (e) { raw = null; }   // 读失败也当没配置（fail closed 回落）
+  try { raw = await kv.get(PERM_CFG_KEY); } catch (e) { raw = null; }   // Read failure also treated as no config (fail closed fallback)
   const cfg = parsePermCfg(raw);
   return { cfg: cfg, source: cfg ? 'config' : 'defaults', hasCfg: !!raw };
 }
@@ -155,18 +155,18 @@ function effectiveMatrix(cfg) {
   return {
     user: cfg ? cfg.user : PERM_DEFAULTS.user,
     teacher: cfg ? cfg.teacher : PERM_DEFAULTS.teacher,
-    root: PERM_DEFAULTS.root,                            // root 永远全量，不进配置
+    root: PERM_DEFAULTS.root,                            // root is always all-true and never in config
   };
 }
 
-/* ── 白名单视图构建（老师看学生）──────────────────────────────────────────
-   只搬这四类，字段全部显式点出来 —— 不 Object.assign(data)、不透传任何整包。 */
+/* ── Whitelist view builder (teacher views student) ──────────────────────────────────────────
+   Only these four categories are carried, every field listed explicitly — no Object.assign(data), no wholesale pass-through. */
 function buildView(D) {
   const arr = (v) => Array.isArray(v) ? v : [];
   const num = (v) => (typeof v === 'number' && isFinite(v)) ? v : (isFinite(parseFloat(v)) ? parseFloat(v) : null);
   const day = (s) => String(s || '').slice(0, 10);
 
-  /* ① 成绩记录：模考（题库自动记 + 手工录）、写作 AI 批改 */
+  /* ① Score records: mock exams (auto-recorded from the question bank + manual entries), AI writing grading */
   const mock = arr(D.mockRecords).filter(r => r && r.date).slice(0, 60).map(r => ({
     date: day(r.date),
     type: String(r.type || ''),
@@ -193,7 +193,7 @@ function buildView(D) {
     };
   });
 
-  /* ② 学习时长：按模块聚合 + 近 7 天合计（sessions 是计时表落库的唯一来源） */
+  /* ② Study duration: aggregated by module + last-7-days total (sessions is the only source persisted from the timer) */
   const sessions = arr(D.sessions).filter(s => s && s.startTs);
   const byModule = {};
   let totalSec = 0;
@@ -217,7 +217,7 @@ function buildView(D) {
       .slice(0, 12),
   };
 
-  /* ③ 词汇掌握度：**只下发各级词量统计，不逐词下发**（她/老师的诉求是掌握度，不是词表） */
+  /* ③ Vocabulary mastery: **only per-level word count stats are sent, not word-by-word** (what she/the teacher wants is mastery, not the word list) */
   const words = arr(D.words).filter(w => w && w.en);
   const levelNames = ['0 新词', '1', '2', '3', '4', '5', '6', '7 长期'];
   const lv = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -242,8 +242,8 @@ function buildView(D) {
     levels: lv.map((count, i) => ({ level: i, name: levelNames[i], count: count })),
   };
 
-  /* ④ 练习提交原文：口语（题库每题的作答）+ 写作（批改过的作文）
-     ⚠️ 这两类含原文，是老师批改的必需品；除此之外一个字都不多给。 */
+  /* ④ Raw practice submissions: speaking (answer to each question-bank item) + writing (graded essays)
+     ⚠️ These two contain raw text and are essential for teacher grading; nothing beyond them is given. */
   const subs = [];
   for (const s of arr(D.speaking)) {
     if (!s || !s.answers || typeof s.answers !== 'object') continue;
@@ -286,7 +286,7 @@ export async function onRequest(context) {
     status: status || 200,
     headers: Object.assign({
       'content-type': 'application/json; charset=utf-8',
-      // 🔴 角色必须「取消即生效」：一旦被缓存，取消管理员后入口还会挂着 → 明确 no-store
+      // 🔴 Roles must take effect immediately on revocation: if cached, the entry would linger after an admin is revoked → explicitly no-store
       'cache-control': 'no-store',
     }, corsHeaders(request, env, CORS_OPTS)),
   });
@@ -300,7 +300,7 @@ export async function onRequest(context) {
 
     const url = new URL(request.url);
     const acct = await sessionEmail(request, env);
-    /* 无凭证 / token 过期 / 解析失败 → 401（与 /api/sync 同口径，前端据此回登录页） */
+    /* No credentials / token expired / parse failure → 401 (same rules as /api/sync; the frontend uses this to return to the login page) */
     if (!acct) return json({ ok: false, error: 'unauthorized', msg: '未登录或登录已过期，请重新登录' }, 401);
 
     const kv = env.SYNC_KV;
@@ -309,14 +309,14 @@ export async function onRequest(context) {
     const action = String(url.searchParams.get('action') || '').trim();
     const viewEmail = String(url.searchParams.get('view') || '').trim().toLowerCase();
 
-    /* ── 自己的角色（登录后全站判断入口用；普通用户也允许调，回 role:'user'）── */
+    /* ── Own role (used site-wide after login to decide which entry points show; regular users may call it too, returns role:'user') ── */
     if (action === 'me' || (!action && !viewEmail)) {
       return json({ ok: true, acct: acct, role: role || 'user' });
     }
 
-    /* ── 权限矩阵（11-14 第二批新增 / 第三批接配置）：登录即可查，回的是「自己这档 + 全口径」──
-       读 KV 配置键 permcfg（admin.js perm_set 写入）→ 校验 → 坏了/空了整份回落 PERM_DEFAULTS。
-       root 档永远全量（结构性锁死），source 标明当前生效口径来自 config 还是 defaults。 */
+    /* ── Permission matrix (added in 11-14 batch 2 / wired to config in batch 3): available to any logged-in user, returns "own tier + full matrix" ──
+       Reads KV config key permcfg (written by admin.js perm_set) → validates → if broken/empty, falls back wholesale to PERM_DEFAULTS.
+       The root tier is always all-true (structurally locked); source indicates whether the effective matrix comes from config or defaults. */
     if (action === 'perm') {
       const p = await loadPermCfg(kv);
       const mat = effectiveMatrix(p.cfg);
@@ -330,15 +330,15 @@ export async function onRequest(context) {
       });
     }
 
-    /* 以下全部要求 teacher / root —— 普通用户 403（fail closed，绝不因为读不到角色就放行） */
+    /* Everything below requires teacher / root — regular users get 403 (fail closed; never allow just because the role couldn't be read) */
     if (!role) return json({ ok: false, error: 'forbidden', msg: '没有查看权限' }, 403);
 
-    /* ── 绑定学生列表：只回邮箱 + 最近活跃，不回任何学习数据 ──
-       🔴 10-22 第二批（她批的「推荐 ④」）：**列表不读学生云端 blob**。
-       初版为了拿昵称会对每个学生 get 一次 sync blob（已 MB 级）→ 50 人 = 50 次大 IO，必然超时。
-       现在列表只给「邮箱 + 最近活跃时间」，昵称由前端显示邮箱前缀；
-       真实昵称在 view=<email> 里回（那时本来就要读整份数据，顺便就有）。
-       meta / user 两个键都是几十字节的小键，读它们不心疼。 */
+    /* ── Bound student list: returns only email + last active, no learning data ──
+       🔴 10-22 batch 2 (the "Recommendation ④" she approved): **the list does not read student cloud blobs**.
+       The first version fetched each student's sync blob once to get the nickname (already MB-scale) → 50 students = 50 large IOs, guaranteed timeout.
+       Now the list gives only "email + last active time"; the frontend displays the email prefix as the nickname;
+       the real nickname is returned in view=<email> (which reads the full data anyway, so it comes for free).
+       The meta / user keys are both tiny keys of a few dozen bytes; reading them is cheap. */
     if (action === 'students') {
       const list = await bindOf(kv, acct);
       const out = [];
@@ -347,10 +347,10 @@ export async function onRequest(context) {
         try {
           const mRaw = await kv.get(metaKeyOf(e));
           if (mRaw) { const m = JSON.parse(mRaw); lastActive = Number(m && m.ts) || 0; }
-        } catch (err) { /* 读不到活跃时间不影响列表 */ }
+        } catch (err) { /* Failure to read last active time doesn't affect the list */ }
         try {
           if (!lastActive) {
-            /* 没有 meta（从没上传过）→ 用注册时间兜底，避免列表显示「—」 */
+            /* No meta (never uploaded) → fall back to registration time so the list doesn't show "—" */
             const u = JSON.parse((await kv.get(acctKey(e))) || 'null');
             lastActive = Number(u && u.created) || 0;
           }
@@ -360,12 +360,12 @@ export async function onRequest(context) {
       return json({ ok: true, acct: acct, role: role, students: out });
     }
 
-    /* ── 老师看学生（只读）── */
+    /* ── Teacher views student (read-only) ── */
     if (viewEmail) {
       if (!ACCT_RE.test(viewEmail)) return json({ ok: false, error: 'bad_acct', msg: '学生账号格式不对' }, 400);
       const allowed = await bindOf(kv, acct);
-      /* 🔴 先校验绑定关系：不在自己名单里的一律 403。root 也不例外 ——
-         「看得越细，层级越低」，系统管理员看运行概览，不看学生原文。 */
+      /* 🔴 Check the binding first: anyone not on own list gets 403, root included —
+         "the more detailed the view, the lower the tier": the system administrator sees the operations overview, not students' raw text. */
       if (allowed.indexOf(viewEmail) < 0) {
         return json({ ok: false, error: 'forbidden', msg: '这个学生不在你的名单里' }, 403);
       }
@@ -376,7 +376,7 @@ export async function onRequest(context) {
         const o = JSON.parse(raw);
         D = (o && o.data && typeof o.data === 'object') ? o.data : null;
       } catch (e) { D = null; }
-      /* 解析不出来 = 拿不到可信数据 → 不返回半截视图（fail closed） */
+      /* Unparseable = no trustworthy data → do not return a half-built view (fail closed) */
       if (!D) return json({ ok: false, error: 'bad_data', msg: '学生数据暂时读不出来，稍后再试' }, 502);
 
       const view = buildView(D);
@@ -394,7 +394,7 @@ export async function onRequest(context) {
 
     return json({ ok: false, error: 'bad_action', msg: '未知 action' }, 400);
   } catch (err) {
-    /* 🔴 fail closed：异常一律按无权限，绝不「出错就放行」 */
+    /* 🔴 fail closed: any exception is treated as no permission; never "allow on error" */
     return json({ ok: false, error: 'forbidden', msg: '没有查看权限' }, 403);
   }
 }

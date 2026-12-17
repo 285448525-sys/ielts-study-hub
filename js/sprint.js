@@ -1,15 +1,15 @@
-/* 回顾页 · 模考 Tab 考前冲刺卡（9/30 新增于首页；10/1 她拍板迁回顾页——首页放琥珀大卡不美观）。
-   只在距考试 ≤14 天时出现，考完（daysLeft < 0）自动消失，不设考试日期则不出现。
+/* Review page · Mock Exam Tab pre-exam sprint card (added to the home page 9/30; 10/1 she approved moving it to the review page — the big amber card on the home page wasn't aesthetically pleasing).
+   Appears only within ≤14 days of the exam; disappears automatically after the exam (daysLeft < 0); doesn't appear if no exam date is set.
 
-   为什么要有它：长期积累型的页面（首页/轨迹）只回答「今天学多久 / 背几个词 / 任务清单」。
-   但 9 天后就要机考的人真正想知道的是另外三件事：
-     1. 我离目标分还差多少
-     2. 四科各练了多少、哪一科荒废了（自学最容易偏科而不自知）
-     3. 考前一天 / 当天该做什么、机考和纸笔有什么不一样
-   本卡只回答这三个问题。渲染宿主 = 回顾页模考 Tab 顶部的 #dashSprint（id 沿用旧名，探针/历史引用零改动）。
+   Why it exists: long-term accumulation pages (home page/trajectory) only answer "how long did I study today / how many words did I memorize / task checklist".
+   But someone taking a computer-based test in 9 days really wants to know three other things:
+     1. How far am I from my target score
+     2. How much have I practiced in each of the four subjects, and which one is neglected (self-study makes it easiest to skew without realizing)
+     3. What to do the day before / on exam day, and how computer-based differs from paper-based
+   This card answers only these three questions. Render host = #dashSprint at the top of the review page's Mock Exam Tab (id keeps the old name; zero changes to probes/historical references).
 
-   约束：只读 DATA，不写库、不新增任何 DATA 字段（因此不需要动 mergeData）。
-   依赖全局：DATA、MODULES、ready、todayKey、examCountdown、escapeHtml。 */
+   Constraint: read-only DATA, no writing to storage, no new DATA fields (so mergeData doesn't need touching).
+   Globals depended on: DATA, MODULES, ready, todayKey, examCountdown, escapeHtml. */
 (function () {
   const SKILLS = ['listening', 'reading', 'writing', 'speaking'];
   const LABEL = { vocab: '词汇', listening: '听力', reading: '阅读', writing: '写作', speaking: '口语' };
@@ -24,8 +24,8 @@
     return out;
   }
 
-  /* session.moduleId 通常是顶层 id（vocab / listening / …），但历史数据里也可能存了子 id
-     （如 vocab_review）——两种都归一到顶层，否则四科统计会漏。 */
+  /* session.moduleId is usually a top-level id (vocab / listening / …), but historical data may also store a sub-id
+     (e.g. vocab_review) — normalize both to the top level, otherwise the four-subject stats will miss entries. */
   function topOf(id) {
     if (!id) return null;
     if (LABEL[id]) return id;
@@ -55,7 +55,7 @@
     if (!m) return '0m';
     if (m < 60) return m + 'm';
     const h = Math.floor(m / 60), r = m % 60;
-    return r ? h + 'h' + r + 'm' : h + 'h';   /* 10/2（她反馈）：大写 H/M 改小写 h/m，更窄不突兀（10/1 紧凑格式延续） */
+    return r ? h + 'h' + r + 'm' : h + 'h';   /* 10/2 (her feedback): uppercase H/M changed to lowercase h/m, narrower and less jarring (continuation of the 10/1 compact format) */
   }
 
   function phaseOf(d) {
@@ -66,19 +66,19 @@
     return '冲刺期';
   }
 
-  /* 目标分 vs 当前水平（10/1 她拍板 v2）：数据源 = 回顾页「分项记录列表」DATA.mockRecords（她自己导入的数字）。
-     旧版用 DATA.scores（成绩 tab 手录，只有 8 月两条旧数据）→ 听力显示 4.5 被她抓包，口径报废。
-     窗口 = 最近 7 天（含今天）。算法（她设计的，要求"最精准"）：
-     - 听/读：按 part 分桶——整卷拆开、单项各自进桶；每桶「Σ答对 ÷ 考试次数」= 该 part 平均答对数；
-       Σ各 part 平均 = 虚拟整卷总答对数 → 按比例折 40 查 band 表得档位。
-     - 写作：Task 1 平均、Task 2 平均，再按权重（T1×1、T2×2）合成（与列表「均分」口径一致）。
-     - 口语：口语页整卷模考（kind==='speaking'，自动存）直接取 overall；手动录的四维单项按权重合成。
-     - 7 天内该科无数据 → 回退用该科最近一条可估分记录（任何日期），口径由副标题说明（行内日期标注她嫌多余已删，10/1）。 */
+  /* Target score vs current level (10/1 she approved v2): data source = the review page's "per-item record list" DATA.mockRecords (numbers she imported herself).
+     The old version used DATA.scores (manually entered in the Scores tab, with only two old records from August) → listening showed 4.5 and she caught it; that approach was scrapped.
+     Window = the last 7 days (including today). Algorithm (she designed it, demanding "maximum precision"):
+     - Listening/Reading: bucket by part — split the whole paper and put each item into its own bucket; per bucket "Σcorrect ÷ number of exams" = average correct count for that part;
+       Σ of all part averages = virtual whole-paper total correct count → proportionally scale to 40 and look up the band table for the tier.
+     - Writing: Task 1 average, Task 2 average, then combine by weight (T1×1, T2×2) (consistent with the list's "average score" rule).
+     - Speaking: full mock exam on the speaking page (kind==='speaking', auto-saved) takes overall directly; manually entered four-dimension items are combined by weight.
+     - No data for that subject within 7 days → fall back to the most recent estimable record for that subject (any date); the rule is explained in the subtitle (she found the inline date label redundant and it was removed, 10/1). */
   function sprint7dCutoff(){
     const d = new Date(); d.setDate(d.getDate() - 6);
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
-  /* 一条记录的 parts 按桶累加（accuracy 桶记 c/tot/n，score 桶记 s/w/n） */
+  /* Accumulate a record's parts by bucket (the accuracy bucket records c/tot/n, the score bucket records s/w/n) */
   function bucketAdd(buckets, r, cfg){
     (r.parts || []).forEach(p => {
       if(!p || !p.label) return;
@@ -90,8 +90,8 @@
       }
     });
   }
-  /* 分桶 → 该科 band。听/读：Σ各 part 平均答对 ÷ 平均题数 → 折 40 查表；
-     写作：各 part 平均后再按权重合成（T2 权重 2，练得多的 part 不会稀释另一个）。 */
+  /* Bucket → the band for that subject. Listening/Reading: Σ average correct per part ÷ average question count → convert via the 40-point table;
+     Writing: average each part first, then combine by weight (T2 weight 2, so a heavily practiced part won't dilute the other). */
   function bandFromBuckets(type, cfg, buckets){
     let any = false;
     if(cfg.mode === 'score'){
@@ -112,7 +112,7 @@
     });
     return any ? estimateBand(type, sum, tot) : null;
   }
-  /* 单条记录独立估分（供回退：7 天内没数据的科用最近一次） */
+  /* Estimate a single record's score independently (for fallback: a subject with no data in 7 days uses its most recent record) */
   function bandFromRec(type, cfg, r){
     const parts = Array.isArray(r.parts) ? r.parts : [];
     if(cfg.mode === 'score'){
@@ -190,9 +190,9 @@
     SKILLS.forEach(k => {
       const t = Number(tg[k]) || 0;
       const got = rec.avg[k];
-      if (got == null) return;                 // 从没录过这一科（连回退记录都没有）就不比
+      if (got == null) return;                 // Never recorded this subject (not even a fallback record) → don't compare
       const fb = rec.fb[k]; if (fb) fbKeys.push(LABEL[k]);
-      if (!t) return;                          // 没设这科的目标也没法比
+      if (!t) return;                          // Can't compare if no goal is set for this subject either
       const diff = Math.round((got - t) * 10) / 10;
       if (worst === null || diff < worst.diff) worst = { k: k, diff: diff };
       const cls = diff >= 0 ? 'ok' : (diff >= -0.5 ? 'near' : 'bad');
@@ -211,7 +211,7 @@
         + '<a href="settings.html">设置</a>把单科目标补上更直观。</p>'
         + '</div>';
     }
-    // 剩多少天说多少天，别写死天数
+    // Say the actual remaining days, don't hardcode a day count
     const tip = (worst && worst.diff < 0)
       ? (d > 1
         ? '<p class="sp-tip">最大缺口是<b>' + LABEL[worst.k] + '</b>（差 ' + Math.abs(worst.diff).toFixed(1) + ' 分）——最后 ' + d + ' 天优先砸它，性价比最高。</p>'
@@ -223,7 +223,7 @@
       + rows + tip + '</div>';
   }
 
-  /* 近 7 天四科练习分布 + 最弱科提示 */
+  /* Practice distribution across the four subjects over the last 7 days + weakest-subject hint */
   function renderSpread() {
     const by = weekMinutes();
     const max = Math.max.apply(null, Object.keys(by).map(k => by[k]).concat([1]));
@@ -243,12 +243,12 @@
       + rows + '</div>';
   }
 
-  /* 「今天先练：XX」整块已删（10/1 她拍板：不要网站指挥今天练什么，她有自己的节奏）。
-     同批删掉的还有配套的 GO/GO_TEXT 跳转表与 why 文案。 */
+  /* The whole "Practice this first today: XX" block has been deleted (10/1 she decided: the site shouldn't dictate what to practice today; she has her own pace).
+     The accompanying GO/GO_TEXT jump table and why copy were deleted in the same batch. */
 
-  /* 机考须知 / 考前清单。只写确定的规则（官方口径），不确定的一律不写。
-     10/1 她拍板：**真的到了考前一周（≤7 天）才显示**，第 8 天及更早不出现；
-     ≤2 天切成「考前一天 / 当天」视角；≤3 天默认展开。 */
+  /* Computer-based test notes / pre-exam checklist. Only write rules that are certain (official wording); never write anything uncertain.
+     10/1 she decided: **only show when it's really the week before the exam (≤7 days)**; do not show at 8 days or earlier;
+     ≤2 days switches to the "day before / exam day" view; ≤3 days expanded by default. */
   function checklist(d) {
     if (d > 7) return '';
     const week = [
@@ -284,7 +284,7 @@
     try {
       const cd = (typeof examCountdown === 'function') ? examCountdown() : null;
       const d = cd ? cd.daysLeft : null;
-      // 只在「有考试日期 且 0 ≤ 剩余天数 ≤ 14」时出现；考完/没设日期 → 整个卡不渲染
+      // Only appears when "there is an exam date and 0 ≤ remaining days ≤ 14"; after the exam / no date set → the whole card is not rendered
       if (d === null || d < 0 || d > 14) { host.innerHTML = ''; host.hidden = true; return; }
       host.hidden = false;
       host.innerHTML =
@@ -302,7 +302,7 @@
   }
 
   ready(function () { render(); });
-  // 云端合并后数据可能变（比如另一台设备刚录了成绩），重渲一次
+  // Data may change after the cloud merge (e.g. another device just recorded a score), so re-render once
   document.addEventListener('hub:data-merged', function () { render(); });
   document.addEventListener('hub:session-saved', function () { render(); });
   window.renderSprint = render;

@@ -1,29 +1,29 @@
-/* 数据层：localStorage 读写与默认数据 */
+/* Data layer: localStorage read/write and default data */
 const HUB_KEY = 'ielts_study_hub_v1';
 
-/* ⚠️ 登录凭证隔离存储（根治「登录状态/Key/账号频繁丢失」）：
-   账号凭证（邮箱 syncCode / AI Key relayToken / 发音分 pronunciationScore / 自动同步 autoSync）
-   与 _fieldTs 单独镜像到独立的 localStorage 键，与 HUB_KEY 主数据 blob 完全解耦。
-   - 绝不参与 cloud 合并（mergeData 只动 DATA，不碰本键）；
-   - 绝不参与 autoCleanOldBank（该函数只处理 HUB_KEY，不引用本键）；
-   - 主 blob 被任何历史/未来 bug 抹掉时，本键仍完好，加载时自动回填 → 账号永不失联。
-   写入点：hubSave()（覆盖所有保存路径）+ mergeData()（云端合并后）；读取点：hubLoad() + ready 早恢复。 */
+/* ⚠️ Isolated storage for login credentials (root fix for "login state/Key/account frequently lost"):
+   Account credentials (email syncCode / AI Key relayToken / pronunciation score pronunciationScore / auto-sync autoSync)
+   and _fieldTs are mirrored separately to a dedicated localStorage key, fully decoupled from the HUB_KEY main-data blob.
+   - Never participates in cloud merge (mergeData only touches DATA, never this key);
+   - Never participates in autoCleanOldBank (that function only handles HUB_KEY and does not reference this key);
+   - If the main blob is wiped by any past/future bug, this key stays intact and is automatically restored on load → the account is never lost.
+   Write points: hubSave() (covers all save paths) + mergeData() (after cloud merge); read points: hubLoad() + early restore on ready. */
 const CREDS_KEY = 'ielts_hub_credentials_v1';
 const CREDS_FIELDS = ['syncCode', 'relayToken', 'pronunciationScore', 'fluencyScore', 'autoSync'];
 
-/* ===== COMMON-JS-SPLIT-1 笔 1（10-30）：同步白名单常量前移到 A 档（data.js）=====
-   为什么搬：这三张表是 common-sync.js / common-merge.js 的**共同契约**，两边都要读。
-   以前它们在 common-sync.js 顶层用 const 声明 —— 谁先把 common-sync 挪走（按需加载），
-   common-merge 那边就 ReferenceError。搬到 data.js（所有页面都同步加载、且软导航不重跑）
-   之后，「常量先就位、消费方后到」这个前提对任何加载顺序都成立，笔 3/笔 4 才有得谈。
+/* ===== COMMON-JS-SPLIT-1 change 1 (10-30): sync whitelist constants moved forward to tier A (data.js) =====
+   Why move them: these three tables are the **shared contract** of common-sync.js / common-merge.js; both sides read them.
+   Previously they were declared with const at the top level of common-sync.js — whoever moved common-sync away first (on-demand loading)
+   would give common-merge a ReferenceError. After moving to data.js (loaded synchronously on all pages and not re-run during soft navigation),
+   the premise "constants are in place first, consumers arrive later" holds for any load order, which is what makes changes 3/4 possible.
 
-   ⚠️ 用 window.X 赋值而不是顶层 const：软导航会用 window.eval 重跑目标页脚本，
-     顶层 const 在 eval 作用域里不可跨文件见（PRECORE 铁律 ③ 就是这么来的）。
-     window 属性则是全局对象自己的，重跑多少次都只有一份，也不会重复声明报错。
+   ⚠️ Assign via window.X rather than a top-level const: soft navigation re-runs the target page scripts with window.eval,
+     and a top-level const in the eval scope is invisible across files (this is exactly where PRECORE iron rule ③ comes from).
+     A window property belongs to the global object itself, exists only once no matter how many re-runs, and never throws duplicate-declaration errors.
 
-   ⚠️ 三个常量必须与 common-sync.js / common-merge.js 同一批上线：老 common-sync 还带 const、
-     新 common-sync 不带，只升一边就是「一半有、一半没有」的 ReferenceError。
-     版本串：data.js 与 common-sync.js 本次一起 bump。 */
+   ⚠️ The three constants must ship in the same batch as common-sync.js / common-merge.js: old common-sync still carries the const,
+     new common-sync does not; upgrading only one side gives a "half present, half missing" ReferenceError.
+     Version string: data.js and common-sync.js are bumped together this time. */
 window.SYNC_ARRAY_FIELDS = ['sessions','notes','meds','corpus','scores','errorbook',
   'energy','writingScores','speakingStories','writingPhrases',
   'mockRecords','dictationSources','dictationLogs','longSent'];
@@ -77,12 +77,12 @@ const MODULES = [
     { id:'vocab_corpus', name:'听力词汇语料库', icon:'📋', practice:'corpus' },
     { id:'vocab_dict',   name:'默写单词·听读音', icon:'✍️', practice:'dictation' },
   ]},
-  /* ⚠️ 9/30 她拍板：听力 / 阅读站内没有题目，「点了开始只是个秒表」= 名不副实。
-     这两组的任务名统一加「真题网站 ·」前缀 —— 它们是**记账项**，记你在站外（真题网站）练的时间，
-     站内不会给你出题。id 一律不动（历史 sessions 记录按 id 引用）。 */
+  /* ⚠️ 9/30 she approved: Listening / Reading have no questions on this site; "hitting start is just a stopwatch" = the name is misleading.
+     Both groups' task names get the "Real-exam site ·" prefix — they are **bookkeeping items**, recording time you practice off-site (on real-exam sites);
+     the site will not serve you questions. All ids unchanged (historical sessions records reference them by id). */
   { id:'listening', name:'听力', icon:'🎧', color:'#4f9fc0', children:[
     { id:'listening_set',     name:'真题网站 · 听力 1 套', icon:'📝' },
-    { id:'listening_corpus',  name:'语料库听写 1 组', icon:'📋' },   // 站内唯一真有内容的听力项（corpus.html）
+    { id:'listening_corpus',  name:'语料库听写 1 组', icon:'📋' },   // The only listening item on the site with real content (corpus.html)
     { id:'listening_shadow',  name:'真题网站 · 精听跟读 1 段', icon:'🎯' },
   ]},
   { id:'reading', name:'阅读', icon:'📖', color:'#46a883', children:[
@@ -99,84 +99,84 @@ const MODULES = [
     { id:'speaking_gpt', name:'AI 口语对话 15min（P1）', icon:'💬' },
     { id:'speaking_p2',  name:'串题素材复述 1 个 P2 说满 2min', icon:'🎤' },
     { id:'speaking_rec', name:'录音自查流利度', icon:'🎙️' },
-    /* 10-22：原 { id:'speaking_drill', name:'句型闯关' } 已删 —— 她要求把句型闯关整个功能下线。 */
+    /* 10-22: the original { id:'speaking_drill', name:'Sentence Pattern Challenge' } has been deleted — she asked to take the entire Sentence Pattern Challenge feature offline. */
   ]},
 ];
 
-/* 口语题库频次四档→中文标签（全站唯一定义；progress.js / speaking.js 都读这份，勿在各文件另建副本）。
-   注：const 在经典脚本里是全局词法绑定，后续脚本可直接使用。 */
+/* Speaking question bank frequency four tiers → Chinese labels (the only definition site-wide; progress.js / speaking.js both read this one; do not create copies in other files).
+   Note: const in classic scripts is a global lexical binding; subsequent scripts can use it directly. */
 const FREQ_LABEL = { ultra: '必考题', high: '高频', medium: '中频', low: '低频' };
 
-/* ===== 9-12 月口语题库（题面 2026-10-20 按《口语题库-考频版_1010》重建；**档位 2026-10-27 按
-   《考频清单_纯版_2026-10-27》全库重算**，题面未动。大陆考区；P1 33 话题 / P2 56 卡 = 89 条；
-   P1四档：必考题/高频/中频/低频，P2三档：高频/中频/低频） ===== */
-/* ===== 9-12 月口语题库已搬到 js/data-static.js（2026-10-26 DATA-1 首屏减重）=====
-   ⚠️ 本页不再声明 SPEAKING_BANK —— 需要它的地方只有三种，都已按需取：
-     · speaking.html：<script defer src="js/data-static.js"> 直接引（它本来就要这 89 条题）
-     · 其余页面：js/common-sync.js 的 loadStatic() 在「页面可用之后」拉（见 HUB_FACTORY.readyStatic）
-     · 取用前一律先判 typeof SPEAKING_BANK !== 'undefined'（未就绪 = 常态，不许当成「没有题」）
-   为什么搬：这 89 条题占 data.js 的 62KB 原文 / brotli 的 34%，而 20 个页面每页都下它。 */
+/* ===== 9-12 speaking question bank (question wording rebuilt 2026-10-20 from "Speaking Question Bank - Exam Frequency Edition_1010"; **tiers recalculated for the whole bank
+   on 2026-10-27 from "Exam Frequency List (Pure Edition) 2026-10-27"**, wording untouched. Mainland test region; P1 33 topics / P2 56 cards = 89 entries;
+   P1 four tiers: must-ask/high/medium/low; P2 three tiers: high/medium/low) ===== */
+/* ===== 9-12 speaking question bank has moved to js/data-static.js (2026-10-26 DATA-1 first-screen weight reduction) =====
+   ⚠️ This page no longer declares SPEAKING_BANK — only three places need it, and all fetch it on demand:
+     · speaking.html: <script defer src="js/data-static.js"> includes it directly (it needs these 89 questions anyway)
+     · other pages: loadStatic() in js/common-sync.js pulls it "after the page is usable" (see HUB_FACTORY.readyStatic)
+     · always check typeof SPEAKING_BANK !== 'undefined' before use (not-ready = normal; never treat it as "no questions")
+   Why move it: these 89 questions account for 62KB of data.js source / 34% of its brotli size, and all 20 pages downloaded it on every page. */
 
-/* 口语题库版本号：每次题库大改（删题/建题/调档位）递增。
- * hubLoad 检测到本地 DATA.speakingVersion 落后于此值，则整体用最新库替换本地旧库，
- * 根治「旧 localStorage 累积 100+ 题 / 档位错乱清不掉」的问题（用户刷新即生效，无需手动清缓存）。 */
-/* 9/15：v10 已被部分浏览器以旧 frequency 污染（merge 曾回填本地档位），bump 11 强制全量重迁移。
- * 9/19：bump 12 修复「刷新永久丢 1 题」——12 个页面顶部 autoCleanOldBank 把 sb_p1_home 写进脏 id 剔除名单，
- *       而它已是官方题库的合法 P1 题（Home/accommodation，9 小问），每次刷新被删一次（83→82）且版本未变不重迁移。
- *       bump 后强制跑一次 mergeSpeakingKeepAnswers：官方题全量补回，用户答案/串题按 id 保留。
- * 9/23：bump 14 取消口语「删除黑名单」——官方题一律不隐藏（她拍板：题库里的题都要练），
- *       并一次性清掉本地 sb_ 开头的旧墓碑；被拉黑过的题本版本重跑合并后全量回归（100 题）。
- * 10/20：bump 17 按《口语题库-考频版_1010》整库重建（大陆考区 P1 33 话题 197 小题 / P2 56 卡 = 89 条，旧库 27+32=59）。
- *       ① 下线 10 条：P1 7 个话题（收集/电脑平板/街市/失物招领 = 已转非大陆考区；邮件/准时/亲戚 = 不在本季题库）
- *          + P2 3 张卡（只见过一次想了解的人 = 非大陆；家里坏了修好的东西/传统庆祝 = 不在本季）
- *       ② 新增 40 条：P1 13 个话题（音乐/公园与花园/唱歌/购物/整洁/科学/镜子/外太空/衣着/笑话/耳机/早晨/机会）
- *          + P2 27 张卡（教你新技能的人/钦佩的运动员/好的购物服务/拥挤地方/不喜欢的电影 …）
- *       ③ 必考题：居住的地方、所在城市 由高频升为必考（共 5 个话题 72 小题）；按「同类型合并」压到 58
- *          —— 学习/工作两套平行问法合一（6 组），住所 3 组、家乡 2 组、居住地 1 组、所在城市 1 组近义问法合一
- *       ④ 频次全部按两周考场周报重算（P1 5必考/5高/18中/5低，P2 3高/15中/38低）
- *       ⚠️ 旧答案靠 remapP1AnswersByQuestion 按题干文本重映射，被合并掉的问法其答案会丢弃（预期行为）。 */
+/* Speaking question bank version number: increments on every major bank change (deleting/creating questions/adjusting tiers).
+ * When hubLoad detects that local DATA.speakingVersion is behind this value, it replaces the old local bank wholesale with the latest one,
+ * fixing once and for all "old localStorage accumulating 100+ questions / scrambled tiers that cannot be cleared" (takes effect on refresh, no manual cache clearing needed). */
+/* 9/15: v10 had been polluted with old frequency by some browsers (merge had backfilled local tiers); bump 11 forces a full re-migration.
+ * 9/19: bump 12 fixes "refresh permanently loses 1 question" — the autoCleanOldBank at the top of 12 pages put sb_p1_home in the dirty-id removal list,
+ *       yet it is a legitimate P1 question in the official bank (Home/accommodation, 9 sub-questions); it was deleted on every refresh (83→82) and the unchanged version prevented re-migration.
+ *       The bump forces one run of mergeSpeakingKeepAnswers: all official questions restored, user answers/connected-topic answers kept by id.
+ * 9/23: bump 14 removes the speaking "deletion blacklist" — official questions are never hidden (she approved: every question in the bank should be practiced),
+ *       and clears old local sb_-prefixed tombstones in one pass; blacklisted questions all return after this version's re-merge (100 questions).
+ * 10/20: bump 17 rebuilds the whole bank from "Speaking Question Bank - Exam Frequency Edition_1010" (mainland region P1 33 topics 197 sub-questions / P2 56 cards = 89 entries; old bank 27+32=59).
+ *       ① 10 entries retired: P1 7 topics (Collecting / Computers & Tablets / Street Markets / Lost and Found = moved to non-mainland region; Emails / Punctuality / Relatives = not in this season's bank)
+ *          + P2 3 cards (A Person You Have Only Met Once and Want to Know = non-mainland; Something Broken at Home That Was Fixed / Traditional Celebration = not in this season)
+ *       ② 40 entries added: P1 13 topics (Music / Parks and Gardens / Singing / Shopping / Tidiness / Science / Mirrors / Outer Space / Clothing / Jokes / Headphones / Morning / Opportunities)
+ *          + P2 27 cards (A Person Who Taught You a New Skill / An Athlete You Admire / A Good Shopping Service / A Crowded Place / A Movie You Disliked …)
+ *       ③ Must-ask questions: Where You Live and Your City promoted from high-frequency to must-ask (5 topics, 72 sub-questions total); compressed to 58 by "merging same types"
+ *          —— the two parallel phrasings of Study/Work merged into one (6 groups), plus 3 groups for Home, 2 for Hometown, 1 for Place of Residence, and 1 for Current City of synonymous phrasings merged
+ *       ④ All frequencies recalculated from two weeks of test-site weekly reports (P1 5 must-ask/5 high/18 medium/5 low, P2 3 high/15 medium/38 low)
+ *       ⚠️ Old answers are remapped by remapP1AnswersByQuestion based on question-stem text; answers to merged-away phrasings are dropped (expected behaviour). */
 const SPEAKING_BANK_VERSION = 20;
-/* 🔴 10-29 频次更新（SPK-BANK-REFRESH-1028-1）：清单 = 《考频清单_纯版_2026-10-28》，
-     数据源换成 S11（破壳 App 10/28 截图）与 S9 双源取大。改动只有三类：
-     ① P1 33 → **37 话题**：4 个「破壳 App 未挂非大陆标」的话题她拍板转正为大陆题
-        （无聊感 / 电脑平板 / 失物招领 / 街市，题面照《考频版_1010》原文搬，App 未给人数 → 记 low）
-     ② P2 56 → **52 卡**：删掉 4 张 10/26 已并入主卡的重复卡
-        （重要决定 / 想要颁布的环保法律 / 近期改变 / 不会用的科技产品 —— 它们的题面已在主卡注里）
-     ③ P2 档位重算：高频 **17 → 20**（＋运动员/读起来开心的书/公共建筑/拜访不想住），
-        语言掉中频，有趣视频 133 掉低频
-     最终口径：P1 必考5/高频10/中频13/低频9（5 原有 + 4 转正）；P2 高频20/中频30/低频2 = 52 卡。
-     ⚠️ 只改 frequency 字段与这 4 条增删，题面/题干一个字没动 → 用户已填答案按 id 保留，不会丢。
-     ⚠️ VERSION +1 是必须的：hubLoad 靠它判断「本地题库要不要按官方基准重映射」；
-        不加就等于没更新（老用户永远停在旧档位）。
-     ⚠️ SEASON **不动**：按 10/6 她定的口径，只有整季换库才改它，改频次不弹「题库已更新」横幅。 */
-/* 🔴 10/6 她反馈：「我每次好像更新题库都会看到那个黄色框…题库不是一年更新 4 次吗？不是说每次小更新它都要出现。
-   小更新（只改频次、只加几道题）不用出现，只有整季换题库（5-8 月 → 9-12 月）才出现。」
-   根因：横幅判断只看 SPEAKING_BANK_VERSION，而它**每次改题库都会 +1**（含频次调整、加几道题）。
-   它本身没错——它管的是「题库进度要不要自愈」；错在拿它当「素材映射是否失效」的判据。
-   所以另立这个季节常量：**只有换季才改它**，换季提示只看它。
-   取值 = 当季起始月（5-8 月季 = '2026-05'，9-12 月季 = '2026-09'）。换季时改这一行即可。 */
+/* 🔴 10-29 frequency update (SPK-BANK-REFRESH-1028-1): list = "Exam Frequency List - Plain Edition_2026-10-28",
+     data source switched to S11 (Pokebank App 10/28 screenshots) and S9, taking the larger of the two. Only three kinds of changes:
+     ① P1 33 → **37 topics**: the 4 topics "not tagged as non-mainland by the Pokebank App" were approved by her for promotion to mainland questions
+        (Boredom / Computers & Tablets / Lost and Found / Street Markets; wording copied verbatim from "Frequency Edition_1010" since the App gave no candidate numbers → recorded as low)
+     ② P2 56 → **52 cards**: deleted 4 duplicate cards already merged into the main cards on 10/26
+        (An Important Decision / An Environmental Protection Law You Want to Enact / A Recent Change / A Tech Product You Don't Know How to Use — their wording is already in the main cards' notes)
+     ③ P2 tiers recalculated: high frequency **17 → 20** (+ Athlete / A Book That Was Fun to Read / Public Building / A Visit You Wouldn't Want to Stay At),
+        Language drops to medium, Funny Video 133 drops to low
+     Final numbers: P1 must-ask 5/high 10/medium 13/low 9 (5 existing + 4 promoted); P2 high 20/medium 30/low 2 = 52 cards.
+     ⚠️ Only the frequency field and these 4 additions/deletions changed; not a single word of question wording/stems touched → user answers are kept by id and never lost.
+     ⚠️ VERSION +1 is mandatory: hubLoad relies on it to decide "whether the local question bank needs remapping against the official baseline";
+        omitting it equals no update (existing users stay on old tiers forever).
+     ⚠️ SEASON stays **unchanged**: per the rule she set on 10/6, it changes only when the whole season's bank is replaced; frequency changes must not pop the "question bank updated" banner. */
+/* 🔴 10/6 her feedback: "Every time I update the question bank I seem to see that yellow box… isn't the bank updated 4 times a year? It's not supposed to appear for every small update.
+   Small updates (frequency-only changes, adding a few questions) do not need it; only a whole-season bank replacement (5-8 → 9-12) should show it."
+   Root cause: the banner check only looked at SPEAKING_BANK_VERSION, and it **increments by +1 on every bank change** (including frequency adjustments and a few added questions).
+   That constant itself is not wrong — it governs "whether question-bank progress should self-heal"; the mistake was using it as the criterion for "whether material mapping is stale".
+   So this separate season constant was added: **it changes only on season switch**, and the season-switch notice looks only at it.
+   Value = the season's starting month (5-8 season = '2026-05', 9-12 season = '2026-09'). On season switch, just change this one line. */
 const SPEAKING_BANK_SEASON = '2026-09';
 
-/* 口语题库元信息（design/81）：换库时只改 VERSION + META 两处，页面 banner 与题数全部现算，
-   不再在 speaking.html 里硬编码季度/日期/题数（硬编码必然随换库过期）。 */
+/* Speaking question-bank metadata (design/81): when replacing the bank, change only VERSION + META; the page banner and question counts are all computed live,
+   no more hard-coded season/date/counts in speaking.html (hard-coding inevitably goes stale with the next bank replacement). */
 const SPEAKING_BANK_META = {
   season: '2026 年 9–12 月',
   region: '大陆考区',
   updated: '2026-11-15',
-  /* 🔵 2026-10-29 频次更新（SPK-BANK-REFRESH-1028-1）：`updated` 与 `note` 必须跟着题库一起改 ——
-     否则页面/元信息会显示「1027 版」，与真实档位对不上（这类"注记滞后"最容易误导人）。
-     题数不写死在这里：页面口径一律现算（sp-list.js 的 c1/c2），META 只负责说明来历。 */
+  /* 🔵 2026-10-29 frequency update (SPK-BANK-REFRESH-1028-1): `updated` and `note` must be changed together with the question bank —
+     otherwise the page/metadata shows "1027 version", mismatching the real tiers (this kind of "stale annotation" is the most misleading).
+     Question counts are not hard-coded here: the page always computes them live (c1/c2 in sp-list.js); META only explains the provenance. */
   note: '1115 版：题面沿用《口语题库-考频版_1010》，按 S12 逐题考试人数重排频次（题面未动）。P1 必考 5 / 高频 10 / 中频 18 / 低频 4（37 话题，低频 4 为 10/28 新增且 App 未标人数的话题）；P2 高频 27 / 中频 24 / 低频 1（52 卡，10/26 已并入主卡的 4 张重复卡不再单列）。P1 四档各自成组，P2 三档各自成组。'
 };
 
-/* 口语合并：以官方 SPEAKING_BANK 为基准，保留用户个人内容、丢弃非官方题。
-   入参 localSpeaking = 用户本地/导入的口语数组（可能含旧 100+ 题、框架母本、已填 answers）。
-   返回 = 与官方题库一一对应的新数组，仅回填用户同 id 题的个人内容（answers/串题答案/练习 records），
-   绝不新增官方库以外的题、绝不覆盖官方题干。供 hubLoad 版本合并与 importData 导入共用。 */
-/* 9/15 v9：万年老题 P1 小问题精简去重后，旧 answers 键（小题序号）会错位。
-   这里按「题干文本」把旧 answers 重映射到新序号：题干在新库的，答案跟着题干走；
-   被合并掉的问题，其答案一并丢弃。P2 的 answers.p2（无小题概念）原样保留。
-   本地缺 questions 数组（异常旧数据）时退化为按原索引兜底（仍在官方范围内的才保留）。 */
+/* Speaking merge: use the official SPEAKING_BANK as the baseline, keep the user's personal content, discard non-official questions.
+   Input localSpeaking = the user's local/imported speaking array (may contain the old 100+ questions, framework master copies, filled-in answers).
+   Returns = a new array matching the official bank one-to-one, only backfilling personal content for questions with the same id (answers/connected-topic answers/practice records);
+   never adds questions outside the official bank, never overwrites official question stems. Shared by hubLoad version merge and importData import. */
+/* 9/15 v9: after the ancient P1 sub-questions were trimmed and deduplicated, old answers keys (sub-question indexes) would be misaligned.
+   Here old answers are remapped to new indexes by "question-stem text": if the stem exists in the new bank, the answer follows the stem;
+   answers to merged-away questions are dropped. P2's answers.p2 (no sub-question concept) is kept as-is.
+   If local data lacks the questions array (abnormal old data), fall back to original indexes (keeping only those still within the official range). */
 function remapP1AnswersByQuestion(official, local){
   const a = local.answers || {};
   const out = {};
@@ -198,11 +198,11 @@ function remapP1AnswersByQuestion(official, local){
 
 function mergeSpeakingKeepAnswers(localSpeaking){
   if(!SPEAKING_BANK || !SPEAKING_BANK.length) return localSpeaking || [];
-  /* 9/23 她拍板：口语官方题不设黑名单——「题库里的题肯定都是要练的」。
-     原先这里用 deletedIds + settings.deletedSpeakingIds 过滤官方题（历史遗留：旧版本有「删除本题」按钮，
-     删过的题记为墓碑，换季不再复活），结果官方库 100 题在她浏览器只显示 99（P1 被拉黑 1 题）。
-     官方题库是考试范围，题本身不该被隐藏；个人不想练的题靠频次排序/自己跳过即可。
-     ⚠️ deletedIds 仍服务于单词墓碑(en:)、素材/写作模板墓碑，只不再作用于口语题。 */
+  /* 9/23 she approved: no blacklist for official speaking questions — "every question in the bank definitely needs to be practiced".
+     This used to filter official questions with deletedIds + settings.deletedSpeakingIds (legacy: older versions had a "delete this question" button;
+     deleted questions were recorded as tombstones and would not revive across seasons), with the result that the official bank of 100 questions showed only 99 in her browser (1 P1 question blacklisted).
+     The official bank is the exam scope; the questions themselves should not be hidden; if she doesn't want to practice a question, frequency sorting / skipping it manually is enough.
+     ⚠️ deletedIds still serves word tombstones (en:) and material/writing-template tombstones; it just no longer applies to speaking questions. */
   const localById = {};
   (localSpeaking || []).forEach(s => { if(s && s.id) localById[s.id] = s; });
   return SPEAKING_BANK
@@ -213,45 +213,45 @@ function mergeSpeakingKeepAnswers(localSpeaking){
       if(local.answers) keep.answers = remapP1AnswersByQuestion(official, local);
       if(local.speakingStories) keep.speakingStories = local.speakingStories;
       if(local.titleZh) keep.titleZh = local.titleZh;
-      // 9/15 之之实锤：本地旧 frequency 绝不能回填——频次是题库官方属性，不是用户个人内容。
-      // 旧这行让 localStorage 旧档位永远压掉官方新档位（表现=线上改了频次、她浏览器死活不变，
-      // 且 speakingVersion 已同步写 10 后门控不再触发迁移，刷新永远无效）。个人内容仅限
-      // answers / speakingStories / titleZh；category 同理以官方库为准。
+      // 9/15 confirmed with hard evidence by Zhizhi: old local frequency must never be backfilled — frequency is an official attribute of the question bank, not user personal content.
+      // The old line let the old localStorage tier permanently override the new official tier (symptom = frequency changed online but her browser stubbornly stayed unchanged,
+      // and since speakingVersion had already been written as 10, the gate no longer triggered migration, so refreshing never helped). Personal content is limited to
+      // answers / speakingStories / titleZh; category likewise follows the official bank.
       return keep;
     });
 }
 
-/* 强制清旧题库（autoCleanOldSpeakingBank）已于 2026-08-24 退役。
- * 原逻辑会 localStorage.removeItem(HUB_KEY) 整锅清空用户全部学习数据 + location.reload()，
- * 既导致「登录/学习数据频繁丢失」（见用户多轮反馈），又在口语/写作页打开时触发整页重载（表现为卡顿/跳一下）。
- * 题库更新现由 hubLoad 内的 mergeSpeakingKeepAnswers() 安全处理：
- *   以官方 SPEAKING_BANK 为唯一基准，旧脏 id 自然被丢弃、用户已填答案按 id 保留，绝不整锅清数据、绝不 reload。
- * 故此处不再有任何清空/重载逻辑。 */
+/* Forced cleanup of the old question bank (autoCleanOldSpeakingBank) was retired on 2026-08-24.
+ * The old logic would call localStorage.removeItem(HUB_KEY) to wipe all of the user's study data wholesale + location.reload(),
+ * which both caused "frequent loss of login/study data" (see multiple rounds of user feedback) and triggered a full page reload whenever the speaking/writing page was opened (symptom: lag/flicker).
+ * Question bank updates are now handled safely by mergeSpeakingKeepAnswers() inside hubLoad:
+ *   with the official SPEAKING_BANK as the sole baseline, stale dirty ids are naturally discarded and answers already filled in by the user are preserved by id — never wipe data wholesale, never reload.
+ * So there is no longer any clearing/reloading logic here. */
 
 
 
 
-/* ── 出厂内容就绪闸（2026-10-17 首屏减重第二步 · 第一步「先装保险」）────────────
-   背景：出厂内容（写作模板 DATA.writing + 起步语料 writingPhrases）此前内联在本文件里，
-        等于每个页面都要下载、解析它们；第二步会把它们搬到 js/factory-writing.js，
-        只在真正需要的页面/时机加载（写作壳、错题本、以及云同步合并时）。
+/* ── Factory-content readiness gate (2026-10-17 first-paint slimming, step 2 · step 1 was "install the safety net first")────────────
+   Background: factory content (writing templates DATA.writing + starter phrases writingPhrases) used to be inlined in this file,
+        meaning every page had to download and parse them; step 2 moves them to js/factory-writing.js,
+        to be loaded only on the pages/at the times that truly need them (writing shell, error book, and cloud sync merges).
 
-   为什么要装闸：出厂内容一旦「还没到位」，任何把空数组当成真相的路径都会写坏她的数据 ——
-     · 上传：本机 writingPhrases 为空却把空数组传上云 → 云端起步语料被清掉；
-     · 合并：云端的起步语料被本机的空数组参与合并（按 id 并集不会删，但会写入未就绪态）；
-     · 迁移：写作模板迁移依赖 DEFAULT_WRITING_TEMPLATES，未就绪时会算出「全部缺失」。
+   Why install a gate: once factory content is "not yet in place", any path that treats an empty array as the truth will corrupt her data —
+     · Upload: local writingPhrases is empty but the empty array is uploaded to the cloud → cloud starter phrases get cleared;
+     · Merge: the cloud's starter phrases are merged with the local empty array (id-union won't delete, but it writes an unready state);
+     · Migration: writing template migration relies on DEFAULT_WRITING_TEMPLATES; when not ready it computes "everything is missing".
 
-   故立此闸：readyWriting 之前 —— 不上传该字段、不合并该字段、不跑模板迁移。
-   本机落盘（localStorage）不受影响：JSON 里写空数组是自愈的（下次 hubLoad 会用本机已存内容
-   覆盖默认值），拿到出厂内容后由模板迁移把缺失的官方条目补回来（墓碑 deletedIds 照旧尊重）。
+   Hence this gate: before readyWriting — do not upload this field, do not merge this field, do not run template migration.
+   Local persistence (localStorage) is unaffected: writing an empty array into JSON is self-healing (the next hubLoad overwrites defaults with locally stored content),
+   and once factory content arrives, template migration restores the missing official entries (tombstone deletedIds is still respected).
 
-   测试缝：window.__HUB_FACTORY_FORCE_PENDING = 1 可强制「不自动加载」（探针用来观察未就绪态）。 */
+   Test seam: window.__HUB_FACTORY_FORCE_PENDING = 1 forces "no automatic loading" (used by probes to observe the unready state). */
 const HUB_FACTORY = window.HUB_FACTORY = window.HUB_FACTORY || {
-  readyWriting: false,       // 第二步：出厂内容在 js/factory-writing.js，加载完成后 markWritingReady()
-  loadWriting: null,         // 第二步：由 js/factory-writing.js 之外的使用方注入加载器
+  readyWriting: false,       // Step 2: factory content lives in js/factory-writing.js; call markWritingReady() after loading completes
+  loadWriting: null,         // Step 2: the loader is injected by a consumer outside js/factory-writing.js
   _wPromise: null,
   _waiters: [],
-  /* 就绪后执行；已就绪则立刻执行（异常不吞掉来源，只记录） */
+  /* Run once ready; if already ready, run immediately (exceptions are not swallowed at the source, only logged) */
   onWritingReady: function(fn){
     if(this.readyWriting){ try{ fn(); }catch(e){ console.error('[factory] 就绪回调失败：', e); } return; }
     this._waiters.push(fn);
@@ -262,7 +262,7 @@ const HUB_FACTORY = window.HUB_FACTORY = window.HUB_FACTORY || {
     const q = this._waiters; this._waiters = [];
     for(const fn of q){ try{ fn(); }catch(e){ console.error('[factory] 就绪回调失败：', e); } }
   },
-  /* 需要出厂内容的功能在渲染/保存前 await 它；已就绪或没有加载器时立刻返回 */
+  /* Features that need factory content await it before rendering/saving; returns immediately when already ready or when there is no loader */
   ensureWriting: function(){
     if(this.readyWriting) return Promise.resolve(true);
     if(typeof this.loadWriting !== 'function') return Promise.resolve(false);
@@ -279,18 +279,18 @@ const HUB_FACTORY = window.HUB_FACTORY = window.HUB_FACTORY || {
     }
     return this._wPromise;
   },
-  /* 同步字段是否可用（未就绪的字段不参与上传/合并） */
+  /* Whether a sync field is available (fields that are not ready do not take part in upload/merge) */
   fieldReady: function(f){
     if(f === 'writingPhrases') return !!this.readyWriting;
-    /* DATA-1（10-26）：口语题库搬到 js/data-static.js 之后，speaking 也要判就绪 ——
-       未就绪时本机 DATA.speaking 是空的（新用户）或还是上次的本机副本，
-       绝不能拿它去上传/合并（会把云端题库和答案清空）。 */
+    /* DATA-1 (10-26): after the speaking bank moved to js/data-static.js, speaking also needs a readiness check —
+       when not ready, local DATA.speaking is empty (new users) or still the previous local copy,
+       and must never be used for upload/merge (it would clear the cloud question bank and answers). */
     if(f === 'speaking') return !!this.readyStatic;
     return true;
   },
-  /* ── DATA-1（10-26）口语题库按需加载（同 factory-writing 那套，见文件头注释）──────────
-     就绪前：speaking 不上传、不参与云合并、口语版本迁移挂起；本机已存的口语数据照旧由 hubLoad 恢复。
-     就绪后：新用户播种官方题库 + 跑挂起的版本迁移（markStaticReady 触发）。 */
+  /* ── DATA-1 (10-26) on-demand loading of the speaking bank (same scheme as factory-writing, see the file-header comment)──────────
+     Before ready: speaking is not uploaded, does not take part in cloud merge, and speaking version migration is suspended; locally stored speaking data is still restored by hubLoad.
+     After ready: seed the official bank for new users + run suspended version migrations (triggered by markStaticReady). */
   readyStatic: false,
   loadStatic: null,
   _sPromise: null,
@@ -322,7 +322,7 @@ const HUB_FACTORY = window.HUB_FACTORY = window.HUB_FACTORY || {
     return this._sPromise;
   }
 };
-/* 第二步：未就绪是「常态」——需要它的入口主动 ensureWriting()（见 js/common.js 的 loadWriting）。 */
+/* Step 2: being "not ready" is the norm — entry points that need it proactively call ensureWriting() (see loadWriting in js/common.js). */
 
 const MED_DURATION_MS = 12 * 3600 * 1000;
 
@@ -342,9 +342,9 @@ let DATA = {
     lastSyncedRouteVersion: null,
     migration: { done: false, migratedAt: null, missing: [] }
   },
-  materials: null,   // 万能素材 store：null=未迁移；迁移后 {persona, materials:[], gaps:[], answers:{}}
+  materials: null,   // Universal-material store: null = not migrated; after migration {persona, materials:[], gaps:[], answers:{}}
   corpus: [],
-  activeTimer: null,   // 进行中计时的跨设备镜像：{moduleId,...,startTs,paused,pauseStart,pauseAccum,targetSec,mode,updatedAt}；结束后为 {ended:true,updatedAt}
+  activeTimer: null,   // Cross-device mirror of an in-progress timer: {moduleId,...,startTs,paused,pauseStart,pauseAccum,targetSec,mode,updatedAt}; after ending it is {ended:true,updatedAt}
   scores: [],
   settings: {
     name: '',
@@ -356,46 +356,46 @@ let DATA = {
     relayToken: '',
     syncCode: '',
     autoSync: true,
-    diagnosis: null,   // 10/2 备考诊断（第三十三批）：诊断问卷+评定结果+时段容量，整体子对象；合并走 SYNC_SETTINGS_FIELDS 字段级较新者胜
-    planLastOpen: '',  // 10/2 commit4：最近一次打开「今日计划」的日期（YYYY-MM-DD），3 天未回来提示重排；字段级同步
-    // 10/3 头像选择：只存 img/avatars/ 下的文件名（不是图片本身），云同步只带几十字节。
-    // 用户头像 8 个（open-peeps 女 4 / 男 4，DiceBear CC0 免署名）；
-    // 考官 4 位（img/examiner/*.jpg 实拍级照片，只给口语模考 mock.js）；
-    // 🔴 10/20 晚她暴怒修：「考官用真人陪练用卡通头像」→ 新增 coachAvatar（2 个 avataaars 卡通，
-    //    只给口语陪练页气泡用），与 examAvatar 彻底分开。老用户无此字段 → av-picker valid() 失配回落 exam-f。
+    diagnosis: null,   // 10/2 exam-prep diagnosis (33rd batch): diagnostic questionnaire + assessment result + time-slot capacity, as a whole sub-object; merge goes through SYNC_SETTINGS_FIELDS with field-level "newer wins"
+    planLastOpen: '',  // 10/2 commit4: date "Today's Plan" was last opened (YYYY-MM-DD); prompt to reshuffle if she hasn't returned for 3 days; field-level sync
+    // 10/3 avatar selection: store only the filename under img/avatars/ (not the image itself), so cloud sync carries only a few dozen bytes.
+    // 8 user avatars (open-peeps, 4 female / 4 male, DiceBear CC0, no attribution required);
+    // 4 examiners (img/examiner/*.jpg, photorealistic photos, for the speaking mock exam in mock.js only);
+    // 🔴 On the evening of 10/20 she was furious and had this fixed: "real-photo examiners but cartoon avatars for practice" → added coachAvatar (2 avataaars cartoons,
+    //    used only for the bubbles on the speaking-practice page), completely separate from examAvatar. Existing users lack this field → av-picker valid() mismatch falls back to exam-f.
     avatar: 'user-f1',
     coachAvatar: 'exam-f',
     examAvatar: 'ex-sophia',
     _fieldTs: {}
   },
   errorbook: [],
-  longSent: [],           // 长难句拆解记录（合并进「词句」页，由 corpus.js 读写；errorbook.js 已撤并为跳转页）
+  longSent: [],           // Long/difficult sentence breakdown records (merged into the "Words & Sentences" page, read/written by corpus.js; errorbook.js has been reduced to a redirect page)
   energy: [],
   checkins: [],
   mockRecords: [],
-  deletedIds: [],   // 全局墓碑：所有删除操作的 raw id 集合，跨同步传播删除
-  revivedIds: [],   // 反向墓碑（9/17）：单词被「加回来」的 key（'en:'+小写），随同步 union 传播；合并时 deleted \ revived
-  deletedWrongKeys: [],   // 错句级墓碑：已删「标准句+错误写法」组合 key（sourceId|right|wrong），跨同步传播错句本/默写详情的单处删除
-  coachMem: [],     // 10/3 AI 陪练长期记忆：[{t:时间戳, text:中文短句}]（她的常错点/喜好/长期要求）；mergeData 按 text 跨设备并集；她可在陪练里「全部忘记」
-  speaking: (typeof SPEAKING_BANK !== 'undefined' ? SPEAKING_BANK : []),   // 纯官方题库（题目），框架母本(sp_p1_*/sp_p2_*)已移除，不再混入任何框架类内容。DATA-1：题库已搬到 js/data-static.js，未就绪时这里是空的（由它就绪后播种）
+  deletedIds: [],   // Global tombstones: the set of raw ids from all delete operations, propagating deletions across sync
+  revivedIds: [],   // Reverse tombstones (9/17): keys for words that were "added back" ('en:' + lowercase), propagated via sync union; at merge time deleted \ revived
+  deletedWrongKeys: [],   // Wrong-sentence-level tombstones: keys for deleted "correct sentence + wrong version" combinations (sourceId|right|wrong), propagating single-item deletions in the error book/dictation details across sync
+  coachMem: [],     // 10/3 AI practice long-term memory: [{t:timestamp, text:short Chinese phrase}] (her recurring mistakes/preferences/long-term requirements); mergeData unions by text across devices; she can "forget all" in the practice session
+  speaking: (typeof SPEAKING_BANK !== 'undefined' ? SPEAKING_BANK : []),   // Pure official question bank (questions only); framework masters (sp_p1_*/sp_p2_*) have been removed, no framework-type content is mixed in. DATA-1: the bank has moved to js/data-static.js; this is empty until ready (seeded once it becomes ready)
   speakingStories: [],
   writingScores: [],
-  dictationSources: [],   // 默写本：[{id,title,text,createdAt}]
-  dictationLogs: [],      // 错处记录：[{id,sourceId,sourceTitle,date,userText,correctText,mistakes,weakThisTime,parsed}]
-    /* 2026-10-17 首屏减重第二步：出厂内容（写作模板 / 起步语料）已搬到 js/factory-writing.js，
-       只在写作壳 / 错题本 / 云覆盖补齐时加载；未就绪时由 HUB_FACTORY 就绪闸兜住（不上传、不合并、迁移挂起）。 */
+  dictationSources: [],   // Dictation book: [{id,title,text,createdAt}]
+  dictationLogs: [],      // Error records: [{id,sourceId,sourceTitle,date,userText,correctText,mistakes,weakThisTime,parsed}]
+    /* 2026-10-17 first-paint slimming, step 2: factory content (writing templates / starter phrases) has moved to js/factory-writing.js,
+       loaded only for the writing shell / error book / cloud-overwrite backfill; while not ready, the HUB_FACTORY readiness gate covers it (no upload, no merge, migration suspended). */
   writing: [],
   writingPhrases: []
 };
 
-// 写作模板默认值快照，用于迁移时补齐新增模板/回写标题（用户手动删过的不再恢复，由 deletedIds 控制）
-let DEFAULT_WRITING_TEMPLATES = JSON.parse(JSON.stringify(DATA.writing));   // 出厂内容未就绪时为空数组，由 js/factory-writing.js 就绪后填充（见 HUB_FACTORY）
+// Snapshot of writing-template defaults, used during migration to fill in newly added templates / rewrite titles (manually deleted ones are not restored, controlled by deletedIds)
+let DEFAULT_WRITING_TEMPLATES = JSON.parse(JSON.stringify(DATA.writing));   // Empty array while factory content is not ready, filled in once js/factory-writing.js is ready (see HUB_FACTORY)
 
 let _hubLoaded = false;
-/* 深合并：默认值基准，用户数据覆盖。
-   - 对象字段递归合并；
-   - 数组字段整体替换（不合并元素，避免新旧数组合并出重复/脏数据）；
-   - 顶层字段以默认值为准，旧用户缺的字段自动补上，不会 undefined。 */
+/* Deep merge: defaults are the baseline, user data overrides.
+   - Object fields merge recursively;
+   - Array fields are replaced wholesale (elements are not merged, to avoid duplicates/dirty data from merging old and new arrays);
+   - Top-level fields follow the defaults, so fields missing for existing users are filled in automatically and never undefined. */
 function deepMergeDefaults(def, user){
   if(user == null || typeof user !== 'object') return def;
   const out = Array.isArray(def) ? def.slice() : Object.assign({}, def);
@@ -412,60 +412,60 @@ function deepMergeDefaults(def, user){
 }
 
 function hubLoad(){
-  if(_hubLoaded) return;   // 幂等：每次真实页面加载只解析一次 localStorage（data.js 求值 + common.js ready 两处调用只生效一次）
+  if(_hubLoaded) return;   // Idempotent: localStorage is parsed only once per real page load (the two call sites, data.js evaluation + common.js ready, take effect only once)
   _hubLoaded = true;
   try{
     if(!DATA || typeof DATA !== 'object') DATA = {};
     const raw = localStorage.getItem(HUB_KEY);
-    if(!raw) hubOffloadLoad();   // QUOTA-SELFHEAL-1：localStorage 被清空/写不进时，从 IndexedDB 兜底副本异步补回
+    if(!raw) hubOffloadLoad();   // QUOTA-SELFHEAL-1: when localStorage is cleared or cannot be written to, restore asynchronously from the IndexedDB fallback copy
     if(raw){
       const parsed = JSON.parse(raw);
-      // 仅当存储是合法对象时才合并；若被写成 "null"/"[]"/标量（异常写入），
-      // 保留内存中的默认 DATA，避免刷新后「所有资料消失」
+      // Only merge when the stored value is a valid object; if it was written as "null"/"[]"/a scalar (abnormal write),
+      // Keep the in-memory default DATA to avoid "all data disappearing" after a refresh
       if(parsed && typeof parsed === 'object' && !Array.isArray(parsed)){
-        // 深合并：默认值为基准，用户数据覆盖；数组字段整体替换，顶层缺字段自动补
+        // Deep merge: defaults as baseline, user data overrides; array fields replaced wholesale, missing top-level fields filled in automatically
         DATA = deepMergeDefaults(DATA, parsed);
       } else {
         console.warn('本地数据结构异常，已忽略损坏的存储，沿用默认数据');
       }
     }
-    // 账号凭证自愈：若主 blob 被清空/丢失 syncCode/relayToken（历史 autoClean removeItem 等 bug），
-    // 从隔离凭证键回填，保证「登录状态/Key/账号」跨会话可靠保留、不被意外清除。
-    // ⚠️ 必须在 if(raw) 之外调用：当 HUB_KEY 整体被 removeItem 时 raw 为 null，
-    //    若放在 if(raw) 内则永远跳过、凭证丢失（正是用户「退出重进东西又不见了」的真因）。
+    // Account credential self-healing: if the main blob is cleared or loses syncCode/relayToken (historical autoClean removeItem and similar bugs),
+    // backfill from the isolated credential keys so "login state/Key/account" is reliably preserved across sessions and not accidentally cleared.
+    // ⚠️ Must be called outside if(raw): when HUB_KEY as a whole has been removeItem'd, raw is null,
+    //    if placed inside if(raw) it would always be skipped and credentials would be lost (exactly the real cause of the user's "log out, log back in, and everything is gone").
     restoreCredsIfMissing();
-    // 兜底：确保所有数组字段非 undefined（极端损坏数据时也不崩）
+    // Fallback: ensure all array fields are non-undefined (no crash even with extremely corrupted data)
     const arrayFields = ['sessions','notes','meds','words','plans','corpus','scores','errorbook',
       'energy','checkins','speaking','writing','writingScores','speakingStories','writingPhrases','mockRecords',
       'dictationSources','dictationLogs','longSent','deletedIds','revivedIds'];
     for(const f of arrayFields){ if(!Array.isArray(DATA[f])) DATA[f] = []; }
-    // 2026-08-29 修复：早期默写记录(dictationLogs)可能无 id，删除墓碑(整条删光依赖 log.id)
-    // 与部分删除的 updatedAt(合并按 id 取本地优先)都会失效，导致错句本「删了又复活」。
-    // 全局补 uid，并 hubSave 触发上传，让云端也拿到带 id 的 log，消除合并分叉。
+    // 2026-08-29 fix: early dictation records (dictationLogs) may have no id, so delete tombstones (deleting a whole entry depends on log.id)
+    // and partial-deletion updatedAt (merge gives local priority by id) would both fail, causing the error book to "delete then revive".
+    // Globally backfill uids and call hubSave to trigger upload, so the cloud also gets logs with ids, eliminating merge divergence.
     if(Array.isArray(DATA.dictationLogs)){
       let _dmig = false;
       DATA.dictationLogs.forEach(l => { if(l && l.id == null){ l.id = uid(); _dmig = true; } });
       if(_dmig) hubSave();
     }
-    // 9/23 冗余日志去重：8/23-24 旧版模板默写 bug 留下 5169 条内容完全相同的复制品（约 2.8MB UTF-16），
-    // 把 iPhone Safari 5MB 配额撑爆 → 手机端保存失败/无法同步。签名去重幂等，仅在确有重复时落盘；
-    // 本机清完后经云同步上行，云端与其它设备自动瘦身。
+    // 9/23 redundant log deduplication: the 8/23-24 old template-dictation bug left 5169 exact-content duplicates (~2.8MB UTF-16),
+    // blowing past the iPhone Safari 5MB quota → save failures / no sync on mobile. Signature-based dedup is idempotent and writes to disk only when duplicates actually exist;
+    // After local cleanup, the cloud sync uploads it, and the cloud and other devices slim down automatically.
     (function dedupeDictationLogsAtLoad(){
       if(trimDictationDupes()) hubSave();
     })();
     if(!DATA.settings || typeof DATA.settings !== 'object') DATA.settings = {};
-    // 口语题库版本控制（2026-08-23 重构：根治「升版本吞用户答案」）：
-    //   以官方 SPEAKING_BANK（官方题库纯题目，题数以数组实际为准）为唯一基准，绝不整锅替换。
-    //   合并规则：官方题永远保留；用户本地同 id 题的「个人内容」(answers/串题答案/练习 records)
-    //   回填进官方题；本地多出来的非官方题（旧 100+ 题、框架母本 sp_p*）直接丢弃——
-    //   实现用户要求：无论题库怎么升版本、导入什么旧数据，都只导「练过/填过的题的内容」，
-    //   不新增官方库以外的题、不覆盖官方题。
-    // 优化：仅在口语题库版本变化时才重跑合并 + 落盘；否则跳过，
-    // 避免每次加载都做一次整库写盘（数据越大越卡）。
-    // 9/23 一次性自愈：清掉历史残留的「口语题墓碑」（sb_ 开头）。
-    //   合并已不再读它们，但 deletedIds 会随云同步 union 传播——不清理的话，
-    //   另一台设备上传旧墓碑，本机合并后 deletedIds 里又出现 sb_* 条目（脏数据），
-    //   且体积只增不减。只清 sb_ 前缀：单词墓碑(en:)、素材/写作模板墓碑一律不动。
+    // Speaking bank version control (refactored 2026-08-23: permanently fix "version upgrades swallow user answers"):
+    //   Use the official SPEAKING_BANK (questions only, actual question count follows the array) as the sole baseline; never replace wholesale.
+    //   Merge rule: official questions are always kept; the "personal content" of local questions with the same id (answers / cross-question answers / practice records)
+    //   is backfilled into the official questions; extra non-official local questions (old 100+ questions, framework masters sp_p*) are simply discarded —
+    //   implementing the user's requirement: no matter how the bank is versioned or what old data is imported, only "content of questions that were practiced/filled in" is imported,
+    //   with no new questions outside the official bank and no overwriting of official questions.
+    // Optimization: only re-run the merge + write to disk when the speaking bank version changes; otherwise skip,
+    // to avoid a full-bank disk write on every load (the larger the data, the more lag).
+    // 9/23 one-time self-heal: clear leftover historical "speaking-question tombstones" (starting with sb_).
+    //   the merge no longer reads them, but deletedIds propagates via cloud sync union — if not cleaned,
+    //   another device uploads old tombstones and, after local merge, sb_* entries reappear in deletedIds (dirty data),
+    //   and the size only grows, never shrinks. Only clear the sb_ prefix: word tombstones (en:) and material/writing-template tombstones are left completely untouched.
     (function clearSpeakingTombstones(){
       let dirty = false;
       if(Array.isArray(DATA.deletedIds)){
@@ -479,10 +479,10 @@ function hubLoad(){
       }
       if(dirty) hubSave();
     })();
-    /* DATA-1（10-26）：口语题库版本迁移 —— 题库已搬到 js/data-static.js，未就绪时挂起。
-       挂起的理由与上面写作模板那条同款：未就绪时 SPEAKING_BANK 是 undefined，
-       这段会整块跳过 → DATA.speakingVersion 永远补不上 → 口语页横幅一直闪「题库已更新」。
-       就绪后 markStaticReady() 会把这些回调跑掉。 */
+    /* DATA-1 (10-26): speaking bank version migration — the bank has moved to js/data-static.js; suspend while not ready.
+       The reason for suspending is the same as for the writing templates above: when not ready, SPEAKING_BANK is undefined,
+       so this whole block is skipped → DATA.speakingVersion never gets filled in → the speaking-page banner keeps flashing "question bank updated".
+       Once ready, markStaticReady() runs these callbacks. */
     function migrateSpeakingBank(){
       if(typeof HUB_FACTORY !== 'undefined' && HUB_FACTORY && typeof HUB_FACTORY.onStaticReady === 'function' && !HUB_FACTORY.readyStatic){
         HUB_FACTORY.onStaticReady(migrateSpeakingBank);
@@ -495,9 +495,9 @@ function hubLoad(){
       }
     }
     migrateSpeakingBank();
-    // 写作模板迁移（2026-08-22）：补齐新增 5.0 万能版，并同步旧模板标题；手动删过的 id 记入 deletedIds，不再恢复。
-    // 2026-10-17：出厂内容（模板母本）未就绪时挂起，等就绪后再跑 —— 否则 DEFAULT_WRITING_TEMPLATES 是空的，
-    // 迁移会把「全部缺失」算错；挂起不影响本机已存模板（hubLoad 已用本机内容覆盖默认值）。
+    // Writing template migration (2026-08-22): fill in the new 5.0 universal versions and sync old template titles; manually deleted ids are recorded in deletedIds and not restored.
+    // 2026-10-17: suspend while factory content (template masters) is not ready and run after it becomes ready — otherwise DEFAULT_WRITING_TEMPLATES is empty,
+    // and migration would wrongly compute "everything is missing"; suspending does not affect locally stored templates (hubLoad has already overwritten defaults with local content).
     (function migrateWritingTemplates(){
       if(!HUB_FACTORY.readyWriting){
         HUB_FACTORY.onWritingReady(function(){ if(typeof migrateWritingTemplates === 'function') migrateWritingTemplates(); });
@@ -538,9 +538,9 @@ function hubLoad(){
           if(t && oldCategoryMap[t.category]){ t.category = oldCategoryMap[t.category]; wdirty = true; }
         });
         const deletedIds = new Set(DATA.deletedIds || []);
-        // 2026-08-23：Report 模板收敛为单一「先表态再分析」骨架（用户自制），旧 4 条 Report 默认不再保留
+        // 2026-08-23: Report templates converged to a single "state a position first, then analyze" skeleton (user-made); the old 4 Report defaults are no longer kept
         ['wt_cr1','wt_cr2','wt_cr4'].forEach(id => deletedIds.add(id));
-        // 若用户浏览器里仍有这些旧 Report 模板，强制移除；并检查已存在的 wt_cr3 是否需要刷新为新骨架
+        // If these old Report templates are still in the user's browser, force-remove them; also check whether the existing wt_cr3 needs refreshing to the new skeleton
         const beforeLen = DATA.writing.length;
         DATA.writing = DATA.writing.filter(t => !(t && t.category === 'Report' && ['wt_cr1','wt_cr2','wt_cr4'].includes(t.id)));
         if(DATA.writing.length !== beforeLen) wdirty = true;
@@ -549,22 +549,22 @@ function hubLoad(){
           const seed = DEFAULT_WRITING_TEMPLATES.find(t => t.id === 'wt_cr3');
           if(seed){ cr3Default.skeleton = seed.skeleton; cr3Default.title = seed.title; cr3Default.tips = seed.tips; wdirty = true; }
         }
-        // 2026-08-23：动态图/静态图/地图对比/地图变化/流程图万能版替换为用户「完整背诵版」骨架，老用户本地已存的也要同步刷新
+        // 2026-08-23: universal versions for dynamic charts/static charts/map comparison/map changes/flowcharts replaced with the user's "full memorization version" skeletons; locally stored copies for existing users must also be refreshed
         ['wt_a5','wt_b5','wt_c5a','wt_c5b','wt_d5','wt_ba','wt_bb','wt_cr3'].forEach(id => {
           const local = DATA.writing.find(t => t.id === id);
           const seed = DEFAULT_WRITING_TEMPLATES.find(t => t.id === id);
           if(local && seed){ local.skeleton = seed.skeleton; local.title = seed.title; local.tips = seed.tips; wdirty = true; }
         });
-        /* 10-23 W-4：官方母本的骨架内容整体刷新（36 套四档升级阶梯 + 6 套背诵版重写）。
-           为什么不再逐个 id 白名单：上一版只刷 8 个 id，其余 28 套老用户永远停在旧内容上，
-           工厂文件改了也看不到（实测：本地 42 套里 29 套仍是旧骨架）。
-           口径 = **只刷官方母本、且只在母本 skeleton 与本地不同时才动**：
-             · 用户自建模板（id 不在母本里）一律跳过，绝不覆盖；
-             · 用户填过的内容不在 skeleton 里（存在 writingFills），所以刷新不丢她的填空；
-             · title / level / category 一并同步，避免「内容升级了标题还写 5 分档」。
-           ⚠️ 墓碑（deletedIds）只管「不复活已经不存在的」，不管「本机还在的」——
-              实测她的 wt_c / wt_d 两条既在墓碑里又还在本地（历史删除后又回来过），
-              若也按墓碑跳过，这两套会永远停在 79 词的旧骨架。所以这里只按「本机存在」判断。 */
+        /* 10-23 W-4: wholesale refresh of official master skeletons (36 four-tier progression ladders + 6 memorization-version rewrites).
+           Why no longer whitelist ids one by one: the previous version refreshed only 8 ids, so the other 28 sets stayed on old content forever for existing users,
+           with changes to the factory file invisible (measured: 29 of 42 local sets still had the old skeleton).
+           Policy = **refresh only official masters, and only when the master skeleton differs from the local one**:
+             · User-created templates (id not among the masters) are always skipped, never overwritten;
+             · Content the user filled in is not in skeleton (it lives in writingFills), so refresh does not lose her fill-ins;
+             · title / level / category are synced too, to avoid "content upgraded but title still says 5-band".
+           ⚠️ Tombstones (deletedIds) only govern "don't revive what no longer exists", not "what is still on this device" —
+              measured: her wt_c / wt_d entries were both in tombstones and still local (deleted historically, then came back),
+              and skipping them by tombstone too would leave those two sets stuck on the old 79-word skeleton forever. So here we judge only by "exists locally". */
         if(Array.isArray(DATA.writing) && DEFAULT_WRITING_TEMPLATES.length){
           const seedById = new Map(DEFAULT_WRITING_TEMPLATES.map(t => [t.id, t]));
           DATA.writing.forEach(t => {
@@ -577,8 +577,8 @@ function hubLoad(){
             if(seed.category && t.category !== seed.category){ t.category = seed.category; wdirty = true; }
           });
         }
-        /* 10/10：写作模板分档——老用户 localStorage 里已存的模板补 level 字段（**缺才补**，
-           不覆盖用户自建的；与上面 skeleton/title/tips 的刷新同一次落盘）。 */
+        /* 10/10: writing template tiers — add the level field to templates already in existing users' localStorage (**fill only when missing**,
+           do not overwrite user-created ones; written to disk in the same pass as the skeleton/title/tips refresh above). */
         DATA.writing.forEach(t => {
           if(!t || t.level) return;
           const seed = DEFAULT_WRITING_TEMPLATES.find(x => x.id === t.id);
@@ -587,20 +587,20 @@ function hubLoad(){
         const existingIds = new Set(DATA.writing.map(t => t.id));
         const missing = DEFAULT_WRITING_TEMPLATES.filter(t => !existingIds.has(t.id) && !deletedIds.has(t.id));
         if(missing.length){ DATA.writing = DATA.writing.concat(missing); wdirty = true; }
-        // 模板迁移（标题/分类/骨架刷新）必须落盘，否则仅内存生效、刷新后旧 localStorage 仍显示旧模板。
-        // 优化：仅当确有改动才写盘，避免每次加载都做一次整库写盘（数据越大越卡）。
+        // Template migration (title/category/skeleton refresh) must be written to disk, or it only takes effect in memory and the old localStorage still shows old templates after a refresh.
+        // Optimization: only write to disk when there are actual changes, to avoid a full-bank disk write on every load (the larger the data, the more lag).
         if(wdirty) hubSave();
       }
     })();
-    // 注意：口语档位体系已废弃 migrateSpeakingTiers 重映射——版本号机制整体替换 DATA.speaking 为 SPEAKING_BANK，
-    // 档位以 SPEAKING_BANK 定义为准，无需再回写旧映射（旧映射会把 tallbuilding 等 ultra 题错改回 high）。
-    // 考试倒计时迁移：仅当用户已有 examDate 且已过时，才从已知档期找未来日期修正。
-    // 新用户/已清空用户 examDate 为空时，不自动填充任何固定日期，避免无痕浏览器看到他人档期。
+    // Note: the speaking tier system has abandoned the migrateSpeakingTiers remap — the version-number mechanism replaces DATA.speaking wholesale with SPEAKING_BANK,
+    // tiers follow the SPEAKING_BANK definitions; no need to write back the old mapping (it would wrongly change ultra questions such as tallbuilding back to high).
+    // Exam countdown migration: only when the user already has an examDate that has passed, find a future date among known sessions to correct it.
+    // When examDate is empty for new/cleared users, do not auto-fill any fixed date, to avoid private-browsing browsers seeing someone else's session.
     const curExam = DATA.settings.examDate;
     const curExamDt = curExam ? new Date(curExam + 'T00:00:00') : null;
     const today0 = new Date(); today0.setHours(0,0,0,0);
     if(curExam && !isNaN(curExamDt) && curExamDt < today0){
-      const KNOWN_EXAMS = ['2026-08-25', '2026-09-13']; // 二场、三场(目标分)
+      const KNOWN_EXAMS = ['2026-08-25', '2026-09-13']; // Second session, third session (target score)
       const future = KNOWN_EXAMS.filter(d => {
         const dt = new Date(d + 'T00:00:00');
         return !isNaN(dt) && dt >= today0;
@@ -610,13 +610,13 @@ function hubLoad(){
         DATA.settings.examDates = future;
       }
     }
-    // 自愈：清洗词库中 en 非「非空字符串」的脏词（发音评测红词曾写入 undefined/null，导致练习页崩溃）
+    // Self-heal: clean dirty words in the bank whose en is not a "non-empty string" (pronunciation assessment red words once wrote undefined/null, crashing the practice page)
     if(Array.isArray(DATA.words)){
       const before = DATA.words.length;
       DATA.words = DATA.words.filter(w => w && typeof w.en === 'string' && w.en.trim() !== '');
       if(DATA.words.length !== before){ console.warn('已清洗 ' + (before - DATA.words.length) + ' 个脏词'); hubSave(); }
-      // v1.2 字段默认补全：仅给「非旧格式」词补默认字段，旧格式词（含 mc*）交给 practice.js 的 ensureWordV12 迁移，
-      // 这里不动，避免覆盖 level 导致迁移被跳过。
+      // v1.2 field defaults: fill default fields only for "non-legacy-format" words; legacy-format words (including mc*) are left to the ensureWordV12 migration in practice.js,
+      // untouched here, to avoid overwriting level and causing the migration to be skipped.
       let wdirty = false;
       DATA.words.forEach(w => {
         if(!w || typeof w.en !== 'string') return;
@@ -634,10 +634,10 @@ function hubLoad(){
       });
       if(wdirty) hubSave();
     }
-    // 2026-09-06 清洗：Excel/老词库工具导入时混进 cn 的元数据噪声（音标、错误数、词频区间、
-    // 日期时间戳、例句等），表现为释义尾部「; səˈpɔːt; 2; serport; 120~149次; 2026-07-27 ...」一长串。
-    // 抢救式清洗：音标段提进 ipa 字段（背词卡显示位），cn 只留词性+中文义项，其余噪声丢弃。
-    // 标记门控 + 仅确有改动才 hubSave（迁移铁律）；salvageWordCn/isNoiseSeg 定义见下方函数声明。
+    // 2026-09-06 cleanup: metadata noise mixed into cn during Excel/old word-bank tool imports (IPA, error counts, frequency ranges,
+    // date timestamps, example sentences, etc.), showing up as a long tail on definitions like "; səˈpɔːt; 2; serport; 120~149 times; 2026-07-27 ...".
+    // Salvage-style cleanup: lift IPA segments into the ipa field (display slot on flashcards), keep only part of speech + Chinese senses in cn, discard the rest of the noise.
+    // Marker gate + hubSave only when there are actual changes (iron rule for migrations); see the function declarations below for salvageWordCn/isNoiseSeg.
     if(!DATA._cnCleanV1){
       DATA._cnCleanV1 = true;
       if(Array.isArray(DATA.words)){
@@ -651,9 +651,9 @@ function hubLoad(){
         if(cdirty) hubSave();
       }
     }
-    // 2026-09-06 晚 · v2 补扫：词组词条漏网修复——老工具词组表用异体分号（U+037E/﹔，肉眼与 ; 无异）
-    // 时 v1 分段正则不认 → 整条 cn 原样保留；且「词组11~19次」词频、「phrase.」前缀均非 v1 模式所覆盖。
-    // 新标记门控：已跑过 v1 的浏览器也会执行本补扫（清洗函数已升级为全分号变体 + 新模式，重复跑幂等）。
+    // Evening of 2026-09-06 · v2 rescan: fix for missed phrase entries — the old tool's phrase tables used variant semicolons (U+037E/﹔, visually identical to ;)
+    // which the v1 segmenting regex didn't recognize → the whole cn was left as-is; and frequency like "phrase group 11~19 times" and the "phrase." prefix were not covered by v1 patterns either.
+    // New marker gate: browsers that already ran v1 will also run this rescan (the cleanup function has been upgraded to all semicolon variants + new patterns; re-running is idempotent).
     if(!DATA._cnCleanV2){
       DATA._cnCleanV2 = true;
       if(Array.isArray(DATA.words)){
@@ -670,10 +670,10 @@ function hubLoad(){
         if(cdirty) hubSave();
       }
     }
-    // 2026-09-06 晚 · v3 补扫：①词组词性统一为 phrase.（之之要求；v2 口径是清空，本迁移改口径重设，
-    //   列表/背词卡随 pos 显示 phrase. 标签）；②isNoiseSeg 升级版清洗补扫——删中英例句（英文放宽标点、
-    //   中文以句号收尾）、剥首尾杂标点（"phrase. ，眼下" 式开头），已干净的词幂等零改动。
-    // 一次性标记门控 + 确有改动才 hubSave（迁移铁律）；云同步合并出口同口径清洗，双路自愈。
+    // Evening of 2026-09-06 · v3 rescan: ① normalize part of speech for phrases to phrase. (requested by Zhizhi; v2 policy was to clear it, this migration changes the policy to set it,
+    //   so lists/flashcards show a phrase. label based on pos); ② rescan with the upgraded isNoiseSeg cleanup — delete Chinese/English example sentences (English with relaxed punctuation,
+    //   Chinese ending in a period), strip stray leading/trailing punctuation (openings like "phrase. , at present"); already-clean words are idempotently left untouched.
+    // One-time marker gate + hubSave only when there are actual changes (iron rule for migrations); the cloud-sync merge exit applies the same cleanup, self-healing on both paths.
     if(!DATA._cnCleanV3){
       DATA._cnCleanV3 = true;
       if(Array.isArray(DATA.words)){
@@ -690,8 +690,8 @@ function hubLoad(){
         if(v3dirty) hubSave();
       }
     }
-    // 2026-09-07 晨 · v4 补扫：isNoiseSeg 再升级——删「11次②」式带圈号词频、「"descend"的过去式和过去分词」
-    // 式屈折变化说明（之之 9/7 背词卡截图）。与 v3 同一轮循环、幂等；已跑过 v3 的浏览器由本新标记触发重扫。
+    // Morning of 2026-09-07 · v4 rescan: isNoiseSeg upgraded again — delete frequency with circled numbers like "11 times②" and inflection notes such as 'past tense and past participle of "descend"'
+    // (from Zhizhi's 9/7 flashcard screenshot). Same loop as v3, idempotent; browsers that already ran v3 are triggered to rescan by this new marker.
     if(!DATA._cnCleanV4){
       DATA._cnCleanV4 = true;
       if(Array.isArray(DATA.words)){
@@ -706,8 +706,8 @@ function hubLoad(){
         if(v4dirty) hubSave();
       }
     }
-    // 2026-09-07 晨 · v5 补扫：salvageWordCn 预洗升级——剥括号内屈折说明（「开始(initiate的过去式和过去分词)」
-    // 挂在义项尾部、非独立段，isNoiseSeg 接不住，改在段级清洗前对整条 cn 预剥）。幂等；新标记触发重扫。
+    // Morning of 2026-09-07 · v5 rescan: salvageWordCn pre-wash upgraded — strip parenthesized inflection notes (e.g. "begin (past tense and past participle of initiate)"
+    // attached to the end of a sense rather than a standalone segment, so isNoiseSeg can't catch it; instead pre-strip the whole cn before segment-level cleanup). Idempotent; new marker triggers a rescan.
     if(!DATA._cnCleanV5){
       DATA._cnCleanV5 = true;
       if(Array.isArray(DATA.words)){
@@ -722,8 +722,8 @@ function hubLoad(){
         if(v5dirty) hubSave();
       }
     }
-    // 2026-09-07 晨 · v6 补扫：屈折关键词表扩充——「名词复数/动词复数/名词单数/单数」（之之 9/7 晨三报：
-    // 「君主的统治( reign的名词复数 )」）。括号内有空格本就兼容；幂等；新标记触发重扫。
+    // Morning of 2026-09-07 · v6 rescan: inflection keyword list expanded — "noun plural/verb plural/noun singular/singular" (three reports from Zhizhi on the morning of 9/7:
+    // "the monarch's rule (noun plural of reign)"). Spaces inside the parentheses were already supported; idempotent; new marker triggers a rescan.
     if(!DATA._cnCleanV6){
       DATA._cnCleanV6 = true;
       if(Array.isArray(DATA.words)){
@@ -738,9 +738,9 @@ function hubLoad(){
         if(v6dirty) hubSave();
       }
     }
-    // 2026-09-07 晨 · v7 补扫：①引号类改 \uXXXX 转义——弯引号字面量曾被编码损坏成 ASCII（od 实锤），
-    // 「"tide"的复数」式弯引号屈折段从未匹配过；②新增混合语言段删除（英文开头+含中文=双语例句残片）。
-    // 幂等；新标记触发重扫。
+    // Morning of 2026-09-07 · v7 rescan: ① switch quote characters to \uXXXX escapes — curly-quote literals were once corrupted into ASCII by encoding (confirmed with od),
+    // so curly-quote inflection segments like the plural of "tide" never matched; ② added deletion of mixed-language segments (starting in English + containing Chinese = bilingual example-sentence fragments).
+    // Idempotent; new marker triggers a rescan.
     if(!DATA._cnCleanV7){
       DATA._cnCleanV7 = true;
       if(Array.isArray(DATA.words)){
@@ -755,8 +755,8 @@ function hubLoad(){
         if(v7dirty) hubSave();
       }
     }
-    // 2026-09-07 午 · v8 补扫：salvageWordCn 预洗升级——剥「（名词，动词为recover」式括号内语法标注
-    // （含未闭合括号形态，之之 9/7 截图）。幂等；新标记触发重扫（用户设备 _cnCleanV7 已置位，必须新门）。
+    // Noon on 2026-09-07 · v8 rescan: salvageWordCn pre-wash upgraded — strip parenthesized grammar annotations like "(noun, verb is recover"
+    // (including unclosed-parenthesis forms, from Zhizhi's 9/7 screenshot). Idempotent; new marker triggers a rescan (the user's device already has _cnCleanV7 set, so a new gate is required).
     if(!DATA._cnCleanV8){
       DATA._cnCleanV8 = true;
       if(Array.isArray(DATA.words)){
@@ -771,8 +771,8 @@ function hubLoad(){
         if(v8dirty) hubSave();
       }
     }
-    // 2026-09-07 午 · v9 补扫：①纯英文句子（无中文+≥3 英文词，含数字/$）删除；②屈折表扩「变形/原形」；
-    // ③预洗剥尾部裸英文残片（「落下；drpt」）。幂等；新标记触发重扫。
+    // Noon on 2026-09-07 · v9 rescan: ① delete pure-English sentences (no Chinese + ≥3 English words, may contain digits/$); ② expand the inflection list with "inflected form/base form";
+    // ③ pre-wash strips bare trailing English fragments (e.g. "fall; drpt"). Idempotent; new marker triggers a rescan.
     if(!DATA._cnCleanV9){
       DATA._cnCleanV9 = true;
       if(Array.isArray(DATA.words)){
@@ -787,9 +787,9 @@ function hubLoad(){
         if(v9dirty) hubSave();
       }
     }
-    // 2026-09-08 晚 · v10 补扫：尾部裸英文残片规则升级（之之 9/8 截图「青铜；青铜色；bronz」仍漏网）——
-    // ①分隔符扩到逗号；②token 允许尾随标点（「bronze.」）；③允许连续多 token（「drpt dropped」）。
-    // 幂等；新标记触发重扫（老设备 _cnCleanV9 已置位，必须新门）。
+    // Evening of 2026-09-08 · v10 rescan: upgraded the rule for bare trailing English fragments (per Zhizhi's 9/8 screenshot, "bronze; bronze color; bronz" still slipped through) —
+    // ① separators expanded to include commas; ② tokens may have trailing punctuation (e.g. "bronze."); ③ multiple consecutive tokens allowed (e.g. "drpt dropped").
+    // Idempotent; new marker triggers a rescan (older devices already have _cnCleanV9 set, so a new gate is required).
     if(!DATA._cnCleanV10){
       DATA._cnCleanV10 = true;
       if(Array.isArray(DATA.words)){
@@ -804,26 +804,26 @@ function hubLoad(){
         if(v10dirty) hubSave();
       }
     }
-    // 2026-08-30 修复：旧代码残留的「已掌握(cleared=true)但 nextReview<=今天」词，
-    // 会被 buildQueue 重新入队、且被「待学习」的 OR 口径算入，导致「已掌握词又出现 + 待学习虚高」。
-    // 这些词本应已排到未来复习，这里一次性把它们推到明天，退出今日待学习与队列（后续 Leitner 正常回炉）。
-    // 仅跑一次（DATA._repairMasteredDueV 标记），避免每天把所有到期复习词永久后推、破坏记忆曲线。
-    // ⚠️ 标记只 set 不主动落盘、仅在确有修复时才 hubSave（标记随 DATA 一起写入）：
-    //    无条件写盘会让每次加载/清空后都多一次整库写入（迁移禁无条件 hubSave）；
-    //    若无修复且标记未落盘，下次加载重跑本循环也只是空转，无副作用。
-    // ⚠️ 不能用 common.js 的 addDays：data.js 先于 common.js 执行（defer 顺序），
-    //    顶层 hubLoad 跑到这里时 addDays 还是 undefined → TypeError 被 catch 静默吞掉，
-    //    导致本段修复 2026-08-30 上线以来从未生效（2026-09-04 实测发现）。改用自有 todayKey 算明天。
+    // 2026-08-30 fix: words left over from old code that were "mastered (cleared=true) but nextReview<=today",
+    // would be re-queued by buildQueue and counted under the "to learn" OR rule, causing "mastered words reappearing + inflated to-learn count".
+    // These words should already be scheduled for future review; here we push them to tomorrow once, removing them from today's to-learn list and queue (they return via the normal Leitner cycle later).
+    // Run only once (marker DATA._repairMasteredDueV), to avoid permanently pushing all due review words back every day and breaking the memory curve.
+    // ⚠️ The marker is only set, not proactively written to disk; hubSave is called only when an actual repair happened (the marker is written along with DATA):
+    //    unconditional writes would add one full-bank write on every load/clear (migrations must not call hubSave unconditionally);
+    //    if there was no repair and the marker wasn't persisted, re-running this loop on the next load is a no-op with no side effects.
+    // ⚠️ Cannot use addDays from common.js: data.js executes before common.js (defer order),
+    //    so when top-level hubLoad reaches here addDays is still undefined → the TypeError is silently swallowed by catch,
+    //    meaning this repair never took effect since it shipped on 2026-08-30 (discovered in testing on 2026-09-04). Use our own todayKey to compute tomorrow instead.
     if(!DATA._repairMasteredDueV){
       DATA._repairMasteredDueV = true;
       if(Array.isArray(DATA.words)){
         const tk = todayKey();
         const _d = new Date(); _d.setHours(0,0,0,0); _d.setDate(_d.getDate()+1);
-        const tomorrow = todayKey(_d);   // 本地零点起算 +1 天，无 DST 漂移
+        const tomorrow = todayKey(_d);   // +1 day from local midnight, no DST drift
         let changed = false;
         for(const w of DATA.words){
           if(w && w.cleared === true && (w.nextReview || '') <= tk){
-            w.nextReview = tomorrow;   // 推到明天，今日不再出现
+            w.nextReview = tomorrow;   // Push to tomorrow; no longer appears today
             changed = true;
           }
         }
@@ -833,12 +833,12 @@ function hubLoad(){
   }catch(e){ console.warn('读取本地数据失败', e); }
 }
 
-/* 9/23：dictationLogs 内容签名去重（幂等，返回是否有清理）。
-   背景：8/23-24 旧版模板默写代码曾把同一次核对结果以新 id 重复写入 5169 条（内容完全相同、仅 id 不同），
-   占掉约 2.8MB（UTF-16 口径），把 iPhone Safari 约 5MB 的 localStorage 配额撑爆
-   → 手机端每次保存都抛 QuotaExceededError，表现为「保存失败：浏览器存储不可用 / 无法同步」。
-   （桌面 Chrome/Edge 配额 10MB，所以一直没炸。）
-   同一天同内容重复练习会被误并为一条——错句本按「标准句+错误写法」聚合、不受影响，可接受。 */
+/* 9/23: dictationLogs content-signature deduplication (idempotent, returns whether anything was cleaned).
+   Background: the 8/23-24 old template-dictation code once wrote the same check result 5169 times with new ids (identical content, only id differs),
+   taking up about 2.8MB (UTF-16 terms) and blowing past iPhone Safari's ~5MB localStorage quota
+   → every save on mobile threw QuotaExceededError, surfacing as "save failed: browser storage unavailable / cannot sync".
+   (Desktop Chrome/Edge has a 10MB quota, so it never blew up.)
+   Two practices with the same content on the same day get mistakenly merged into one — the error book aggregates by "correct sentence + wrong version", so it is unaffected; acceptable. */
 function trimDictationDupes(){
   if(!Array.isArray(DATA.dictationLogs) || DATA.dictationLogs.length < 2) return false;
   const seen = new Set(); const kept = [];
@@ -853,15 +853,15 @@ function trimDictationDupes(){
   return true;
 }
 
-/* 11-13 QUOTA-SELFHEAL-1：iPhone Safari 本地存储约 5MB（UTF-16 口径，内存紧张/无痕时可能更低）。
-   主 blob 写不进时分级自救，绝不静默丢数据、绝不弹挡人的 modal。
-   成熟口径：超限要「精准清理 + 重试」（按前缀删纯缓存键，禁止 clear() 误删凭证/主题），
-   仍放不下时兜底到 IndexedDB（异步、容量更大），云同步保持既有链路不变。
-   三个小函数都只服务 hubSave/hubLoad，不新增对外接口、不改 DATA 结构。 */
+/* 11-13 QUOTA-SELFHEAL-1: iPhone Safari local storage is about 5MB (in UTF-16 terms; may be lower under memory pressure/in private mode).
+   When the main blob cannot be written, perform tiered self-rescue: never silently drop data, never pop up a blocking modal.
+   Mature policy: on quota excess, do "targeted cleanup + retry" (delete pure-cache keys by prefix; clear() is forbidden because it would delete credentials/theme by mistake),
+   and if it still doesn't fit, fall back to IndexedDB (asynchronous, larger capacity), leaving the existing cloud-sync pipeline unchanged.
+   All three small functions only serve hubSave/hubLoad; no new public API, no changes to the DATA structure. */
 var HUB_OFFLOAD_DB = 'ielts_hub_offload';
 var HUB_OFFLOAD_FLAG = 'hub_offloaded_v1';
-/* 这些键全是「做题草稿 / 上次成绩 / 音量 / 分栏比例 / 顶栏公告缓存 / 角色缓存」等纯缓存，
-   删掉后各功能下次自建，不含用户学习数据。主 blob、凭证、登录、引导、设备 id、offload 标记一律不动。 */
+/* These keys are all pure caches — "answer drafts / last score / volume / pane split ratio / top-bar notice cache / role cache" —
+   each feature recreates them next time after deletion; they hold no user study data. The main blob, credentials, login, onboarding, device id, and offload marker are all left untouched. */
 function hubCacheKeyPrefixes(){
   return ['hub_bank_draft_','hub_bank_full_draft','hub_bank_full_l_draft','hub_bank_last_',
     'hub_bank_vol','hub_bank_rate','hub_bank_lmode','hub_ex_split_pct','hub_ex_ai_h',
@@ -916,7 +916,7 @@ function hubOffloadLoad(){
           var s = g.result; if(!s) return;
           var saved = JSON.parse(s);
           if(saved && typeof saved === 'object' && !Array.isArray(saved)){
-            DATA = deepMergeDefaults(DATA, saved);   // 只补缺字段，不覆盖较新的本机内存态
+            DATA = deepMergeDefaults(DATA, saved);   // Only fill in missing fields; do not overwrite the newer in-memory local state
             saveCredsMirror();
             try{ document.dispatchEvent(new CustomEvent('hub:data-merged')); }catch(_e){}
           }
@@ -928,7 +928,7 @@ function hubOffloadLoad(){
 }
 function hubQuotaNotice(){
   var now = Date.now();
-  if(window.__hubQuotaToastAt && now - window.__hubQuotaToastAt < 60000) return;   // 高频保存不刷屏
+  if(window.__hubQuotaToastAt && now - window.__hubQuotaToastAt < 60000) return;   // Avoid flooding output on high-frequency saves
   window.__hubQuotaToastAt = now;
   var msg = '这台设备本地空间满了，刚才一下没存住；已自动留底，联网登录会自动同步，不影响继续用。';
   try{ if(typeof window.toast === 'function'){ window.toast(msg); return; } }catch(e){}
@@ -936,19 +936,19 @@ function hubQuotaNotice(){
 }
 function hubSave(){
   try{
-    DATA._lastSaved = Date.now();   // 记录本机保存时间，供云端下载比对新旧（Bug17）
+    DATA._lastSaved = Date.now();   // Record the local save time so cloud downloads can compare which is newer (Bug17)
     localStorage.setItem(HUB_KEY, JSON.stringify(DATA));
-    saveCredsMirror();              // 同步镜像账号凭证到隔离键，确保 Key/账号永不因主 blob 被清而丢失
-    try{ localStorage.removeItem(HUB_OFFLOAD_FLAG); }catch(_rm){}   // 主 blob 已落地，旧的 IndexedDB 兜底副本作废
+    saveCredsMirror();              // Mirror account credentials to isolated keys so Key/account is never lost when the main blob is cleared
+    try{ localStorage.removeItem(HUB_OFFLOAD_FLAG); }catch(_rm){}   // The main blob is persisted; the old IndexedDB fallback copy is void
   }
   catch(e){
-    // 11-13 QUOTA-SELFHEAL-1：分级自救，不再 alert 挡人、不再让用户导出备份/截图。
+    // 11-13 QUOTA-SELFHEAL-1: tiered self-rescue; no more blocking alert, no more asking the user to export a backup/screenshot.
     const quota = !!(e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014));
     let saved = false;
     if(quota){
-      // ① 冗余默写日志去重（9/23 口径保留）
+      // ① Deduplicate redundant dictation logs (keep the 9/23 policy)
       try{ trimDictationDupes(); }catch(_e0){}
-      // ② 精准清 origin 内纯缓存/草稿键（白名单前缀，绝不 clear、不碰凭证/登录/主 blob），每级都重试写盘
+      // ② Precisely clear pure-cache/draft keys within the origin (whitelist prefixes; never clear(), never touch credentials/login/main blob), retrying the write at each tier
       shedLocalCacheKeys();
       const steps = [1,2];
       for(let _s=0; _s<steps.length && !saved; _s++){
@@ -959,68 +959,68 @@ function hubSave(){
           saved = true;
         }catch(_e2){ saved = false; if(_s===0){ shedLocalCacheKeys(); } }
       }
-      // ③ 仍放不下：异步兜底写 IndexedDB 留底（不阻塞），数据交给末尾既有 scheduleCloudUpload 上行，不弹 modal
+      // ③ Still won't fit: asynchronously write a fallback copy to IndexedDB (non-blocking); hand the data to the existing scheduleCloudUpload at the end for upload; no modal
       if(!saved){
         try{ hubOffloadSave(JSON.stringify(DATA)); }catch(_e3){}
       }
     }
-    if(!saved) hubQuotaNotice();   // 非阻塞、60s 防抖；无痕/禁存储也走同一句轻提示
+    if(!saved) hubQuotaNotice();   // Non-blocking, 60s debounce; private mode / disabled storage also uses the same light notice
   }
-  // 云端自动同步（防抖）：仅当开启且已生成登录码；失败静默，不弹 toast
+  // Automatic cloud sync (debounced): only when enabled and a login code has been generated; failures are silent, no toast
   if(typeof scheduleCloudUpload === 'function') scheduleCloudUpload();
 }
 
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 
-/* ── 释义噪声清洗（2026-09-06，配套 _cnCleanV1/V2 迁移与 Excel 导入过滤）──
-   老词库工具导出表的元数据会被拼进 cn，按「段」（各类分号变体分隔）剔除高置信噪声：
-   空段 / IPA 音标 / 纯数字符号 / 日期时间戳 / 词频区间（含「词组/单词」前缀如 词组11~19次）/ 纯英文段。
-   音标段不丢弃——抢救进 ipa 字段（背词卡 /ipa/ 显示位），cn 只留词性与中文义项。
-   安全铁律：含中文的段一律不当噪声删（防异体分号导致整条释义成一段时被一锅端）。
-   只删有把握的，拿不准的段不动。 */
-var _RE_IPA = /[ˈˌːəɪʊɛɔæʃŋθðɑʌɜˑʒʤ]/;                    // IPA 音标特征符（含 ʒ ʤ）
-var _RE_SEP = /([；;;﹔])/;                                 // 分号变体：全角/半角/希腊问号U+037E/小分号U+FE54
+/* ── Definition-noise cleanup (2026-09-06, paired with the _cnCleanV1/V2 migrations and Excel import filtering)──
+   Metadata from old word-bank tool exports gets concatenated into cn; remove high-confidence noise by "segment" (separated by semicolon variants):
+   empty segments / IPA phonetics / pure digit-symbol segments / date timestamps / frequency ranges (including "phrase/word" prefixes such as phrase group 11~19 times) / pure-English segments.
+   IPA segments are not discarded — they are salvaged into the ipa field (display slot on flashcards at /ipa/), leaving only part of speech and Chinese senses in cn.
+   Iron rule for safety: never delete a segment containing Chinese as noise (guard against a variant semicolon making the whole definition a single segment and wiping it all at once).
+   Only delete what we are sure about; leave uncertain segments untouched. */
+var _RE_IPA = /[ˈˌːəɪʊɛɔæʃŋθðɑʌɜˑʒʤ]/;                    // IPA phonetic characteristic symbols (including ʒ ʤ)
+var _RE_SEP = /([；;;﹔])/;                                 // Semicolon variants: full-width/half-width/Greek question mark U+037E/small semicolon U+FE54
 function isNoiseSeg(seg){
   const s = String(seg || '').trim();
   if(!s) return true;
-  if(/^(?:词组|单词)?\d+(?:\s*[~～]\s*\d+)?\s*次(?:\s*(?:及以上|以上|\+))?(?:\s*[①②③④⑤⑥⑦⑧⑨⑩])?$/.test(s)) return true;  // 词频（120~149次 / 词组11~19次 / 词组20次及以上 / 11次②）
-  // 屈折变化说明（之之 9/7 截图：「"descend"的过去式和过去分词」）——语法标注不是义项，整段删。
-  // 引号类用 \uXXXX 转义（弯引号字面量曾被编码损坏成 ASCII，导致 "tide"的复数 永远匹配不上——9/7 od 实锤）。
+  if(/^(?:词组|单词)?\d+(?:\s*[~～]\s*\d+)?\s*次(?:\s*(?:及以上|以上|\+))?(?:\s*[①②③④⑤⑥⑦⑧⑨⑩])?$/.test(s)) return true;  // Frequency (120~149 times / phrase group 11~19 times / phrase group 20 times and above / 11 times②)
+  // Inflection notes (from Zhizhi's 9/7 screenshot: 'past tense and past participle of "descend"') — grammar annotations are not senses; delete the whole segment.
+  // Use \uXXXX escapes for quote characters (curly-quote literals were once corrupted into ASCII by encoding, so the plural of "tide" never matched — confirmed with od on 9/7).
   if(/^[（(]?[\u0022\u201C\u201D\u2018\u2019']?\s*[A-Za-z][A-Za-z\s'’.\-]*[\u0022\u201C\u201D\u2018\u2019']?\s*的(?:过去式|过去分词|现在分词|第三人称单数|名词复数|动词复数|名词单数|复数|单数|比较级|最高级|变形|原形)/.test(s)) return true;
-  // 纯英文句子（无中文 + ≥3 个英文单词，可含数字/$等符号）：老库例句残片
-  // （之之 9/7 截图："The country gained independence in 1960." / "The net profit after taxes is $500."）
+  // Pure-English sentences (no Chinese + ≥3 English words, may contain digits/$ and similar symbols): leftover example sentences from the old bank
+  // (from Zhizhi's 9/7 screenshot: "The country gained independence in 1960." / "The net profit after taxes is $500.")
   {
     const _enSent = s.match(/[A-Za-z]{2,}/g);
     if(_enSent && _enSent.length >= 3 && !/[一-鿿]/.test(s)) return true;
   }
-  // 混合语言段（含中文且含 ≥3 个英文单词 = 双语例句残片，如「Therapists help people feel better after伤心的」）删；
-  // 「phrase. 眼下」「v. 得到」「U.S. 价格」式标签/词性/缩写开头段英文 token 不足 3 个，不受影响。
+  // Mixed-language segments (contain Chinese and ≥3 English words = bilingual example-sentence fragments, e.g. "Therapists help people feel better after feeling sad") are deleted;
+  // Segments starting with labels/parts of speech/abbreviations like "phrase. at present", "v. obtain", "U.S. price" have fewer than 3 English tokens and are unaffected.
   {
     const _enToks = s.match(/[A-Za-z]{2,}/g);
     if(/[一-鿿]/.test(s) && _enToks && _enToks.length >= 3) return true;
   }
-  // 中文例句（≥4 个汉字且以句号/叹号/问号收尾）：义项从不带句末标点，老工具导出的双语例句整段删
-  // （之之 9/6 晚截图：在这个阶段，他正在学习阅读。/ 下雨是延误的原因。）。长度门槛防误删「好啊！」类短感叹义项。
+  // Chinese example sentences (≥4 Chinese characters and ending in a period/exclamation mark/question mark): senses never carry end punctuation, so whole bilingual example sentences exported by old tools are deleted
+  // (from Zhizhi's evening 9/6 screenshot: At this stage, he is learning to read. / Rain is the cause of the delay.). The length threshold prevents wrongly deleting short exclamatory senses like "Great!".
   if(/[一-鿿].*[一-鿿].*[一-鿿].*[一-鿿]/.test(s) && /[。！？]$/.test(s)) return true;
-  if(/[一-鿿]/.test(s)) return false;                        // 其余含中文 = 释义，永不当噪声（安全优先）
-  if(_RE_IPA.test(s)) return true;                          // 含 IPA 音标特征符
-  if(/^[\d\s.,;:～~\-—()（）]+$/.test(s)) return true;      // 纯数字/符号
-  if(/\d{4}-\d{1,2}-\d{1,2}/.test(s)) return true;          // 日期时间戳
-  if(/^\d{1,2}:\d{2}/.test(s)) return true;                 // 时间片段
-  if(/^[A-Za-z][A-Za-z\s'’.,!?;:"()\-]*$/.test(s)) return true;  // 纯英文段（放宽标点：带逗号/问号的例句 "At this stage, he is..." 也整段删）
+  if(/[一-鿿]/.test(s)) return false;                        // Everything else containing Chinese = a definition, never treated as noise (safety first)
+  if(_RE_IPA.test(s)) return true;                          // Contains IPA phonetic characteristic symbols
+  if(/^[\d\s.,;:～~\-—()（）]+$/.test(s)) return true;      // Pure digits/symbols
+  if(/\d{4}-\d{1,2}-\d{1,2}/.test(s)) return true;          // Date timestamps
+  if(/^\d{1,2}:\d{2}/.test(s)) return true;                 // Time fragments
+  if(/^[A-Za-z][A-Za-z\s'’.,!?;:"()\-]*$/.test(s)) return true;  // Pure-English segments (relaxed punctuation: example sentences with commas/question marks like "At this stage, he is..." are also deleted whole)
   return false;
 }
 function salvageWordCn(cn, curIpa, isPhrase){
-  // 预洗：剥「开始(initiate的过去式和过去分词)」式括号内屈折说明（之之 9/7 晨截图）——
-  // 只删括号内容含屈折关键词的括号对，正常注释括号（如「（数量或比例上）占」）不动。
+  // Pre-wash: strip parenthesized inflection notes like "begin (past tense and past participle of initiate)" (from Zhizhi's morning 9/7 screenshot) —
+  // Delete only parenthesis pairs whose content contains an inflection keyword; normal parenthetical notes (e.g. "(in quantity or proportion) account for") are left untouched.
   cn = String(cn || '').replace(/[（(][^（）()]*的(?:过去式|过去分词|现在分词|第三人称单数|名词复数|动词复数|名词单数|复数|单数|比较级|最高级|变形|原形)[^（）()]*[）)]/g, '');
-  // 尾部裸英文残片（之之 9/7 截图：「落下；drpt」——过去式缩写等元数据挂在释义尾）：
-  // 分隔符后跟纯英文字母 token 直到结尾 → 删（合法释义尾是中文，带点的词性标签 "v. 更新" 不受影响）。
-  // v10 扩（之之 9/8 截图：「青铜；青铜色；bronz…」截断残片仍漏网）：分隔符扩到逗号；
-  // token 允许尾随标点（「bronze.」「drpt,」）；允许连续多 token（「drpt dropped」式屈折残片）。
+  // Bare trailing English fragments (Zhizhi's 9/7 screenshot: "fall; drpt" — metadata such as past-tense abbreviations hanging off the end of a definition):
+  // A separator followed by pure English-letter tokens to the end → delete (a legitimate definition ends in Chinese; dotted part-of-speech tags like "v. update" are unaffected).
+  // tokens may have trailing punctuation ("bronze.", "drpt,"); multiple consecutive tokens allowed (inflection fragments like "drpt dropped").
+  // Idempotent; new marker triggers a rescan (older devices already have _cnCleanV9 set, so a new gate is required).
   cn = cn.replace(/[，,；;;﹔]\s*(?:[A-Za-z][A-Za-z\-']{0,15}\s*(?:[.。:：,，、;；!！?？]\s*)?){1,3}$/g, '');
-  // 括号内语法标注（之之 9/7 晨：「恢复、康复（名词，动词为recover」）——「（名词/动词/形容词…」开头的
-  // 括号对整对删；未闭合括号（老数据缺右括号）从（截到尾。正常注释括号（如「（数量或比例上）」）不受影响。
+  // Parenthetical grammar annotations (Zhizhi 9/7 morning: "recovery, rehabilitation (noun, verb is recover") — those starting with "(noun/verb/adjective…"
+  // Delete bracket pairs as a whole; for unclosed brackets (old data missing the closing bracket), truncate from "(" to the end. Normal annotation brackets (e.g. "(in quantity or proportion)") are unaffected.
   cn = cn.replace(/[（(]\s*(?:名词|动词|形容词)[^（）()]*[）)]/g, '');
   cn = cn.replace(/[（(]\s*(?:名词|动词|形容词)[^（）()]*$/g, '');
   const parts = cn.split(_RE_SEP);
@@ -1028,16 +1028,16 @@ function salvageWordCn(cn, curIpa, isPhrase){
   let ipa = String(curIpa || '').trim();
   for(let i = 0; i < parts.length; i += 2){
     if(isNoiseSeg(parts[i])){
-      if(!ipa && _RE_IPA.test(parts[i])){                    // 噪声段含真音标 → 抢救（去首尾斜杠/空白）
+      if(!ipa && _RE_IPA.test(parts[i])){                    // Rescue noisy segments that contain a real phonetic transcription (strip leading/trailing slashes/whitespace)
         ipa = parts[i].trim().replace(/^[/\s]+|[/\s]+$/g, '');
       }
-      continue;                                              // 丢噪声段连同其后的分隔符
+      continue;                                              // Drop the noisy segment along with its following delimiter
     }
     kept.push(parts[i] + (parts[i+1] || ''));
   }
-  let out = kept.join('').replace(/^[；;;﹔，,]+/, '').replace(/[；;;﹔，,]\s*$/, '').trim();  // 首尾杂标点一并剥（老数据有 "phrase. ，眼下" 式开头）
-  if(isPhrase) out = out.replace(/^(?:phrase|phr|短语)\s*[.、:：]?\s*/i, '');  // 词组格式=音标+意思，剥 phrase. 标签
-  out = out.replace(/[;﹔]/g, '；');                         // 异体分号归一化为全角（防释义里留怪符号）
+  let out = kept.join('').replace(/^[；;;﹔，,]+/, '').replace(/[；;;﹔，,]\s*$/, '').trim();  // Strip stray punctuation at both ends too (old data has openings like "phrase. , currently")
+  if(isPhrase) out = out.replace(/^(?:phrase|phr|短语)\s*[.、:：]?\s*/i, '');  // Phrase format = phonetic transcription + meaning; strip the "phrase." label
+  out = out.replace(/[;﹔]/g, '；');                         // Normalize variant semicolons to the fullwidth form (to avoid leaving odd symbols in definitions)
   return { cn: out, ipa };
 }
 
@@ -1063,7 +1063,7 @@ function fmtHM(sec){
   return (sec%60) + 's';
 }
 
-/* 容错：AI 返回的字段可能是数字/undefined，统一转字符串再转义，避免整页渲染崩掉 */
+/* Defensive handling: fields returned by the AI may be numbers/undefined; convert them all to strings before escaping so the whole page doesn't crash during rendering */
 function escapeHtml(s){ return String(s == null ? '' : s)
   .replace(/&/g, '&amp;')
   .replace(/</g, '&lt;')

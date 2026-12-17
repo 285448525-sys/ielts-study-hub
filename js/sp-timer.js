@@ -1,31 +1,31 @@
-/* === js/sp-timer.js · 口语页 L/M 区：口语自动计时 + 回车跳题钩子 ===
+/* === js/sp-timer.js · Speaking page L/M zone: speaking auto timer + Enter-to-next-question hook ===
  *
- * 10-24 T-009 S-6b：从 js/speaking.js 原样搬来，函数体一个字未改。
- * 本文件取自 speaking.js 的 2 段 / 171 行。
+ * 10-24 T-009 S-6b: moved verbatim from js/speaking.js, not a single character of any function body changed.
+ * This file is taken from 2 sections / 171 lines of speaking.js.
  *
- * 内容清单：
- *   var SPK_TIMER_MODULE / SPK_TIMER_NAME / SPK_AUTO_MIN_SEC   三个常量
+ * Contents:
+ *   var SPK_TIMER_MODULE / SPK_TIMER_NAME / SPK_AUTO_MIN_SEC   three constants
  *   spkTimerDeviceId / isSpkTimerActive / spkSettleForeignTimer
- *   maybeStartSpkTimer / commitSpkTimer                         计时启停与落库
- *   四个 if(!window.__xxx) 幂等 hook                            心跳 / 离页 / 聚焦 / 回车跳题
+ *   maybeStartSpkTimer / commitSpkTimer                         timer start/stop and persistence
+ *   four if(!window.__xxx) idempotent hooks                    heartbeat / page-leave / focus / Enter-to-next-question
  *
- * 🔴 红线一：只换文件住址，函数体一字未改（T-009 唯一要求）。
- * 🔴 红线二：所有顶层声明一律 var / function —— 软导航用 window.eval 逐文件重跑，
- *   const 只活在那一次 eval 的词法作用域，到隔壁文件里就是 undefined。
- *   ⚠️ 本文件最要命的一条：SPK_AUTO_MIN_SEC 是 var 且必须排在 commitSpkTimer **之前**
- *      （defer 同步执行期即赋值，避免 TDZ）—— 搬家时两者必须同文件且保持这个先后。
- *   （函数体内部的 const/let 不受影响，本文件保留原样。）
- * 🔴 红线三：不带 BOM。
+ * 🔴 Red line 1: only the file address changed; not one character of the function bodies changed (T-009's only requirement).
+ * 🔴 Red line 2: all top-level declarations must be var / function — soft navigation re-runs each file via window.eval,
+ *   and const only lives in that one eval's lexical scope, so in the next file it is undefined.
+ *   ⚠️ The most critical rule in this file: SPK_AUTO_MIN_SEC is a var and must be placed **before** commitSpkTimer
+ *      (assigned during synchronous defer execution, avoiding the TDZ) — when moving files the two must stay in the same file and keep this order.
+ *   (const/let inside function bodies are unaffected; this file keeps its original form.)
+ * 🔴 Red line 3: no BOM.
  *
- * 幂等 hook 说明：四个 hook 都用 if(!window.__xxx) 包着，软导航重跑时不会重复绑定；
- *   window.eval 逐文件重跑也能安全跳过。
+ * Idempotent hook note: all four hooks are wrapped in if(!window.__xxx), so soft-navigation re-runs won't bind twice;
+ *   window.eval per-file re-runs can also safely skip them.
  *
- * 加载位置：speaking.html 里排在 sp-mock.js 之后、speaking.js 之前。
+ * Load position: in speaking.html, after sp-mock.js and before speaking.js.
  */
-/* ======= 口语自动计时接入「计时」模块（9/22，照搬 practice.js 背词自动计时同款）=======
-   用户常忘记开计时：开口语页即自动开一个「口语」计时（moduleId 与 data.js MODULES 的 speaking 一致），
-   离页/切后台/关标签时结算进 DATA.sessions（首页「今日学习时长」与计时页都读它）。
-   规则与 9/16 之之定版一致：已有别的模块在计 → 先正规结算前一个再开新表，绝不丢表、绝不双开。 */
+/* ======= Speaking auto timer integrated with the "Timer" module (9/22, copied from practice.js's vocab auto timer)=======
+   Users often forget to start the timer: opening the speaking page automatically starts a "Speaking" timer (moduleId matches speaking in data.js MODULES),
+   and on page-leave/backgrounding/tab-close it settles into DATA.sessions (both the home page's "Today's study time" and the timer page read it).
+   Rules match the 9/16 Zhizhi final version: if another module is already timing → properly settle the previous one first, then start the new one; never lose time, never double-start. */
 var SPK_TIMER_MODULE = 'speaking';
 var SPK_TIMER_NAME = '口语';
 function spkTimerDeviceId(){
@@ -42,7 +42,7 @@ function isSpkTimerActive(){
   if(m && !m.ended && m.timerId && m.moduleId === SPK_TIMER_MODULE) return true;
   return false;
 }
-/* 正规结算「其他模块」的进行中计时（背词/听力/手动）：时长记到当前时刻，绝不丢表 */
+/* Properly settle the in-progress timer of "other modules" (vocab/listening/manual): record duration up to the current moment, never lose time */
 function spkSettleForeignTimer(){
   const a = (window.active && !window.active.ended) ? window.active
           : ((DATA.activeTimer && !DATA.activeTimer.ended && DATA.activeTimer.timerId) ? DATA.activeTimer : null);
@@ -69,19 +69,19 @@ function spkSettleForeignTimer(){
   hubSave();
 }
 function maybeStartSpkTimer(){
-  // 首次引导没走完（全新用户，账号遮罩还挂着）时不自动开表：
-  // 否则引导耗时会被记成口语练习时长；引导完成后再进页面即恢复正常自动计时。
+  // Don't auto-start the timer while the first-run onboarding isn't finished (brand-new user, account overlay still showing):
+  // otherwise onboarding time would be recorded as speaking practice time; after onboarding completes, entering the page again resumes normal auto-timing.
   if(typeof getOnboarding === 'function'){
-    // 9/30：新版引导（hub_onboarding_v2）用 finished 标记，不再有 account 字段 —— 继续读 account
-    // 会让它恒为 undefined !== 'done' → 母语计时永远不自动开（静默故障）。
+    // 9/30: the new onboarding (hub_onboarding_v2) uses a finished flag and no longer has an account field — continuing to read account
+    // would make it always undefined !== 'done' → native-language timing never auto-starts (silent failure).
     const o = getOnboarding();
     const guided = o ? (o.finished !== true)
       : (typeof onbHasExistingData === 'function' ? !onbHasExistingData() : false);
     if(guided) return;
   }
   if(window.__spkTimerAuto && window.active && !window.active.ended && window.active.moduleId === SPK_TIMER_MODULE) return;
-  if(isSpkTimerActive()) return;               // 本机已有口语表（手动开的）→ 不重复开
-  spkSettleForeignTimer();                     // 别的模块在计 → 结算后再开新表
+  if(isSpkTimerActive()) return;               // A speaking timer already exists locally (manually started) → don't start another
+  spkSettleForeignTimer();                     // Another module is timing → settle it first, then start a new timer
   const now = Date.now();
   const id = uid();
   const dev = spkTimerDeviceId();
@@ -101,8 +101,8 @@ function maybeStartSpkTimer(){
   window.__spkTimerAuto = true;
   hubSave();
 }
-// 9/26（她拍板 30s）：autostart 跳转自动开的口语计时，<30s 结束 = 误点，不落 session。
-// ⚠️ 顶层 var、必须在 commitSpkTimer 之前（defer 同步执行期即赋值，避免 TDZ）。
+// 9/26 (she approved 30s): for a speaking timer auto-started via autostart navigation, ending in <30s = accidental click, don't persist a session.
+// ⚠️ top-level var; must come before commitSpkTimer (assigned during synchronous defer execution, avoiding the TDZ).
 var SPK_AUTO_MIN_SEC = 30;
 function commitSpkTimer(){
   if(!window.__spkTimerAuto) return;
@@ -131,7 +131,7 @@ function commitSpkTimer(){
     document.dispatchEvent(new CustomEvent('hub:timer-state'));
   }catch(e){}
 }
-/* 心跳 30s 节流：只刷内存镜像 + lastBeat，同步交给 hubSave 自带 debounce */
+/* Heartbeat throttled to 30s: only refresh the in-memory mirror + lastBeat; syncing is left to hubSave's built-in debounce */
 if(!window.__spkTimerBeat){
   window.__spkTimerBeat = setInterval(() => {
     if(!window.__spkTimerAuto) return;
@@ -143,9 +143,9 @@ if(!window.__spkTimerBeat){
     hubSave();
   }, 30000);
 }
-/* 离页兜底：切后台/关标签即结算本次计时（与背词页互抢时互相正规结算，不丢表）。
-   9/23 她改口径：不再「进页自动开表 / 回前台自动续表」——计时只由她点到回答框触发
-   （下方 focusin/click 委托），打开页面浏览不动笔的时间不算口语时长。 */
+/* Page-leave fallback: backgrounding/closing the tab settles the current timing (when competing with the vocab page, each properly settles the other; no time lost).
+   9/23 she changed the rule: no more "auto-start on page entry / auto-resume on returning to foreground" — timing is triggered only when she clicks into the answer box
+   (focusin/click delegation below); time spent browsing the page without writing doesn't count as speaking time. */
 if(!window.__spkTimerLeaveHook){
   window.__spkTimerLeaveHook = true;
   document.addEventListener('visibilitychange', () => {
@@ -153,9 +153,9 @@ if(!window.__spkTimerLeaveHook){
   });
   window.addEventListener('beforeunload', () => { try{ commitSpkTimer(); }catch(e){} });
 }
-/* 计时触发点：点到回答框（P1/P2 的 .sp-ans、P3 的 .sp-p3-textarea）才开「口语」计时。
-   事件委托挂在 document 上：详情页是动态渲染的，focusin 冒泡覆盖所有现役/未来的作答框；
-   click 兜底（个别场景点输入框不一定触发 focus）。 */
+/* Timer trigger: clicking into the answer box (P1/P2's .sp-ans, P3's .sp-p3-textarea) starts the "Speaking" timer.
+   Event delegation is attached to document: the detail page renders dynamically, and focusin bubbling covers all current/future answer boxes;
+   click is the fallback (in some cases clicking an input doesn't necessarily fire focus). */
 if(!window.__spkTimerFocusHook){
   window.__spkTimerFocusHook = true;
   const spkTimerTrigger = (e) => {
@@ -168,9 +168,9 @@ if(!window.__spkTimerFocusHook){
   document.addEventListener('click', spkTimerTrigger);
 }
 
-/* 回车跳题（9/26 她拍板）：评分结果出来后按回车 = 下一题；最后一小题按回车 = 下一大题。
-   焦点在输入框/文本域时不抢（回车要换行）；按钮不可见不触发。
-   覆盖 P1 步进行（下一题 / 下一大题 / 完成）与 P2 详情页底部「下一大题」。 */
+/* Enter to skip to the next question (she approved 9/26): after scoring results appear, press Enter = next question; on the last sub-question, Enter = next topic.
+   Don't hijack when focus is in an input/textarea (Enter is needed for newlines); don't trigger when the button isn't visible.
+   Covers the P1 step bar (next question / next topic / finish) and the "next topic" at the bottom of the P2 detail page. */
 if(!window.__spEnterHook){
   window.__spEnterHook = true;
   document.addEventListener('keydown', function(e){

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.deepseek.com; object-src 'none'; base-uri 'none'" />
-<!-- frame-ancestors 只由 HTTP 响应头下发（CF Pages 根目录 _headers）：按 CSP 规范它写在 meta 里会被浏览器忽略，本页 meta CSP 不再包含该指令 -->
+<!-- frame-ancestors is only delivered via HTTP response headers (CF Pages root _headers): per the CSP spec, writing it in meta is ignored by browsers, so this page's meta CSP no longer includes that directive -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
@@ -16,16 +16,16 @@
     if(!raw) return;
     var parsed = JSON.parse(raw);
     if(!parsed || !Array.isArray(parsed.speaking)) return;
-    // ⚠️ 只精准清理已知旧脏框架题（特定 id），且只删这几条、绝不清空整个 HUB_KEY——
-    // 旧逻辑用 "early morning" 子串误杀正常雅思话题，会连带把手机号/API Key/发音分/全部学习数据一起抹掉。
-    // ⚠️ sb_p1_home 已于 9/19 移出剔除名单：它现在是官方题库 v10 的合法 P1 题
-    // （Home/accommodation，9 小问）。继续剔除会导致每次刷新永久丢 1 题（83→82）。
+    // ⚠️ Only precisely clean up known old dirty-framework questions (specific ids), and delete only those entries — never clear the entire HUB_KEY——
+    // The old logic used the substring "early morning" and misfired on normal IELTS topics, wiping phone numbers/API keys/pronunciation scores/all study data along with them.
+    // ⚠️ sb_p1_home was removed from the exclusion list on 9/19: it is now a legitimate P1 question in the official question bank v10
+    // (Home/accommodation, 9 sub-questions). Continuing to exclude it would permanently lose 1 question on every refresh (83→82).
     var dirtyIds = ['sb_p2_travel','sb_p2_earlymorning'];
     var before = parsed.speaking.length;
     var kept = parsed.speaking.filter(function(s){ return !(s && dirtyIds.indexOf(s.id) >= 0); });
     if(kept.length !== before){
       parsed.speaking = kept;
-      localStorage.setItem(key, JSON.stringify(parsed)); // 仅覆盖，保留账号/Key/分数/学习数据
+      localStorage.setItem(key, JSON.stringify(parsed)); // Overwrite only, preserve account/Key/scores/study data
     }
   }catch(e){}
 })();
@@ -54,7 +54,7 @@
   <script defer src="js/feedback.js?v=20261111b"></script>
   <script src="js/corpus.js?v=20261117a" defer></script>
 <style>
-  /* 长难句 / 错题本 样式（原 errorbook.html 内联） */
+  /* Long sentence / mistake-book styles (inlined from the original errorbook.html) */
   .eb-input{width:100%;min-height:190px;padding:14px;border:1px solid var(--line);border-radius:var(--radius);font:inherit;font-size:14.5px;line-height:1.75;background:var(--bg);color:var(--ink);resize:vertical}
   .eb-card{border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:12px;background:var(--surface)}
   .eb-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
@@ -74,8 +74,8 @@
   .badge{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
   .badge-trap{background:var(--warn);color:#fff;border-color:var(--warn)}
   .badge-ok{background:var(--primary);color:#fff;border-color:var(--primary)}
-  /* design/85：筛选条 + 答案条 + 核心判定 + 精读折叠 + 生词 chip + 已掌握沉底 */
-  /* 10/2 大改版：筛选/搜索控件整删（她拍板），样式一并清掉 */
+  /* design/85: filter bar + answer bar + core decision + intensive-reading collapse + vocabulary chips + mastered items sink to bottom */
+  /* 10/2 major revision: filter/search controls removed entirely (she approved), styles cleared along with them */
   .eb-answer{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 10px;padding:10px 14px;border-radius:10px;background:var(--primary-soft);font-size:15px}
   .eb-a-mine{color:var(--danger);font-weight:700}
   .eb-a-correct{color:var(--ink);font-weight:600}
@@ -100,10 +100,10 @@
   .eb-long-s{font-size:14px;font-weight:600;color:var(--ink);line-height:1.6}
   .eb-long-a{font-size:13.5px;color:var(--muted);margin-top:3px;line-height:1.7}
 
-  /* ===== 10/4 01:30 语料表 B 版（她 23:37 选 B）：表格 → 双栏卡列表 =====
-     表格左中文右英文在 375px 下每列只剩 ~150px，雅思长难句被压成竖排。
-     卡片：上行中文、下行英文、右上删除；≤560 上下堆叠更易读。
-     桌面保持「中文左英文右」的双栏观感。 */
+  /* ===== 10/4 01:30 question-bank table version B (she chose B at 23:37): table → two-column card list =====
+     Table with Chinese on the left and English on the right left only ~150px per column at 375px, squeezing IELTS long sentences into vertical columns.
+     Cards: Chinese on top, English below, delete at top-right; ≤560 stacked vertically for easier reading.
+     Desktop keeps the "Chinese left, English right" two-column look. */
   .cc-list{display:flex;flex-direction:column;gap:9px}
   .cc-card{position:relative;display:flex;gap:12px;align-items:flex-start;
     background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
@@ -119,30 +119,30 @@
     .cc-card .cc-body{flex-direction:column;gap:5px;width:100%}
     .cc-card .cc-cn{flex:none;width:100%}
     .cc-card .cc-en{flex:none;width:100%;color:var(--muted)}
-    /* 删除按钮改绝对定位右上角，44px 触控 */
+    /* Delete button changed to absolute top-right positioning, 44px touch target */
     .cc-card .cc-del{position:absolute;right:9px;top:9px;width:44px;height:44px;margin:0}
     .cc-card .cc-body{padding-right:46px}
   }
 
-  /* ===== 听写 tab 改版（10/12 晚，她「全面大更新…现在这样完全不对」）=====
-     成熟做法参考（她 10/6 铁律：动手前先搜，≥2 独立来源，10/12 实搜核实）：
-     ① ListenMemo（listenmemo.com）—— 雅思听写站通例：先「选择学习内容」再进练习；
-        练习/测试双模式并列成卡；错误自动归集错词本。
-     ② SubLearn（sublearn.com → Dictation Practice 指南）—— 听写界面通例：播放/重播 + 语速
-        分档 + 输入 + 提示系统（首字母/词数/翻译）。
-     ③ DictationToday（dictationtoday.com）—— 选课程 → 听 → 打字 → 复盘 四步流程。
-     结论：入口层先给「练法」两张模式卡（逐句默写 / 听写），句子库降为「材料区」；
-     空态给大 CTA 引导先建材料（Quizlet/Anki 同款）。原「语料表（左中文·右英文）」
-     「表格默写（隐藏英文列）」是开发者视角文案，整组退役。 */
+  /* ===== Dictation tab revamp (10/12 evening, she said "a full major update…it's completely wrong like this") =====
+     Mature practices referenced (her 10/6 iron rule: search before acting, ≥2 independent sources, verified by search on 10/12):
+     ① ListenMemo (listenmemo.com) — common pattern for IELTS dictation sites: first "choose learning content", then enter practice;
+        practice/test modes side by side as cards; errors automatically collected into a wrong-word notebook.
+     ② SubLearn (sublearn.com → Dictation Practice guide) — common dictation UI pattern: play/replay + speed
+        levels + input + hint system (first letter/word count/translation).
+     ③ DictationToday (dictationtoday.com) — four-step flow: choose lesson → listen → type → review.
+     Conclusion: the entry layer first gives two "how to practise" mode cards (write from a sentence prompt / dictation), and the sentence library is demoted to a "materials area";
+     the empty state gives a large CTA directing users to create materials first (same as Quizlet/Anki). The old "question-bank table (left Chinese · right English)"
+     and "table dictation (hide the English column)" were developer-perspective copy and the whole set is retired. */
   .dict-modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
   .dm-card .btn{flex:none}
-  /* 添加面板：三种导入方式平铺 tab（替代原嵌套两层 <details>） */
+  /* Add panel: three import methods laid out flat as tabs (replacing the original two nested <details>) */
   .add-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
   .add-tabs button{border:1px solid var(--line);background:var(--surface);color:var(--muted);
     border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
   .add-tabs button.active{background:var(--primary-50,var(--n-50));border-color:var(--primary);
     color:var(--primary);font-weight:700}
-  /* 库空态：大图标 + 一句话 + 主 CTA（Quizlet/Anki 空态通例） */
+  /* Library empty state: large icon + one sentence + primary CTA (common empty-state pattern of Quizlet/Anki) */
   .cor-empty{text-align:center;padding:34px 16px 30px}
   .cor-empty .ce-ico{width:52px;height:52px;margin:0 auto 12px;border-radius:14px;display:grid;place-items:center;
     background:var(--primary-50,var(--n-50));color:var(--primary)}
@@ -150,15 +150,15 @@
   .cor-empty b{display:block;font-size:15px;font-weight:700;color:var(--ink);margin-bottom:5px}
   .cor-empty p{margin:0 0 14px;font-size:13px;color:var(--muted);line-height:1.7}
 
-/* ===== 10-23 2-1d 批 B：撤页内小 tab（桌面 ≥861）。手机 ≤860 保留（顶栏隐藏时的唯一入口）。
-   依据：交接\方案\T-001c-下拉重做与撤小tab-2026-10-23.md §三。不删 DOM：JS 靠 data-* 认分栏，
-   sub= 交接（tbSubPending）照常工作；页内二级筛选控件不受影响。 ===== */
+/* ===== 10-23 2-1d batch B: in-page small tabs removed (desktop ≥861). Kept on mobile ≤860 (the only entry when the top bar is hidden).
+   Basis: 交接\方案\T-001c-下拉重做与撤小tab-2026-10-23.md ("handoff/plan/T-001c dropdown redo and remove small tabs") §3. DOM is not deleted: JS identifies the columns via data-*,
+   sub= handoff (tbSubPending) works as usual; in-page secondary filter controls are unaffected. ===== */
 @media (min-width:861px){ #wordTabs{display:none} }
 
-/* ===== S-2d（10-24）：句子库搜索框接入全站统一类 =====
-   原来用顶栏同款 .ui-search/.ui-search-input —— 那套是侧栏大框规格（45px + 2px 边 + hover 5px 外环），
-   宽度还跑满整个内容区。现在只留「在卡片里怎么占位」，外观全交给 .ui-field-search。
-   max-width 360：与写作页（420）、口语页（360）、单词页（360）同档，搜索框不再横跨整屏。 */
+/* ===== S-2d (10-24): sentence-library search box joins the site-wide unified class =====
+   It used the top bar's .ui-search/.ui-search-input — that set is the sidebar large-field spec (45px + 2px border + 5px hover outer ring),
+   and its width spanned the entire content area. Now only "how it sits inside the card" remains, and the appearance is entirely handled by .ui-field-search.
+   max-width 360: same tier as the writing page (420), speaking page (360), vocabulary page (360); the search box no longer spans the whole screen. */
 .cp-search{margin:8px 0 4px}
 .cp-search .ui-field-search{max-width:360px}
 @media (max-width:860px){
@@ -179,14 +179,14 @@
 <meta property="og:url" content="https://yasihub.com/corpus" />
 <meta name="twitter:card" content="summary" />
 <style>
-/* ===== CORPUS-TABS-1（11-08）：句子页 5 tab 壳 + 总览页精致皮肤 =====
-   她「之前不是有一个句子的设计方案吗，直接落地吧」。把已点头
-   design/CORPUS-TABS-1-句子页侧栏各页UI样子稿-2026-11-08.html 的左栏 5 tab 与总览页
-   按回顾/单词/写作/口语那 4 页同一套已验收做法落真页面：数字全现场算真字段。
-   皮肤逐值照设计稿（.stat 26px/800、.callout 38px 图标结论条、.two-col 两列、
-   近 7 天按天计数柱），颜色一律引站点 token 跟随深色主题（HANDOFF 铁律）。
-   ⚠️ 本段必须放在 <head> 内：软导航 swapPageStyles() 只克隆目标页 head style。
-   新组件统一 .cp2- 前缀，避开既有的 cp-search 与 kc、lsr、cc、eb 各类名。 */
+/* ===== CORPUS-TABS-1 (11-08): sentence page 5-tab shell + refined skin for the overview page =====
+   She said "wasn't there a design proposal for the sentence page? Just put it live". The already-approved
+   design/CORPUS-TABS-1-句子页侧栏各页UI样子稿-2026-11-08.html ("sentence page sidebar and per-page UI mockup") left-column 5 tabs and overview page
+   are implemented on the real page using the same accepted approach as the 4 pages for review/vocabulary/writing/speaking: all numbers computed live from real fields.
+   Skin values follow the design doc verbatim (.stat 26px/800, .callout 38px icon conclusion bar, .two-col two columns,
+   last-7-days per-day count bars), colours all reference site tokens to follow the dark theme (HANDOFF iron rule).
+   ⚠️ This block must stay inside <head>: soft navigation's swapPageStyles() only clones the target page's head styles.
+   New components uniformly use the .cp2- prefix, avoiding existing cp-search and the kc, lsr, cc, eb namespaces. */
 .cp2-pane, .cp2-mobile-tabs{--ct-teal:var(--primary,#5cb3ab);--ct-teal-d:var(--primary-700,#3a8f87);
   --ct-teal-700:var(--primary-700,#2f7d76);--ct-teal-50:var(--primary-50,#e8f3f1);
   --ct-ink:var(--ink,#1f2328);--ct-ink-2:var(--ink-2,#3f464d);--ct-muted:var(--muted,#71767e);
@@ -275,9 +275,9 @@ body.exam-fullscreen .cp2-pane{display:none!important}
   .cp2-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .cp2-vhead h1{font-size:18px}
 }
-/* ===== CORPUS-VIEWS-2（v834）：四个功能栏按已点头 CORPUS-TABS-1 稿补栏头并就地重皮 =====
-   只加栏头与组件皮肤；既有 DOM / ID / 数据落点 / 事件绑定一个不删不改，
-   js/corpus.js 的全部 id 照常工作；选择器一律以 cpViewHead 或 kc-page 限定，不串号全站。 */
+/* ===== CORPUS-VIEWS-2 (v834): the four functional columns get column headers and are reskinned in place per the approved CORPUS-TABS-1 design =====
+   Only headers and component skins are added; existing DOM / IDs / data targets / event bindings are not deleted or changed,
+   all ids used by js/corpus.js keep working; selectors are always scoped by cpViewHead or kc-page and never leak site-wide. */
 #cpViewHead{margin:2px 0 16px}
 #cpViewHead .cp2-pill{font-size:11.5px;font-weight:700;padding:5px 12px}
 .kc-page .kc-card, .kc-page .lsr-composer, .kc-page .lsr-history, .kc-page #resultCard, .kc-page .kc-add-panel, .kc-page .kc-dm-card{border-radius:14px;
@@ -286,9 +286,9 @@ body.exam-fullscreen .cp2-pane{display:none!important}
 .kc-page #lsModeSeg button.on, .kc-page .kc-add-tabs button.kc-active{
   background:var(--ink,#1f2328);border-color:var(--ink,#1f2328);color:#fff;font-weight:700}
 @media(max-width:860px){#cpViewHead h1{font-size:18px}.kc-page #wordTabs{display:none!important}}
-/* CORPUS-VIEWS-CLEAN-1（v837）：错题本与共用栏头重复的旧「错题」小标题收掉、
-   方块按钮圆角化，按 CORPUS-TABS-1 稿统一；只改可见样式与一条静态标题可见性，
-   DOM、ID、数据落点、事件绑定一个不删不改。 */
+/* CORPUS-VIEWS-CLEAN-1 (v837): remove the old small "Mistakes" heading in the mistake book that duplicated the shared column header,
+   round the square buttons, unified per the CORPUS-TABS-1 design; only visible styles and one static heading's visibility change,
+   DOM, IDs, data targets and event bindings are not deleted or changed. */
 #ebView > .kc-card:first-child > h2:first-child{display:none}
 .kc-page .kc-btn{border-radius:10px}
 </style>
@@ -330,11 +330,11 @@ body.exam-fullscreen .cp2-pane{display:none!important}
         <button type="button" data-cp-tab="errors" aria-pressed="false">错题</button>
         <button type="button" data-cp-tab="drill" aria-pressed="false">练习</button>
       </div>
-<!-- ═══ KIMI-P2-2（10-26）· 句子页按 Kimi 样子稿 1:1 重排 ═══
-结构原文 design/kimi-visual-upgrade-2026-10-25/_KC-corpus_结构原文.html（前缀 kc-）
-精确样式 design/kimi-visual-upgrade-2026-10-25/_KC-corpus_精确样式.css（已追加到 css/p/corpus.css）
-验收基线 design/kimi-visual-upgrade-2026-10-25/_KC-corpus_验收基线.json（37 元素）
-🔴 下面这些 id 与 data-* 属性一个都没改 —— js/corpus.js 全按它们取值：
+<!-- ═══ KIMI-P2-2 (10-26) · Sentence page rearranged 1:1 to the Kimi mockup ═══
+Structure source design/kimi-visual-upgrade-2026-10-25/_KC-corpus_结构原文.html ("structure source"; prefix kc-)
+Exact styles design/kimi-visual-upgrade-2026-10-25/_KC-corpus_精确样式.css ("exact styles") (appended to css/p/corpus.css)
+Acceptance baseline design/kimi-visual-upgrade-2026-10-25/_KC-corpus_验收基线.json ("acceptance baseline") (37 elements)
+🔴 Not a single one of the ids and data-* attributes below was changed — js/corpus.js reads all of them by these names:
 wordTabs(ls/eb/dict) · lsModeSeg(struct/si) · sentInput · sentStatus · analyzeBtn ·
 resultCard · copyBtn · origSent · resultBody · histCard · histCount · histList ·
 ebView · ebInput · ebAnalyze · ebRaw · ebLoading · count · knownCount · knownList ·
@@ -372,7 +372,7 @@ importCorpus · importHint · aiImportBox · aiImportBtn · aiImportHint · dict
 <section class="kc-card"><h2 class="kc-count-title cp-sr">未掌握 <span id="count">0</span> 条 · 已掌握 <span id="knownCount">0</span> 条</h2><div id="list"></div><details id="knownWrap" hidden><summary>已掌握</summary><div id="knownList"></div></details><div id="empty" class="kc-cc-empty">还没有错题。把错题整段贴到上面，收录后在这里逐条过。</div></section>
 </div>
 <div id="dictView" class="kc-view-section cp-pane" data-cp-pane="drill" hidden>
-<!-- 练习暂未开放：磨砂示意底稿 + 居中「即将上线」罩层，所有交互都被遮住。 -->
+<!-- Practice not open yet: frosted mock background + centered "Coming soon" overlay, all interactions are blocked. -->
 <div class="cp-coming">
   <div class="cp-coming-demo" aria-hidden="true">
     <div class="cp-demo-bar"><div class="cp-demo-seg"><span>看中文默写</span><span>听英文听写</span></div><span class="cp-demo-select">每批 10 句</span></div>
@@ -385,8 +385,8 @@ importCorpus · importHint · aiImportBox · aiImportBtn · aiImportHint · dict
     <p>默写与听写正在准备中。<br>现在可以先拆解长难句、整理错题。</p>
   </div>
 </div>
-<!-- 旧句子库 / 默写 DOM 全部保留但隐藏：js/corpus.js 的 renderList 仍按原 id 取值，
-     以后练习上线时直接恢复，不需要重写数据层。 -->
+<!-- The old sentence library / dictation DOM is all kept but hidden: js/corpus.js's renderList still reads by the original ids,
+     so when practice goes live later it can be restored directly, with no need to rewrite the data layer. -->
 <div id="cpDictExercise" hidden>
 <div class="kc-dict-modes"><section class="kc-card kc-dm-card"><div class="kc-dm-body"><b>逐句默写</b><span>看中文提示，把英文默出来，AI 逐句判分挑错</span></div><button class="kc-btn kc-btn-primary" id="startWrite" type="button">开始默写</button></section><section class="kc-card kc-dm-card"><div class="kc-dm-body"><b>听写</b><span>播放英文整句，写下听到的，再逐词核对（语速可调）</span></div><button class="kc-btn" id="startDict" type="button">开始听写</button></section></div>
 <div id="dictArea"></div>

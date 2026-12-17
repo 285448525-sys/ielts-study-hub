@@ -1,63 +1,63 @@
-/* === AI 口语陪练 coach v2（2026-10-03：完全自由对话版）===
-   她拍板：不要定死练习模式的「答题机器」（旧 v1：强制一次一题/只纠语法/她说「先过其他题」
-   被当答案批改）。要一个像聪明 AI 的口语老师：随时聊天、随时换题/下指令，闲聊中说错照样纠，
-   说「别纠」就不纠，并且跨天记住她的习惯与常错点。
+/* === AI speaking coach coach v2 (2026-10-03: fully free-conversation edition) ===
+   She decided: no rigid practice-mode "answer machine" (old v1: forced one question at a time / grammar-only correction / her "let's move on to other questions"
+   treated as an answer to grade). Wanted a smart-AI-like speaking teacher: chat anytime, switch topics/give instructions anytime, correct mistakes in casual chat too,
+   stop correcting when told "don't correct", and remember her habits and common mistakes across days.
 
-   v2 设计：
-   - 对话全程自由文本：无 json_mode、无 P1/P2 切换、无「下一题」按钮、无前端推进状态机。
-   - 真题库降级为快捷入口：「抽道 P1 真题」「抽道 P2 连讲」由前端从 SPEAKING_BANK 抽题
-     （就业硬黑名单 WORK_BLOCK 保留），以【系统安排的当前话题】注入上下文，AI 不许改题。
-   - 纠错：她说英语默认纠错，AI 用【必改】/【更地道】轻标记，前端渲染成卡片；
-     「别纠语法」→会话内关，「继续纠」→开。
-   - 长期记忆：每轮 AI 在正文后用 @@MEM@@ 追加新事实，前端剥离（用户不可见）后落
-     DATA.coachMem（mergeData 按 text 跨设备并集，data.js 默认 [] 已登记）；
-     顶栏「长期记忆」可查看/全部忘记。
-   - 会话线程仅内存（window.__coachState 跨软导航，刷新=新对话）；跨天留下来的只有记忆。
+   v2 design:
+   - Entire conversation is free text: no json_mode, no P1/P2 switching, no "next question" button, no front-end progression state machine.
+   - Real-question bank demoted to shortcut entries: "draw a P1 real question" / "draw a P2 follow-up" pull from SPEAKING_BANK on the front end
+     (employment hard blacklist WORK_BLOCK retained), injected into context as [current topic arranged by the system], AI may not change the question.
+   - Corrections: English from her is corrected by default, AI uses light markers [must change] / [more natural], front end renders them as cards;
+     "stop correcting grammar" → off for the session, "keep correcting" → on.
+   - Long-term memory: each turn the AI appends new facts after the body with @@MEM@@, front end strips them (invisible to user) and persists to
+     DATA.coachMem (mergeData unions by text across devices, data.js default [] already registered);
+     top-bar "Long-term memory" can view / forget all.
+   - Conversation thread is memory-only (window.__coachState survives soft navigation, refresh = new conversation); only memory carries over across days.
 
-   结构铁律沿用 v1：window.__COACH_ON 顶层先立（defer 按文档序，speaking.js tab 分支读它）；
-   IIFE 重入只防重复绑定，DOM 没了就重建骨架；按钮 id + addEventListener；去本 script 引用
-   即完整回滚到旧句型引擎（旧引擎文件全保留）。 */
+   Structural rules carried over from v1: establish window.__COACH_ON at top level first (defer runs in document order, speaking.js tab branch reads it);
+   IIFE re-entry only prevents duplicate binding, rebuild the skeleton when the DOM is gone; button ids + addEventListener; remove this script's reference
+   for a full rollback to the old sentence-pattern engine (old engine files all kept). */
 window.__COACH_ON = true;
 (function(){
   if(window.__coachBooted) return;
   window.__coachBooted = true;
 
-  /* ============ 常量 ============ */
+  /* ============ Constants ============ */
   var COACH_SERVICE = 'speaking_coach';
-  var HIST_KEEP = 24;            // 上下文窗口（消息条，含双方）
-  var MEM_MAX = 40;              // 长期记忆条数上限
-  var MEM_MARK = '@@MEM@@';      // AI 正文后的记忆块分隔符（用户不可见）
+  var HIST_KEEP = 24;            // Context window (message count, both parties included)
+  var MEM_MAX = 40;              // Max number of long-term memory entries
+  var MEM_MARK = '@@MEM@@';      // Memory-block delimiter after AI body text (invisible to user)
 
   var FREQ_ZH = { ultra:'必考题', high:'高频', medium:'中频', low:'低频' };
 
-  /* 就业题前端硬黑名单（她是大学生）：抽题 chips 的代码级兜底。
-     "Are you looking forward to working?" 保留——学生可答。 */
+  /* Employment-question front-end hard blacklist (she is a university student): code-level fallback for the draw chips.
+     "Are you looking forward to working?" is kept — students can answer that. */
   var WORK_BLOCK = [
     'What work do you do?',
     'Why did you choose to do that type of work (or that job)?',
     'Do you want to change to another job?'
   ];
 
-  /* 10/4 09:40 改（她 01:44：「我首先映入眼帘的是这个考官跟我说一句话，说今天准备练什么」）
-     旧版太笼统（「今天想怎么练都行」等于没说），新版明确抛问句 + 给可点的备选。 */
+  /* Changed 10/4 09:40 (her 01:44: "the first thing I see is the examiner saying one sentence to me, asking what I want to practice today")
+     Old version was too vague ("you can practice however you want today" amounts to saying nothing); new version explicitly asks a question and offers clickable options. */
   var GREETING = '嗨，我是你的口语陪练。今天准备练什么？'
     + '\n\n可以直接用英语跟我说，或者点下面挑一个开始：';
 
-  /* ============ 状态（挂 window 跨软导航；刷新即新会话） ============ */
+  /* ============ State (on window to survive soft navigation; refresh = new session) ============ */
   var st = window.__coachState || (window.__coachState = {
     built:false,
-    thread:[],          // AI 上下文 [{role:'user'|'assistant', text}]（渲染不靠它，靠 DOM 事件）
+    thread:[],          // AI context [{role:'user'|'assistant', text}] (rendering doesn't rely on this, it relies on DOM events)
     busy:false,
-    correctOn:true,     // 会话内纠错开关（她口头切换；刷新回默认开）
+    correctOn:true,     // In-session correction toggle (she switches verbally; refresh returns to default on)
     greeted:false,
-    topic:'',           // chips 抽出的当前真题（纯自由聊天时为空）
-    lastCard:'',        // 防连抽同卡
-    /* 10/4 09:45：用户是否主动碰过输入框（focus 过）。build() 末尾只在 true 时才 ta.focus()，
-       首次进陪练不抢焦点 → 移动端不再自动弹键盘（她 01:44 报的问题）。 */
+    topic:'',           // Current real question drawn by chip (empty during pure free chat)
+    lastCard:'',        // Prevent drawing the same card twice in a row
+    /* 10/4 09:45: whether the user has actively touched the input box (focused it). At the end of build(), ta.focus() only when true,
+       so entering coach for the first time doesn't steal focus → no more automatic keyboard popup on mobile (the problem she reported at 01:44). */
     userTouched:false
   });
 
-  /* ============ 长期记忆 ============ */
+  /* ============ Long-term memory ============ */
   function memList(){
     try{ return Array.isArray(DATA.coachMem) ? DATA.coachMem : []; }catch(e){ return []; }
   }
@@ -66,7 +66,7 @@ window.__COACH_ON = true;
     if(!a.length) return '（暂无：还没记住任何长期信息）';
     return a.slice(-30).map(function(x){ return '- ' + (x && x.text); }).join('\n');
   }
-  /* 从 AI 回复的 @@MEM@@ 尾巴里抽出新事实：每行 "- xxx"，去重、限长、过滤碎句 */
+  /* Extract new facts from the @@MEM@@ tail of the AI reply: one per line "- xxx", dedupe, limit length, filter fragments */
   function parseMemFacts(part){
     if(!part) return [];
     var seen = {}, out = [];
@@ -95,7 +95,7 @@ window.__COACH_ON = true;
       if(DATA.coachMem.length > MEM_MAX) DATA.coachMem = DATA.coachMem.slice(-MEM_MAX);
       hubSave();
       updateMemBtn();
-    }catch(e){ /* 记忆是锦上添花，任何异常都不许影响对话 */ }
+    }catch(e){ /* Memory is a nice-to-have; no exception may ever affect the conversation */ }
   }
   function clearMem(){
     try{ DATA.coachMem = []; hubSave(); }catch(e){}
@@ -103,16 +103,16 @@ window.__COACH_ON = true;
     toast('好，我把之前记住的都忘掉了');
   }
 
-  /* ============ 目标分与档位（2026-10-12 多用户分档） ============
-     原版按 Camille 个人基础写死（5.5/实考 5.0/ADHD/大学生），宣发后所有新用户都会被当成她。
-     改为读 DATA.settings.targets（speaking→overall→5.5 兜底），纠错尺度与【更地道】按四档参数化。
-     分档设计：design/口语AI目标分分档_实施方案_2026-10-12.md（Camille 已批）。
-     与 speaking.js 的 P3 四档同口径；本地独立实现，避免跨文件耦合。 */
+  /* ============ Target band and tiers (2026-10-12 multi-user tiering) ============
+     The original hardcoded Camille's personal baseline (5.5 / actual test 5.0 / ADHD / university student), so after launch all new users would be treated as her.
+     Now reads DATA.settings.targets (speaking→overall→5.5 fallback), and correction strictness + [more natural] are parameterized across four tiers.
+     Tier design: design/speaking-AI-target-band-tiers_implementation-plan_2026-10-12.md (approved by Camille).
+     Same conventions as speaking.js's P3 four tiers; implemented locally to avoid cross-file coupling. */
   function coachTargetBand(){
     try{
       var t = (typeof DATA !== 'undefined' && DATA && DATA.settings && DATA.settings.targets) || {};
       var s = parseFloat(t.speaking); if(s > 0) return s;
-      var o = parseFloat(t.overall);  if(o > 0) return o;   /* 引导只写 overall：speaking 未填回退 overall */
+      var o = parseFloat(t.overall);  if(o > 0) return o;   /* Onboarding only writes overall: if speaking is unset, fall back to overall */
     }catch(e){}
     return 5.5;
   }
@@ -131,7 +131,7 @@ window.__COACH_ON = true;
       : '尺度到这五类硬错：**词序 / 时态 / 双动词 / 缺 be / 词性**，另加：冠词、三单 -s、明显的介词错误、常见搭配错误。同义词偏好仍放过。';
   }
 
-  /* ============ System prompt（每轮按当前状态/记忆现拼） ============ */
+  /* ============ System prompt (assembled fresh each turn from current state/memory) ============ */
   function buildSystem(){
     var T = coachTargetBand();
     return [
@@ -183,7 +183,7 @@ window.__COACH_ON = true;
     ].join('\n');
   }
 
-  /* ============ 真题库抽题（chips 用；保留 v1 的频次/黑名单口径） ============ */
+  /* ============ Real-question bank draws (for chips; retains v1 frequency/blacklist conventions) ============ */
   function cardsOf(type){
     return (typeof SPEAKING_BANK !== 'undefined' && SPEAKING_BANK || [])
       .filter(function(c){ return c && c.type === type; });
@@ -216,7 +216,7 @@ window.__COACH_ON = true;
     };
   }
 
-  /* ============ 纯逻辑（挂 window 供探针直测） ============ */
+  /* ============ Pure logic (on window for direct probe testing) ============ */
   window.__coachInternal = {
     parseMemFacts: parseMemFacts, saveMemFacts: saveMemFacts, memList: memList,
     buildSystem: buildSystem, drawP1: drawP1, drawP2: drawP2, drawById: drawById,
@@ -224,11 +224,11 @@ window.__COACH_ON = true;
     state: st, WORK_BLOCK: WORK_BLOCK, MEM_MARK: MEM_MARK
   };
 
-  /* 10/5 路线图①「一键开练」：从真题卡「练这道题」直达陪练 —— 按题 id 抽题（drawById）。
-     ⚠️ 必须与 chips 抽题共用同一条 startTopic 路径（同一个上下文注入口径、AI 严禁改题），
-     **不为「指定题」另写一套渲染/注入逻辑** —— 两套必然漂移。
-     cardsOf 读官方 SPEAKING_BANK；本机 DATA.speaking 可能含用户自建卡，故两边都找。
-     找不到该 id → 返回 null（调用方负责提示，绝不静默换一道别的题）。 */
+  /* 10/5 roadmap ① "one-click practice": go straight from a real-question card's "practice this question" to coach — draw by question id (drawById).
+     ⚠️ Must share the same startTopic path as chip draws (same context-injection convention, AI strictly forbidden from changing the question),
+     **do not write a separate render/injection path for "specified questions"** — two paths will inevitably drift.
+     cardsOf reads the official SPEAKING_BANK; local DATA.speaking may contain user-created cards, so search both.
+     If the id is not found → return null (caller handles the notification, never silently swap in another question). */
   function drawById(id){
     if(!id) return null;
     var card = cardsOf('P1').concat(cardsOf('P2')).filter(function(c){ return c && c.id === id; })[0];
@@ -255,7 +255,7 @@ window.__COACH_ON = true;
     };
   }
 
-  /* 把 @@MEM@@ 尾巴从正文剥掉，返回 {reply, facts} */
+  /* Strip the @@MEM@@ tail from the body text, return {reply, facts} */
   function stripReply(content){
     var raw = String(content == null ? '' : content);
     var idx = raw.lastIndexOf(MEM_MARK);
@@ -266,17 +266,17 @@ window.__COACH_ON = true;
     return { reply: reply, facts: parseMemFacts(part) };
   }
 
-  /* ============ 渲染 ============ */
+  /* ============ Rendering ============ */
   function $(id){ return document.getElementById(id); }
 
   function scrollBottom(){
     var sc = $('coachScroll');
     if(!sc) return;
-    /* 10/3 22:06：滚动容器已改为 #coachScroll 自己（区间自滚）。
-       旧实现滚的是 main.container / window —— 现在那两个都不再是滚动容器，
-       继续用它们会导致「消息追加了但视图不动」。保持 window 兜底（移动端键盘弹起时）。 */
+    /* 10/3 22:06: The scroll container has been changed to #coachScroll itself (interval auto-scroll).
+       The old implementation scrolled main.container / window — neither of those is a scroll container anymore;
+       continuing to use them would cause "messages appended but the view doesn't move". Keep the window fallback (for when the mobile keyboard pops up). */
     try{ sc.scrollTop = sc.scrollHeight; }catch(_){}
-    /* 展开右栏/折叠右栏后高度变了，必须再滚一次贴底 */
+    /* After expanding/collapsing the right column the height changes, so scroll to the bottom again */
     try{ layoutCoach(); sc.scrollTop = sc.scrollHeight; }catch(_){}
   }
   function appendHtml(html){
@@ -284,8 +284,8 @@ window.__COACH_ON = true;
     if(sc) sc.insertAdjacentHTML('beforeend', html);
   }
 
-  /* 失败提示常驻聊天流（COACH-ERR-KEEP-1）：toast 只活 2.4 秒，用户会以为什么都没发生。
-     用 AI 侧气泡样式，不参与 st.thread —— 它是一句提示，不是 AI 的回复。 */
+  /* Failure notices persist in the chat stream (COACH-ERR-KEEP-1): a toast only lives 2.4 seconds, and the user would think nothing happened.
+     Use the AI-side bubble style; do not include it in st.thread — it is a notice, not an AI reply. */
   function errNote(txt){
     var sc = $('coachScroll'); if(!sc || !txt) return;
     var el = document.createElement('div');
@@ -305,29 +305,29 @@ window.__COACH_ON = true;
       body += '<ul class="cq-yss">' + t.yss.map(function(y){ return '<li>' + escapeHtml(y) + '</li>'; }).join('') + '</ul>'
         + '<div class="cq-hint">像考场一样连续讲约 2 分钟，把每个点用 because / so / and I felt 接成一条线。</div>';
     }
-    /* B 版：题卡加 teal 渐变头部条（P1 徽标 + 频次 + 真题出处） */
+    /* Version B: add a teal gradient header strip to question cards (P1 badge + frequency + real-exam source) */
     return '<div class="cq-card"><div class="cq-head">' + tag + freq
       + '<span class="cq-src">真题 · 站内题库</span></div>'
       + '<div class="cq-body">' + body + '</div></div>';
   }
 
-  /* B 版：气泡加头像（此前 AI 与用户都无头像，一眼看不出谁在说）。
-     静态写死 SVG —— JS innerHTML 拼的内联 SVG 不渲染（铁律）。
-     10/3：用户气泡头像改为读设置里选的（av-picker.js 暴露 window.avUserSrc()），没选时回退静态人像。 */
-  /* 10/4（她 13:20 拍板）：头像从顶栏搬到气泡左边 —— 顶栏只留「AI 口语陪练 / 自由对话」两行字。
-     气泡头像即考官形象入口：点它开同一个选考官弹层。未选形象时由 .coach-av-fb（学士帽）兜底，不破图。
-     ⚠️ 副作用（正向）：此前气泡恒为学士帽、顶栏才是考官形象，换考官后气泡不跟着变；
-        现在两者合一，换完形象所有气泡一起刷新（sync 见 initCoachAv）。 */
-  /* 🔴 10/4 17:20 她报「只有第一个对话框头像是头像，第二个就不对了」。
-     根因：AV_AI 曾是**字符串常量**，里面 img 的 src 写死空串；initCoachAv 的 sync() 只在
-     build() 后跑一次，之后 assistantHtml() 每次新建的气泡都带一个**空 src** 的 img
-     → 露后面的学士帽兜底，于是同一条会话里头像一会对、下一对又不对。
-     修：改成**函数**，每次生成气泡时**当场读** window.avCoachSrc() 写进 src，
-     与 avMeHtml()（用户头像）的做法完全一致。sync() 仍保留，用于换陪练后刷新存量气泡。
-     🔴🔴 10/20 晚她暴怒修（「考官用真人陪练用卡通头像啊我真服了你给我改了干嘛」）：
-     根因 = 10/20 白天把考官换成 4 张真人照后，本函数仍读 avExamSrc() → 陪练也变真人。
-     现在陪练读 **avCoachSrc()**（2 个 avataaars 卡通，字段 settings.coachAvatar），
-     与口语模考的真人考官（avExamSrc / examAvatar）彻底分开。 */
+  /* Version B: add avatars to bubbles (previously neither AI nor user had avatars, so you couldn't tell who was speaking at a glance).
+     Static hard-coded SVG — inline SVG built via JS innerHTML does not render (iron rule).
+     10/3: user bubble avatar changed to read the one selected in settings (av-picker.js exposes window.avUserSrc()), falling back to the static portrait when none is chosen. */
+  /* 10/4 (approved by her at 13:20): move the avatar from the top bar to the left of the bubble — the top bar keeps only the two lines "AI Speaking Coach / Free Conversation".
+     The bubble avatar is also the entry point for the examiner persona: click it to open the same examiner picker. When no persona is selected, .coach-av-fb (mortarboard) is the fallback, so the image never breaks.
+     ⚠️ Side effect (positive): previously the bubble was always the mortarboard and only the top bar showed the examiner persona, so changing examiners didn't update the bubble;
+        now the two are unified, and changing the persona refreshes all bubbles together (sync see initCoachAv). */
+  /* 🔴 10/4 17:20 She reported "only the first chat bubble has an avatar, the second one is wrong".
+     Root cause: AV_AI used to be a **string constant** whose img had a hard-coded empty src; initCoachAv's sync() ran only once
+     after build(), and every bubble subsequently created by assistantHtml() carried an img with an **empty src**
+     → the mortarboard fallback behind it showed through, so within one conversation the avatar was right once and wrong the next time.
+     Fix: change it to a **function** that **reads** window.avCoachSrc() on the spot each time a bubble is generated and writes it into src,
+     exactly the same approach as avMeHtml() (user avatar). sync() is kept, to refresh existing bubbles after switching coaches.
+     🔴🔴 On the evening of 10/20 she was furious and had me fix it ("the examiner uses a real photo and the coach uses a cartoon avatar — I really don't get why you changed it"):
+     Root cause = after switching the examiner to 4 real photos during the day on 10/20, this function still read avExamSrc() → the coach became a real photo too.
+     Now the coach reads **avCoachSrc()** (2 avataaars cartoons, field settings.coachAvatar),
+     completely separate from the real-photo examiner in the spoken mock exam (avExamSrc / examAvatar). */
   function avAiHtml(){
     var src = (typeof window !== 'undefined' && typeof window.avCoachSrc === 'function') ? (window.avCoachSrc() || '') : '';
     return '<button type="button" class="coach-av" data-exam-av aria-haspopup="dialog"'
@@ -336,8 +336,8 @@ window.__COACH_ON = true;
       + '<img class="coach-av-img" src="' + escapeHtml(src) + '" alt="" />'
       + '</button>';
   }
-  /* 用户头像：<img src>（外部 SVG 文件可渲染，内联不行）。
-     avUserSrc 缺失（未引 av-picker.js）或图片加载失败时，CSS 让 img 隐藏、露出后面的静态人像兜底 —— 不用 inline onerror（多层引号太脆）。 */
+  /* User avatar: <img src> (external SVG files render, inline ones don't).
+     When avUserSrc is missing (av-picker.js not included) or the image fails to load, CSS hides the img and reveals the static portrait fallback behind it — no inline onerror (multiple layers of quotes are too brittle). */
   var AV_ME_FALLBACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>';
   function avMeHtml(){
     var src = (typeof window !== 'undefined' && typeof window.avUserSrc === 'function') ? window.avUserSrc() : '';
@@ -346,13 +346,13 @@ window.__COACH_ON = true;
          + '<img class="coach-av-user" src="' + src + '" alt=""></span>';
   }
 
-/* 10/3 头像：把 userHtml 挂到 window 供探针/调试驱动（生产无副作用，外部不调就是 undefined）。
-   真实用户路径是 sendText() 调它 —— 那条要联网等 AI 回来，探针不方便等。 */
+/* 10/3 avatar: attach userHtml to window for probes/debugging (no side effect in production; it is undefined if nothing external calls it).
+     The real user path is sendText() calling it — that path needs a network round-trip and to wait for the AI, which is inconvenient for probes. */
 window.__COACH_USER_HTML = function(t){ return userHtml(t); };
-/* 10/20 晚：思考文案池 + showThinking 挂 window 供探针验收（同上报不到真实交互：
-   showThinking 只在 setBusy(true) 里被调，而那条要等 AI 回来）。生产无副作用。
-   ⚠️ 文案池必须用**函数**惰性读（不能直接赋值）—— 本行在 THINKING_TEXTS 定义之前执行，
-   直接赋值会拿到 undefined（探针实测踩过）。 */
+/* 10/20 evening: thinking-text pool + showThinking attached to window for probe verification (same reason as above: can't reach the real interaction —
+   showThinking is only called inside setBusy(true), and that path has to wait for the AI). No side effect in production.
+   ⚠️ The text pool must be read lazily via a **function** (not assigned directly) — this line executes before THINKING_TEXTS is defined,
+   so a direct assignment would yield undefined (probes actually hit this). */
 window.__COACH_THINKING_TEXTS = function(){ return THINKING_TEXTS.slice(); };
 window.__COACH_SHOW_THINKING = function(){ showThinking(); };
 function userHtml(text){
@@ -360,14 +360,14 @@ function userHtml(text){
       + escapeHtml(text).replace(/\n/g, '<br>') + '</div></div>';
   }
 
-  /* 行内：**粗体**（已转义后处理，安全） */
+  /* Inline: **bold** (processed after escaping, safe) */
   function inline(t){
     return t.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   }
-  /* 路线图3 · 3c（10/12）：把【必改】解析从 assistantHtml 提成独立纯函数。
-     为什么提：3c「结束本轮看错题」要遍历整条 thread 抽纠错清单，若另写一套解析，
-     两处规则必然分叉（免责话过滤 / 箭头判据 / 混合块处理各写各的）——
-     渲染与解析共用同一套，是防分叉的唯一办法。 */
+  /* Roadmap 3 · 3c (10/12): extract the parsing of [must-fix] from assistantHtml into a standalone pure function.
+     Why extract: 3c's "end this round and review mistakes" needs to traverse the whole thread to pull out a correction list; if parsing were written separately there,
+     the two sets of rules would inevitably diverge (disclaimer filtering / arrow criteria / mixed-block handling each written their own way) —
+     sharing one rule set between rendering and parsing is the only way to prevent divergence. */
   function parseFixes(text){
     var out = [];
     var blocks = String(text == null ? '' : text).replace(/\r/g, '').split(/\n{2,}/);
@@ -377,7 +377,7 @@ function userHtml(text){
       if(!b || b.indexOf('【必改】') !== 0) return;
       var lines = b.replace(/^【必改】\s*/, '').split('\n');
       var items = lines.filter(function(l){ return /^\s*[-•]/.test(l); });
-      // 免责话过滤（与 assistantHtml 同一判据：只看箭头后面那段）
+      // Disclaimer filtering (same criterion as assistantHtml: only look at the segment after the arrow)
       var realErr = items.filter(function(l){
         var parts = l.split('→');
         if(parts.length < 2) return true;
@@ -385,7 +385,7 @@ function userHtml(text){
         if(!tail.trim()) return true;
         return !NOERR.test(tail);
       });
-      // 整块全是免责话 → 不入清单（同 assistantHtml 的红框丢弃逻辑）
+      // The entire block is disclaimers → don't put it in the list (same as assistantHtml's red-box discard logic)
       if(items.length > 0 && realErr.length === 0) return;
       (realErr.length ? realErr : items).forEach(function(l){
         var clean = l.replace(/^\s*[-•]\s*/, '');
@@ -399,7 +399,7 @@ function userHtml(text){
     });
     return out;
   }
-  /* AI 自由文本 → HTML：空行分块；【必改】/【更地道】起头的块渲染成卡片，其余普通段落 */
+  /* AI free text → HTML: split into blocks by blank lines; blocks starting with [must-fix] / [more natural] render as cards, the rest as normal paragraphs */
   function assistantHtml(s){
     var blocks = String(s == null ? '' : s).replace(/\r/g, '').split(/\n{2,}/);
     var inner = blocks.map(function(b){
@@ -409,23 +409,23 @@ function userHtml(text){
         var lines = b.replace(/^【必改】\s*/, '').split('\n');
         var items = lines.filter(function(l){ return /^\s*[-•]/.test(l); });
         var note = lines.filter(function(l){ return !/^\s*[-•]/.test(l) && l.trim(); });
-        /* 🔴 10/6 10:20 她报「两句都没错，为什么还硬出一个必改框」。
-           实测模型会把「I am a university student → 这句没问题，保留」「my major is computer science → 这句也对，OK」
-           这种**免责话当成条目**塞进【必改】——提示词已经明令禁止，但它偶尔不听。
-           所以前端再加一道兜底：**整块条目若全是免责话，这块【必改】直接不渲染**
-           （她的原话：「在句子全对的情况下，它还要非要出一个必改框」，「可以发一句鼓励的回应」）。
-           判据只看**箭头后面那段**（→ 之前是她的原句，不该参与判断），
-           并且要求每条都有箭头；只要有一条是真错（箭头后没有免责词），照常显示红框。 */
+        /* 🔴 10/6 10:20 She reported "both sentences are correct, why is a must-fix box still forced out".
+           In testing, the model would stuff **disclaimers into the [must-fix] list as items**, like "I am a university student → this sentence is fine, keep it" or "my major is computer science → this is also right, OK";
+           the prompt explicitly forbids this, but it occasionally disobeys.
+           So the frontend adds another fallback: **if every item in a whole block is a disclaimer, don't render that [must-fix] block at all**
+           (her words: "when all the sentences are correct, it still insists on producing a must-fix box", "it could respond with an encouraging sentence").
+           The criterion looks only at **the segment after the arrow** (before → is her original sentence and shouldn't participate in the judgment),
+           and requires every item to have an arrow; as long as one item is a real error (no disclaimer words after the arrow), the red box shows as normal. */
         var NOERR = /(没问题|没问题了|正确|这句也对|对的|OK|保留|不用改|无需改|不需改|已经很好|没毛病|不必改)/i;
         var realErr = items.filter(function(l){
           var parts = l.split('→');
-          if(parts.length < 2) return true;               // 没有「→」= 不是标准纠错行，保守当真的
+          if(parts.length < 2) return true;               // No "→" = not a standard correction line, conservatively treat as real
           var tail = parts.slice(1).join('→');
           if(!tail.trim()) return true;
           return !NOERR.test(tail);
         });
-        if(items.length > 0 && realErr.length === 0) return '';   // 全是免责话 → 整块丢掉，不出红框
-        /* 混合情况（一条免责 + 一条真错）：只渲染真错那几条，免责话不占红框位置 */
+        if(items.length > 0 && realErr.length === 0) return '';   // All disclaimers → discard the whole block, no red box
+        /* Mixed case (one disclaimer + one real error): render only the real-error items, disclaimers don't take up red-box slots */
         var h = '<div class="ca-fix"><div class="ca-fix-t">必改</div><ul>'
           + (realErr.length ? realErr : items).map(function(l){ return '<li>' + inline(escapeHtml(l.replace(/^\s*[-•]\s*/, ''))) + '</li>'; }).join('')
           + '</ul>'
@@ -450,10 +450,10 @@ function userHtml(text){
       + '<button type="button" data-chip="hi">今天只练高频题</button>'
       + '</div>';
   }
-  /* CHIPS-1（10-26）：chips 从 #coachScroll（消息流里）挪到**陪练输入条上方**。
-     她 16:0x 把这条归进「不用我做、你分配」那批；旧位置一开口就被消息顶走，
-     而它的作用恰恰是「还没开口时给三个抓手」，贴着输入框才对。
-     🔴 挂点 = #coachBar 内、#coachBarInner 之前（不是 inner 里：inner 是 flex 横排，塞进去会跑到输入框左边）。 */
+  /* CHIPS-1 (10-26): move chips from #coachScroll (inside the message stream) to **above the coach input bar**.
+     At 16:0x she filed this in the batch of "you handle it, no need for me"; in the old position they got pushed away as soon as you started talking,
+     while their purpose is precisely "give three handles before the user starts speaking" — sitting next to the input box is right.
+     🔴 Mount point = inside #coachBar, before #coachBarInner (not inside inner: inner is a horizontal flex row, inserting there would push them to the left of the input box). */
   function mountChips(){
     var bar = $('coachBar'); if(!bar) return;
     var old = bar.querySelector('.cc-chipbar'); if(old) old.remove();
@@ -470,15 +470,15 @@ function userHtml(text){
     var v = $('coachView'); if(v) v.classList.remove('cc-empty');
   }
 
-  /* ============ 交互 ============ */
-  /* ===== 🔴 10/4 17:20 她报「他思考的时候不能没有任何反馈，得有个思考中的动画」=====
-     原来只有右下角按钮文字变「思考中…」，聊天区**完全没动静** —— 用户发完就盯着空白。
-     现在：发出后**立刻**在聊天流里插一个「思考中」气泡（三个跳动点 + 随机文案）。
-     ⚠️ 文案**刻意多个备选随机**：她原话「用同一个文案我觉得太无聊了」。
-     🔴 10/20 晚她再报（截图：思考文案是「正在回想你刚说的…」）：「这个思考文案换一个，
-     比如让我想想，或者等我想一会之类的，然后每次思考的文案最后都不太一样那种，
-     反正就多预设点这种思考文案」→ 文案池整体换成「让我想想 / 等我想一会」家族并扩充到 10 条。
-     ⚠️ 失败时必须移除（走 failed 分支），不能让「思考中」留在屏幕上冒充答案。 */
+  /* ============ Interactions ============ */
+  /* ===== 🔴 10/4 17:20 She reported "there must be feedback while he's thinking, a thinking animation" =====
+     Previously only the bottom-right button text changed to "Thinking…", and the chat area was **completely still** — the user just stared at emptiness after sending.
+     Now: immediately after sending, **insert a "Thinking" bubble into the chat stream** (three bouncing dots + random text).
+     ⚠️ The text is **deliberately randomized across several alternatives**: her words "using the same text every time feels too boring".
+     🔴 On the evening of 10/20 she reported again (screenshot: thinking text was "recalling what you just said…"): "change this thinking text,
+     for example to 'let me think' or 'wait a moment while I think', and make the text different every time —
+     just preload a bunch more of these thinking texts" → the pool was replaced wholesale with the "let me think / wait a moment while I think" family and expanded to 10 entries.
+     ⚠️ It must be removed on failure (goes through the failed branch); the "Thinking" bubble must not stay on screen posing as an answer. */
   var THINKING_TEXTS = [
     '让我想想…', '等我想一会…', '嗯…让我组织一下语言…', '稍等一下，我想一想…',
     '这个问题我想一下…', '等我捋一捋…', '让我琢磨琢磨…', '我想想怎么说…',
@@ -488,7 +488,7 @@ function userHtml(text){
   function showThinking(){
     hideThinking();
     var sc = $('coachScroll'); if(!sc) return;
-    // 随机一条（同一条会话里连续两条也有变化概率）
+    // Pick one at random (two in a row within the same conversation still have a chance to differ)
     var txt = THINKING_TEXTS[Math.floor(Math.random() * THINKING_TEXTS.length)];
     var el = document.createElement('div');
     el.className = 'ca-row coach-thinking';
@@ -510,12 +510,12 @@ function userHtml(text){
     if(inp) inp.disabled = b;
     if(btn){ btn.disabled = b; btn.textContent = b ? '思考中…' : '发送'; }
     if(b) showThinking(); else hideThinking();
-    /* 10/4 09:45：AI 回完话要不要把焦点还给输入框？只在用户自己碰过输入框时才还，
-       否则首次陪练/纯浏览时也会把焦点抢到输入框（移动端 = 键盘弹出来）。 */
+    /* 10/4 09:45: Should focus return to the input box after the AI finishes replying? Only return it if the user has touched the input box themselves,
+       otherwise first-time coaching / pure browsing would also steal focus into the input box (on mobile = the keyboard pops up). */
     if(!b && inp && st.userTouched){ try{ inp.focus(); }catch(_){} }
   }
 
-  /* text 显式传入用于 chips 指令；undefined 时读输入框 */
+  /* text is passed explicitly for chips commands; when undefined, read from the input box */
   async function sendText(text){
     if(st.busy) return;
     var inp = $('coachInput');
@@ -524,15 +524,15 @@ function userHtml(text){
     if(!msg){ return; }
     if(inp && text == null) inp.value = '';
 
-    /* 纠错开关的口头切换：本地状态即时生效（system 本轮就带上），AI 也会自然应声 */
+    /* Verbal toggle of the correction switch: local state takes effect immediately (included in this round's system), and the AI responds naturally too */
     if(/别纠|不用纠|不要纠|先不纠|不纠错|别再纠/.test(msg)) st.correctOn = false;
     else if(/继续纠|恢复纠|再帮我纠|接着纠|开始纠|帮我看.*语法/.test(msg)) st.correctOn = true;
 
     appendHtml(userHtml(msg));
     st.thread.push({ role: 'user', text: msg });
-    ctxTouch();          // 10/3 A版：首条用户消息起启动本轮计时并刷新右栏
+    ctxTouch();          // 10/3 Version A: start this round's timer from the first user message and refresh the right column
     hideChips();
-    setBusy(true);          /* 内部会 showThinking()：思考气泡立刻出现在聊天流末尾 */
+    setBusy(true);          /* Internally calls showThinking(): the thinking bubble appears immediately at the end of the chat stream */
     scrollBottom();
 
     var msgs = [{ role: 'system', content: buildSystem() }];
@@ -544,22 +544,22 @@ function userHtml(text){
     }catch(e){ failed = e; }
 
     if(failed){
-      /* ═══ COACH-ERR-KEEP-1（11-02 B1 真机红：未登录发消息「气泡从不渲染、无任何提示」）═══
-         原来这段是 v1 的「失败绝不推进」口径：撤上下文 + **把最后一行 cu-row 删掉** + 回填输入。
-         问题在于那行 cu-row 就是**她自己刚发的那条气泡** —— 删掉之后屏幕上「我说了话，但什么都没有」，
-         再配上 2.4 秒就消失的 toast，体感就是「消息被吞了」。
-         现在改成：
-           ① 她的气泡**留着**（说了就是说了，看得见自己发过什么、也能对照重发）；
-           ② 「思考中」照旧清掉（不能留在屏幕上冒充答案）；
-           ③ 失败原因走共享层 aiErrMsg 说人话，并且**以一条常驻提示留在聊天流里** ——
-              toast 2.4 秒就没了，光靠它等于没提示（她这次报的就是「无任何提示」）。
-         上下文 st.thread 仍然回退：这次没答上，不算进对话历史，重发不会带脏上下文。 */
+      /* ═══ COACH-ERR-KEEP-1 (11-02 B1 real-device red: when not logged in, sending a message "never renders a bubble, no notice at all") ═══
+         This used to follow the v1 rule of "never advance on failure": roll back the context + **delete the last cu-row line** + restore the input.
+         The problem is that cu-row line is **the bubble she had just sent** — after deleting it, on screen "I said something, but there's nothing",
+         and combined with the toast that vanishes after 2.4 seconds, it feels like "the message got swallowed".
+         Now changed to:
+           ① her bubble **stays** (if it was said, it was said — you can see what you sent and resend against it);
+           ② "Thinking" is cleared as before (it must not stay on screen posing as an answer);
+           ③ the failure reason uses the shared-layer aiErrMsg for plain-language wording, and **stays in the chat stream as a persistent notice** —
+              a toast disappears after 2.4 seconds, relying on it alone equals no notice (which is exactly the "no notice at all" reported this time).
+         The context st.thread still rolls back: this failed reply doesn't count as conversation history, so resending won't carry dirty context. */
       st.thread.pop();
-      hideThinking();     /* 🔴 思考气泡必须一起撤，否则留在屏幕上冒充答案 */
-      renderCtx();    // 10/3 A版：失败已撤上下文，右栏轮次必须同步回退
+      hideThinking();     /* 🔴 The thinking bubble must be removed together with it, otherwise it stays on screen posing as an answer */
+      renderCtx();    // 10/3 Version A: failure already rolled back the context; the right-column round count must roll back too
       if(inp && text == null) inp.value = msg;
       setBusy(false);
-      /* 人话口径与 bank / 素材 / 语料三页统一走 aiErrMsg（AI-ERR-RELAY-1）*/
+      /* Plain-language wording unified with the bank / materials / corpus pages via aiErrMsg (AI-ERR-RELAY-1) */
       var why = (failed && failed.isTimeout && failed.message)
         ? failed.message
         : ((typeof aiErrMsg === 'function') ? aiErrMsg(failed) : '网络异常，没发出去，再试一次');
@@ -572,8 +572,8 @@ function userHtml(text){
     saveMemFacts(r.facts);
     st.thread.push({ role: 'assistant', text: r.reply });
     appendHtml(assistantHtml(r.reply));
-    renderCtx();      // 10/3 A版：AI 回复里可能带 @@MEM@@ 新记忆，右栏同步刷新
-    setBusy(false);   /* 内部 hideThinking()：思考气泡撤掉，真气泡已在其上方 */
+    renderCtx();      // 10/3 Version A: AI replies may carry @@MEM@@ new memories, refresh the right column in sync
+    setBusy(false);   /* Internally calls hideThinking(): the thinking bubble is removed, the real bubble is already above it */
     scrollBottom();
   }
 
@@ -586,15 +586,15 @@ function userHtml(text){
     startTopic(t);
   }
 
-  /* 10/5 路线图①：把「出一道题并把它作为 AI 上下文」这段逻辑抽成独立函数。
-     chips 抽题（onChip）与「练这道题」指定题（__coachDrill）**必须共用这一条**：
-     渲染走 topicCardHtml、上下文注入口径、AI「严禁改题」约束全在函数内，只有一处口径。 */
+  /* 10/5 Roadmap ①: extract the logic of "produce a question and inject it as AI context" into a standalone function.
+     chips question drawing (onChip) and "practice this question" specific question (__coachDrill) **must share this one path**:
+     rendering via topicCardHtml, context-injection wording, and the AI's "strictly don't change the question" constraint all live in the function — one single source of truth. */
   function startTopic(t){
     if(!t) return false;
     st.topic = (t.isP2 ? 'P2 连讲：' : 'P1：') + t.en;
     appendHtml(topicCardHtml(t));
-    /* 真题以 assistant 上下文注入（渲染走题卡不走气泡）：AI 看到后知道题、她答后据此带练，
-       抽题当下不耗 AI 调用（像 v1 一样题面是本地的）。 */
+    /* The real exam question is injected as assistant context (rendering goes through the question card, not a bubble): the AI sees the question and practices along with her answer,
+       and drawing the question consumes no AI call (the question text is local, as in v1). */
     var ctx = t.isP2
       ? '【系统安排的当前话题】（考试系统从真题库抽的 P2 cue card，你严禁改题/另出题）题目：' + t.en
         + '；中文：' + t.zh + '；You should say：' + t.yss.join(' / ')
@@ -603,15 +603,15 @@ function userHtml(text){
         + '（' + t.zh + '）。用一句中文点一下问题意思、鼓励考生直接开口作答，不要自问自答。';
     st.thread.push({ role: 'assistant', text: ctx });
     scrollBottom();
-    /* 10/13 加 preventScroll:true —— focus() 默认元素滚进视野，会与软导航后的「回顶部」打架
-       （实测从首页点进来时 main.container 被顶到 2942）。滚到底已由上面的 scrollBottom 负责。 */
+    /* 10/13 add preventScroll:true — focus() by default scrolls the element into view, which fights with the "back to top" after soft navigation
+       (in testing, main.container was pushed to 2942 when entering from the home page). Scrolling to the bottom is already handled by scrollBottom above. */
     try{ $('coachInput').focus({ preventScroll:true }); }catch(_){ try{ $('coachInput').focus(); }catch(_2){} }
     return true;
   }
 
-  /* 10/5 路线图①：题库卡「练这道题」的唯一入口（speaking.js 调它）。
-     幂等 + 守卫齐：重复点、busy 中、骨架未建都不会把界面搞坏。
-     ⚠️ 找不到题必须明确提示，绝不静默抽一道别的题顶替（那会让她练到不相干的题还不知道）。 */
+  /* 10/5 Roadmap ①: the single entry point for the question bank card's "practice this question" (called by speaking.js).
+     Idempotency + guards complete: repeated clicks, busy state, or skeleton not built won't break the UI.
+     ⚠️ If the question can't be found, show an explicit notice — never silently draw a different question instead (that would make her practice an unrelated question without knowing). */
   window.__coachDrill = function(cardId){
     if(typeof st.busy !== 'undefined' && st.busy) return false;
     var v = $('coachView');
@@ -623,10 +623,10 @@ function userHtml(text){
     return startTopic(t);
   };
 
-  /* 10/5 路线图②-2a：首页「今天先做这三件事」的「开始」直达入口 —— 落到陪练并**直接抽一道 P1**。
-     ⭐ 与 __coachDrill 共用 startTopic/drawP1，同一条口径。
-     为什么要它：豆包评审 P0 的核心指标是「新用户 30 秒内开始练第一道题」——
-     走到这一步若还要她自己再点一次 chips，就不是「30 秒」。 */
+  /* 10/5 Roadmap ②-2a: direct "Start" entry for "three things to do today" on the home page — lands in coaching and **directly draws one P1 question**.
+     ⭐ Shares startTopic/drawP1 with __coachDrill, one single source of truth.
+     Why it's needed: the core metric in the Doubao review P0 is "new users start practicing the first question within 30 seconds" —
+     if reaching this point requires her to click chips once more, it isn't "30 seconds". */
   window.__coachQuickP1 = function(){
     if(typeof st.busy !== 'undefined' && st.busy) return false;
     var v = $('coachView');
@@ -638,7 +638,7 @@ function userHtml(text){
     return startTopic(t);
   };
 
-  /* ============ 长期记忆弹层 ============ */
+  /* ============ Long-term memory modal ============ */
   function updateMemBtn(){
     var n = $('coachMemN');
     if(n) n.textContent = String(memList().length);
@@ -654,11 +654,11 @@ function userHtml(text){
   function openMem(){ renderMemList(); var p = $('coachMemPop'); if(p) p.hidden = false; }
   function closeMem(){ var p = $('coachMemPop'); if(p) p.hidden = true; }
 
-  /* ============ 路线图3 · 3c（10/12）：「结束本轮，看错题」 ============
-     她拍板交互：教练台抽屉底部显式按钮 → 只读错题面板（含「继续聊」返回，关闭后会话延续）。
-     🔴 约束（指令 §2-3c）：会话内一次性展示，**不写 DATA、不云同步** —— 跨会话留存另立项；
-     面板挂在 <main> 内（软导航契约，coachCtx 就在 main 里，满足）；
-     解析必须用 parseFixes（与 assistantHtml 同一套规则），不许另写。 */
+  /* ============ Roadmap 3 · 3c (10/12): "End this round, review mistakes" ============
+     Interaction she approved: explicit button at the bottom of the coach drawer → read-only mistake panel (with "Continue chatting" to return; the conversation continues after closing).
+     🔴 Constraint (instruction §2-3c): show once within the session, **do not write DATA, do not cloud-sync** — cross-session persistence is a separate project;
+     the panel is mounted inside <main> (soft-navigation contract; coachCtx is in main, so satisfied);
+     parsing must use parseFixes (same rule set as assistantHtml), no reimplementation. */
   function collectRoundFixes(){
     try{
       return (st && st.thread ? st.thread : [])
@@ -694,12 +694,12 @@ function userHtml(text){
   function closeRoundFixes(){
     var p = $('coachFixPop');
     if(p) p.hidden = true;
-    /* 关闭即「继续聊」：不动 thread、不清状态，会话原样延续 */
+    /* Closing means "continue chatting": don't touch thread, don't clear state, the conversation continues as-is */
   }
 
-  /* ============ 10/3 A 版：常驻上下文栏（纯新增，不改既有函数体） ============ */
-  var CTX_MAX_MEM = 5;          // 右栏最多列几条记忆，其余引导去弹层
-  var CTX_TURN_FULL = 6;        // 6轮视为本轮练满（进度条 100%）
+  /* ============ 10/3 Version A: persistent context bar (pure addition, no changes to existing function bodies) ============ */
+  var CTX_MAX_MEM = 5;          // Max number of memories the right column lists; the rest are directed to the modal
+  var CTX_TURN_FULL = 6;        // 6 rounds counts as a full round of practice (progress bar 100%)
   var ctxTimer = null, ctxT0 = 0;
 
   function ctxFmtDur(sec){
@@ -717,8 +717,8 @@ function userHtml(text){
     if(!a.length){
       ul.innerHTML = '<li class="coach-ctx-empty">还没记住什么 · 多聊几轮就会出现在这里</li>';
     }else{
-      /* B 版：常驻面板里要一眼看清「它记住了什么」，故完整显示（不再截断 30 字），
-         圆点由 CSS ::before 出，不额外拼元素。 */
+      /* Version B: in the persistent panel you should see at a glance "what it remembered", so show it in full (no longer truncated to 30 chars),
+         the dot is produced by CSS ::before, no extra element concatenated. */
       ul.innerHTML = a.slice(-CTX_MAX_MEM).reverse().map(function(x){
         var t = String((x && x.text) || '');
         return '<li>' + escapeHtml(t.length > 40 ? t.slice(0, 40) + '…' : t) + '</li>';
@@ -747,24 +747,24 @@ function userHtml(text){
     ctxTimer = setInterval(renderCtx, 1000);
   }
   function ctxTouch(){ ctxStart(); renderCtx(); }
-  /* 折叠状态：复用站内存量DATA.settings.coachCtxCollapsed + hubSave()，与侧边栏收起同一套云同步机制。
-     10/3 22:06：折叠态 CSS 从「40px 白条」改成 display:none（她嫌那条白条怪），
-     入口改到顶栏 #coachMemBtn —— 它的文案与 aria-expanded 随状态翻转。 */
-  /* 10/4（她拍板）：手机上教练台默认收起（点开才出现）；桌面维持原样（默认展开）。
-     两者互不干扰 —— 窄屏的开合只记在这个内存标志里，**不写回 DATA**，
-     否则「手机上收起」会连带把桌面的右栏也收起来（同一个持久化开关）。 */
-  /* 10/4 16:10 改版：教练台从「常驻右栏」改成「**右侧抽屉**」（她原话：「这个什么本地教练台那个东西，
-     放在右边。哎。」）。
-     ⚠️ 宽度分流整个取消了 —— 此前「窄屏用内存标志、宽屏写 DATA.settings.coachCtxCollapsed」
-        的双轨制是为了应付「手机默认收起 / 桌面默认常驻」；
-        改版后**宽窄屏一律默认收起**（抽屉态），开合只写同一个持久化开关，
-        跨设备一致，也不再有「手机上收起把桌面也收起来」那种串扰。
-        DATA 字段沿用 coachCtxCollapsed（已登记 SYNC_SETTINGS_FIELDS，换季云同步照旧）。 */
+  /* Collapsed state: reuse the site's existing DATA.settings.coachCtxCollapsed + hubSave(), the same cloud-sync mechanism as sidebar collapse.
+     10/3 22:06: collapsed-state CSS changed from a "40px white strip" to display:none (she thought that white strip looked odd),
+     the entry point moved to the top bar #coachMemBtn — its text and aria-expanded flip with the state. */
+  /* 10/4 (she approved): on mobile the coach station is collapsed by default (appears when tapped); desktop stays as before (expanded by default).
+     The two don't interfere — narrow-screen open/close is recorded only in this in-memory flag, **not written back to DATA**,
+     otherwise "collapsed on mobile" would also collapse the desktop right column (the same persisted switch). */
+  /* 10/4 16:10 redesign: the coach station changed from a "persistent right column" to a **right-side drawer** (her words: "this local coach thing,
+     put it on the right. Eh.").
+     ⚠️ The width split was removed entirely — the previous two-track system of "narrow screen uses an in-memory flag, wide screen writes DATA.settings.coachCtxCollapsed"
+        existed to handle "collapsed by default on mobile / persistent by default on desktop";
+        after the redesign **both narrow and wide screens are collapsed by default** (drawer state), and open/close writes only the same persisted switch,
+        consistent across devices, with no more crosstalk like "collapsing on mobile also collapses desktop".
+        The DATA field stays coachCtxCollapsed (already registered in SYNC_SETTINGS_FIELDS, seasonal cloud sync unchanged). */
   function ctxApplyState(){
     var col = !!DATA.settings.coachCtxCollapsed;
     var aside = $('coachCtx'); if(!aside) return;
     aside.classList.toggle('coach-ctx-mini', col);
-    // 抽屉开：加 coach-ctx-open 让它滑进来（10/20 深夜起没有遮罩了，见构建处的说明）
+    // Drawer open: add coach-ctx-open to slide it in (no overlay since late on 10/20, see notes at the build site)
     aside.classList.toggle('coach-ctx-open', !col);
     var card = $('coachCard');
     if(card) card.classList.toggle('ctx-open', !col);
@@ -773,8 +773,8 @@ function userHtml(text){
       btn.setAttribute('aria-expanded', col ? 'false' : 'true');
       btn.textContent = '收起';
     }
-    /* 文案固定「本轮教练台」（她 13:20 拍板）：名字对不上「教练台」、行为也不一致的问题
-       在 10/3 那批已修；这里保持。 */
+    /* Text fixed as "This Round's Coach Station" (approved by her at 13:20): the mismatch between the name and "coach station", along with inconsistent behavior,
+       was fixed in the 10/3 batch; keeping it here. */
     var top = $('coachMemBtn');
     if(top){
       top.setAttribute('aria-expanded', col ? 'false' : 'true');
@@ -796,18 +796,18 @@ function userHtml(text){
     renderCtx();
     var btn = $('coachCtxToggle');
     if(btn) btn.addEventListener('click', ctxToggle);
-    /* 10/4（她 13:20 拍板）：顶栏按钮统一 = 教练台开关，宽窄屏行为一致。
-       此前 ≤860 是「开长期记忆弹层」（10/3 22:06 的分流），与「本轮教练台」这个名字对不上。
-       ⚠️ 长期记忆入口没丢：面板内「全部记忆 ›」仍是 openMem（#coachCtxMore）；
-          窄屏教练台现在本身就能展开（CSS 改见 speaking.html ≤860 块）。 */
+    /* 10/4 (approved by her at 13:20): top-bar buttons unified = coach station toggle, same behavior on narrow and wide screens.
+       Previously ≤860 meant "open the long-term memory modal" (the 10/3 22:06 split), which didn't match the name "This Round's Coach Station".
+       ⚠️ The long-term memory entry isn't lost: "All memories ›" inside the panel is still openMem (#coachCtxMore);
+          the narrow-screen coach station itself can now expand (CSS change see speaking.html ≤860 block). */
     function topBtnOn(){ ctxToggle(); }
     var top = $('coachMemBtn');
     if(top) top.addEventListener('click', topBtnOn);
     var more = $('coachCtxMore');
     if(more) more.addEventListener('click', openMem);
-    /* 10/4 16:10 抽屉化：按 Esc 收起教练台（浮层必须有键盘关闭路径）。
-       🔴 10/20 深夜：点遮罩收起那条删了 —— 遮罩本身已删除（她报「整个卡变暗」）。
-          现在关闭 = 面板里的「收起」按钮 或 Esc；打开面板时聊天区**照常可用**。 */
+    /* 10/4 16:10 drawer change: press Esc to collapse the coach station (a floating layer must have a keyboard close path).
+       🔴 Late on 10/20: the "click the overlay to collapse" path was deleted — the overlay itself was removed (she reported "the whole card dims").
+           Now closing = the "Collapse" button in the panel or Esc; while the panel is open the chat area remains **fully usable**. */
     document.addEventListener('keydown', function(e){
       if(e.key !== 'Escape') return;
       if(DATA.settings.coachCtxCollapsed) return;
@@ -816,17 +816,17 @@ function userHtml(text){
     window.addEventListener('resize', layoutCoach);
   }
 
-  /* 陪练头像选择器（10/3 22:55 从设置页挪来）：点气泡头像 → av-picker 弹层换陪练（卡通）。
-     🔴 10/20 晚她暴怒修：原为「考官选择器」（initExamAv，真人/卡通混用一个字段），
-     现在陪练与考官分开 → 更名 initCoachAv，走 avOpen('coach') + avCoachSrc()。
-     ⚠️ speaking.html 已新引 av-picker.js（必须在 coach.js 之前），否则 avOpen 不存在、
-     点头像没反应。src 同步用「短轮询 + 结束即清」：av-picker 选完只改自己的 img
-     （syncAccountCard 只管设置页），本页要等它把新图刷过来。 */
+  /* Coach avatar picker (moved from settings at 10/3 22:55): click the bubble avatar → av-picker modal to change the coach (cartoon).
+     🔴 Angrily fixed by her on the evening of 10/20: it used to be the "examiner picker" (initExamAv, mixing real photos and cartoons in one field),
+     now coach and examiner are separate → renamed initCoachAv, uses avOpen('coach') + avCoachSrc().
+     ⚠️ speaking.html now includes av-picker.js (must come before coach.js), otherwise avOpen doesn't exist and
+     clicking the avatar does nothing. src sync uses "short polling + clear as soon as it finishes": av-picker only updates its own img after selection
+     (syncAccountCard only handles the settings page), so this page has to wait for it to push the new image over. */
   function initCoachAv(){
-    /* 10/4（她 13:20 拍板）：入口从顶栏搬到气泡头像（#coachExamAvBtn / #coachExamAvImg 已退役）。
-       气泡是动态渲染、且可能同时存在多条 —— 所以：
-       · 形象同步用选择器刷【全部】气泡头像，不再抓一个固定 id；
-       · 点击继续用 document 事件委托（气泡会被重渲染，直接绑节点一定会丢）。 */
+    /* 10/4 (approved by her at 13:20): entry point moved from the top bar to the bubble avatar (#coachExamAvBtn / #coachExamAvImg retired).
+       Bubbles are rendered dynamically and several can exist at once — so:
+       · persona sync uses a selector to refresh **all** bubble avatars, no longer grabbing one fixed id;
+       · clicks still use document event delegation (bubbles get re-rendered, binding directly to nodes is guaranteed to break). */
     function examImgs(){
       return document.querySelectorAll('#coachView [data-exam-av] img');
     }
@@ -837,9 +837,9 @@ function userHtml(text){
         if(im.getAttribute('src') !== want) im.setAttribute('src', want);
       });
     }
-    /* 10/4 10:20 加固（她 01:44 报「陪练考官头像弹出来了，但点完成和✕ 没反应」）
-       —— 节点是 build() 动态插进去的，弱网 / CF Pages 的 .html→/ 跳转会让它被丢弃重建。
-       —— 用【事件委托挂在 document 上】再绑一次：节点换了也照样生效。 */
+    /* 10/4 10:20 hardening (she reported at 01:44 "the coach/examiner avatar modal pops up, but clicking Done and ✕ does nothing")
+       — the nodes are inserted dynamically by build(); on a weak network or CF Pages' .html→/ redirect they get discarded and rebuilt.
+       — Bind once more with [event delegation on document]: it still works when nodes are replaced. */
     if(!window.__coachAvDelegated){
       window.__coachAvDelegated = true;
       document.addEventListener('click', function(e){
@@ -852,11 +852,11 @@ function userHtml(text){
       }, true);
     }
     sync();
-    /* 10/3 22:55：换考官后要即时刷头像。原先用「弹层关掉就停」的轮询 ——
-       点完「完成」弹层立刻关 → 轮询在 DATA 落库生效前就停了 → src 永远不更新（探针抓到过）。
-       改成：弹层开着期间持续 sync（覆盖用户点选的那一刻），关掉后再多跑 1.2s 收尾，
-       并在 8s 兜底停止，防定时器泄漏。
-       ⚠️ 10/4：判据原本读顶栏按钮的 aria-expanded，该按钮已退役 → 改读 #avatarCard 的 hidden。 */
+    /* 10/3 22:55: after switching examiners the avatar must refresh immediately. Previously we used polling that "stopped when the modal closed" —
+       clicking "Done" closed the modal immediately → polling stopped before DATA was persisted → src never updated (probes caught this).
+       Changed to: keep syncing while the modal is open (covering the moment the user clicks a choice), then run 1.2s more after it closes to finish up,
+       and stop at an 8s ceiling to prevent timer leaks.
+       ⚠️ 10/4: the criterion originally read the top-bar button's aria-expanded; that button is retired → read #avatarCard's hidden instead. */
     var iv = setInterval(function(){
       sync();
       var cardEl = document.getElementById('avatarCard');
@@ -866,89 +866,89 @@ function userHtml(text){
       }
     }, 300);
     setTimeout(function(){ clearInterval(iv); }, 8000);
-    /* 兜底再刷一次（弹层关掉后 DATA 已落库，此时直接同步最稳） */
+    /* One more refresh as a fallback (after the modal closes DATA has been persisted; syncing directly now is most reliable) */
     var card = document.getElementById('avatarCard');
     if(card) card.addEventListener('click', function(e){
       if(e.target && e.target.closest && e.target.closest('.av-opt')) setTimeout(sync, 60);
     });
   }
 
-  /* 10/3 22:06：把 #coachView 限成「视口 - 顶栏实测高 - 输入条 - 净空」，
-     让 #coachScroll 成为真正的滚动容器（CSS 静态兜底已写，此处按实测值校正，
-     顶栏高度随视口/字体/缩放变化，写死会在某些窗口里又滑到底）。
-     —— 只在陪练可见时算，避免隐藏态 getBoundingClientRect 全是 0。 */
+  /* 10/3 22:06: constrain #coachView to "viewport − measured top-bar height − input bar − clearance",
+     making #coachScroll the real scroll container (a static CSS fallback is already written; here it's corrected with measured values,
+     because top-bar height varies with viewport/font/zoom and hard-coding it would slide to the bottom again in some windows).
+     — Only calculate while coaching is visible, to avoid hidden-state getBoundingClientRect being all 0. */
   function layoutCoach(){
     var view = $('coachView');
     if(!view || view.hidden || !view.offsetParent) return;
-    /* 🔴 10/5 23:25 修「卡片浮在画面中上方、下方空一大截」（她 22:55 报「下面空隙太多」）
-       —— 旧算法把**容器自身的 top 偏移**当成 0：只用 `innerHeight - padT - padB - topH - barH - gap`，
-          而 `padT` 取的是 main.container 的 paddingTop（实测 40px），
-          但 #coachView 真实 top 是 96px（top-nav 56 + padding 40）——
-          差的那 ~56px 就变成了卡片下方的空隙（探针实测 card.bottom=807 / vh=900 → 下方空 93px）。
-       —— 正解：**用卡片自身的实测 top 起点算**，不猜顶栏高度、不猜 gap 常量：
-          h = innerHeight - view 实测 top - 底部保留（dock 高，桌面为 0）。
-          这样视口一变（缩放/窗口缩放/软导航重排）都对齐，不需要维护任何魔法数。
-       —— ⚠️ 保留 min 320 兜底：窗口极矮时不要把卡片压成一条。 */
+    /* 🔴 10/5 23:25 Fixed "card floats in the upper middle with a big empty gap below" (she reported at 22:55 "too much space underneath")
+       — The old algorithm treated the **container's own top offset** as 0: it used only `innerHeight - padT - padB - topH - barH - gap`,
+         where `padT` was main.container's paddingTop (measured 40px),
+         but #coachView's actual top is 96px (top-nav 56 + padding 40) —
+         the ~56px difference became the empty gap under the card (probe measured card.bottom=807 / vh=900 → 93px empty below).
+       — Correct approach: **compute from the card's own measured top**, don't guess the top-bar height or a gap constant:
+          h = innerHeight - measured top of view - bottom reserve (dock height, 0 on desktop).
+          This way any viewport change (zoom/window resize/soft-nav reflow) stays aligned, with no magic numbers to maintain.
+       — ⚠️ Keep the min 320 fallback: in an extremely short window don't squash the card into a thin strip. */
     var vr = view.getBoundingClientRect();
     var vTop = Math.round(vr.top);
-    /* 底部保留：移动端通栏 dock 会盖住视口底，必须给它让位；桌面 dockH=0 不让。
-       dock 高度实测取（含 safe-area），不写死 56。 */
+    /* Bottom reserve: on mobile the full-width dock covers the bottom of the viewport, we must leave room for it; on desktop dockH=0, no reserve.
+       Dock height is taken from measurement (including safe-area), not hard-coded to 56. */
     var dock = document.getElementById('hubDock') || document.querySelector('.hub-dock,#hubDock');
     var dockH = 0;
     if(dock){ var dr = dock.getBoundingClientRect(); if(dr.height > 0) dockH = Math.round(dr.height); }
-    var h = window.innerHeight - vTop - dockH - 2;   /* 2 = 卡片上下边框各 1px */
+    var h = window.innerHeight - vTop - dockH - 2;   /* 2 = 1px border on each side of the card, top and bottom */
     if(h < 320) h = 320;
     view.style.height = h + 'px';
-    /* 10/4 16:10 改版：高度限制搬到了内层 #coachCard（卡片是唯一滚动容器）。
-       这里把**扣掉卡片自身边框**后的可用高度写到卡上，
-       否则 #coachScroll 会被撑出卡片 → 底部输入条被推出可视区（10/3 那类「滑不到底」复发）。
-       卡片宽度由 CSS 的 max-width 控制，不在此处写 width。 */
+    /* 10/4 16:10 redesign: the height limit moved to the inner #coachCard (the card is the only scroll container).
+       Here we write the available height **after subtracting the card's own borders** onto the card,
+       otherwise #coachScroll would be stretched beyond the card → the bottom input bar would be pushed out of view (the 10/3 "can't scroll to bottom" class of bug recurring).
+       Card width is controlled by CSS max-width; width is not written here. */
     var card = $('coachCard');
     if(card){
-      var ch = h - 2;   /* 上下各 1px 边框 */
+      var ch = h - 2;   /* 1px border on top and bottom each */
       card.style.maxHeight = (ch > 320 ? ch : 320) + 'px';
     }
   }
 
-  /* ============ 骨架构建（懒：第一次切到陪练 tab 才建，整页生命周期只建一次） ============ */
+  /* ============ Skeleton build (lazy: built only the first time the coaching tab is opened, once per page lifecycle) ============ */
   function build(){
     var view = $('coachView');
     if(!view) return;
-    /* 10/3 B→A 版重设计：#coachWrap 由「单列居中」改为「三栏 flex 容器」。
-       聊天列 #coachCol 左（自适应），上下文栏 #coachCtx 右（可折叠）。
-       记忆弹层 #coachMemPop 移出 #coachWrap —— 避免被三栏的 overflow/flex 影响定位。 */
-    /* 10/3 B 版「双栏工作台」重设计：右栏从 40px 窄条改为**常驻 274px 真面板**——
-       上下文（模式/目标/轮次/时长）改成 2×2 指标卡，「它记住的事」直接列在面板里常驻可见，
-       底部加一句常驻提示（说「别纠语法」可关纠错）—— 该功能此前完全无可发现性。
-       id 全部沿用（coach.js 动态绑定 14 个 id，改 id 功能直接坏），
-       记忆弹层 #coachMemPop 仍移出 #coachWrap —— 避免被三栏的 flex/overflow 影响定位。 */
-    /* 10/4 16:10 整体改版（她 16:00 拍板）：包一层 #coachCard 白卡壳 —— 微信聊天窗结构。
-       · 卡片内浅灰底 + 白色气泡（微信同款观感）
-       · 顶栏 / 聊天区 / 输入条全收进卡内，卡片自己是唯一滚动容器
-       · #coachCtx 改为**右侧抽屉**（绝对定位浮层），不再常驻占 274px
-       id 一个没改，只有结构包了一层 —— coach.js 全部动态绑定不受影响。 */
+    /* 10/3 B→A redesign: #coachWrap changed from "single centered column" to a "three-column flex container".
+       Chat column #coachCol on the left (fluid), context bar #coachCtx on the right (collapsible).
+       Memory modal #coachMemPop moved out of #coachWrap — to avoid the three-column overflow/flex affecting its positioning. */
+    /* 10/3 Version B "dual-column workbench" redesign: the right column changed from a 40px narrow strip to a **persistent real 274px panel** —
+       context (mode/goal/round/duration) became 2×2 metric cards, "things it remembers" listed directly in the panel and always visible,
+       with a persistent hint at the bottom (say "don't correct grammar" to turn correction off) — this feature previously had zero discoverability.
+       All ids reused (coach.js dynamically binds 14 ids; changing ids breaks functionality outright),
+       memory modal #coachMemPop still moved out of #coachWrap — to avoid the three-column flex/overflow affecting its positioning. */
+    /* 10/4 16:10 overall redesign (approved by her at 16:00): wrap everything in a #coachCard white card shell — WeChat chat window structure.
+       · light grey background inside the card + white bubbles (same look and feel as WeChat)
+       · top bar / chat area / input bar all collected inside the card; the card itself is the only scroll container
+       · #coachCtx changed to a **right-side drawer** (absolutely positioned floating layer), no longer a persistent 274px column
+       Not a single id changed, only one structural wrapper added — all of coach.js's dynamic bindings are unaffected. */
     view.innerHTML =
       '<div id="coachCard">'
-      /* 🔴 10/20 深夜删掉抽屉遮罩（她报「点了控制台之后整个卡会变暗」）：
-         原设计是「抽屉 + 半透明遮罩」的模态玩法 —— 遮罩铺在整张卡上（rgba .28 + 拦截点击），
-         打开教练台后聊天区整块发暗、连打字和点气泡都点不动。
-         但真实的边栏（微信 PC「会话详情」、Notion side peek）是**推挤式**不是模态：
-         内容让位、不变暗、不挡交互。本页正文本来就靠 ctx-open 的 padding 让位，
-         遮罩纯属多余 → 整块删除。关闭路径保留两条：面板里的「收起」、Esc。 */
+      /* 🔴 Late on 10/20 deleted the drawer overlay (she reported "the whole card dims when I open the console"):
+         the original design was a modal pattern of "drawer + translucent overlay" — the overlay covered the entire card (rgba .28 + intercepting clicks),
+         so opening the coach station dimmed the whole chat area and you couldn't type or click bubbles.
+         But real sidebars (WeChat PC "Conversation Details", Notion side peek) are **push-style**, not modal:
+         content makes room, doesn't dim, doesn't block interaction. This page's content already makes room via ctx-open's padding,
+         so the overlay was purely redundant → removed wholesale. Two close paths retained: the "Collapse" button in the panel, and Esc. */
       + '<div id="coachWrap">'
       + '<div id="coachCol">'
       +   '<div id="coachTop">'
       +     '<div class="coach-who">'
-      /* 10/4（她拍板）：顶栏头像已删 —— 头像统一放到气泡左边（见 AV_AI 的 data-exam-av）。
-         顶栏只剩昵称两行字；换考官入口随之搬到气泡头像，功能不丢。 */
+      /* 10/4 (she approved): top-bar avatar deleted — avatars are all placed to the left of bubbles (see AV_AI's data-exam-av).
+         Only the two lines of nickname text remain in the top bar; the examiner-switch entry moved along with it to the bubble avatar, no functionality lost. */
       +       '<span class="coach-who-tx"><b>AI 口语教练</b><span>自由对话 · 当季题库话题</span></span>'
       +     '</div>'
-      /* 10/3 22:55：头像弹层容器（考官选择器）。设置页有同名容器，这里是陪练页自己的。 */
+      /* 10/3 22:55: avatar modal container (examiner picker). The settings page has a same-named container; this is the coaching page's own. */
       +     '<div id="avatarCard" hidden></div>'
-      /* 10/4（她 13:20 拍板）：这个按钮固定叫「本轮教练台」，点一下展开教练台、再点折叠。
-         此前窄屏点它是「开记忆弹层」、宽屏才是切右栏 —— 行为随屏幕变，她明确要统一成面板开合。
-         去掉 aria-haspopup（它现在是展开/收起按钮，不是弹层入口）。
-         #coachMemN 保留为隐藏计数（updateMemBtn / renderCtx 会写它，探针也断言它，删了会静默失效）。 */
+      /* 10/4 (approved by her at 13:20): this button is permanently named "This Round's Coach Station"; one tap expands the station, another collapses it.
+         Previously on narrow screens it "opened the memory modal" and only on wide screens toggled the right column — behavior varied by screen; she explicitly wanted it unified as a panel toggle.
+         Remove aria-haspopup (it is now an expand/collapse button, not a modal entry).
+         #coachMemN retained as a hidden counter (updateMemBtn / renderCtx write it, probes assert on it; deleting it would fail silently). */
       +     '<button id="coachMemBtn" type="button" class="coach-mem-btn"'
       +       ' aria-controls="coachCtx" aria-expanded="false"><span class="coach-mem-label">本轮控制台</span> <span class="coach-mem-caret" aria-hidden="true">›</span></button>'
       +     '<span id="coachMemN" hidden>0</span>'
@@ -959,8 +959,8 @@ function userHtml(text){
       +     '<button id="coachSend" type="button">发送</button>'
       +   '</div></div>'
       + '</div>'
-      /* 右栏改抽屉（10/4 16:10）：仍在 #coachScroll 之外（scroll 内是动态追加的聊天流），
-         但不再是常驻占位栏 —— 由 CSS 定位成卡片右侧的浮层，聊天列吃满卡片宽度。 */
+      /* Right column changed to a drawer (10/4 16:10): still outside #coachScroll (inside scroll is the dynamically appended chat stream),
+         but no longer a persistent placeholder column — CSS positions it as a floating layer to the right of the card, and the chat column fills the card width. */
       + '<aside id="coachCtx" class="coach-ctx" aria-label="本轮控制台">'
       +   '<div class="coach-ctx-head">'
       +     '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20h-20"/></svg>'
@@ -980,14 +980,14 @@ function userHtml(text){
       +     '<ul class="coach-ctx-mem" id="coachCtxMem"><li class="coach-ctx-empty">还没记住什么 · 多聊几轮就会出现在这里</li></ul>'
       +     '<button type="button" id="coachCtxMore" class="coach-ctx-more">全部记忆 →</button>'
       +   '</div>'
-      /* 路线图3 · 3c（10/12 她拍板）：教练台抽屉底部加显式「结束本轮，看错题」按钮。
-         交互依据（她铁律「先搜成熟网站怎么做」+ WebSearch 两个独立来源）：
-         ① 流利说雅思（doyo.cn/downkuai）：模考结束点「获取报告」→ 报告页 —— 显式动作→立即出总结
-            是主流模考型标准动线；
-         ② Cambly 真人外教课（happyenglishuk.com）：约定时长结束→老师给反馈总结 ——
-            自由对话型的结束 = 用户主动动作。
-         BandUp/可栗/IELTSpeaking 属固定流程模考型（自动出报告），与 coach 自由对话形态不同，不照搬。
-         约束：会话内一次性展示，**不写 DATA、不云同步**（跨会话留存另立项，本批严禁顺手做）。 */
+      /* Roadmap 3 · 3c (approved by her 10/12): add an explicit "End this round, review mistakes" button at the bottom of the coach drawer.
+         Interaction basis (her iron rule "first research how mature sites do it" + two independent WebSearch sources):
+         ① Liulishuo IELTS (doyo.cn/downkuai): after a mock exam click "Get Report" → report page — explicit action → immediate summary
+            is the mainstream standard flow for mock-exam products;
+         ② Cambly real-tutor lessons (happyenglishuk.com): agreed duration ends → teacher gives feedback summary —
+            the end of free conversation = a deliberate user action.
+         BandUp/Keli/IELTSpeaking are fixed-flow mock-exam products (automatic reports) and differ from coach's free-conversation form, so we're not copying them.
+         Constraint: show once within the session, **do not write DATA, do not cloud-sync** (cross-session persistence is a separate project, strictly out of scope for this batch). */
       +     '<button type="button" id="coachFinishBtn" class="coach-finish-btn">结束本轮，看错题</button>'
       +   '<div class="coach-ctx-hint"><b>说「别纠语法」</b>可在本轮关掉纠错，说「继续纠」恢复。</div>'
       + '</aside>'
@@ -999,9 +999,9 @@ function userHtml(text){
       +     '<button id="cmpClear" type="button">全部忘记</button>'
       +   '</div>'
       + '</div>'
-       /* 路线图3 · 3c（10/12）：「本轮错题」只读面板 —— 与记忆弹层同级的浮层，
-          挂 #coachWrap 外（避开三栏 flex/overflow 影响定位，与 coachMemPop 同一处理），
-          内容由 renderRoundFixes() 现算填充（不写 DATA、不云同步）。 */
+       /* Roadmap 3 · 3c (10/12): "This Round's Mistakes" read-only panel — a floating layer at the same level as the memory modal,
+          mounted outside #coachWrap (to avoid three-column flex/overflow affecting positioning, same treatment as coachMemPop),
+          contents computed on the fly by renderRoundFixes() (no DATA writes, no cloud sync). */
        + '<div id="coachFixPop" hidden>'
        +   '<div class="cfx-mask"></div>'
        +   '<div class="cfx-card" role="dialog" aria-modal="true" aria-label="本轮错题">'
@@ -1011,40 +1011,40 @@ function userHtml(text){
        +   '</div>'
        + '</div>'
     $('coachSend').addEventListener('click', function(){ sendText(); });
-    /* 路线图3 · 3c：绑定「结束本轮，看错题」按钮 + 面板的继续聊/遮罩关闭 */
+    /* Roadmap 3 · 3c: bind the "End this round, review mistakes" button + the panel's continue-chat/overlay-close */
     var finBtn = $('coachFinishBtn');
     if(finBtn) finBtn.addEventListener('click', openRoundFixes);
     var fixPop = $('coachFixPop');
     if(fixPop){
       var fm = fixPop.querySelector('.cfx-mask');
       if(fm) fm.addEventListener('click', closeRoundFixes);
-      /* 🔴 querySelector 只取第一个 [data-cfx-back]（头上的 ✕）—— 底部「继续聊」
-         也是同一个属性，会被漏掉 → 点了没反应（静默故障，她最恨的形态）。
-         必须 querySelectorAll 全绑（10/12 3c 实踩，探针当场抓到）。 */
+      /* 🔴 querySelector only grabs the first [data-cfx-back] (the ✕ in the header) — the bottom "Continue chatting"
+         has the same attribute and would be missed → clicking it does nothing (a silent failure, her least favorite kind).
+         Must use querySelectorAll to bind all of them (hit for real in 10/12 3c, probes caught it on the spot). */
       fixPop.querySelectorAll('[data-cfx-back]').forEach(function(b){
         b.addEventListener('click', closeRoundFixes);
       });
     }
-    /* 10/4 16:10：抽屉化后**首屏默认收起**（她 16:00 明确对常驻右栏不满）。
-       一次性迁移：用 `settings._ctxDrawerV1` 作标记，只在**首次**见到这个页面时
-       把 `coachCtxCollapsed` 无条件置 true（老库里是 false = 旧常驻态）。
-       🔴 两道坑都踩过：
-         1) 条件写成 `=== undefined || === false` → 用户主动展开成 false 也被改回收起，
-            变成「点开一刷新又关」（探针实锤）→ 所以必须用**独立标记字段**而不是值判断；
-         2) 没有标记 → 每次刷新都重置，用户永远无法保持展开。
-       尊重标记：迁移只在标记不存在时做一次，之后完全按用户的选择走。
-       ⚠️ 这两个字段**故意不登记 SYNC_SETTINGS_FIELDS** —— 抽屉开合是**设备本地 UI 偏好**
-       （跟 10/3 侧栏折叠同理），跨设备同步会让「手机展开、桌面也跟着展开」失去意义。
-       白名单制下未登记字段自动不参与合并，正是此处要的语义。 */
+    /* 10/4 16:10: after drawerization, **collapsed by default on first screen** (she was explicitly unhappy with the persistent right column at 16:00).
+       One-time migration: use `settings._ctxDrawerV1` as a marker, and only the **first time** this page is seen
+       unconditionally set `coachCtxCollapsed` to true (in old data it's false = the old persistent state).
+       🔴 Both pitfalls were hit:
+         1) writing the condition as `=== undefined || === false` meant a user's deliberate expansion to false got reset to collapsed,
+            producing "open it, refresh, closed again" (confirmed by probes) → so a **separate marker field** is required, not a value check;
+         2) no marker → reset on every refresh, the user could never keep it expanded.
+       Respect the marker: migrate only once when the marker is absent, afterwards follow the user's choice entirely.
+       ⚠️ These two fields **deliberately are not registered in SYNC_SETTINGS_FIELDS** — drawer open/close is a **device-local UI preference**
+       (same reasoning as the 10/3 sidebar collapse); cross-device syncing would make "expanded on mobile, so also expanded on desktop" meaningless.
+       Under the whitelist scheme, unregistered fields automatically stay out of merges — exactly the semantics wanted here. */
     if(!DATA.settings._ctxDrawerV1){
       DATA.settings.coachCtxCollapsed = true;
       DATA.settings._ctxDrawerV1 = 1;
       try{ hubSave(); }catch(_){}
     }
-    initCtx();           // 10/3 A版：初始化上下文栏（折叠状态 + 首渲染 + 事件）
-    initCoachAv();       // 10/3 22:55：陪练头像选择器（她拍板从设置页挪来；10/20 晚起与考官分开）
+    initCtx();           // 10/3 Version A: initialize the context bar (collapsed state + first render + events)
+    initCoachAv();       // 10/3 22:55: coach avatar picker (she approved moving it from settings; separate from the examiner since the evening of 10/20)
     var ta = $('coachInput');
-    /* 10/4 09:45：记住用户主动碰过输入框 —— 之后 build()/setBusy 才允许自动聚焦回输入框 */
+    /* 10/4 09:45: remember that the user actively touched the input box — only then may build()/setBusy auto-focus back into it */
     ta.addEventListener('focus', function(){ st.userTouched = true; });
     ta.addEventListener('keydown', function(e){
       if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){
@@ -1057,23 +1057,23 @@ function userHtml(text){
       ta.style.height = Math.min(ta.scrollHeight, 96) + 'px';
     });
 
-    /* chips 事件委托（CHIPS-1：chips 已挪到输入条上方、不再在 #coachScroll 内 →
-       委托宿主跟着改到 #coachView，它是最外层容器，chips 在不在 scroll 里都收得到） */
+    /* chips event delegation (CHIPS-1: chips moved above the input bar, no longer inside #coachScroll →
+       the delegation host changed to #coachView, the outermost container, which receives them whether or not they're in scroll) */
     $('coachView').addEventListener('click', function(e){
       var b = e.target.closest ? e.target.closest('#coachChips button[data-chip]') : null;
       if(b) onChip(b.getAttribute('data-chip'));
     });
 
-    /* 10/3 22:06：删掉这里的 $('coachMemBtn').addEventListener('click', openMem) ——
-       顶栏按钮已改由 initCtx() 的 topBtnOn 接管（桌面=切右栏 / ≤860=开记忆弹层）。
-       两处都绑会导致点一下既折叠右栏又弹记忆弹层（探针截图抓到的现象）。 */
+    /* 10/3 22:06: deleted $('coachMemBtn').addEventListener('click', openMem) here —
+       the top-bar button is now taken over by initCtx()'s topBtnOn (desktop = toggle right column / ≤860 = open memory modal).
+       Binding in both places means one click both collapses the right column and opens the memory modal (captured in a probe screenshot). */
     $('cmpClose').addEventListener('click', closeMem);
     document.querySelector('#coachMemPop .cmp-mask').addEventListener('click', closeMem);
     $('cmpClear').addEventListener('click', function(){
       if(memList().length && confirm('确定让陪练把记住的关于你的事全部忘掉吗？')) clearMem();
     });
 
-    /* 移动端键盘弹起：visualViewport 上浮底栏（v1 实测口径，逐字保留） */
+    /* Mobile keyboard popping up: visualViewport lifts the bottom bar (verified wording from v1, preserved verbatim) */
     if(window.visualViewport){
       var adj = function(){
         var bar = $('coachBar');
@@ -1093,17 +1093,17 @@ function userHtml(text){
 
 
 
-    /* 10/3 22:06：首屏布局校正延到下一帧 —— initCtx() 里调 layoutCoach 时，
-       本轮的问候气泡/chips 还没进 DOM，高度算不准（会算出一个偏矮的值把内容截掉）。 */
+    /* 10/3 22:06: defer first-screen layout correction to the next frame — when initCtx() calls layoutCoach,
+       this round's greeting bubble/chips aren't in the DOM yet, so the height is miscalculated (it computes a too-small value and cuts off content). */
     requestAnimationFrame(function(){ layoutCoach(); scrollBottom(); });
 
-    /* 首次进陪练：本地问候 + chips（不耗 AI 调用）
-       🔴 10/5 16:10 修「跳去别的页面再回来，考官不见了」（她报的第三个问题）：
-         st 是 **window.__coachState 全局单例**，切页回来时 greeted=true 会保留 →
-         这里跳过插入；但软导航已把 #coachScroll 的 DOM 清空重建 →
-         **状态说"打过招呼"、DOM 里却没有那条气泡** = 考官凭空消失。
-         修法：**以 DOM 为准**，只在「线程里没有 AND DOM 里也没有」时才插。
-         两者任一存在就不重复插（避免同一段对话出现两次问候）。 */
+    /* First entry to coaching: local greeting + chips (no AI call)
+       🔴 10/5 16:10 fixed "examiner disappears after navigating away and back" (the third issue she reported):
+         st is the **window.__coachState global singleton**; coming back to the page keeps greeted=true →
+         insertion skipped here; but soft navigation has cleared and rebuilt #coachScroll's DOM →
+         **state says "greeted", DOM has no such bubble** = the examiner vanishes into thin air.
+         Fix: **treat the DOM as the source of truth**, insert only when "not in the thread AND not in the DOM".
+         If either exists, don't insert again (avoid two greetings in one conversation). */
     var scrollHasContent = false;
     try{ var sc=$('coachScroll'); scrollHasContent = !!(sc && sc.children.length > 0); }catch(_){}
     var threadHasGreet = false;
@@ -1112,29 +1112,29 @@ function userHtml(text){
       st.greeted = true;
       appendHtml(assistantHtml(GREETING));
       st.thread.push({ role: 'assistant', text: GREETING });
-      mountChips();   /* CHIPS-1：挂在输入条上方，不进消息流 */
+      mountChips();   /* CHIPS-1: mounted above the input bar, not in the message stream */
     }
     scrollBottom();
-    /* 10/4 09:45 修「点进陪练手机端自动弹键盘」（她 01:44 报「每次点到陪练它会强制给我弄起来那个输入法」）
-       —— 根因就是这行**无条件 focus()**：build() 是切 tab 时跑的，用户还没点任何东西，
-          焦点就被抢到输入框 → 移动端立刻弹键盘。
-       —— 修法：只在「用户主动点过页面/输入框」之后才聚焦（st.userTouched 由输入框 focus 事件置位），
-          首次进来不抢焦点，键盘等他真要打字才弹。
-       10/13 补：focus() 默认会把元素滚进视野 —— 软导航从别页进来时，
-       main.container 的 scrollTop 被它从 0 顶到 2942（实测），用户看到的是页面中间、
-       题卡被切一半。加 preventScroll:true：焦点照给，但不许它滚页面（滚页面由 scrollBottom 负责）。 */
+    /* 10/4 09:45 fixed "entering coaching on mobile auto-raises the keyboard" (she reported at 01:44 "every time I tap coaching it forcibly brings up that input method")
+       — The root cause was precisely this line's **unconditional focus()**: build() runs when switching tabs, before the user has tapped anything,
+          focus is stolen into the input box → the keyboard pops up immediately on mobile.
+       — Fix: only focus after "the user has actively tapped the page/input box" (st.userTouched is set by the input box's focus event);
+          on first entry don't steal focus, the keyboard waits until they actually want to type.
+       10/13 addition: focus() by default scrolls the element into view — when soft-navigating in from another page,
+       main.container's scrollTop was pushed from 0 to 2942 (measured), so the user saw the middle of the page with the question card cut in half.
+       Add preventScroll:true: give focus as usual, but don't let it scroll the page (page scrolling is scrollBottom's job). */
     if(st.userTouched){ try{ ta.focus({ preventScroll:true }); }catch(_){ try{ ta.focus(); }catch(_2){} } }
     else { try{ ta.blur(); }catch(_){} }
   }
 
-  /* speaking.js 三个 PRACTICE 入口统一调它：首次建骨架，之后只保状态 */
+  /* All three PRACTICE entries in speaking.js call this uniformly: first time build the skeleton, afterwards just preserve state */
   window.__coachShow = function(){
     if(!st.built || !$('coachWrap')) build();
-    /* 10/3 22:06：软导航切进陪练 tab 后必须重算限高 —— #coachView 隐藏时
-       getBoundingClientRect 全是 0，build() 里算的高度对不上显示后的真实布局。 */
+    /* 10/3 22:06: after soft-navigation switches to the coaching tab, height limits must be recalculated — while #coachView is hidden
+       getBoundingClientRect is all 0, so the height computed in build() doesn't match the real layout once displayed. */
     else { layoutCoach(); scrollBottom(); }
   };
-  /* 10/3 22:06：把 scrollBottom 挂到 window，供验收探针走真实贴底路径
-     （区间自滚改造后，探针不能再靠 window.scrollTo 模拟）。 */
+  /* 10/3 22:06: attach scrollBottom to window so verification probes take the real bottom-sticking path
+     (after the interval auto-scroll rework, probes can no longer simulate it via window.scrollTo). */
   window.__coachScrollBottom = scrollBottom;
 })();

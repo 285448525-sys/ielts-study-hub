@@ -1,36 +1,36 @@
-/* 资料素材页专属样式（KIMI-P3-3 · 10-26）
+/* Materials page specific styles (KIMI-P3-3 · 10-26)
    ══════════════════════════════════════════════════════════════════════
-   ① 设计稿 1:1 导出块（design/kimi-visual-upgrade-2026-10-25/_KM-materials_精确样式.css 原文，前缀 mat-）
-      验收基线 _KM-materials_验收基线.json（60 元素）是拿它算出来的，① 段不许手改。
-   ② 稿子没有的功能件 + 深色补差
-   🔴 圆角：稿子 --mat-* 私有变量，已由导出件映射到站点 token
+   ① 1:1 spec export block (verbatim design/kimi-visual-upgrade-2026-10-25/_KM-materials_precise-styles.css (filename means "precise styles"), prefix mat-)
+      The acceptance baseline _KM-materials_acceptance-baseline.json (filename means "acceptance baseline") (60 elements) was computed from it; section ① must not be hand-edited.
+   ② feature pieces missing from the spec + dark-mode gap-filling
+   🔴 Radius: the spec's private --mat-* variables have been mapped to site tokens by the export
    ══════════════════════════════════════════════════════════════════════ */
 
 /* ======================================================================
-   KM-materials · 精确样式（机器导出，勿手改）
+   KM-materials · precise styles (machine-exported, do not edit by hand)
    ======================================================================
-   来源：_src-03-materials.html 里的 .mk-shell
-   导出：scripts/mockup-export.cjs · 前缀 mat-
+   Source: .mk-shell in _src-03-materials.html
+   Exported with: scripts/mockup-export.cjs · prefix mat-
 
-   放在哪
-     只追加到 css/p/materials.css 末尾（本页专用），不许进 common.css。
+   Where it goes
+     Append only to the end of css/p/materials.css (page-specific); never put it in common.css.
 
-   为什么类名都带 mat-
-     站点 .card / .bar / .chip / .muted / .yes / .no / .big 在 common.css 里已有定义，
-     不加前缀直接覆盖会打穿别的 18 个页面。
+   Why all class names carry the mat- prefix
+     The site already defines .card / .bar / .chip / .muted / .yes / .no / .big in common.css;
+     overriding them directly without a prefix would break through to the other 18 pages.
 
-   配套
-     · _KM-materials_结构原文.html   ← 类名与本文件一一对应
-     · _KM-materials_验收基线.json   ← 关键元素宽高与样式基线，收尾自检用
+   Companion files
+     · _KM-materials_structure-original.html (filename means "structure original text")   ← class names map one-to-one with this file
+     · _KM-materials_acceptance-baseline.json (filename means "acceptance baseline")   ← baseline for key element dimensions and styles, used for final self-check
 
-   🔴 本文件开头那个 token 块必须原样保留：
-      设计稿自带一套私有变量（--card / --p500 / --line2 / --r ...），站点没有。
-      导出时已把能映射的换成站点 token，映射不到的按设计稿原值兜底成 mat-xxx。
-      删掉这个块 → var() 解析成空 → 边框/底色全丢。
+   🔴 The token block at the top of this file must be kept verbatim:
+      The mockup ships with its own private variables (--card / --p500 / --line2 / --r ...), which the site doesn't have.
+      During export, mappable ones were replaced with site tokens; unmappable ones fall back to their original mockup values as mat-xxx.
+      Deleting this block → var() resolves to empty → all borders/background colors are lost.
 
-   🔴 基准字号 / 行高 / 字体栈照**设计稿 body** 原样搬（不是随便写 16px）：
-      站点 body 是 15px + 行高 1.62，设计稿可能是别的值，不搬会让所有继承字号的元素偏 1px。
-      本次设计稿 body 采到：（没采到，用兜底值）
+   🔴 Baseline font size / line height / font stack must be copied verbatim from the **mockup body** (not an arbitrary 16px):
+      The site body is 15px + line-height 1.62; the mockup may use other values, and not copying them makes every element inheriting font size off by 1px.
+      Mockup body captured this time: (not captured; using fallback value)
    ====================================================================== */
 
 .mat-page{
@@ -152,13 +152,13 @@
 }
 
 
-/* ===== 加固副本：选择器统一加 .mat-page（具体度 +1 级） =====
-   为什么有这一段：common.css 有两条标签选择器直接写在元素上、优先于继承——
-     :470 input:not([type=checkbox]):not([type=radio]):not([type=range]) → 具体度 0, 3, 1
-     :490 label → 全局把 font-size 压成 13px、color 压成 muted、margin-bottom 4px
-   本文件里 (0,2,1) 的规则打不过它们 → 输入框出现「外框包一层、内层又多一个框」，
-   字号也会被压成 13px。这一段靠提高具体度 + 排在最后来压住。
-   🔴 别删：删了输入框立刻变双层框。 */
+/* ===== Hardened copy: every selector gets .mat-page added (specificity +1 level) =====
+   Why this section exists: common.css has two tag selectors applied directly to elements, taking precedence over inheritance —
+     :470 input:not([type=checkbox]):not([type=radio]):not([type=range]) → specificity 0, 3, 1
+     :490 label → globally forces font-size to 13px, color to muted, margin-bottom to 4px
+   Rules at (0,2,1) in this file can't beat them → the input box shows "an outer frame with another frame inside",
+   and the font size is forced down to 13px as well. This section wins by raising specificity and coming last.
+   🔴 Don't delete: deleting it immediately turns input boxes into double borders. */
 .mat-page button:disabled{ cursor: not-allowed; opacity: 0.45; }
 .mat-page [hidden]{ display: none !important; }
 .mat-page .mat-card{ background: var(--surface); border: 1px solid var(--mat-line); border-radius: var(--radius); box-shadow: var(--mat-shadow); }
@@ -251,14 +251,14 @@
 .mat-page .mat-mat-actions{ padding: 12px 16px; margin-left: -16px; margin-right: -16px; }
 }
 
-/* ===== 站点全局标签规则（common.css:470 input / :490 label）的冲突钉死 =====
-   这两条标签选择器直接写在元素上，会盖掉未显式声明的 font-size / line-height。
-   下面按设计稿实测值钉一遍，本文件追加在 common.css 之后 → 同比分靠顺序赢。 */
+/* ===== Conflicts with site-wide tag rules (common.css:470 input / :490 label) pinned down =====
+   These two tag selectors are applied directly to elements and override undeclared font-size / line-height.
+   Below they are pinned once to the values measured from the mockup; this file is appended after common.css → equal specificity wins by source order. */
 
 
-/* ───── ② 稿子没有的功能件 + 深色补差 ───── */
+/* ───── ② Feature elements absent from the mockup + dark-mode gap-fills ───── */
 
-/* 🔴 深色：导出件的 --mat-* 私有变量是写死的浅色值 → 重指到站点深色 token */
+/* 🔴 Dark mode: the exported --mat-* private variables are hard-coded light values → re-point them to the site dark tokens */
 [data-theme="dark"] .mat-page{
   --mat-line:var(--line);
   --mat-ink:var(--ink);
@@ -285,11 +285,11 @@
 [data-theme="dark"] .mat-page .mat-sub{ color:var(--muted); }
 [data-theme="dark"] .mat-page .mat-logic li{ color:var(--ink-2); }
 
-/* ═══ P3-3 补差（10-26）：人设条白卡化 ═══
-   背景：JS 渲染的人设条已挂 mat-card（导出件给白底），但 materials.html 里还留着
-   T-017c 时代的旧内联样式「深青渐变 + color:#fff + 半透明白标签/按钮」→ 白卡上白字看不见。
-   这里按稿子口径（白卡 + 深青标题 + 浅青标签 + 描边按钮）覆盖回去。
-   🔴 只在本页 .mat-page 作用域，不影响别的页面。 */
+/* ═══ P3-3 gap-fill (10-26): persona strip turned into a white card ═══
+   Background: the JS-rendered persona strip already has mat-card (exported with a white background), but materials.html still carries
+   legacy inline styling from the T-017c era ("dark teal gradient + color:#fff + semi-transparent white tags/buttons") → white text on a white card is invisible.
+   Here it is overridden back to the mockup spec (white card + dark teal heading + light teal tags + outlined button).
+   🔴 Scoped to .mat-page on this page only; other pages are unaffected. */
 .mat-page .mat-persona.mat-card{ background:var(--surface); border:1px solid var(--mat-line); border-radius:14px; color:var(--mat-ink); box-shadow:var(--mat-shadow) }
 .mat-page .mat-persona h3{ color:var(--mat-muted); opacity:1 }
 .mat-page .mat-persona .pp-line{ color:var(--mat-title) }
@@ -297,47 +297,47 @@
 .mat-page .mat-persona .pp-edit{ background:var(--surface); border:1px solid var(--mat-line); color:var(--mat-ink); border-radius:10px }
 .mat-page .mat-persona .pp-edit:hover{ background:var(--mat-soft); border-color:var(--mat-teal) }
 
-/* ═══ P3-3 补差 2（10-26）：圆角钉回稿子值 ═══
-   稿子 --radius = 14px，站点 --radius = 16px；导出件 .mat-card / 旧内联 .mat-mat
-   都写 var(--radius) → 实测 16px，与稿子差 2px（与 timer/vip/login 各页同一条成例）。
-   页内作用域钉回 14，不动站点 token。 */
+/* ═══ P3-3 gap-fill 2 (10-26): border radius pinned back to the mockup value ═══
+   Mockup --radius = 14px, site --radius = 16px; exported .mat-card / legacy inline .mat-mat
+   both use var(--radius) → measured 16px, 2px off from the mockup (same established pattern as the timer/vip/login pages).
+   Pin back to 14 within page scope; site tokens are untouched. */
 .mat-page .mat-card, .mat-page .mat-mat, .mat-page .mat-persona{border-radius:14px}
 .mat-page .mat-q{border-radius:11px}
 
 /* ══════════════════════════════════════════════════════════════════════
-   PAGEHEAD-SLIM-1 第 9 笔（11-04）素材页引导屏页头精简
+   PAGEHEAD-SLIM-1, item 9 (11-04): slim down the page header of the materials intro screen
    ══════════════════════════════════════════════════════════════════════
-   她 11-04 点头定版第 5 节素材页那行「删标题、副标语与说明段；素材编辑、题卡列表等功能原位」。
 
-   🔴 这页与前面八笔的根本不同：页头不是静态 DOM，是 js/materials.js 里 MI_INTRO_HTML 这段
-   字符串模板（10-25 从设计稿 machine 导出，注释明写「27 元素基线、勿手改」）在运行时注入
-   #matRoot 的。所以 js 一个字都不能动 —— 一改就是 js 改动 + 机器导出基线失效。
-   收页头只能靠纯 CSS。
+   On 11-04 she approved the final decision for the materials page in section 5: "remove the title, sub-headline and description paragraph; keep features such as the material editor and question-card list where they are."
+   🔴 Fundamentally different from the previous eight items: the header isn't static DOM — it is the MI_INTRO_HTML string template in js/materials.js
+   (machine-exported from the mockup on 10-25, with a comment explicitly stating "27-element baseline, do not edit by hand") injected into
+   #matRoot at runtime. So not a single character of the JS may change — changing it would both be a JS change and invalidate the machine-export baseline.
+   The header can only be slimmed down with pure CSS.
 
-   收到哪两处：
-     · .mi-head —— h1「万能素材 · 串题」+ .mi-sub「一次写好经历，考场接到几十道题上」
-     · .mi-hero —— 眉题「雅思口语 P2 · 当季题库」+ h2 那句 + p 说明段 + .mi-nums 三个数字
+   What gets collapsed, exactly two places:
+     · .mi-head — h1「万能素材 · 串题」('universal materials · topic chaining') + .mi-sub「一次写好经历，考场接到几十道题上」('write your experience once and apply it to dozens of exam questions')
+     · .mi-hero — eyebrow「雅思口语 P2 · 当季题库」('IELTS Speaking P2 · current question bank') + that h2 line + the p description + the three numbers in .mi-nums
 
-   一个不少（它们是功能与有效信息，不是装饰，全部原位保留）：
-     · .mi-pain   老办法 vs 串题 两栏对比
-     · .mi-card   流程四步说明
-     · .mi-vip-bar 会员提示 + #goVip「看看会员」按钮
-     · 底部 .mi-card  #startGen「生成我的串题卡」主按钮 + #backRes「回到我的素材」
+   Nothing missing (these are features and useful information, not decoration — all kept in place):
+     · .mi-pain    two-column comparison: old method vs. topic chaining
+     · .mi-card    four-step process explanation
+     · .mi-vip-bar membership prompt + #goVip「看看会员」('see membership') button
+     · bottom .mi-card  #startGen「生成我的串题卡」('generate my topic-chaining card') primary button + #backRes「回到我的素材」('back to my materials')
 
-   ⚠️ 特异度纪律（为什么用 #introView 而不是 .mi-page）：
-   .mi-* 的规则并不在本文件里，而在本页 <head> 的内联 <style>（materials.html:375 的
-   .mi-head 是 (0,1,0)、:449 的 .mi-page .mi-head 是 (0,2,0)）。本文件在 <head> 里
-   排在那个内联 <style> 之前，同特异度写 .mi-page .mi-head 会被内联反压、规则失效。
-   所以用引导屏自己的根 id 做作用域 —— #introView 是 MI_INTRO_HTML 的最外层 div，
-   只在引导屏存在，既压得住内联的 (0,2,0)，又不会外泄到问卷态/结果态或别的页面。
-   已核：.mi-head / .mi-hero 的全部规则全站无 !important（本页那批 !important 只钉
-   .mi-vip-bar / .mi-btn-p / .mi-btn-lg / .mi-note 的 border-radius），**但 .mi-hero 那条例外**：
-   已核：#introView 这套样式站点里只有 materials.html 与 speaking.html 两份拷贝，
-   本文件不被 speaking.html 引用 —— 本笔只动素材页，口语页字节级零变化。
-   ⚠️ border-radius 单挂 !important 的理由：本页内联 <style> 里 MAT-INTRO-1（10-25）的「圆角二次钉死」把 .mi-page .mi-hero 的圆角用 !important 钉在 14px（原话「设计稿原值是唯一正确值，用 !important 是合理的锁」）。实测确认：不带 !important 时本规则其余声明全部生效、只有 border-radius 读回 14px —— !important 在普通声明之上，id 特异度压不过它。所以这里照本页既定做法用「id 特异度 + !important」钉平，不去打散那条锁。
+   ⚠️ Specificity discipline (why #introView rather than .mi-page):
+   The .mi-* rules aren't in this file; they are in this page's inline <style> in <head> (materials.html:375
+   .mi-head is (0,1,0), :449 .mi-page .mi-head is (0,2,0)). This file comes in <head>
+   before that inline <style>, so writing .mi-page .mi-head at equal specificity would be overridden by the inline rule and fail.
+   So scope with the intro screen's own root id — #introView is the outermost div of MI_INTRO_HTML,
+   present only on the intro screen; it beats the inline (0,2,0) and doesn't leak into the questionnaire/results states or other pages.
+   Verified: no rule for .mi-head / .mi-hero uses !important anywhere on the site (the !important rules on this page only pin
+   the border-radius of .mi-vip-bar / .mi-btn-p / .mi-btn-lg / .mi-note), **except for .mi-hero**:
+   Verified: this #introView style set has only two copies on the site, materials.html and speaking.html,
+   and speaking.html doesn't reference this file — this change touches the materials page only, with byte-level zero change to the speaking page.
+   ⚠️ Why border-radius alone carries !important: in this page's inline <style>, MAT-INTRO-1 (10-25) "border radius pinned a second time" pins the .mi-page .mi-hero radius to 14px with !important (verbatim: "the mockup original value is the only correct one, using !important as a lock is justified"). Testing confirmed: without !important, all other declarations in this rule take effect and only border-radius reads back as 14px — !important outranks ordinary declarations and id specificity can't beat it. So here we follow the page's established approach of "id specificity + !important" to even it out, rather than breaking that lock.
 
-   position:absolute 是必须的，不是保险：只给 1px 留在文档流里，这块会白占
-   59px（桌面与窄档都是 59px）的高度，收页头就白收了。
-   用 clip-path 不用 display:none / visibility:hidden —— h1「万能素材 · 串题」是本页
-   唯一一级标题，后两者会把它从无障碍树摘掉。 */
+   position:absolute is necessary, not just a precaution: leaving even 1px in the document flow makes this block consume
+   59px of height for nothing (59px on both desktop and narrow layouts), so the header slimming would be wasted.
+   clip-path is used instead of display:none / visibility:hidden — the h1「万能素材 · 串题」('universal materials · topic chaining') is this page's
+   only level-one heading, and the latter two would remove it from the accessibility tree. */
 #introView .mi-head, #introView .mi-hero{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;background:none;box-shadow:none;border-radius:0 !important}

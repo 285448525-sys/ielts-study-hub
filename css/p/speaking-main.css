@@ -1,5 +1,5 @@
-/* 11-16 口语五格成品页：题库 / 陪练 / 素材 / 模考 / 记录。
-   只覆写口语页皮肤，业务节点、ID、数据与旧版切换逻辑全部保留。 */
+/* 11-16 speaking five-tile finished page: question bank / practice partner / materials / mock exam / records.
+   Only override the speaking page skin; business nodes, IDs, data and the old switching logic are all kept. */
 
 body[data-shell="top"] .hub-shell{grid-template-columns:264px minmax(0,1fr)}
 body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:auto}
@@ -18,7 +18,7 @@ body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:aut
 .spt-empty h3{font-size:16px;margin-bottom:7px}
 .spt-empty p{font-size:12px}
 
-/* 今日任务：口语页使用新卡片结构，这里补齐本地样式，避免旧共享 CSS 让箭头 SVG 撑成黑三角。 */
+/* Today's tasks: the speaking page uses the new card structure; local styles added here so the old shared CSS doesn't stretch the arrow SVG into a black triangle. */
 #hubTd{margin:12px 18px 0;padding:11px 12px 9px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);flex:none}
 #hubTd:has(#hubTdList:empty){display:none}
 #hubTd .hub-td-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px;margin-bottom:3px}
@@ -40,7 +40,7 @@ body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:aut
 #hubTd .hub-td-more:hover{color:var(--primary)}
 #hubTd .hub-td-more svg{width:13px;height:13px;max-width:13px;max-height:13px;flex:0 0 13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
-/* 题库 */
+/* Question bank */
 #listView .sp-cockpit, #listView .spk-info{display:none!important}
 #listView .sp-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 14px;padding:0;border:0;background:transparent;box-shadow:none}
 #listView .sp-toolbar .sp-tb-row1, #listView .sp-toolbar .sp-tb-row2{display:contents}
@@ -68,7 +68,7 @@ body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:aut
 #spList .sp-panel-head h3{font-size:15px;font-weight:750;letter-spacing:-.01em;color:var(--ink)}
 #spList .sp-panel-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--fq);box-shadow:0 0 0 4px var(--fq-soft)}
 #spList .sp-panel-n{display:inline-flex;align-items:center;flex:none;height:22px;padding:0 9px;border:0;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-/* 深色下白底徽标在深页面上突兀且灰字不清，改深色底 + 亮字 */
+/* In dark mode the white-background badge looks jarring on a dark page and gray text is unclear; switch to dark background + bright text */
 [data-theme="dark"] #spList .sp-panel-n{background:var(--surface);color:var(--ink-2)}
 #spList .sp-panel-caret{margin-left:auto;width:18px;height:18px;flex:none;color:var(--faint);transition:transform .16s}
 #spList .sp-panel[open]>.sp-panel-head .sp-panel-caret{transform:rotate(90deg)}
@@ -92,7 +92,7 @@ body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:aut
 #spList .sp-card-row:hover .spt-bank-go{opacity:1}
 #spEmpty.sp-empty{margin:12px 0;padding:38px 20px;border:1px dashed var(--line);border-radius:12px;background:var(--surface)}
 
-/* 详情 */
+/* Detail */
 #detailView{width:100%;max-width:none;margin:0}
 #detailView .site-back{display:none!important}
 #detailBody .sp-topic-block, #detailBody .sp-p2-answer{border-radius:13px;box-shadow:0 1px 2px rgba(24,40,48,.025)}
@@ -115,7 +115,7 @@ body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:aut
 #coachView #coachCard #coachFinishBtn:hover{border-color:var(--primary-200);background:var(--primary-50);color:var(--primary-900)}
 #sentView{border:1px solid var(--line);border-radius:13px;background:var(--surface);padding:20px}
 
-/* 素材 */
+/* Materials */
 #matView{min-width:0}
 .spt-mat-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .spt-mat-toolbar .spt-btn{height:34px;min-height:34px}
@@ -164,7 +164,7 @@ body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:aut
 .spt-mat-remove{display:flex;align-items:center;gap:10px;margin-top:14px;padding:9px 11px;border-radius:8px;background:#fff6f5;border:1px solid #f1dcd9;font-size:11px;color:#98423d}
 .spt-mat-remove span{flex:1}
 .spt-mat-remove button{height:28px;padding:0 9px;border:1px solid #e5c7c3;border-radius:6px;background:#fff;color:#98423d;font:inherit;font-size:10.5px;cursor:pointer}
-/* 第六轮定版：正文左右两栏，窄屏 / 手机只切内容，不另做素材功能。 */
+/* Sixth-round final: body in two columns, narrow screens / mobile only switch the content, no separate material feature. */
 .spt-mat-toolbar{flex-wrap:nowrap;height:38px;margin-bottom:12px}
 .spt-mat-toolbar .spt-btn{display:inline-flex;align-items:center;gap:6px;height:36px;min-height:36px;padding:0 13px;border-radius:9px}
 .spt-mat-toolbar .spt-btn svg{width:14px;height:14px;max-width:14px;max-height:14px;flex:0 0 14px}
@@ -204,7 +204,7 @@ body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:aut
 .spt-mat-logic{grid-template-columns:1fr;gap:6px}
 .spt-mat-logic li{font-size:11.5px;line-height:1.7}
 .spt-mat-remove{margin-top:16px}
-/* 空素材：生成引导页（定稿图二），不是「没有找到」空态 */
+/* Empty materials: generation-guide page (final design image 2), not a "nothing found" empty state */
 #sptMatShell .spt-mat-empty{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;height:calc(100dvh - 144px);min-height:420px;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 1px 2px rgba(24,40,48,.025),0 12px 32px -28px rgba(24,40,48,.35);overflow:hidden;text-align:left}
 #sptMatShell .spt-me-hero{flex:1;min-height:0;display:flex;align-items:center;gap:30px;padding:30px 34px;position:relative;overflow:hidden;background:linear-gradient(135deg,var(--primary-50) 0%,var(--surface) 58%,var(--primary-50) 100%)}
 #sptMatShell .spt-me-hero:after{content:"";position:absolute;right:-70px;top:-120px;width:300px;height:300px;border:1px solid var(--primary-200);border-radius:50%;box-shadow:0 0 0 40px color-mix(in srgb,var(--primary-200) 18%,transparent),0 0 0 80px color-mix(in srgb,var(--primary-200) 10%,transparent);opacity:.55;pointer-events:none}
@@ -280,7 +280,7 @@ body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:aut
 #sptMatLegacy .mat-page{max-width:none;margin:0}
 #sptMatLegacy .mat-mgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 
-/* 模考 */
+/* Mock exam */
 .spt-mock-shell{display:flex;flex-direction:column;min-height:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.04),0 14px 30px -18px rgba(20,42,40,.28)}
 .spt-mock-hero{position:relative;overflow:hidden;flex:none;padding:34px 34px 30px;background:linear-gradient(135deg,#edf7f4,#fbfdfc 64%,#e5f2ee)}
 .spt-mock-hero:after{content:"";position:absolute;right:-45px;top:-92px;width:220px;height:220px;border:1px solid rgba(58,154,147,.14);border-radius:50%;box-shadow:0 0 0 34px rgba(58,154,147,.035),0 0 0 68px rgba(58,154,147,.02)}
@@ -312,7 +312,7 @@ body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:aut
   #sptMockIntro{width:100%}
 }
 
-/* 记录 */
+/* Records */
 #sptPaneRecords .spt-record-tabs{display:inline-flex;align-items:center;gap:3px;width:max-content;max-width:100%;margin:0 0 12px;padding:4px;border:1px solid var(--line);border-radius:11px;background:var(--surface)}
 #sptPaneRecords .spt-record-tabs button{display:inline-flex;align-items:center;justify-content:center;min-height:31px;padding:0 13px;border:0;border-radius:7px;background:transparent;color:var(--muted);box-shadow:none;font:inherit;font-size:12px;font-weight:650;line-height:1.4;cursor:pointer}
 #sptPaneRecords .spt-record-tabs button.on{background:var(--primary-50);color:var(--primary-700);font-weight:750;box-shadow:none}
@@ -350,11 +350,11 @@ body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:aut
 #sptRecordsWeak .spt-empty{margin:15px auto!important}
 #sptMockHistoryList .mock-hist-card{border-radius:12px}
 
-/* 手机：五格固定一行，主体平铺，不套外卡。 */
+/* Mobile: five tiles fixed in one row, body laid flat, no outer card wrapper. */
 @media(max-width:860px){
   body[data-shell="top"] .hub-main{padding:0 12px 26px!important;overflow:visible}
   .spt-board{max-width:none;min-height:0}
-  /* BANK-UI-1117：手机子导航统一成分段控件，和机经 / 写作 / 句子 / 回顾同一套。 */
+  /* BANK-UI-1117: mobile sub-navigation unified into a segmented control, same set as exam questions / writing / sentences / review. */
   .spt-mobile-tabs.spt-mobile-tabs{display:flex;gap:2px;position:sticky;top:6px;z-index:16;margin:0 0 11px;padding:3px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;flex:none;box-shadow:0 1px 2px rgba(28,55,48,.035)}
   .spt-mobile-tabs.spt-mobile-tabs button{flex:1;min-width:0;height:32px;min-height:0;padding:0 3px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-size:11.5px;font-weight:650;white-space:nowrap;transition:background .16s,border-color .16s,color .16s}
   .spt-mobile-tabs.spt-mobile-tabs button:hover{background:var(--n-100);color:var(--ink)}
@@ -435,8 +435,8 @@ body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:aut
   .spt-board *{scroll-behavior:auto!important;transition:none!important}
 }
 
-/* UI-SEG-1117：分段控件统一（L 主导航 / M 工具栏 / S 细筛）。
-   浅灰轨道 + 白色选中块 + 细边 + 极轻投影；不再用实心主色胶囊。 */
+/* UI-SEG-1117: segmented controls unified (L main nav / M toolbar / S fine filters).
+   Light gray track + white selected block + thin border + very light shadow; no more solid primary-color pills. */
 .spt-mobile-tabs.spt-mobile-tabs button{font-size:12px}
 .spt-mobile-tabs.spt-mobile-tabs button.on{background:var(--surface);border-color:var(--line);color:var(--primary-700);box-shadow:0 1px 2px rgba(16,24,40,.06)}
 #listView .sp-toolbar .sp-part-seg{height:40px;padding:3px;gap:2px;border-radius:11px;background:var(--surface-2);border:1px solid var(--line);overflow:visible}
@@ -449,7 +449,7 @@ body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:aut
 .spt-record-toolbar .spt-seg{height:34px;padding:3px;border-radius:9px;background:var(--surface-2)}
 .spt-record-toolbar .spt-seg button{height:26px;min-height:26px;padding:0 10px;border:1px solid transparent;border-radius:6px;font-size:11px}
 .spt-record-toolbar .spt-seg button.on{background:var(--surface);border-color:var(--line);color:var(--primary-700);box-shadow:0 1px 2px rgba(16,24,40,.06)}
-/* UI-EMPTY-1117：记录空态与机经同一套白底细边卡。 */
+/* UI-EMPTY-1117: records empty state uses the same white-background thin-border card as exam questions. */
 #sptPaneRecords .spt-record-empty{min-height:260px;padding:32px 20px;border-style:solid;border-radius:14px}
 #sptPaneRecords .spt-record-empty .spt-empty-ic{width:44px;height:44px;border-radius:13px;margin-bottom:12px}
 #sptPaneRecords .spt-record-empty .spt-empty-ic svg{width:22px;height:22px;max-width:22px;max-height:22px}

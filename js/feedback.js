@@ -1,19 +1,19 @@
-/* 意见反馈（她 10/2 拍板）——全站共用一个弹层，入口：侧栏/抽屉「意见反馈」大 Tab。
+/* Feedback (approved by her on 10/2) — one shared sheet site-wide; entry: the big "Feedback" tab in the sidebar/drawer.
  *
- * 设计取舍（施工时确认过的）：
- *  · 本文件跟 data.js / common.js 一样**全站引入**，而不是「从设置页跳过来」。
- *    原因：项目有软导航（站内换页不重新加载文档），若只在 settings.html 引本文件，
- *    软导航进别的页后 openFeedbackSheet 就不存在了；而跨页跳转会丢掉「当前页面路径」——
- *    而那恰恰是定位问题最关键的一条。入口直达同一个弹层，行为完全一致。
- *  · 提交是**只写服务端**的单向动作（POST /api/feedback），失败**保留用户已输入的内容**。
- *  · 图片前端压到≤120KB/张、最多 3 张；不上传任何学习数据，只带页面路径 + 屏幕 + UA + 是否登录。
+ * Design trade-offs (confirmed during implementation):
+ *  · This file is **included site-wide**, like data.js / common.js, rather than "jumping over from the settings page".
+ *    Reason: the site uses soft navigation (in-site page changes don't reload the document); if this file were only included in settings.html,
+ *    openFeedbackSheet would no longer exist after soft-navigating to another page; and a full page jump would lose the "current page path" —
+ *    which is precisely the most critical piece for locating the issue. Direct entry reaches the same sheet, with identical behavior.
+ *  · Submission is a **server-write-only** one-way action (POST /api/feedback); on failure **keep what the user has already typed**.
+ *  · Images are compressed on the front end to ≤120KB each, at most 3; no study data is uploaded — only page path + screen + UA + login state.
  *
- * 10/2 追加（她拍板）：设置页的意见反馈卡与底部「加微信」条整块删除（已有独立大 Tab），
- * 站长微信**全站唯一出口** = 本弹层底部「等不及回复？加站长微信」超链接 →
- * 点击在弹层内**原位展开**联系方式（不新开弹窗 / 不跳页 / 不丢已写内容）。
+ * Added 10/2 (she approved): remove the feedback card on the settings page and the bottom "Add WeChat" bar entirely (there is already a standalone big tab),
+ * with the site owner's WeChat **the only outlet site-wide** = the "Can't wait for a reply? Add the site owner on WeChat" link at the bottom of this sheet →
+ * clicking expands the contact details **in place inside the sheet** (no new popup / no page jump / no loss of typed content).
  *
- * 与 App Shell 锁壳（≤860px 禁整页竖滚）共存：弹层是 body 直属的 fixed 层，自带内部滚动，
- * 不参与 main.container 的滚动体系，所以锁壳照样生效、弹层照样能滚。
+ * Coexists with the App Shell scroll lock (≤860px disables full-page vertical scrolling): the sheet is a fixed layer directly under body with its own internal scrolling,
+ * so it doesn't take part in main.container's scroll system — the lock still applies and the sheet still scrolls.
  */
 (function(){
   if (window.__fbReady) return;
@@ -21,12 +21,12 @@
 
   const MAX_TEXT = 1000;
   const MAX_IMGS = 3;
-  const TARGET_KB = 120;          /* 单张压到这个以内（后端硬限 150KB，留余量） */
-  const FB_WX = 'g285448525';     /* ⚠️ 微信号全站唯一出口——别再往别处平铺 */
+  const TARGET_KB = 120;          /* Compress each image to below this (backend hard limit 150KB, leave headroom) */
+  const FB_WX = 'g285448525';     /* ⚠️ The WeChat ID is the only outlet site-wide — don't scatter it elsewhere again */
 
   let overlay = null;
   let submitting = false;
-  let wxOpen = false;            /* 联系方式块是否已展开（每次 open 收成收起态） */
+  let wxOpen = false;            /* Whether the contact block is expanded (reset to collapsed on every open) */
 
   const $ = s => document.querySelector(s);
 
@@ -35,11 +35,11 @@
       ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   }
 
-  /* ---------- 图片压缩：长边 ≤1280，JPEG 质量/尺寸双阶梯逼近 120KB ----------
-   * 阶梯是「先降质、再缩尺寸」交替降级。噪声截图（错位像素/纯色差）极难压，
-   * 只降质到 0.42 往往还有 130KB+，所以必须一路缩到 0.4 尺寸档才收得住。
-   * 全阶梯跑完仍超标 = 这图基本没有可压的信息（如扫描件照片），直接拒收并提示，
-   * 绝不把超限的图塞给后端（后端硬限 150KB，超了整条反馈会被 400 拒）。 */
+  /* ---------- Image compression: long edge ≤1280, JPEG quality/size dual-ladder approaching 120KB ----------
+   * The ladder alternates "lower quality first, then shrink dimensions". Noisy screenshots (misplaced pixels / pure color differences) are extremely hard to compress;
+   * lowering quality alone to 0.42 often still leaves 130KB+, so it must shrink all the way to the 0.4 size step to settle.
+   * Still over the limit after the full ladder = the image has essentially no compressible information (e.g. a photo of a scanned document); reject it with a prompt,
+   * never push an oversized image to the backend (backend hard limit 150KB; exceeding it gets the whole feedback rejected with 400). */
   const LADDER = [
     { s: 1,    q: 0.82 }, { s: 1,    q: 0.72 }, { s: 1,    q: 0.62 },
     { s: 0.78, q: 0.72 }, { s: 0.78, q: 0.6  }, { s: 0.6,  q: 0.62 },
@@ -61,7 +61,7 @@
     const cv = document.createElement('canvas');
     cv.width = w; cv.height = h;
     const ctx = cv.getContext('2d');
-    ctx.fillStyle = '#fff';                 /* PNG 透明区转 JPEG 会变黑，先铺白底 */
+    ctx.fillStyle = '#fff';                 /* Converting PNG transparent areas to JPEG turns them black, so lay down a white background first */
     ctx.fillRect(0, 0, w, h);
     ctx.drawImage(bmp, 0, 0, w, h);
     if (bmp.close) bmp.close();
@@ -99,11 +99,11 @@
     });
   }
 
-  /* ---------- 弹层 ---------- */
+  /* ---------- Sheet ---------- */
   function ensureOverlay(){
     if (overlay && document.body.contains(overlay)) return overlay;
-    /* 10/13 美化批：弹层专属样式由本文件自注入（.fb-greet 一条），不动 common.css——
-       feedback.js 被 14 页引用，动 common.css 就得全站 bump 版本串；样式随 JS 走零 bump（弹层只由本文件创建，无 FOUC）。 */
+    /* 10/13 polish pass: sheet-specific styles are injected by this file itself (one .fb-greet rule) and common.css is untouched —
+       feedback.js is referenced by 14 pages, so touching common.css would force a site-wide version-string bump; styles travel with the JS for zero bump (the sheet is only created by this file, so no FOUC). */
     if (!document.getElementById('fbStyle')){
       const st = document.createElement('style'); st.id = 'fbStyle';
       st.textContent = '.fb-greet{font-size:12.5px;color:var(--muted);line-height:1.7;margin:0 0 10px}'
@@ -136,19 +136,19 @@
       + '<div class="fb-panel">'
       +   '<div class="fb-head"><b>许愿站</b><button class="fb-x" type="button" aria-label="关闭">关闭</button></div>'
       +   '<div class="fb-body">'
-      /* 10/13 文案真人化批（她「文案标识啥的写得真人感善解人意一点」）：
-         成熟口径（≥2 来源已核，10/13 搜）：corebee.ai 反馈模板「Every response is read by a real person /
-         even one sentence helps」+ userguiding.com 反馈弹层五要素（清晰简短 copy / 友好设计）。
-         站长第一人称 + 降低门槛（一句话也行）+ 技术元信息退到悬停提示，不再怼用户脸上。 */
+      /* 10/13 humanized-copy pass (her note: "make the copy and labels feel more human and considerate"):
+         Mature rule of thumb (≥2 sources verified, searched 10/13): corebee.ai feedback template "Every response is read by a real person /
+         even one sentence helps" + userguiding.com's five elements of a feedback sheet (clear, short copy / friendly design).
+         Site owner speaks in first person + lower the bar (even one sentence is fine) + technical metadata moves to hover hints, no longer shoved in the user's face. */
       +     '<p class="fb-greet">想让这个站更好用？哪里别扭、还差什么、想要什么功能，许一句就行 —— 每一条<b>站长本人亲自看</b>。</p>'
       +     '<p class="fb-who"><b>站长自己也是雅思考生</b>，这个站就是我一边备考一边做的 —— 你踩的坑我多半也踩过，所以真话最有用，夸的、骂的都收。</p>'
       +     '<label class="fb-lbl" for="fbText">想提一句什么？</label>'
       +     '<textarea id="fbText" class="fb-text" rows="4" maxlength="' + MAX_TEXT + '" placeholder="一句话也行。比如：点「添加任务」没反应 / 口语页句子显示不全 / 想要个某某功能……"></textarea>'
       +     '<div class="fb-meta"><span id="fbCount">0 / ' + MAX_TEXT + '</span><span id="fbEnv" title=""></span></div>'
-      /* 10/6 11:40 她要求：把设置页那行黄底说明删掉，改成在弹层里**轻轻标一行**。
-         原话「轻轻标注一下，最多 3 张，这样子」+「想发更多截图的话，可以多发几次反馈这样子」。
-         为什么上限是 3 张（她问过）：截图存在 Cloudflare KV，单条记录上限 1MB；
-         前端每张压到 ≈120KB，3 张 ≈380KB 留足余量，超了服务端会 413 拒收。 */
+      /* 10/6 11:40 she asked: delete the yellow-background note on the settings page and instead **lightly mark one line inside the sheet**.
+         Her words: "just note it lightly, at most 3 images, like that" + "if you want to send more screenshots, you can submit feedback a few more times".
+         Why the limit is 3 (she asked): screenshots are stored in Cloudflare KV with a 1MB cap per record;
+         each is compressed on the front end to ≈120KB, so 3 ≈380KB leaves plenty of headroom; over that and the server rejects with 413. */
       +     '<label class="fb-lbl">截图能帮我更快定位<span class="fb-req" style="color:var(--muted)">（最多 ' + MAX_IMGS + ' 张）</span></label>'
       +     '<div class="fb-picks" id="fbPicks"></div>'
       +     '<input id="fbFile" type="file" accept="image/*" multiple hidden />'
@@ -198,7 +198,7 @@
       el.querySelector('.fb-panel').classList.remove('fb-done-mode');
       const t = el.querySelector('#fbText'); if (t) t.focus();
     });
-    /* 急事出口：原位展开/收起。展开后滚到可见（弹层自带内滚，App Shell 锁壳不影响） */
+    /* Urgent-contact outlet: expand/collapse in place. After expanding, scroll it into view (the sheet has its own internal scrolling, unaffected by the App Shell lock) */
     el.querySelector('#fbWxLink').addEventListener('click', () => toggleWx(!wxOpen));
     el.querySelector('#fbWxCopy').addEventListener('click', copyWx);
     el.querySelector('#fbWxId').addEventListener('click', copyWx);
@@ -229,7 +229,7 @@
     } else fallbackCopy(done);
   }
   function fallbackCopy(done){
-    /* 非 https / 老浏览器没有 clipboard API，退回 execCommand；再不行就 toast 原文让用户手打 */
+    /* Non-https / older browsers without the clipboard API fall back to execCommand; if that fails too, toast the raw text so the user can type it manually */
     try{
       const ta = document.createElement('textarea');
       ta.value = FB_WX;
@@ -248,9 +248,9 @@
 
   function open(){
     const el = ensureOverlay();
-    /* 环境信息：只带页面路径/屏幕/UA/登录态，不带任何学习数据。
-       10/13 美化批：细节退到悬停提示（title），弹层里只说人话——「页面信息已自动附上」，
-       普通用户不需要看 settings.html · 1280×720 这种技术串（提交时仍原样带全，见 submit()）。 */
+    /* Environment info: only page path / screen / UA / login state, no study data at all.
+       10/13 polish pass: details move to hover hints (title); the sheet uses plain language only — "page info is attached automatically",
+       ordinary users don't need to see technical strings like settings.html · 1280×720 (still sent in full unchanged on submit; see submit()). */
     const logged = !!(window.authToken && window.authToken());
     const envDetail = '页面 ' + (location.pathname.split('/').pop() || 'index.html')
       + ' · ' + (window.innerWidth || 0) + '×' + (window.innerHeight || 0)
@@ -258,7 +258,7 @@
     const envEl = el.querySelector('#fbEnv');
     envEl.textContent = '页面信息已自动附上';
     envEl.title = envDetail + '（已随反馈一起带上，不用自己描述）';
-    /* 每次打开都收成收起态：联系方式属于「临时看一眼」，不该跨次留着 */
+    /* Reset to collapsed on every open: contact details are a "quick glance" thing and shouldn't persist across opens */
     if (wxOpen) toggleWx(false);
     const _panel = el.querySelector('.fb-panel');
     if (_panel) _panel.classList.remove('fb-done-mode');
@@ -273,13 +273,13 @@
     setTimeout(() => { if (overlay) overlay.hidden = true; }, 200);
   }
 
-  const picks = [];   /* {mime,b64,bytes} —— 关弹层不清（重开还在，失败不丢图） */
+  const picks = [];   /* {mime,b64,bytes} — not cleared when the sheet closes (still there on reopen; failure doesn't lose the image) */
 
   async function onPick(fileList){
     const el = ensureOverlay();
     const err = el.querySelector('#fbErr');
-    /* ⚠️ 必须先快照成数组：file input 的 FileList 是**活引用**，bind() 里紧接着的
-     * `ev.target.value=''` 会把它清空成 0 项，后面再读 files.length 就永远拿不到真实张数。 */
+    /* ⚠️ Must snapshot to an array first: a file input's FileList is a **live reference**; the very next
+     * `ev.target.value=''` inside bind() clears it to 0 items, so reading files.length later can never get the real count. */
     const files = Array.from(fileList || []);
     if (!files.length) return;
     const room = MAX_IMGS - picks.length;
@@ -352,7 +352,7 @@
       const j = await res.json().catch(() => null);
       if (!res.ok || !j || !j.ok){
         err.textContent = (j && j.msg) || ('提交失败（HTTP ' + res.status + '），请稍后再试');
-        /* ⚠️ 绝不清空用户输入 —— 她打了一半的字不能因为网络问题丢 */
+        /* ⚠️ Never clear the user's input — half-typed text must not be lost because of a network issue */
         return;
       }
       ta.value = ''; contact.value = '';
@@ -371,7 +371,7 @@
   window.openFeedbackSheet = open;
   window.closeFeedbackSheet = close;
 
-  /* 侧栏/抽屉里的入口按钮（common.js 注入时就带 data-fb-open，走这里代理） */
+  /* Entry buttons in the sidebar/drawer (common.js injects them with data-fb-open already; they go through the delegate here) */
   document.addEventListener('click', function(e){
     const t = e.target && e.target.closest ? e.target.closest('[data-fb-open]') : null;
     if (!t) return;
@@ -379,16 +379,16 @@
     open();
   });
 
-  /* 设置页那张「写反馈」按钮：HTML 上直接带 data-fb-open，走上面同一个委托（不单独绑一份逻辑） */
+  /* The "Write feedback" button on the settings page: carries data-fb-open directly in HTML and uses the same delegate above (no separate binding) */
   document.addEventListener('DOMContentLoaded', function(){
-    /* 直接改地址栏带 ?fb=1 也能打开（万一是她自己拼的链接 / 以后做「联系客服」深链） */
+    /* Editing the address bar with ?fb=1 also opens it (in case she hand-builds the link / for a future "contact support" deep link) */
     if (/(?:^|[?&])fb=1(?:&|$)/.test(location.search || '')) setTimeout(open, 400);
   });
 
-  /* ====== 联系站长弹卡（P1-WX-EXPORT · 10-27 新增） ======
-     入口约定：页面上任何元素加 data-wx-open，点一下就弹这张卡 —— 走 document 级委托（无条件绑），
-     以后要加新入口只改 HTML，不用再动 JS。
-     🔴 微信号只认上面那一个 FB_WX，不在这里写真值（全站唯一出口，10/2 她拍板）。 */
+  /* ====== Contact site-owner card (P1-WX-EXPORT · added 10-27) ======
+     Entry convention: add data-wx-open to any element on the page and one click opens this card — document-level delegation (bound unconditionally),
+     so adding new entry points later only changes HTML, not JS.
+     🔴 The WeChat ID is only the one FB_WX above; don't hard-code the real value here (only outlet site-wide, approved by her on 10/2). */
   let wxCard = null, wxCardBuilt = false;
 
   function ensureWxCard(){
@@ -431,14 +431,14 @@
     wxCard.setAttribute('aria-hidden', 'true');
   }
   function copyWxCard(){
-    /* toast 文案沿用站里现成口径；window.toast 由 common.js 提供，缺失时静默降级（复制本身照做） */
+    /* Toast copy follows the site's existing wording; window.toast is provided by common.js and degrades silently if missing (the copy itself still happens) */
     const done = function(){ if (window.toast) window.toast('微信号已复制：' + FB_WX); };
     if (navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(FB_WX).then(done).catch(function(){ fallbackCopy(done); });
     } else fallbackCopy(done);
   }
 
-  /* 入口委托：无条件绑在 document 上 */
+  /* Entry delegation: bound unconditionally on document */
   document.addEventListener('click', function(e){
     const t = e.target && e.target.closest ? e.target.closest('[data-wx-open]') : null;
     if (!t) return;

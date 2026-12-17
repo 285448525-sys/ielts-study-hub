@@ -1,8 +1,8 @@
 (function(){
   'use strict';
-  /* SPEAKING-MAIN-2（2026-11-16）：口语固定五格「题库 / 陪练 / 素材 / 模考 / 记录」。
-     只负责导航、版式和只读呈现；题库、陪练、素材生成/编辑、模考、评分与保存继续复用原脚本。
-     旧 #tabs 仍是业务转发点，所有既有 ID、data-*、懒加载链与数据结构不删不改。 */
+  /* SPEAKING-MAIN-2 (2026-11-16): Speaking is fixed to five tabs "Question bank / Practice partner / Materials / Mock test / Records".
+     Only handles navigation, layout, and read-only presentation; the question bank, practice partner, materials generation/editing, mock test, scoring, and saving continue to reuse the original scripts.
+     The old #tabs is still the business forwarding point; all existing IDs, data-* attributes, lazy-loading chains, and data structures are neither removed nor changed. */
   var TABS=[
     {id:'bank',nm:'题库',ic:'book'},
     {id:'practice',nm:'陪练',ic:'chat'},
@@ -296,7 +296,7 @@
     if(m&&q&&shown.indexOf(m)<0){m=shown[0]||null;materialKey=m?materialId(m,list.indexOf(m)):''}
     var toolbar='<div class="spt-mat-toolbar"><label class="spt-mat-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="sptMatSearch" type="search" placeholder="搜索素材" value="'+esc(materialSearch)+'"></label><span class="spt-mat-toolbar-sp"></span><button type="button" class="spt-btn primary" data-spt-mat-new>'+ic('plus')+'生成素材</button><button type="button" class="spt-btn" data-spt-mat-import>'+ic('upload')+'导入素材</button>'+(list.length>1?'<button type="button" class="spt-btn ghost" data-spt-mat-manage>批量管理</button>':'')+'</div>';
     if(!list.length){
-      // 没有素材时就是生成引导页：图二定稿，按钮仍接原生成 / 导入流程。
+      // When there are no materials this is the generation guide page: finalized per design image 2; the buttons still hook into the original generate / import flows.
       shell.innerHTML=materialEmptyHtml();
       return;
     }

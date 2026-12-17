@@ -1,95 +1,95 @@
 // =====================================================================
-//  单词 · 学习模块（v2.1）—— 长线 DHP 策略表（design/77，Leitner 梯仅迁移初值）+ 短线分散确认（v4 指令 + v4.1 优化）
-//  算法层严格按「背单词模块_任务指令_A窗口_2026-08-28.md」v4 实现。
-//  v4.1 优化清单（P0+P1）：
-//    P0-1 promoteLongTerm 改为「先按当前 level 算间隔，再升级」→ 启用 LEVEL_INTERVAL[0]=1天
-//    P0-2 答错当场重考（9/24 她拍板改为「重考到选对为止」，不再只重考 1 次后隔 1 个插回）
-//    P0-3 难词短线间隔加密 GAP_HARD（9/24 起 [0,1,3,6]）
-//    P1-1 「完全不认识」惩罚分级（errTotal 额外+1、level 多降 1）
-//    P1-2 newPerDay 仅限制新词（cleared!==true）——9/25 已随「每日新词上限」设置项一起下线（她拍板：只按每日学习上限为准）
-//    P1-3 难词退出门槛 cleanRounds 2 → 3
-//  字段适配：v4 的 word/meaning/wordId → 本库 en/cn/en(id)；
-//           errorCount→errTotal、isHard→hardWord、isKey→keyWord；
-//           shortCount/lastShortTouch/cleanRounds 为新增持久字段。
+//  Words · Study module (v2.1) — long-term DHP strategy table (design/77; the Leitner ladder is only the initial migration value) + short-term spaced confirmation (v4 directive + v4.1 optimizations)
+//  The algorithm layer strictly follows v4 of "word-memorization-module_task-instructions_A-window_2026-08-28.md".
+//  v4.1 optimization list (P0+P1):
+//    P0-1 promoteLongTerm changed to "compute the interval by current level first, then upgrade" → enables LEVEL_INTERVAL[0]=1 day
+//    P0-2 wrong answers are re-tested on the spot (9/24 she approved changing it to "re-test until the right answer is chosen"; no longer re-test only once then re-insert after 1 item)
+//    P0-3 tightened short-term gaps for hard words GAP_HARD (since 9/24: [0,1,3,6])
+//    P1-1 graded penalty for "completely unknown" (errTotal +1 extra, level drops 1 more)
+//    P1-2 newPerDay limits only new words (cleared!==true) — retired on 9/25 together with the "daily new-word limit" setting (she approved: only the daily study limit applies)
+//    P1-3 hard-word exit threshold cleanRounds 2 → 3
+//  Field adaptation: v4's word/meaning/wordId → this library's en/cn/en(id);
+//           errorCount→errTotal, isHard→hardWord, isKey→keyWord;
+//           shortCount/lastShortTouch/cleanRounds are newly added persistent fields.
 // =====================================================================
 
-var pq = null;            // 学习会话状态（仅内存，不落库）
-var _speakTimers = [];    // 朗读定时器（repeat 多次朗读的间隔），必须在 ready() 前初始化
-var _autoSpeakT = null;   // 自动朗读排的那一个定时器（MODE-DOUBLE-READ-1，11-03）
-var _autoSpeakLast = { en: '', t: 0 };   // 上一次自动朗读的词与时刻，用于折叠重复触发
+var pq = null;            // Study session state (memory only, not persisted)
+var _speakTimers = [];    // Read-aloud timer (interval between repeated readings), must be initialized before ready()
+var _autoSpeakT = null;   // The single timer scheduled by auto read-aloud (MODE-DOUBLE-READ-1, 11-03)
+var _autoSpeakLast = { en: '', t: 0 };   // Last auto-read word and time, used to collapse duplicate triggers
 
-// 熟练度 0-7 级标准间隔（天）：索引 = 等级
-// 0→1天 1→2天 2→4天 3→7天 4→15天 5→30天 6→60天 7→90天
-// design/77 起 level 仅作显示代理（displayLevelFromH 由 dh 反推），长线间隔改由 DHP+SSP-MMC 策略表决定
+// Proficiency level 0-7 standard intervals (days): index = level
+// 0→1 day 1→2 days 2→4 days 3→7 days 4→15 days 5→30 days 6→60 days 7→90 days
+// Since design/77, level is only a display proxy (displayLevelFromH derived from dh); long-term intervals are determined by the DHP+SSP-MMC strategy table
 var LEVEL_INTERVAL = [1, 2, 4, 7, 15, 30, 60, 90];
 
-// 短线（v4）：分散成功几次才放行；GAP[k] 为答对后插回队列的间隔词数
-// 9/24 她拍板改口径（原 SHORT_PASS=3 / GAP [0,2,5]）：「前两次隔短点，第三次隔长点，留出模拟遗忘的时间」→
-//   分散答对 4 次才过关，三次插回间隔 = 隔 2 → 隔 4 → 隔 9（她给的数：2 / 3~5 / 8~10，取中值）。
-// 10/9 她考后拍板（批②）：改回「总共对 3 次就过」——答错不消耗次数（当场重考到选对的机制不变），
-//   累计答对 3 次即过关；插回间隔取她 9/24 给的区间前两段 = 隔 2 → 隔 4（原第三段「隔 9」随 4 次制一起退役）。
-// 10/9 她二次修正（同日）：「对 3 次」指**连续**答对——中途答错 = 打断，进度清零重新记（又要重新对 3 次）。
-//   清零发生在 judge 错误分支（答错入口），重考选对 = 新周期第 1 次。
+// Short-term (v4): pass only after several spaced successes; GAP[k] is the number of words to skip before re-inserting into the queue after a correct answer
+// 9/24 she approved a convention change (originally SHORT_PASS=3 / GAP [0,2,5]): "keep the first two gaps short, the third longer, leaving time to simulate forgetting" →
+//   pass only after 4 spaced correct answers; the three re-insertion gaps = skip 2 → skip 4 → skip 9 (her numbers: 2 / 3~5 / 8~10, using midpoints).
+// 10/9 she approved after the exam (batch ②): changed back to "pass after 3 correct total" — wrong answers don't consume attempts (the on-the-spot re-test until correct mechanism is unchanged),
+//   pass after 3 cumulative correct answers; re-insertion gaps use the first two segments of the ranges she gave on 9/24 = skip 2 → skip 4 (the original third segment "skip 9" retired along with the 4-correct system).
+// 10/9 her second correction (same day): "3 correct" means **consecutive** correct answers — a wrong answer in between = interruption, progress resets to zero and recounts (must get 3 in a row again).
+//   Reset happens in judge's error branch (the wrong-answer entry); choosing correctly in the re-test = the first correct of the new cycle.
 var SHORT_PASS = 3;
-var GAP = [0, 2, 4];         // GAP[0] 占位；k=1→隔2个、k=2→隔4个；k=3=过关不再插回（gapFor 只在 n<SHORT_PASS 时被调，索引不会越界）
-var GAP_HARD = [0, 1, 3];    // P0-3 难词加密（同比收紧）：k=1→隔1个、k=2→隔3个；k=3=过关
-var CLEAN_TO_EXIT = 3;    // P1-3 难词退出门槛：连续 3 轮短线过关才取消 hardWord
-var MAX_ATTEMPT = 15;     // 单个词本轮最多作答次数（防死循环，超出则移出队列留到明天）
+var GAP = [0, 2, 4];         // GAP[0] is a placeholder; k=1→skip 2, k=2→skip 4; k=3=passed, no re-insertion (gapFor is only called when n<SHORT_PASS, so the index never goes out of bounds)
+var GAP_HARD = [0, 1, 3];    // P0-3 hard-word tightening (same proportional tightening): k=1→skip 1, k=2→skip 3; k=3=passed
+var CLEAN_TO_EXIT = 3;    // P1-3 hard-word exit threshold: remove hardWord only after 3 consecutive short-loop passes
+var MAX_ATTEMPT = 15;     // Maximum attempts for a single word in one round (prevents infinite loops; if exceeded, remove it from the queue and defer to tomorrow)
 
-// ======= design/77 背词长线调度换装 DHP + SSP-MMC（KDD'22 墨墨开源版，2026-09-21）=======
-// 参数与结构逐字对照 maimemo/SSP-MMC（MIT）algo/main.cpp，不许改动数值。
-var DHP_BASE = 1.05;                 // 半衰期档底数：h_i = 1.05^(i-30)
-var DHP_MIN_INDEX = -30;             // 档位偏移（main.cpp min_index）
-var DHP_D_LIMIT = 18;                // 难度上限（main.cpp d_limit）
-var DHP_D_OFFSET = 2;                // 答错难度步进（main.cpp d_offset）
-var DHP_H_MAX = Math.pow(1.05, 122); // 毕业线 ≈ 414.6 天：达到即长期记忆达成
-var DHP_IDX_LAST = 149;              // 9/24：最后一个「真实策略」列——150/151 是吸收态占位
-                                     // （值塌到 1~3，只有 149 列的 ~1/3：dd2 由 3→1、dd18 由 7→3）。
-                                     // 直接按 151 钳制会把「半衰期 348~385 天、再答对一次就毕业」的词
-                                     // 又排回明天（死亡谷）。查表一律钳到本列：这类词拿到 149 列的间隔，
-                                     // 下次答对即跨过 DHP_H_MAX 毕业，不再被拉回来。
-var DAILY_DUE_CAP = 60;              // 每日到期上限（含新词）：buildQueue 排序后截断，截掉的明天队首
+// ======= design/77 long-term vocabulary scheduling switched to DHP + SSP-MMC (KDD'22 Maimemo open-source version, 2026-09-21)=======
+// Parameters and structure follow maimemo/SSP-MMC (MIT) algo/main.cpp verbatim; do not change the values.
+var DHP_BASE = 1.05;                 // Half-life tier base: h_i = 1.05^(i-30)
+var DHP_MIN_INDEX = -30;             // Tier offset (main.cpp min_index)
+var DHP_D_LIMIT = 18;                // Difficulty ceiling (main.cpp d_limit)
+var DHP_D_OFFSET = 2;                // Difficulty step on wrong answer (main.cpp d_offset)
+var DHP_H_MAX = Math.pow(1.05, 122); // Graduation line ≈ 414.6 days: reaching it means long-term memory achieved
+var DHP_IDX_LAST = 149;              // 9/24: last "real policy" column — 150/151 are absorbing-state placeholders
+                                     // (values collapse to 1~3, only ~1/3 of the 149 column: dd2 from 3→1, dd18 from 7→3).
+                                     // Clamping directly to 151 would push words with "half-life 348~385 days, one more correct answer and they graduate"
+                                     // back to tomorrow (valley of death). Always clamp table lookups to this column: such words get the 149-column interval,
+                                     // and the next correct answer crosses DHP_H_MAX to graduate, never to be pulled back.
+var DAILY_DUE_CAP = 60;              // Daily due cap (including new words): buildQueue truncates after sorting; cut words go to the head of tomorrow's queue
 
-// ======= v7.1 三改（她拍板 2026-09-23）：控总量 + 熟词快速通道 + 难度回落 =======
-var FAST_FIRST_MS = 3000;            // 熟词快速通道：首次复习（无 lastReview）看词 3 秒内答对 → 初始间隔 +3 天起步
-var FAST_FIRST_AUDIO_MS = 5000;      // 听音题要等发音播完才能答，秒答阈值放宽到 5 秒
-var DHP_FAST_FIRST_DH = 14;          // 秒答视为「很熟」：dh 抬到该值（首刷间隔直接 +3 天不查表；dh=14 保证下一轮表查得 10 天+，自然衔接）
-var DD_RECOVER_AFTER = 3;            // dd 回落：连续 ≥3 次复习全对（hist 尾部 ok 连击，含本次）→ dd 每轮 -1（下限 1），老错词逐步恢复正常间隔
+// ======= v7.1 three changes (approved by her 2026-09-23): cap total volume + fast lane for familiar words + difficulty rollback =======
+var FAST_FIRST_MS = 3000;            // Familiar-word fast lane: first review (no lastReview), answer correctly within 3 seconds of seeing the word → initial interval starts at +3 days
+var FAST_FIRST_AUDIO_MS = 5000;      // Audio questions must wait for the pronunciation to finish before answering, so the instant-answer threshold is relaxed to 5 seconds
+var DHP_FAST_FIRST_DH = 14;          // Instant answer counts as "very familiar": raise dh to that value (first-pass interval goes directly +3 days without table lookup; dh=14 ensures the next round looks up 10+ days, a natural transition)
+var DD_RECOVER_AFTER = 3;            // dd rollback: ≥3 consecutive reviews all correct (trailing ok streak in hist, including this one) → dd -1 per round (minimum 1), so old error words gradually return to normal intervals
 
-// ======= design/54 趣味性反馈（2026-09-07）=======
-// 连击门槛：每连对 STREAK_BOOST 题触发一次 ×2 高光；答错减半不归零。
-// streak/xp 只存 pq 内存态（刷新即重置），禁止写 DATA、禁止走 hubSave、禁止参与 mergeData。
+// ======= design/54 playful feedback (2026-09-07)=======
+// Streak threshold: every STREAK_BOOST correct answers in a row triggers one ×2 highlight; a wrong answer halves it, not resets to zero.
+// streak/xp live only in pq in-memory state (reset on refresh); forbidden to write to DATA, forbidden to go through hubSave, forbidden to participate in mergeData.
 const STREAK_BOOST = 10;
 
-// ======= 全局练习配置（与词库无关）=======
+// ======= global practice config (independent of word bank)=======
 var PC_DEFAULTS = {
   rate: 0.9,
   repeat: 1,
   intervalMs: 1800,
-  batchSize: 50,          // ⚠️ 9/24 下线（设置项已删、代码不再读）：每轮题量改由「每日学习上限」决定。字段保留只为老配置兼容
-  newPerDay: 20,          // ⚠️ 9/25 下线（设置项已删、代码不再读）：总量只按「每日学习上限」dailyCap 为准。字段保留只为老配置兼容
-  dailyCap: 0,            // 9/24 每日学习上限（0=不限）：首页「今日待学」按它显示，且背满就停（不再开新一轮）
+  batchSize: 50,          // ⚠️ Retired on 9/24 (setting deleted, code no longer reads it): questions per round is now determined by the "daily study cap". Field kept only for old-config compatibility
+  newPerDay: 20,          // ⚠️ Retired on 9/25 (setting deleted, code no longer reads it): total volume now follows only the "daily study cap" dailyCap. Field kept only for old-config compatibility
+  dailyCap: 0,            // 9/24 daily study cap (0=unlimited): homepage "Today's Study" displays by it, and studying stops once reached (no further round started)
   shuffle: true,
   autoNext: true,
   autoNextDelay: 1000,
   autoPlay: true,
   showCn: false,
-  showEn: 0,              // 0=不显示 1=答错时显示 2=始终显示
-  /* visual=看词选义（默认，一切照旧）/ audio=听音选义（题干隐藏、先听后选释义）
-     / dictation=听写（WD-DICT-TYPE-1 · 11-01 她口令：删混合只留三模式；
-       听写改打字型——听音打出单词，逐键音效+对错反馈音，判题仍走 judge）
-     / self=自评三档（WORDBOOK-UX-1 11-10：翻卡后自评 认识/有点卡/完全不会，
-       档位分别对接 答对/模糊/不认识 的既有排程，不新造第二套判题）。
-     mixed 已删除：旧数据/云同步脏值落白名单外自动回退看词。 */
+  showEn: 0,              // 0=do not show 1=show on wrong answer 2=always show
+  /* visual=see word, choose meaning (default, everything as before) / audio=listen and choose meaning (prompt hidden, listen first, then choose the definition)
+     / dictation=dictation (WD-DICT-TYPE-1 · 11-01 she ordered: delete mixed, keep only three modes;
+       dictation changed to the typing type — listen and type the word, per-key sound effects + correct/wrong feedback sounds, judging still goes through judge)
+     / self=self-assessment three levels (WORDBOOK-UX-1 11-10: after flipping the card, self-assess Know / A bit stuck / Don't know at all,
+       the three levels map to the existing correct/uncertain/unknown scheduling, no second judging system is created).
+     mixed has been deleted: old data / dirty cloud-sync values fall outside the whitelist and automatically fall back to visual. */
   questionMode: 'visual',
   optCount: 4,
   wrongHoldMs: 2500,
-  fxFeedback: true,       // design/54：连击与反馈层开关（设置弹窗「连击与反馈」）
-  // WORDBOOK-UX-1（11-10 她点头的样子稿）：三处新配置，默认都贴现有行为，不推翻旧口径
-  showIpa: true,          // 背词卡单词下方显示音标（关掉只隐音标文本，喇叭保留）
-  newReviewRatio: '5:5',  // 新词 : 复习 配比（3:7 / 5:5 / 6:4），5:5 为样子稿默认
-  selfGrades: true,       // 自评三档模式可用（新增第四种 questionMode='self'）
-  // 单词模块重设计：设置页新增值全部落 practiceCfg，跨端同步沿用白名单里的整个 practiceCfg
+  fxFeedback: true,       // design/54: streak and feedback layer toggle (settings modal "Streak & Feedback")
+  // WORDBOOK-UX-1 (mockup she approved on 11-10): three new config items, all default to existing behavior, no overturning of the old conventions
+  showIpa: true,          // Show phonetic transcription below the word on study cards (turning it off hides only the phonetic text, the speaker button stays)
+  newReviewRatio: '5:5',  // New words : review ratio (3:7 / 5:5 / 6:4), 5:5 is the mockup default
+  selfGrades: true,       // Self-assessment three-level mode available (new fourth questionMode='self')
+  // Vocabulary module redesign: all new settings-page values go into practiceCfg; cross-device sync continues to use the entire practiceCfg in the whitelist
   dailyReviewCap: 0,
   studyOrder: 'freq',
   passStandard: 2,
@@ -115,22 +115,22 @@ function pc(){
   c.intervalMs = clampNum(c.intervalMs, 100, 60000, PC_DEFAULTS.intervalMs);
   c.batchSize = (typeof c.batchSize === 'number' && !isNaN(c.batchSize)) ? c.batchSize : (typeof c.batchSize === 'string' ? parseInt(c.batchSize, 10) : PC_DEFAULTS.batchSize);
   if(isNaN(c.batchSize)) c.batchSize = PC_DEFAULTS.batchSize;
-  if(!(c.batchSize === -1 || (c.batchSize >= 1 && c.batchSize <= 500))) c.batchSize = PC_DEFAULTS.batchSize;   // -1=全部；1~500 自由输入，其余回退默认
-  // newPerDay 已下线（9/25）：字段只做老配置兼容保留，钳位与读取一并撤销
+  if(!(c.batchSize === -1 || (c.batchSize >= 1 && c.batchSize <= 500))) c.batchSize = PC_DEFAULTS.batchSize;   // -1=all; 1~500 free input, anything else falls back to the default
+  // newPerDay retired (9/25): field kept only for old-config compatibility, clamping and reading both removed
   c.dailyCap = (typeof c.dailyCap === 'number' && !isNaN(c.dailyCap)) ? c.dailyCap : (typeof c.dailyCap === 'string' ? parseInt(c.dailyCap, 10) : PC_DEFAULTS.dailyCap);
   if(isNaN(c.dailyCap)) c.dailyCap = PC_DEFAULTS.dailyCap;
-  if(!(c.dailyCap >= 0 && c.dailyCap <= 999)) c.dailyCap = PC_DEFAULTS.dailyCap;       // 0=不限；0~999 自由输入
+  if(!(c.dailyCap >= 0 && c.dailyCap <= 999)) c.dailyCap = PC_DEFAULTS.dailyCap;       // 0=unlimited; 0~999 free input
   c.shuffle = !!c.shuffle;
   c.autoNext = !!c.autoNext;
   c.autoNextDelay = clampNum(c.autoNextDelay, 100, 30000, PC_DEFAULTS.autoNextDelay);
   c.autoPlay = !!c.autoPlay;
   c.showCn = !!c.showCn;
   c.showEn = clampNum(c.showEn, 0, 2, PC_DEFAULTS.showEn);
-  c.questionMode = (['visual','audio','dictation','self'].indexOf(c.questionMode) !== -1) ? c.questionMode : PC_DEFAULTS.questionMode;   // mixed 已删：旧值/云同步脏值回退看词；self=WORDBOOK-UX-1 自评三档
+  c.questionMode = (['visual','audio','dictation','self'].indexOf(c.questionMode) !== -1) ? c.questionMode : PC_DEFAULTS.questionMode;   // mixed deleted: old values / dirty cloud-sync values fall back to visual; self=WORDBOOK-UX-1 self-assessment three levels
   c.optCount = clampNum(c.optCount, 2, 10, PC_DEFAULTS.optCount);
   c.wrongHoldMs = clampNum(c.wrongHoldMs, 1000, 5000, PC_DEFAULTS.wrongHoldMs);
   c.fxFeedback = !!c.fxFeedback;
-  c.showIpa = (c.showIpa !== false);   // 默认显示（旧配置没有这个字段时保持现状），只有显式 false 才关
+  c.showIpa = (c.showIpa !== false);   // Shown by default (keeps current behavior when an old config lacks this field), only an explicit false turns it off
   c.newReviewRatio = (['3:7','5:5','6:4','7:3'].indexOf(c.newReviewRatio) !== -1) ? c.newReviewRatio : PC_DEFAULTS.newReviewRatio;
   c.selfGrades = !!c.selfGrades;
   c.dailyReviewCap = clampNum(c.dailyReviewCap, 0, 999, PC_DEFAULTS.dailyReviewCap);
@@ -150,23 +150,23 @@ function pcSave(obj){
   if(!DATA.settings || typeof DATA.settings !== 'object') DATA.settings = {};
   const _before = DATA.settings.practiceCfg;
   DATA.settings.practiceCfg = Object.assign(pc(), obj);
-  // 9/26：practiceCfg 已纳入跨端同步（SYNC_SETTINGS_FIELDS），合并按 _fieldTs 较新者胜。
-  // pcSave 不经过 settings.js 的 _set()，没人替它打戳 → 两端时间戳都是 0 时 mergeData 会
-  // 走「时间戳相同取云端」分支，本机刚改的「每日学习上限」会被云端旧值当场盖回去。
+  // 9/26: practiceCfg has been included in cross-device sync (SYNC_SETTINGS_FIELDS), merge uses newer _fieldTs wins.
+  // pcSave does not go through settings.js's _set(), so nobody stamps it → when both sides' timestamps are 0, mergeData will
+  // take the "same timestamp, take cloud" branch, and the locally just-changed "daily study cap" is overwritten on the spot by the old cloud value.
   if(JSON.stringify(_before) !== JSON.stringify(DATA.settings.practiceCfg)){
     DATA.settings._fieldTs = DATA.settings._fieldTs || {};
     DATA.settings._fieldTs.practiceCfg = Date.now();
   }
   hubSave();
-  // 9/25：改「每日学习上限」当场生效（目标数、剩余额度、完成卡状态都立刻按新上限重算）
+  // 9/25: changing "daily study cap" takes effect immediately (target count, remaining quota, completion card status all recalculated by the new cap)
   if(obj && Object.prototype.hasOwnProperty.call(obj, 'dailyCap')){
     try{ onDailyCapChanged(); }catch(e){}
   }
   try{ wbOptEvent('word_setting_change', { keys: Object.keys(obj || {}) }); }catch(e){}
 }
 
-/* 背词成品优化 · 只读派生层与今日快照。
-   不改词条、不写库、不参与云同步；自定义词读词对象，官方词读进度镜像，智能模式按词的真实归属读。 */
+/* Study-card polish · read-only derived layer and today's snapshot.
+   Does not modify word entries, does not write to the store, does not take part in cloud sync; custom words read the word object, official words read the progress mirror, smart mode reads by the word's actual owner. */
 function wbProgOf(word){
   var w = word || {};
   var bankId = (typeof wbActive === 'function') ? wbActive() : 'custom';
@@ -287,8 +287,8 @@ function wbStreakDays(){
   return n;
 }
 
-/* 背词模块本地观察：只记当前页面内存，便于本机查“用户走了哪条路径”。
-   不写词条、不写云端、不写本地存储，也不参与任何学习状态判定。 */
+/* Local observation for the study module: records only current in-page memory, to help check on this machine "which path the user took".
+   Does not write word entries, does not write to cloud, does not write to local storage, and does not take part in any study-state decision. */
 window.__WB_OPT_EVENTS = window.__WB_OPT_EVENTS || [];
 function wbOptEvent(type, detail){
   try{
@@ -396,17 +396,17 @@ function bindStudyTodayActions(){
   }
 }
 
-/* ======= 今日已练（9/25 修复）：答一个记一个，不再等整轮结束 =======
-   旧口径 = wbDayStats().totalWords，只在 finishPractice 回写 → 背了几十个又改设置/刷新时
-   「已背」被算成 0、上限白改（她 9/25 实测：400 背了几十个改 300，目标变 300 但已背归零）。
-   新口径：内存 Set 实时记（每题作答即加），节流落盘（15 个 或 30s），离开页面前补一次 flush。 */
-let _practicedSet = null;          // 今日已作答 unique 词（小写 en）
+/* ======= Practiced today (9/25 fix): record one per answer, no longer wait for the whole round to end =======
+   Old convention = wbDayStats().totalWords, written back only in finishPractice → after studying dozens of words then changing settings/refreshing,
+   "studied" was counted as 0 and the cap change was wasted (her 9/25 test: 400, studied dozens, changed to 300, target became 300 but studied reset to zero).
+   New convention: in-memory Set records in real time (added on every answer), throttled persistence (15 words or 30s), one extra flush before leaving the page. */
+let _practicedSet = null;          // Unique words answered today (lowercase en)
 let _practicedDirty = 0;
 let _practicedFlushAt = 0;
-let _practicedBank = null;         // 9/26：该缓存属于哪个词库（custom / awl …）——切库必须失效
+let _practicedBank = null;         // 9/26: which word bank this cache belongs to (custom / awl …) — must be invalidated when switching banks
 function practicedSet(){
-  // 9/26 修：切换词库后缓存不失效 → 新词库沿用旧库的「今日已背」，
-  // 「每日学习上限」按错库的数字算（如 custom 背了 5 个、切 AWL 后只能再背 5 个）。按库隔离缓存。
+  // 9/26 fix: cache not invalidated after switching word banks → the new bank reuses the old bank's "studied today",
+  // and the "daily study cap" is calculated with the wrong bank's numbers (e.g. custom studied 5, switch to AWL and only 5 more allowed). Cache is isolated per bank.
   const _a = (typeof wbActive === 'function') ? wbActive() : 'custom';
   if(_practicedSet && _practicedBank === _a) return _practicedSet;
   _practicedBank = _a;
@@ -436,25 +436,25 @@ function flushPracticed(){
     _practicedFlushAt = Date.now();
   }catch(e){}
 }
-// 9/26：切换词库时调用——先按旧词库落盘（钩子已做，这里是保险），再让缓存失效重读
+// 9/26: called when switching word banks — first persist by the old bank (the hook already does this, this is a safety net), then invalidate the cache and re-read
 function resetPracticedCache(){
   try{ if(_practicedSet && _practicedSet.size) flushPracticed(); }catch(e){}
   _practicedSet = null; _practicedDirty = 0; _practicedFlushAt = 0; _practicedBank = null;
 }
-// 9/26：wordbank.js wbSetActive 在真正切换词库**之前**调用这个钩子（按旧词库路由落盘，避免写错库）
+// 9/26: wordbank.js wbSetActive calls this hook **before** actually switching word banks (routes the persistence by the old bank, avoiding writing to the wrong bank)
 window.__onBeforeWbSwitch = function(){ try{ flushPracticed(); }catch(e){} };
 
-/* 9/24：今日剩余配额 = 每日学习上限 − 今日已背。返回 null = 不限（沿用旧的「一轮 60 个」口径）。
-   9/25：已背改读 practiced（实时），改上限后立刻按「已背不动、只看新上限」重算。 */
+/* 9/24: today's remaining quota = daily study cap − studied today. Returns null = unlimited (keeps the old "60 per round" convention).
+   9/25: studied now reads practiced (real time); after changing the cap, recalculates immediately as "studied unchanged, only check the new cap". */
 function dailyQuotaLeft(){
   const cap = Number(pc().dailyCap) || 0;
   if(cap <= 0) return null;
   return Math.max(0, cap - practicedCount());
 }
 
-/* 9/25：改完「每日学习上限」立刻生效（不用硬刷新）。
-   已背数不动，只按新上限重判：之前停在「今日目标完成」卡而现在又有额度 → 直接重新开始出题；
-   正在答题则不动队列，只提示新口径（已背 N / 新上限 M）。 */
+/* 9/25: changing "daily study cap" takes effect immediately (no hard refresh needed).
+   Studied count unchanged, re-judged only by the new cap: if previously stopped at the "today's goal complete" card and there is quota again now → restart asking questions directly;
+   if currently answering, leave the queue untouched, only notify the new convention (studied N / new cap M). */
 function onDailyCapChanged(){
   try{ flushPracticed(); }catch(e){}
   const cap = Number(pc().dailyCap) || 0;
@@ -470,18 +470,18 @@ function onDailyCapChanged(){
   toast('今日已背 ' + done + ' 个 · 每日上限 ' + (cap <= 0 ? '不限' : cap));
 }
 
-// ======= 单词/词库 标签切换（保留各自独立状态）=======
-/* 🔴 10-23 2-1d 批 B 补：顶栏「单词」二级落地（?sub=study|bank）。
-   桌面已撤掉页内 .word-tabs，分栏入口改由顶栏二级接管；手机端顶栏隐藏、药丸 tab 保留。
-   只读参数 → 调已有的 switchWordTab，不另造切换逻辑。必须延到 ready 同步体跑完之后
-   （后面 autoStartSeeWord 等初始化会把分栏覆盖回「学习」）。 */
-/* WORDBOOK-HOME-1（11-06）：顶栏「单词」的「学习/词库」二级已撤（她 11-06 要求），
-   点这个 tab 直接落新书架。只有明确 ?sub=study 或带 ?autostart=1 的入口才进背词态。 */
+// ======= Word / word-bank tab switching (each keeps its own independent state)=======
+/* 🔴 10-23 2-1d batch B follow-up: top-bar "Words" second-level landing (?sub=study|bank).
+   Desktop has removed the in-page .word-tabs; the split entry is now taken over by the top-bar second level; on mobile the top bar is hidden and the pill tabs remain.
+   Read-only params → call the existing switchWordTab, do not create separate switching logic. Must be deferred until after the ready sync block finishes
+   (later initialization such as autoStartSeeWord would otherwise overwrite the split back to "Study"). */
+/* WORDBOOK-HOME-1 (11-06): the top-bar "Words" second level ("Study/Word Bank") has been removed (requested by her 11-06),
+   clicking this tab lands directly on the new bookshelf. Only an explicit ?sub=study or an entry with ?autostart=1 enters study mode. */
 setTimeout(function(){
   try{
-    /* 11-17：深链/首屏内切页优先。wb-tabs 会先按 #wb=xxx 落到目标分栏，
-       这里原来无条件 show('study')，300ms 后又把错词 / 数据 / 词书拉回背词。
-       保留「用户已手动切走」与「URL 指定的非默认分栏」，只有确实该落背词时才切。 */
+    /* 11-17: deep links / in-page tab switching take priority. wb-tabs first lands on the target split by #wb=xxx,
+       this used to call show('study') unconditionally, then 300ms later pulled wrong words / data / wordbooks back to study.
+       Preserve "user manually switched away" and "URL-specified non-default split"; only switch to study when it really should land there. */
     var _hash = '';
     try{
       var _m = /(?:^#|&)wb=([a-z]+)/.exec(location.hash || '');
@@ -509,7 +509,7 @@ function switchWordTab(tab, startPractice){
   if(tab === 'bank'){
     study.hidden = true;  study.style.display = 'none';
     bank.hidden = false;  bank.style.display = '';
-    if(window.renderWords) renderWords();   // 词库独立刷新
+    if(window.renderWords) renderWords();   // Word bank independent refresh
   } else {
     bank.hidden = true;   bank.style.display = 'none';
     study.hidden = false; study.style.display = '';
@@ -517,53 +517,53 @@ function switchWordTab(tab, startPractice){
       autoStartSeeWord();
     }
   }
-  /* 10-24 RV-1：P-3 v2 加的 bindWBackBank() 整函数已撤（她 01:1x「回退到原来的样子」）。
-     它绑的是顶部状态带里的「← 返回词库」按钮，状态带整块撤掉后这个按钮不存在了。
-     回到词库的入口仍是页面上那个「词库」tab —— 即 P-3 v2 之前的老样子。
-     ⚠️ 外科式摘除，不是整笔 revert：同提交的 1-1 搜索卡与登录引导条必须留着。 */
+  /* 10-24 RV-1: the entire bindWBackBank() function added in P-3 v2 has been removed (she said "roll back to the original look" at 01:1x).
+      It bound the "← Back to word bank" button in the top status strip; once the whole status strip was removed, that button no longer existed.
+      The entry back to the word bank is still the "Word Bank" tab on the page — i.e. the way it was before P-3 v2.
+      ⚠️ Surgical removal, not a whole-commit revert: the 1-1 search card and login guide bar in the same commit must stay. */
 
-/* 🔴 10/6 01:55 切 tab 同样要回到顶部：这两个 view 共用同一个滚动容器（main.container），
-     在词库滚到底再切回「学习」，scrollTop 会原样保留 → 顶部两个 tab 被推出视口。
-     切完再按新内容高度决定要不要允许滑动。 */
+/* 🔴 10/6 01:55 switching tabs also needs to scroll back to top: these two views share the same scroll container (main.container),
+      after scrolling to the bottom in the word bank then switching back to "Study", scrollTop is preserved as-is → the two tabs at the top are pushed out of the viewport.
+      After switching, decide whether scrolling is allowed based on the new content height. */
   hubResetPageScroll();
   hubFitPageScroll();
 }
 
-// ======= v4 算法：单词字段迁移 / 弱持久化 / 长线升级降级 / 队列 =======
+// ======= v4 algorithm: word field migration / weak persistence / long-term upgrade & downgrade / queue =======
 
-// 把旧 mc* 字段或裸词迁移为 v1.2 字段（幂等：已迁移则跳过）。新增 shortCount/lastShortTouch/cleanRounds。
+// Migrate old mc* fields or bare words to v1.2 fields (idempotent: skip if already migrated). Adds shortCount/lastShortTouch/cleanRounds.
 function ensureWordV12(w){
   if(!w) return w;
-  // id 缺失的老词（早期版本 / 云合并拿到的旧快照）必须就地补 id：
-  // 词库页的删除按钮 data-del 与勾选 data-check 都按 id 走 → 没 id 时所有老词共用一个
-  // "undefined" 键，表现为「勾一个全勾上 / 点了删除毫无反应」。幂等：已有 id 不动。
+  // Old words missing an id (early versions / old snapshots from a cloud merge) must be patched in place:
+  // The word-bank page's delete button data-del and checkbox data-check both go by id → without an id all old words share one
+  // "undefined" key, showing up as "check one, check them all / clicking delete does nothing". Idempotent: leave existing ids alone.
   if(w.id == null || w.id === '') w.id = (typeof uid === 'function') ? uid() : ('w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
-  // design/77 DHP 迁移：只补 dh/dd 字段，不重算 nextReview、不改 level 现值——切换当天体验零突变。
-  // 有复习史的词 dh0 = LEVEL_INTERVAL[level]（现体系认为该词撑得起这个间隔）；无史新词用初始公式。
-  // 放在两条 return 路径之前 → 两条路径都覆盖；幂等（已有 dh 跳过）。
+  // design/77 DHP migration: only add dh/dd fields, do not recalculate nextReview, do not change the current level — zero experience discontinuity on switch day.
+  // For words with review history dh0 = LEVEL_INTERVAL[level] (the current system considers the word able to sustain this interval); no-history new words use the initial formula.
+  // Placed before both return paths → covers both paths; idempotent (skip if dh exists).
   if(w.dh == null){
     const d0 = Math.min(12, Math.max(1, 2 + (w.errTotal || 0) + (w.hardWord ? 3 : 0) + (w.keyWord ? 1 : 0)));
     w.dd = (w.dd != null) ? w.dd : d0;
     w.dh = (w.dh != null) ? w.dh : (w.level != null ? LEVEL_INTERVAL[Math.min(7, w.level || 0)] : dhpStartH(w.dd));
   }
-  // 9/24：lastReview 是 design/77（9/21）才新增的写点——9/21 之前 promote 过的老词全都没有这个字段。
-  // 缺它 → dhpRecallP 恒返回 null → 每次答对都走「首次复习」分支（p==null），dh 被重置回 dhpStartH(dd)
-  // （1~3.6 天），把迁移来的 dh（最高 90）全抹掉；策略表在 dh<4 区间对任何 dd 都只给 1 天 → 答对了也白答、
-  // 第二天全回来。她 9/24 实测：617 词里 615 个答对，295 个仍被排到明天。
-  // 给「已练过的老词」补基准：优先 hist 末条日期，否则 nextReview 前推 round(dh) 天。
-  // ⚠️ cleared!==true（从没练过）的真新词不补——它们走首次分支是设计（第二天巩固一次，答对后跳 5 天）。
+  // 9/24: lastReview is a write point added only in design/77 (9/21) — all old words promoted before 9/21 lack this field.
+  // Without it → dhpRecallP always returns null → every correct answer goes through the "first review" branch (p==null), dh is reset back to dhpStartH(dd)
+  // (1~3.6 days), wiping all migrated dh values (up to 90); the policy table gives only 1 day for any dd in the dh<4 range → a correct answer is wasted,
+  // and everything comes back the next day. Her 9/24 test: 615 of 617 words answered correctly, 295 were still scheduled for tomorrow.
+  // Add a baseline for "already practiced old words": prefer the last entry's date in hist, otherwise go back round(dh) days from nextReview.
+  // ⚠️ True new words with cleared!==true (never practiced) are not patched — going through the first branch is by design (consolidate once the next day, jump to 5 days after a correct answer).
   if(w.lastReview == null && w.cleared === true){
     const _lr = (Array.isArray(w.hist) && w.hist.length) ? (w.hist[w.hist.length - 1].d || null) : null;
     w.lastReview = _lr || (w.nextReview ? addDays(w.nextReview, -Math.max(1, Math.round(w.dh))) : null);
   }
   if(w.level != null && w.nextReview != null){
-    if(w.cleared == null) w.cleared = !!w.lastReview;  // 已学过的词默认"已达标"(复习对1次即过)；新词需分散3次
+    if(w.cleared == null) w.cleared = !!w.lastReview;  // Already-learned words default to "meeting the standard" (one correct review passes); new words require 3 spaced repetitions
     if(w.shortCount == null) w.shortCount = 0;
     if(w.lastShortTouch == null) w.lastShortTouch = null;
     if(w.cleanRounds == null) w.cleanRounds = 0;
     if(w.ipa == null) w.ipa = '';
     if(w.pos == null) w.pos = '';
-    if(w.hist == null) w.hist = [];   // design/59：作答历史（调度事件史）
+    if(w.hist == null) w.hist = [];   // design/59: answer history (scheduling event history)
     return w;
   }
   let level = 0;
@@ -591,35 +591,35 @@ function ensureWordV12(w){
   return w;
 }
 
-// ── design/77 DHP 函数组（applyOverdue 逾期降级退役：逾期由 p 衰减自然表达，无单独惩罚）──
-// p 一律先钳到 [0.01,0.99] 再进公式：防 (1-p)→0 导致答对不再涨、答错 ^-0.227 爆炸（方案 §2/§8）
+// ── design/77 DHP function group (applyOverdue overdue downgrade retired: overdue is naturally expressed by p decay, no separate penalty)──
+// p is always clamped to [0.01,0.99] before entering the formula: prevents (1-p)→0 so correct answers stop increasing, and ^-0.227 exploding on wrong answers (scheme §2/§8)
 function clampP(p){
   if(typeof p !== 'number' || isNaN(p)) return 0.01;
   return Math.min(0.99, Math.max(0.01, p));
 }
-// 新词初始半衰期（main.cpp cal_start_halflife 原样）
+// Initial half-life for new words (verbatim main.cpp cal_start_halflife)
 function dhpStartH(d){
   return -1 / Math.log2(Math.max(0.925 - 0.05 * d, 0.025));
 }
-// 当前回忆概率 p = 2^(−Δt/dh)：无 dh 或无 lastReview（从没复习过）→ null（出题排序垫底）
+// Current recall probability p = 2^(−Δt/dh): no dh or no lastReview (never reviewed) → null (sorted to the bottom of question order)
 function dhpRecallP(w, today){
   if(w.dh == null || !w.lastReview) return null;
   return clampP(Math.pow(2, -daysBetween(w.lastReview, today) / w.dh));
 }
-// 答对后半衰期（=「认识」；main.cpp recall=1 分支原样，dd 不变）
+// Half-life after a correct answer (= "Know"; verbatim main.cpp recall=1 branch, dd unchanged)
 function dhpAfterRecall(h, d, p){
   return h * (1 + Math.exp(3.81) * Math.pow(d, -0.534) * Math.pow(h, -0.127) * Math.pow(1 - p, 0.97));
 }
-// 答错后半衰期（=「模糊/不认识」，用旧 dd 算；main.cpp recall=0 分支原样）
+// Half-life after a wrong answer (= "Fuzzy/Don't know", computed with the old dd; verbatim main.cpp recall=0 branch)
 function dhpAfterForget(h, d, p){
   return Math.exp(-0.041) * Math.pow(d, -0.041) * Math.pow(h, 0.377) * Math.pow(1 - p, -0.227);
 }
-// 半衰期 → 档位下标（main.cpp cal_halflife_index 原样；上钳制在查表处做）
+// Half-life → tier index (verbatim main.cpp cal_halflife_index; upper clamping is done at table lookup)
 function dhpHIndex(h){
   if(!(h > 0)) return 0;
   return Math.max(Math.round(Math.log(h) / Math.log(DHP_BASE)) - DHP_MIN_INDEX, 0);
 }
-// 策略表查间隔：表未加载回退旧 LEVEL_INTERVAL 口径 + warn，绝不允许白屏（方案 §6）
+// Policy table interval lookup: if the table is not loaded, fall back to the old LEVEL_INTERVAL convention + warn, never allow a blank screen (scheme §6)
 function dhpPolicyInterval(d, h){
   if(typeof DHP_POLICY === 'undefined' || !DHP_POLICY){
     console.warn('[dhp] 策略表未加载，回退 LEVEL_INTERVAL 口径');
@@ -629,88 +629,88 @@ function dhpPolicyInterval(d, h){
   const v = row ? row[Math.min(DHP_IDX_LAST, Math.max(0, dhpHIndex(h)))] : null;
   return (v >= 1) ? v : (LEVEL_INTERVAL[Math.min(7, displayLevelFromH(h))] || 1);
 }
-// level 保留为显示代理：满足 LEVEL_INTERVAL[L] ≤ dh 的最大 L（词库页 Lv 徽标/筛选/统计条零改动）
+// level kept as a display proxy: the largest L satisfying LEVEL_INTERVAL[L] ≤ dh (word-bank page Lv badge/filter/stats bar unchanged)
 function displayLevelFromH(h){
   let L = 0;
   for(let i = 0; i < LEVEL_INTERVAL.length; i++){ if(h >= LEVEL_INTERVAL[i]) L = i; }
   return L;
 }
 
-// 长线升级（v4 §3.3 promoteLongTerm）：仅短线 3 次全对过关时调用
-// P0-1：改为「先按当前 level 算间隔，再升级」，让 level0 新词首次复习=1天（不再跳过 LEVEL_INTERVAL[0]）
+// Long-term promotion (v4 §3.3 promoteLongTerm): only called when all 3 short-loop passes are correct
+// P0-1: changed to "calculate the interval by current level first, then promote", so level0 new words' first review = 1 day (no longer skipping LEVEL_INTERVAL[0])
 function promoteLongTerm(w, today, opts){
-  w.lastPracticeAt = Date.now();   // design/84：最后练习时间——云合并同世代「最后练习者胜」的决胜字段
+  w.lastPracticeAt = Date.now();   // design/84: last practice time — tie-breaker field for "last practitioner wins" in same-generation cloud merge
   w.hist = (Array.isArray(w.hist) ? w.hist : []); w.hist.push({ d: today, r: 'ok' });
-  if(w.hist.length > 20) w.hist = w.hist.slice(-20);   // design/59：截断保留最近 20 条（judge 分支已显式落盘，此处禁加 hubSave）
-  // design/77：选对=「认识」→ DHP 记忆增强（dd 不变）；间隔查 KDD'22 策略表；level=显示代理
-  const p = dhpRecallP(w, today);                            // 用旧 dh/lastReview 算 p，须在覆写前取
+  if(w.hist.length > 20) w.hist = w.hist.slice(-20);   // design/59: truncated to the most recent 20 entries (judge branch already persists explicitly, forbidden to add hubSave here)
+  // design/77: correct choice = "Know" → DHP memory strengthening (dd unchanged); interval from the KDD'22 policy table; level=display proxy
+  const p = dhpRecallP(w, today);                            // Compute p with the old dh/lastReview, must take it before overwriting
   w.dd = (w.dd != null) ? w.dd : 3;
-  // v7.1 熟词快速通道：首次复习（p==null ⇒ 从没练过）且秒答 → dh 抬到「很熟」档，表查得初始 +3 天起步（她拍板 9/23）
+  // v7.1 familiar-word fast lane: first review (p==null ⇒ never practiced) and instant answer → raise dh to the "very familiar" tier, table lookup starts at initial +3 days (approved by her 9/23)
   const _fastFirst = (p == null) && !!(opts && opts.fast);
   w.dh = (p == null)
     ? (_fastFirst ? Math.max(dhpStartH(w.dd), DHP_FAST_FIRST_DH) : dhpStartH(w.dd))
     : dhpAfterRecall(w.dh, w.dd, p);
-  // v7.1 dd 回落：连续 ≥DD_RECOVER_AFTER 次复习全对（hist 已含本次 ok，取尾部连击数）→ dd 每轮 -1（下限 1）。
-  // dd 转移顺序：dh 增强按旧 dd 算（main.cpp 语义），dd 回落发生在 dh 之后、间隔查表之前 → 本次间隔即刻享受新 dd
+  // v7.1 dd rollback: ≥DD_RECOVER_AFTER consecutive reviews all correct (hist already includes this ok, take the trailing streak count) → dd -1 per round (minimum 1).
+  // dd transition order: dh strengthening computed with the old dd (main.cpp semantics), dd rollback happens after dh and before the interval table lookup → this round's interval immediately enjoys the new dd
   if(p != null && w.dd > 1){
     let _oks = 0;
     for(let i = w.hist.length - 1; i >= 0; i--){ if(w.hist[i] && w.hist[i].r === 'ok') _oks++; else break; }
     if(_oks >= DD_RECOVER_AFTER) w.dd = w.dd - 1;
   }
-  w.lastReview = today;                                      // 新增写点：下次 p 的基准
-  if(w.dh >= DHP_H_MAX){                                     // 毕业线：长期记忆达成，退出长线队列
+  w.lastReview = today;                                      // New write point: baseline for the next p
+  if(w.dh >= DHP_H_MAX){                                     // Graduation line: long-term memory achieved, exit the long-term queue
     w.cleared = true;
     w.level = 7;
     w.nextReview = addDays(today, 180);
   } else {
-    // v7.1 熟词快速通道：首刷秒答不查表（策略表对常见 dd 无「+3 天」稳定档：dd=3 行有非单调凹陷、dd=2 行 2 直接跳 4），
-    // 直接排 +3 天起步；dh=DHP_FAST_FIRST_DH 已保证下一轮 p 衰减后经表查得更大间隔、自然衔接
+    // v7.1 familiar-word fast lane: first-pass instant answer skips table lookup (the policy table has no stable "+3 days" tier for common dd: dd=3 row has a non-monotonic dip, dd=2 row jumps 2 straight to 4),
+    // directly schedule a +3 days start; dh=DHP_FAST_FIRST_DH already ensures the next round after p decay gets a larger interval via table lookup, a natural transition
     w.nextReview = _fastFirst ? addDays(today, 3) : addDays(today, Math.max(1, dhpPolicyInterval(w.dd, w.dh)));
     w.level = displayLevelFromH(w.dh);
     w.cleared = true;
   }
-  // ★ 短线本轮结束，shortCount 归零、时间戳置空，下次经长线复习再入队时从 0 重新累计
+  // ★ Current short-loop round ends: shortCount resets to zero, timestamp cleared; next time it enters the queue via a long-term review, counting restarts from 0
   w.shortCount = 0;
   w.lastShortTouch = null;
-  if(w.hardWord){                                   // 仅难词累计退出计数
+  if(w.hardWord){                                   // Only accumulate the exit count for hard words
     w.cleanRounds = (w.cleanRounds || 0) + 1;
-    if(w.cleanRounds >= CLEAN_TO_EXIT){             // P1-3：连续 3 轮过关才取消难词
+    if(w.cleanRounds >= CLEAN_TO_EXIT){             // P1-3: remove hard-word status only after 3 consecutive passes
       w.hardWord = false;
       w.cleanRounds = 0;
     }
   }
 }
 
-// 长线降级（v4 §3.3 demoteLongTerm）：答错/不认识时调用
-// P1-1：isCompletelyUnknown=true（点了「完全不认识」）时追加惩罚：errTotal 额外+1、level 多降 1
+// Long-term downgrade (v4 §3.3 demoteLongTerm): called on a wrong answer / don't know
+// P1-1: when isCompletelyUnknown=true (clicked "Don't know at all") add an extra penalty: errTotal +1 more, level drops 1 more
 function demoteLongTerm(w, today, isCompletelyUnknown){
-  w.lastPracticeAt = Date.now();   // design/84：答错/不认识也是一次练习——退步（okStreak 归零/nextReview 提前）要靠它传到另一端
+  w.lastPracticeAt = Date.now();   // design/84: a wrong answer / don't know is also a practice — regression (okStreak reset / nextReview earlier) must propagate through it to the other side
   w.hist = (Array.isArray(w.hist) ? w.hist : []); w.hist.push({ d: today, r: isCompletelyUnknown ? 'unknown' : 'wrong' });
-  if(w.hist.length > 20) w.hist = w.hist.slice(-20);   // design/59：截断保留最近 20 条（judge 分支已显式落盘，此处禁加 hubSave）
-  // design/77：选错=「模糊」、点「不认识」=「不认识」——墨墨模型 responses_dict {'1':1,'2':0,'3':0}，
-  // 两者都走遗忘转移（用旧 dd 算 h'，随后 dd+2，同 main.cpp 转移序）；语义差异保留在 errTotal/hist。
-  const p = dhpRecallP(w, today);          // 用旧 dh/lastReview 算 p，须在覆写前取
+  if(w.hist.length > 20) w.hist = w.hist.slice(-20);   // design/59: truncated to the most recent 20 entries (judge branch already persists explicitly, forbidden to add hubSave here)
+  // design/77: a wrong choice = "Fuzzy", clicking "Don't know" = "Don't know" — Maimemo model responses_dict {'1':1,'2':0,'3':0},
+  // both go through the forgetting transition (compute h' with the old dd, then dd+2, same transition order as main.cpp); the semantic difference is preserved in errTotal/hist.
+  const p = dhpRecallP(w, today);          // Compute p with the old dh/lastReview, must take it before overwriting
   const dOld = (w.dd != null) ? w.dd : 3;
   w.dh = (p == null) ? dhpStartH(dOld) : dhpAfterForget(w.dh || dhpStartH(dOld), dOld, p);
-  w.dd = Math.min(DHP_D_LIMIT, dOld + DHP_D_OFFSET);   // 先用旧 dd 算 h'，再抬难度
+  w.dd = Math.min(DHP_D_LIMIT, dOld + DHP_D_OFFSET);   // Compute h' with the old dd first, then raise the difficulty
   w.lastReview = today;
-  w.nextReview = addDays(today, 1);        // 强制明天，不按策略表计算（原样保留）
-  w.errTotal = (w.errTotal || 0) + 1;      // 永久累计不重置
-  if(isCompletelyUnknown){                 // P1-1：「完全不认识」= 毫无印象，惩罚更重
-    w.errTotal = (w.errTotal || 0) + 1;    // 错误数额外 +1（level 额外降级已随 DHP 退役：难度由 dd 表达）
+  w.nextReview = addDays(today, 1);        // Force tomorrow, do not compute by the policy table (kept verbatim)
+  w.errTotal = (w.errTotal || 0) + 1;      // Permanent cumulative count, never reset
+  if(isCompletelyUnknown){                 // P1-1: "Don't know at all" = no memory at all, heavier penalty
+    w.errTotal = (w.errTotal || 0) + 1;    // Extra +1 to the error count (extra level downgrade retired with DHP: difficulty is expressed by dd)
   }
-  if(w.errTotal >= 2) w.hardWord = true;   // 自动标难词（无手动标记 UI）
-  w.cleanRounds = 0;                       // 答错打断连续 clean（全局一行）
+  if(w.errTotal >= 2) w.hardWord = true;   // Automatically mark as a hard word (no manual marking UI)
+  w.cleanRounds = 0;                       // A wrong answer breaks the continuous clean streak (one global line)
   w.shortCount = 0;
-  w.lastShortTouch = null;                 // 清零时间戳置空
+  w.lastShortTouch = null;                 // Reset and clear the timestamp
   recordDailyWrong(w.en);
 }
 
-// 9/24 一次性修复（她拍板）：今天答对、却因 lastReview 缺失被「首次复习」分支重置 dh、间隔塌成 1 天的词，
-// 用 hist 里「早于今天」的最后一条作为复习基准，按正常的答对公式重算 dh 与 nextReview。
-// 命中条件（避免误伤正常排程）：上次答对那天之后只排了 1 天 + dh 停在重置区间(<10) + 有更早的复习记录。
-// 重算后仍是 1 天的词不动；真新词（今天才第一次见，hist<2 条）不动。
-// 幂等：DATA._repairResetDhV 标记，只跑一次。真数据回放：命中 289、重排 285，明天到期 1109→824。
+// 9/24 one-time fix (approved by her): words answered correctly today but reset by the "first review" branch due to a missing lastReview, with dh collapsed and the interval down to 1 day,
+// use the last entry in hist "earlier than today" as the review baseline, recompute dh and nextReview with the normal correct-answer formula.
+// Hit conditions (avoid harming normal scheduling): only 1 day scheduled after the last correct-answer day + dh stuck in the reset range (<10) + has an earlier review record.
+// Words still at 1 day after recomputation are left alone; true new words (first seen today, hist<2 entries) are left alone.
+// Idempotent: DATA._repairResetDhV marker, runs only once. Real-data replay: 289 hits, 285 rescheduled, due tomorrow 1109→824.
 function repairResetDh(){
   try{
     if(DATA && DATA._repairResetDhV) return 0;
@@ -721,26 +721,26 @@ function repairResetDh(){
     let n = 0;
     for(const w of list){
       if(!w || typeof w.en !== 'string' || !w.en.trim()) continue;
-      if(!(w.dh != null && w.dh < 10)) continue;                    // dh 处于「被重置」区间
-      if(!Array.isArray(w.hist) || w.hist.length < 2) continue;      // 今天才第一次见（真新词）不处理
+      if(!(w.dh != null && w.dh < 10)) continue;                    // dh in the "reset" range
+      if(!Array.isArray(w.hist) || w.hist.length < 2) continue;      // First seen today (true new word) not handled
       const last = w.hist[w.hist.length - 1];
-      if(!last || last.r !== 'ok' || !last.d) continue;              // 只处理上次答对的
-      if(w.nextReview !== addDays(last.d, 1)) continue;              // 只处理「答对后只排了 1 天」的
+      if(!last || last.r !== 'ok' || !last.d) continue;              // Only handle those answered correctly last time
+      if(w.nextReview !== addDays(last.d, 1)) continue;              // Only handle those with just 1 day scheduled after a correct answer
       let base = null;
       for(let i = w.hist.length - 1; i >= 0; i--){
         if(w.hist[i] && w.hist[i].d && w.hist[i].d !== today){ base = w.hist[i].d; break; }
       }
-      if(!base) continue;                                            // 拿不到更早基准（纯粹今天才练）→ 不动
+      if(!base) continue;                                            // No earlier baseline available (purely practiced today) → leave alone
       const dd = (w.dd != null) ? w.dd : 2;
       const dt = Math.max(0, daysBetween(base, today));
       const dh = dhpAfterRecall(w.dh, dd, clampP(Math.pow(2, -dt / w.dh)));
       const interval = (dh >= DHP_H_MAX) ? 180 : Math.max(1, dhpPolicyInterval(dd, dh));
-      if(interval <= 1) continue;                                    // 重算仍是 1 天就别动
+      if(interval <= 1) continue;                                    // If recomputation is still 1 day, leave alone
       w.dh = dh;
       w.level = displayLevelFromH(dh);
       w.nextReview = addDays(today, interval);
       if(dh >= DHP_H_MAX){ w.cleared = true; w.level = 7; }
-      // ⚠️ lastReview 不动：今天确实复习过，下次 p 的 Δt 要从今天起算（base 只用来算本次的遗忘程度）
+      // ⚠️ lastReview untouched: a review really happened today, the next p's Δt must count from today (base is only used to compute this round's forgetting level)
       n++;
     }
     if(n && typeof wbSave === 'function') wbSave();
@@ -748,10 +748,10 @@ function repairResetDh(){
   }catch(e){ console.warn('[repairResetDh]', e); return 0; }
 }
 
-// 9/24 一次性「旧账补偿」（她要求把 9/21–9/24 被 bug 反复拉回的重复劳动折成半衰期）：
-// 按 hist 全链重放——从首次复习的初始 dh 出发，逐条按真实日期间隔套用答对/答错公式，
-// 得到「这本该达到的 dh」。只补信用、绝不倒退：重放值 <= 当前 dh 的词不动。
-// 幂等：DATA._repairDhReplayV 标记，只跑一次。真数据回放：379 个词补回信用（dh 27→78），明天到期再少 69。
+// 9/24 one-time "old debt compensation" (she asked to convert the repeated drag-backs caused by the bug from 9/21–9/24 into half-life credit):
+// Replay the entire hist chain — starting from the initial dh of the first review, apply the correct/wrong formulas entry by entry using the real date intervals,
+// to obtain "the dh that should have been reached". Only grant credit, never regress: words with replay value <= current dh are left alone.
+// Idempotent: DATA._repairDhReplayV marker, runs only once. Real-data replay: 379 words got credit back (dh 27→78), 69 fewer due tomorrow.
 function repairDhReplay(){
   try{
     if(DATA && DATA._repairDhReplayV) return 0;
@@ -762,7 +762,7 @@ function repairDhReplay(){
     let n = 0;
     for(const w of list){
       if(!w || typeof w.en !== 'string' || !w.en.trim()) continue;
-      if(!Array.isArray(w.hist) || w.hist.length < 2) continue;   // 没有可重放的链
+      if(!Array.isArray(w.hist) || w.hist.length < 2) continue;   // No replayable chain
       const dd = (w.dd != null) ? w.dd : 2;
       let dh = dhpStartH(dd), prev = null;
       for(const e of w.hist){
@@ -774,7 +774,7 @@ function repairDhReplay(){
         prev = e.d;
       }
       if(!(dh > 0) || !isFinite(dh)) continue;
-      if(dh <= ((w.dh != null) ? w.dh : 0)) continue;             // 只补信用，不倒退
+      if(dh <= ((w.dh != null) ? w.dh : 0)) continue;             // Only grant credit, never regress
       const interval = (dh >= DHP_H_MAX) ? 180 : Math.max(1, dhpPolicyInterval(dd, dh));
       w.dh = dh;
       w.level = displayLevelFromH(dh);
@@ -787,41 +787,41 @@ function repairDhReplay(){
   }catch(e){ console.warn('[repairDhReplay]', e); return 0; }
 }
 
-// P0-3：取该词本轮的短线间隔（难词走加密 GAP_HARD）
+// P0-3: take this word's short-loop interval for this round (hard words use the denser GAP_HARD)
 function gapFor(w, k){
   const g = (w && w.hardWord) ? GAP_HARD : GAP;
   const v = (k != null && g[k] != null) ? g[k] : 2;
-  return Math.max(1, v);                   // 兜底至少隔 1 个，避免原地插回死循环
+  return Math.max(1, v);                   // Fallback to at least 1 day apart, avoid an immediate-reinsertion infinite loop
 }
 
-// 短线弱持久化（v4 §3.2 reconcileShortCount）：仅当 shortCount 实际变化才由调用方写库
+// Short-loop weak persistence (v4 §3.2 reconcileShortCount): the caller writes to the store only when shortCount actually changes
 function reconcileShortCount(w, nowISO){
   if(!w.lastShortTouch || (w.shortCount || 0) === 0) return;
   const elapsed = Date.parse(nowISO) - Date.parse(w.lastShortTouch);
   const hours = elapsed / (1000 * 60 * 60);
   if(hours > 24){
     w.shortCount = 0;
-    w.lastShortTouch = null;               // 清零后时间戳置空，避免无效字段残留
+    w.lastShortTouch = null;               // After reset, clear the timestamp to avoid leftover invalid fields
   } else if(hours > 4){
     w.shortCount = Math.max(0, (w.shortCount || 0) - 1);
-    // 退级但未清零：不刷新 lastShortTouch（保持原始答题基准，幂等）
+    // Demoted but not reset: do not refresh lastShortTouch (keep the original answering baseline, idempotent)
     if(w.shortCount === 0) w.lastShortTouch = null;
   }
-  // ≤4h：完全不动，也不刷新时间戳
+  // ≤4h: leave completely untouched, do not refresh the timestamp either
 }
 
-// 记录当日答错词（供次日「前日错当日强制」复习，demote 已将 nextReview 设为明天，自然覆盖）
-// design/78：内部按 wbActive() 路由存储位置（custom=DATA.dailyWrong / official=banks[x].wrong），签名不变
+// Record today's wrong words (for next day's "forced review of previous day's wrong words"; demote already set nextReview to tomorrow, naturally covering this)
+// design/78: internally routes the storage location by wbActive() (custom=DATA.dailyWrong / official=banks[x].wrong), signature unchanged
 function recordDailyWrong(en){
   wbRecordWrong(en);
 }
 
-// 今日错词去重集合（en 小写）：供空态/词库页「今日错词」入口计数与重练（只读，不清空——当日入口持续在，次日按日期自然切换）
+// Dedup set of today's wrong words (lowercase en): for the empty state / word-bank page "Today's Wrong Words" entry count and re-practice (read-only, not cleared — today's entry persists, next day switches naturally by date)
 function todayWrongEns(){
   return wbTodayWrongEns();
 }
 
-// 轻量词性推断（从英文后缀推断，纯 UI 显示用；数据有 pos 字段时优先使用）
+// Lightweight part-of-speech inference (inferred from English suffixes, for UI display only; if the data has a pos field, use it first)
 function inferPos(en){
   var w = (en || '').toLowerCase();
   if(/tion$|sion$|ment$|ness$|ity$|ance$|ence$|ist$|er$|or$|dom$|ship$|th$/.test(w)) return 'n.';
@@ -831,10 +831,10 @@ function inferPos(en){
   return '';
 }
 
-// 只取第一个词性，避免选项标签里塞多个词性（adj.;v.）
+// Only take the first part of speech, avoid stuffing several POS tags into an option label (adj.;v.)
 function singlePos(pos){ return String(pos || '').split(';')[0].trim(); }
 
-// 编辑距离（Levenshtein，小写），拼写相似度的泛化度量——不针对个别词硬编码
+// Edit distance (Levenshtein, lowercase), a generalized measure of spelling similarity — no hardcoding for individual words
 function _lev(a, b){
   if(a === b) return 0;
   const m = a.length, n = b.length;
@@ -851,8 +851,8 @@ function _lev(a, b){
   }
   return prev[n];
 }
-/* 易混淆度 0~1：编辑距离占比为基，同首字母/等长微加成（模拟读音相近的视觉混淆）。
-   adapt vs adopt = 0.9，adapt vs adept = 0.9；不相干词对普遍 <0.5。≥0.55 视为易混淆。 */
+/* Confusability 0~1: based on the edit-distance ratio, with a small bonus for the same initial / equal length (simulating visual confusion from similar pronunciation).
+   adapt vs adopt = 0.9, adapt vs adept = 0.9; unrelated pairs are generally <0.5. ≥0.55 is considered confusable. */
 function confusableScore(a, b){
   a = String(a || '').toLowerCase().replace(/[^a-z]/g, '');
   b = String(b || '').toLowerCase().replace(/[^a-z]/g, '');
@@ -864,17 +864,17 @@ function confusableScore(a, b){
   return Math.min(1, s);
 }
 
-/* 中文释义「撞意思」判据（之之 9/7：题干 expeditions 正确项「远征；探险；航行」与干扰项
-   「探险；远征」意思雷同无法作答）。拆义项后存在完全相同、或互含（较短项 ≥2 字）的术语
-   → 视为雷同，不能与正确答案/已选干扰项同题出现。
-   ③ 实义字相撞（之之 9/7 10:51：specialised「专门的；特别的」vs 形近词 specific
-   「明确的；特定的；细节」——无相同/互含义项但「特」字相撞，肉眼分不开）：
-   去虚词（的/了/着…）后实义汉字交集 ≥1 且双方实义字数均 ≥2 → 判雷同。
-   loose=true 跳过判据③（genDistractors 凑不满 4 选项时的兜底，出题优先）。 */
+/* Chinese definition "meaning collision" criterion (Zhizhi 9/7: the prompt's expeditions correct answer "expedition; exploration; voyage" and distractor
+   "exploration; expedition" mean the same thing and cannot be answered). After splitting senses, terms that are exactly identical or mutually contained (shorter item ≥2 characters)
+   → count as duplicate, cannot appear in the same question as the correct answer / an already chosen distractor.
+   ③ Content-character collision (Zhizhi 9/7 10:51: specialised "dedicated; special" vs the lookalike specific
+   "clear; specific; detail" — no identical/mutually contained senses, but the character "te" (special) collides and cannot be told apart by eye):
+   after removing function words (de/le/zhe…), the intersection of content Chinese characters ≥1 and both sides have ≥2 content characters → judged duplicate.
+   loose=true skips criterion ③ (fallback when genDistractors cannot fill 4 options; question generation takes priority). */
 const _CN_STOP_CHARS = new Set([
-  '\u7684', '\u4e86', '\u7740', '\u5f97', '\u5730', '\u4e4b',   // 的了着得地之
-  '\u548c', '\u4e0e', '\u6216', '\u7b49', '\u4e5f', '\u90fd',   // 和与或等也都
-  '\u5f88', '\u66f4', '\u5728', '\u4e0a', '\u4e0b', '\u4e2d', '\u4eec'  // 很更在上下中们
+  '\u7684', '\u4e86', '\u7740', '\u5f97', '\u5730', '\u4e4b',   // de le zhe de di zhi (Chinese function words)
+  '\u548c', '\u4e0e', '\u6216', '\u7b49', '\u4e5f', '\u90fd',   // he yu huo deng ye dou (Chinese function words)
+  '\u5f88', '\u66f4', '\u5728', '\u4e0a', '\u4e0b', '\u4e2d', '\u4eec'  // hen geng zai shang xia zhong men (Chinese function words)
 ]);
 function cnConflict(a, b, loose){
   a = String(a || ''); b = String(b || '');
@@ -892,7 +892,7 @@ function cnConflict(a, b, loose){
     }
   }
   if(loose) return false;
-  // ③ 实义字相撞：只数汉字、去虚词；交集 ≥1 且双方实义字数均 ≥2（单字/短释义豁免，防「网」vs「网络」误伤）
+  // ③ Content-character collision: count only Chinese characters, remove function words; intersection ≥1 and both sides have ≥2 content characters (single-character / short definitions are exempt, to avoid false positives like "wang" (net) vs "wangluo" (network))
   const coreSet = s => {
     const r = new Set();
     for(const ch of s){
@@ -907,25 +907,25 @@ function cnConflict(a, b, loose){
   return false;
 }
 
-// 动态干扰项（v4 §3.7 genDistractors，适配 en/cn）：易混淆词优先（拼写相近泛化匹配，之之 9/7 要求），
-// 其次同/相邻 level，最后随机补位。不写回 distractors，shuffle 不修改入参原数组。
-// 选项类型严格一致：题干=单词→选项全是单词；题干=词组→选项全是词组。
-// 类型按「英文含空格」判定（与 words.js isPhrase 一致）；不用 pos 判断——部分单词缺词性标注，无词性≠词组。
-// 释义与正确答案「撞意思」（cnConflict）的词不进候选，防止两个选项意思雷同无法作答。
+// Dynamic distractors (v4 §3.7 genDistractors, adapted for en/cn): confusable words come first (generalized spelling-similarity matching, no per-word hardcoding, requested by Zhizhi 9/7),
+// then same / adjacent level, then random fill. Does not write back to distractors, shuffle does not modify the input array.
+// Option types strictly consistent: prompt=word → all options are words; prompt=phrase → all options are phrases.
+// Type determined by "English contains a space" (consistent with words.js isPhrase); do not use pos — some words lack a POS tag, no POS ≠ phrase.
+// Words whose definition collides with the correct answer's meaning (cnConflict) are excluded from candidates, preventing two options with duplicate meanings and an unanswerable question.
 function genDistractors(correct, allWords){
   const cEn = String(correct.en || '').toLowerCase();
-  const cCn = pureCn(String(correct.cn || ''));   // 判重按纯化后的中文（词组 cn 去段首英文 token）
-  const cPhrase = /\s/.test(String(correct.en || '').trim());   // 词组=英文含空格
+  const cCn = pureCn(String(correct.cn || ''));   // Dedup by normalized Chinese (for phrases, cn with the leading English token removed)
+  const cPhrase = /\s/.test(String(correct.en || '').trim());   // A phrase is English containing spaces
   const pool = shuffle(allWords.filter(w => {
     const e = String(w.en || '').toLowerCase();
     if(e === '' || e === cEn) return false;
-    if(cCn && String(w.cn || '') === cCn) return false;   // 释义完全相同
-    // 注：撞意思拦截统一放 pushIfNew（strict→loose 两轮），pool 阶段不踢——
-    // 否则实义字判据拦掉的候选在兜底轮就找不回来了（9/7 10:51 之之要求选项不太像，但出题优先）
-    if((/\s/.test(String(w.en || '').trim())) !== cPhrase) return false;   // 类型严格一致：单词题只配单词、词组题只配词组
+    if(cCn && String(w.cn || '') === cCn) return false;   // Definitions are exactly identical
+    // Note: meaning-collision blocking is handled uniformly in pushIfNew (strict→loose, two rounds); the pool stage does not filter it out—
+    // otherwise candidates rejected by the content-word criterion cannot be recovered in the fallback round (9/7 10:51 she asked for less similar options, but question generation takes priority)
+    if((/\s/.test(String(w.en || '').trim())) !== cPhrase) return false;   // Type strictly matches: word questions only pair with words, phrase questions only pair with phrases
     return true;
   }));
-  // 易混淆排序：相似度降序；随机打底保证同分词对之间有变化
+  // Confusable ordering: descending similarity; random base ensures variation among equally similar pairs
   const confusable = pool
     .map(w => ({ w, s: confusableScore(correct.en, w.en) }))
     .filter(x => x.s >= 0.55)
@@ -936,29 +936,29 @@ function genDistractors(correct, allWords){
   const uniq = [];
   const seenCn = new Set();
   const pushIfNew = (x, loose) => {
-    const cn = pureCn(String(x.cn || ''));   // 与 cCn 同口径：按纯化后的中文判重，防两个选项纯化后同义
+    const cn = pureCn(String(x.cn || ''));   // Same rule as cCn: deduplicate by purified Chinese to avoid two options having the same meaning after purification
     if(cn && !seenCn.has(cn) && !uniq.some(u => cnConflict(pureCn(u.cn), cn, loose)) && !cnConflict(cCn, cn, loose)){
       seenCn.add(cn); uniq.push(x);
     }
   };
   for(const w of ordered){ if(uniq.length >= 3) break; pushIfNew(w); }
-  // 兜底：实义字判据拦太狠凑不满 4 选项时，放宽判据③（保留完全相同/互含拦截）补位——出题优先
+  // Fallback: when the content-word criterion is too strict to fill 4 options, relax criterion ③ (keep exact-match/containment blocking) to backfill—question generation takes priority
   if(uniq.length < 3){
     for(const w of pool){ if(uniq.length >= 3) break; pushIfNew(w, true); }
   }
   return shuffle([correct, ...uniq.slice(0, 3)]);
 }
 
-/* WD-DICT-MODE-1（10-31，她 16:0x「听写样子稿不用设计，直接根据原来的 UI 设计然后把内容改了就行」）：
-   听写模式的选项 = 四个**拼写变体**，不是释义。
-   取法（三层，越靠前越像，像才有区分度）：
-     ① 同词库里的真词（原来就是最强干扰：近形词、近义不同拼）
-     ② 从正确词自己**变形**出来的假拼写（漏字母 / 双写辅音 / 元音互换 / 相邻字母颠倒）
-        —— 真词凑不满时补位；这类假拼写正好是听写最容易错的地方
-     ③ 仍不满就用同库其它词硬补（宁可不像，也不能少一个选项）
-   🔴 返回的对象必须是「有 en 字段的普通对象」：judge/bindOpts 全靠 dataset.en，不能只传字符串。
-   🔴 绝不能让假拼写和正确答案同形（生成后统一比对，撞了就换）。
-   🔴 也绝不能出现重复拼写（两个选项一模一样 = 题坏了）。 */
+/* WD-DICT-MODE-1 (10-31, she approved at 16:0x: "No design needed for the dictation mockup—just base it on the original UI and change the content"):
+   Dictation-mode options = four **spelling variants**, not definitions.
+   Selection method (three tiers; earlier tiers look more alike, and resemblance is what creates discrimination):
+     ① Real words from the same word bank (originally the strongest distractors: near-spellings, near-synonyms with different spellings)
+     ② Fake spellings **derived by mutating** the correct word itself (drop a letter / double a consonant / swap vowels / transpose adjacent letters)
+        — used to backfill when real words are insufficient; these fake spellings are exactly where dictation mistakes most often happen
+     ③ If still insufficient, forcibly backfill with other words from the same bank (better a poor distraction than a missing option)
+   🔴 The returned object must be a plain object with an `en` field: judge/bindOpts all rely on dataset.en, so passing a bare string is not allowed.
+   🔴 Never let a fake spelling look identical to the correct answer (compare uniformly after generation; replace on collision).
+   🔴 Also never allow duplicate spellings (two identical options = broken question). */
 function genDictationOptions(correct, allWords){
   const cEn = String(correct.en || '');
   const cLow = cEn.toLowerCase();
@@ -967,46 +967,46 @@ function genDictationOptions(correct, allWords){
 
   const usable = (w) => {
     const e = String((w && w.en) || '');
-    if(!e || /\s/.test(e)) return false;            // 词组不做听写选项（太长、不是拼写题）
+    if(!e || /\s/.test(e)) return false;            // Phrases are not used as dictation options (too long, not a spelling question)
     return true;
   };
 
-  /* ① 同库近形真词
-     🔴 长度门槛很重要（10-31 实测踩过）：不加这条，resilience(10 字母) 会配上
-        sea / see / seal —— 长度差一倍，扫一眼就排除了，等于没考拼写。
-        门槛取「差不超过 max(2, 正确词长的一半)」：短词宽一点、长词紧一点。 */
+  /* ① Near-spelling real words from the same bank
+     🔴 The length threshold matters (learned the hard way on 10-31): without it, resilience (10 letters) gets paired with
+        sea / see / seal — double the length difference, easy to rule out at a glance, so spelling is not actually tested.
+        Threshold: difference no more than max(2, half the correct word's length): looser for short words, tighter for long ones. */
   const pool = (allWords || []).filter(w => usable(w) && String(w.en).toLowerCase() !== cLow);
   const lenTol = Math.max(2, Math.round(cEn.length / 2));
   const near = pool
     .map(w => ({ w, s: confusableScore(cEn, w.en), gap: Math.abs(String(w.en).length - cEn.length) }))
-    /* 先按「像不像」排，同样像的优先长度接近 —— 长度差太大的一律排后面 */
+    /* Sort first by "how alike" (resemblance); break ties by closer length — anything with a large length difference goes to the back */
     .sort((a, b) => (b.s - 0.06 * Math.max(0, b.gap - 1)) - (a.s - 0.06 * Math.max(0, a.gap - 1)));
   for(const { w, gap } of near){
     if(out.length >= 3) break;
     const e = String(w.en);
-    if(gap > lenTol) continue;                        // 长度差太多，一眼假，跳过
+    if(gap > lenTol) continue;                        // Length difference too large, obviously fake, skip
     if(seen.has(e.toLowerCase())) continue;
     seen.add(e.toLowerCase());
     out.push({ en: e, _fake: false });
   }
 
-  /* ② 自己变形出来的假拼写 */
+  /* ② Fake spellings derived by mutating the word itself */
   const variants = dictationVariants(cEn);
   for(const v of variants){
     if(out.length >= 3) break;
     if(!v || seen.has(v.toLowerCase())) continue;
-    if(v.toLowerCase() === cLow) continue;           // 变形意外还原成原词 → 作废
-    if(Math.abs(v.length - cEn.length) > 2) continue; // 变形不该把长度改太多
+    if(v.toLowerCase() === cLow) continue;           // Mutation accidentally restored the original word → discard
+    if(Math.abs(v.length - cEn.length) > 2) continue; // Mutation should not change the length too much
     seen.add(v.toLowerCase());
     out.push({ en: v, _fake: true });
   }
 
-  /* ③ 兜底：同库其它词硬补 */
+  /* ③ Fallback: forcibly backfill with other words from the same bank */
   for(const w of pool){
     if(out.length >= 3) break;
     const e = String(w.en);
     if(seen.has(e.toLowerCase())) continue;
-    /* 兜底也不给长度差太大的（宁可重复变形，也不给 sea 这种一眼假的） */
+    /* Even fallback words with too large a length difference are rejected (better repeated mutations than something like sea, which is obviously fake) */
     if(Math.abs(e.length - cEn.length) > Math.max(3, lenTol + 1)) continue;
     seen.add(e.toLowerCase());
     out.push({ en: e, _fake: false });
@@ -1015,24 +1015,24 @@ function genDictationOptions(correct, allWords){
   return shuffle([{ en: cEn, _fake: false }, ...out.slice(0, 3)]);
 }
 
-/* 拼写变体生成：听写最常错的四类，按这个顺序吐（先最像的） */
+/* Spelling-variant generation: the four error types most common in dictation, emitted in this order (closest first) */
 function dictationVariants(en){
   const out = [];
   const n = en.length;
   if(n < 3) return out;
-  /* ① 删一个元音（丢掉一个元音是最高频的错法），从中间往外挑，避免删首字母那种一眼假的 */
+  /* ① Delete one vowel (dropping a vowel is the most frequent mistake); pick from the middle outward, avoid deleting the first letter, which is obviously fake */
   const vowels = [];
   for(let i = 0; i < n; i++){ if(/[aeiou]/i.test(en[i])) vowels.push(i); }
   for(const i of vowels){ if(i > 0 && i < n - 1) out.push(en.slice(0, i) + en.slice(i + 1)); }
-  /* ② 双写一个辅音（accommodate 那种错） */
+  /* ② Double one consonant (the kind of mistake seen in accommodate) */
   for(let i = 1; i < n - 1; i++){
     if(/[bcdfglmnprst]/.test(en[i]) && en[i] !== en[i + 1]) out.push(en.slice(0, i) + en[i] + en.slice(i));
   }
-  /* ③ 相邻字母颠倒（ei / ie 这类） */
+  /* ③ Transpose adjacent letters (ei / ie type) */
   for(let i = 0; i < n - 1; i++){
     if(en[i] !== en[i + 1]) out.push(en.slice(0, i) + en[i + 1] + en[i] + en.slice(i + 2));
   }
-  /* ④ 换一个常见易混组合 */
+  /* ④ Substitute one common confusable combination */
   const swaps = [['ea','ee'],['ie','ei'],['ai','ia'],['ou','au'],['en','on'],['le','el'],['ar','er'],['ce','se']];
   for(const [a, b] of swaps){
     if(en.toLowerCase().includes(a)) out.push(en.toLowerCase().split(a).join(b));
@@ -1040,9 +1040,9 @@ function dictationVariants(en){
   return out;
 }
 
-// 队列优先级排序（design/77 DHP 口径，p 由 buildQueue 经 pMap 注入，禁落盘）
-// ① p 升序（快忘优先）：p 无法计算（从没复习过）垫底 = 先还旧账再学新词（之之 9/18 口径延续）
-// ② nextReview 升序（逾期久=日期小=靠前；无排程垫底）③ errTotal 降序 ④ hardWord ⑤ keyWord ⑥ dh 升序
+// Queue priority sort (design/77 DHP rule; p is injected by buildQueue via pMap, never persisted)
+// ① ascending p (faster forgetting first): if p cannot be computed (never reviewed), put at the bottom = settle old debts before learning new words (continuing the rule approved by her on 9/18)
+// ② ascending nextReview (longer overdue = earlier date = near front; unscheduled goes last) ③ descending errTotal ④ hardWord ⑤ keyWord ⑥ ascending dh
 function dueCmp(a, b, pMap){
   const pa = (pMap && pMap.get(a) != null) ? pMap.get(a) : null;
   const pb = (pMap && pMap.get(b) != null) ? pMap.get(b) : null;
@@ -1057,38 +1057,38 @@ function dueCmp(a, b, pMap){
          ((a.dh || 0) - (b.dh || 0));
 }
 
-// 队列构建（v4 §3.9 buildQueue）：筛 nextReview<=today + reconcile + 排序 + P1-2 新词配额
-// _sliceCap：本轮最多出多少词。null/不传 = 旧的 DAILY_DUE_CAP(60)；9/24 起由「每日学习上限」的剩余配额传入，
-// 这样设了上限 400 就是一轮 400，不必靠点 7 次「再来一轮」凑够。
+// Queue building (v4 §3.9 buildQueue): filter nextReview<=today + reconcile + sort + P1-2 new-word quota
+// _sliceCap: maximum number of words in this round. null/omitted = old DAILY_DUE_CAP(60); from 9/24 it receives the remaining quota of the "daily study limit",
+// so setting the limit to 400 yields a 400-word round; no need to tap "one more round" 7 times to reach it.
 function buildQueue(today, nowISO, _sliceCap){
   const c = pc();
-  // design/78：数据源改走 wbWords()（custom = DATA.words 原样；官方 = 内存词数组）；过滤/排序/截断口径一字不动
+  // design/78: data source switched to wbWords() (custom = DATA.words verbatim; official = in-memory word array); filtering/sorting/truncation rules unchanged word for word
   const due = (wbWords() || []).filter(w => {
     if(!w || typeof w.en !== 'string' || w.en.trim() === '') return false;
     ensureWordV12(w);
     return (!w.nextReview || w.nextReview <= today);
   });
-  for(const w of due) reconcileShortCount(w, nowISO);   // 入队前恢复短线进度（仅变化时写库）
-  // design/77：p 只进内存 Map 传给排序闭包，不写词对象 → hubSave 序列化永不带上临时字段
+  for(const w of due) reconcileShortCount(w, nowISO);   // Restore short-term progress before enqueueing (write to storage only when changed)
+  // design/77: p only enters an in-memory Map passed to the sort closure, not written to word objects → hubSave serialization never includes the temporary field
   const pMap = new Map();
   for(const w of due) pMap.set(w, dhpRecallP(w, today));
   due.sort((a, b) => dueCmp(a, b, pMap));
 
-  // design/77：每日到期上限（含新词）。被截掉的词不动 nextReview，明天自然排在最前；
-  // 9/24：原来「每轮题量」在这里之后再截一次，现已下线——一轮背多少由 autoStartSeeWord 按每日配额截断
-  // 9/25：「每日新词上限」（newPerDay）也下线（她拍板：总量只按每日学习上限为准）——复习词与新词都不再单独立限
-  /* 10-23 P-2：队列拆两段，**复习在前、新词在后**（她原话「复习时会被当成复习推给你，实际是生词」）。
-     分段口径 = wbDueSplit：review = nextReview<=今天 且 level>=1（学过的回来复习）；
-     new = 无 nextReview（从没进过队列的生词）。旧口径用 cleared 拆 —— cleared=true 是「掌握」标记，
-     生词答对一轮也会带 cleared，会把生词错分进复习段；level 才是「背没背过」的真标记。
-     段内仍按 dhpRecallP 优先级排序（上面 due.sort 已排好），跨段不重排。
-     新词背完自然写上 nextReview，从此自动进复习段 —— 不改任何词的 level / nextReview。 */
+  // design/77: daily due cap (including new words). Words cut off keep their nextReview untouched and naturally sort first tomorrow;
+  // 9/24: the old "questions per round" cap applied after this point has been retired — how many words to study per round is now truncated by autoStartSeeWord according to the daily quota
+  // 9/25: the "daily new-word limit" (newPerDay) is also retired (she decided: total count follows only the daily study limit) — neither review words nor new words get a separate cap
+  /* 10-23 P-2: split the queue into two sections, **reviews first, new words after** (her words: "it gets pushed to you as a review, but it's actually a new word").
+     Split rule = wbDueSplit: review = nextReview<=today and level>=1 (studied words returning for review);
+     new = no nextReview (never entered the queue). The old rule split by cleared — cleared=true is a "mastered" flag,
+     and a new word answered correctly once also carries cleared, which misclassifies new words into the review section; level is the true marker of "studied or not".
+     Within each section, sorting still follows dhpRecallP priority (due.sort above has already sorted); no resorting across sections.
+     New words naturally get nextReview after study and automatically enter the review section from then on — no word's level / nextReview is modified. */
   const _reviews = due.filter(w => (Number(w.level) || 0) >= 1);
   const _news = due.filter(w => !(Number(w.level) || 0) >= 1);
-  /* WORDBOOK-UX-1（11-10 她点头的样子稿）：新词 : 复习 配比（3:7 / 5:5 / 6:4，默认 5:5）。
-     口径 = 照墨墨「每日学习量 + 新复比例」：把本轮总量按配比拆成「新词配额 / 复习配额」两段，
-     段内仍用上面排好的优先级；某一段不够时，空出来的名额让给另一段补满，不浪费额度。
-     🔴 只改「两段各取多少」，不动 dueCmp 排序、不动 level>=1 判据、不写词对象、不落盘。 */
+  /* WORDBOOK-UX-1 (11-10 mockup she approved): new : review ratio (3:7 / 5:5 / 6:4, default 5:5).
+     Rule follows Maimai's "daily study amount + new/review ratio": split this round's total into a "new-word quota / review quota" by the ratio,
+     each section still using the priority sorted above; if one section is short, its unused slots go to the other section to fill the total, no quota wasted.
+     🔴 Only change "how many words each section takes" — do not touch dueCmp sorting, the level>=1 criterion, word objects, or persistence. */
   const _ratio = String(c.newReviewRatio || '5:5').split(':');
   const _nPart = parseInt(_ratio[0], 10) || 5;
   const _rPart = parseInt(_ratio[1], 10) || 5;
@@ -1097,15 +1097,15 @@ function buildQueue(today, nowISO, _sliceCap){
   const _revCap = _total - _newCap;
   let _takeNew = _news.slice(0, _newCap);
   let _takeRev = _reviews.slice(0, _revCap);
-  // 一段不够 → 另一段补满（复习全在前、新词在后，顺序口径不变）
+  // If one section is short → the other fills up (reviews all first, new words after, ordering rule unchanged)
   if(_takeNew.length < _newCap) _takeRev = _reviews.slice(0, _revCap + (_newCap - _takeNew.length));
   if(_takeRev.length < _revCap) _takeNew = _news.slice(0, _newCap + (_revCap - _takeRev.length));
-  // 复习在前、新词在后；总量仍按 _total 截断兜底（防浮点/补算越界）
+  // Reviews first, new words after; total still truncated by _total as a safeguard (prevents float/ backfill overrun)
   return _takeRev.concat(_takeNew).slice(0, _total);
 }
 
-// ======= 今日已学词集合（跨轮累计，保证「第二轮不重复第一轮的词」）=======
-// design/78：内部按 wbActive() 路由（custom=DATA.wordSeenToday / official=banks[x].seen），对外签名不变
+// ======= Words studied today set (accumulated across rounds, ensures "round two doesn't repeat round one's words")=======
+// design/78: internally routes via wbActive() (custom=DATA.wordSeenToday / official=banks[x].seen); external signature unchanged
 function getTodaySeen(){
   return wbSeen();
 }
@@ -1113,11 +1113,11 @@ function markSeen(words){
   wbMarkSeen(words);
 }
 
-/* 9/24：今日配额用尽的完成态（她拍板「背满上限才算停止」）。
-   与「今天没有到期词」的空态严格区分：这里是有词可背，只是她自己设的上限背完了。
-   出口只给「重练今天错词」（不占用配额），不放「再来一轮」——放就等于上限没生效。 */
+/* 9/24: completion state when today's quota is used up (she decided: "stop only after hitting the limit").
+   Strictly distinct from the empty state of "no words due today": here there are words to study, only the limit she set herself is exhausted.
+   The only exit offered is "repractice today's wrong words" (does not consume quota); no "one more round" — offering it would mean the limit never took effect. */
 function renderQuotaDone(){
-  window.__quotaDoneShown = true;   // 9/25：改上限时据此判断是否要重新出题
+  window.__quotaDoneShown = true;   // 9/25: used to decide whether changing the limit requires regenerating the question
   const cap = Number(pc().dailyCap) || 0;
   const done = practicedCount();
   const left = (wbWords() || []).filter(w => w && (w.cleared !== true || (w.nextReview || '') <= todayKey())).length;
@@ -1128,7 +1128,7 @@ function renderQuotaDone(){
   const area = $('#practiceArea'); if(area) area.hidden = false;
   const prog = $('#progBarWrap'); if(prog) prog.hidden = true;
   const nb = $('#nextBtn'); if(nb) nb.hidden = true;
-  // 9/26：已背数 > 当前上限（先不限背了很多、之后把上限调小）→ 别显示「60 / 20」这种荒谬数字
+  // 9/26: studied count > current limit (studied a lot before any limit, then lowered the limit) → don't show absurd numbers like "60 / 20"
   try{ if(window.__wbTabs && typeof window.__wbTabs.renderNav === 'function') window.__wbTabs.renderNav(); }catch(e){}
   $('#practiceBody').innerHTML =
     '<div class="q-word">今日目标完成</div>' +
@@ -1148,13 +1148,13 @@ function renderQuotaDone(){
   updateWordStats();
 }
 
-// ======= 进入学习（打开即按排程出题）=======
-// design/78：改为 async——官方词库先 await 词包加载（custom 立即过）；出题/排程逻辑一字不动
-/* 10/12 观感修：空态布局标记。
-   为什么用 JS 打标记而不用纯 CSS ：空态 DOM 与答题态不同（q-word/q-cn vs .opts-grid），
-   试过 `:has()` 嵌套 `:not(:has())` —— 浏览器对嵌套 :has 直接抛 querySelector 异常（实踩），
-   且 `:has()` 在 SW 缓存旧浏览器上不回退。JS 打标记是唯一可靠的事实来源。
-   ⚠️ 顶层 function 声明（放在 ready 之前），避免 TDZ：ready 回调同步执行期就会调到。 */
+// ======= Enter study (questions are generated per schedule as soon as opened)=======
+// design/78: changed to async — official word banks first await word-pack loading (custom passes immediately); question/schedule logic unchanged word for word
+/* 10/12 visual polish: empty-state layout marker.
+   Why use a JS marker instead of pure CSS: the empty-state DOM differs from the answering state (q-word/q-cn vs .opts-grid),
+   nested `:has()` with `:not(:has())` was tried — the browsers threw querySelector exceptions on nested :has (hit in practice),
+   and `:has()` does not degrade gracefully on older browsers served by the SW cache. A JS marker is the only reliable source of truth.
+   ⚠️ Declare this function at top level (before ready) to avoid TDZ: the ready callback calls it synchronously during execution. */
 function _markEmptyState(on){
   try{
     const v = document.getElementById('studyView');
@@ -1163,18 +1163,18 @@ function _markEmptyState(on){
 }
 async function autoStartSeeWord(){
   try{
-    window.__quotaDoneShown = false;   // 9/25：开新一轮 → 完成卡标记复位（改上限时据此重判）
+    window.__quotaDoneShown = false;   // 9/25: starting a new round → reset the completion-card marker (used to re-evaluate when the limit changes)
     cancelSpeak();
-    removeMasteredBtn();   // 离开答题态：移除顶部「已掌握」按钮（空态/开始页不显示）
+    removeMasteredBtn();   // Leaving answering state: remove the top "Mastered" button (not shown in empty state / start page)
     updateWordStats();
     const area = $('#practiceArea'); if(area) area.hidden = false;
     const nextBtn = $('#nextBtn'); if(nextBtn) nextBtn.hidden = true;
     const prog1 = $('#progBarWrap'); if(prog1) prog1.hidden = true;
 
-    // design/78：官方词库异步拉取词包；加载期间给占位，失败走底部统一重试 UI
+    // design/78: official word bank fetches the word pack asynchronously; show a placeholder while loading, failures use the unified retry UI at the bottom
     if(wbActive() !== 'custom' && !(typeof wbLoaded === 'function' && wbLoaded(wbActive()))){
       $('#practiceBody').innerHTML = '<div class="q-word">词库加载中…</div>';
-      _markEmptyState(true);   // 10/12：占位也算空态布局（别撑一屏）
+      _markEmptyState(true);   // 10/12: the placeholder also counts as empty-state layout (don't fill a whole screen)
     }
     await obBankReady(wbActive());
 
@@ -1182,7 +1182,7 @@ async function autoStartSeeWord(){
     try{ if(window.__wbTabs && typeof window.__wbTabs.renderNav === 'function') window.__wbTabs.renderNav(); }catch(e){}
     if(wbActive() === 'custom'){
       if(!Array.isArray(_wbAll) || _wbAll.length === 0){
-        // design/78：空态仅 custom 显示，文案下并列「去导入我的词库 / 先背官方 AWL」两个出口
+        // design/78: empty state only for custom, with two exits side by side under the copy: "Import my word bank" / "Study official AWL first"
         $('#practiceBody').innerHTML = '<div class="q-word">词库为空</div><div class="q-cn">切换到「词库」标签添加单词后再来学习。</div>' +
           '<div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
           '<button class="btn" id="emptyGoBank">去导入我的词库</button>' +
@@ -1191,25 +1191,25 @@ async function autoStartSeeWord(){
         if(_egb) _egb.addEventListener('click', () => switchWordTab('bank'));
         const _ego = document.getElementById('emptyGoOfficial');
         if(_ego) _ego.addEventListener('click', () => { wbSetActive('awl'); pq = null; autoStartSeeWord(); });
-        _markEmptyState(true);   // 10/12：空态 → 取消「撑满一屏」，否则底部空一大片（新用户观感）
+        _markEmptyState(true);   // 10/12: empty state → remove "fill the whole screen", otherwise a large blank area at the bottom (new user impression)
         return;
       }
-      /* WD-DICT-TYPE-1：听写已改打字型（不靠选项干扰项），1 个词也能练；
-         只有需要选项的两种模式（看词/听音）才保住 2 词门槛。 */
+      /* WD-DICT-TYPE-1: dictation has been changed to typed input (no distractor options), so a single word can be practiced;
+   only the two modes requiring options (see-word / listen-audio) keep the 2-word minimum. */
       if(_wbAll.length < 2 && pc().questionMode !== 'dictation' && pc().questionMode !== 'self'){
         $('#practiceBody').innerHTML = '<div class="q-word">词库至少需要 2 个单词</div><div class="q-cn">「看词选义」需要选项作干扰项，请先加至少 2 个词。</div>';
         _markEmptyState(true);
         return;
       }
     } else if(!Array.isArray(_wbAll) || _wbAll.length === 0){
-      throw new Error('官方词库加载为空');   // 词包固定 570 词不应出现空态；ready 后异常为空按失败处理
+      throw new Error('官方词库加载为空');   // The fixed 570-word pack should never show an empty state; if it is empty after ready, treat as failure
     }
-    _markEmptyState(false);   // 10/12：有词可学 → 恢复「一屏无滚动」撑满布局
+    _markEmptyState(false);   // 10/12: words available to study → restore the "no scroll on one screen" full layout
     const today = todayKey();
-    // —— 恢复或首次锁定当日词表 ——
+    // —— Restore or lock in today's word list for the first time ——
     let session = wbSession();
-    // 防污染：若本机 session 里 planEn 内已被标记为 passed 的词 >=95%，视为本轮已结束，强制开新轮。
-    // 这种情况通常由跨设备 passed 并集污染导致（例如云端把本机未背的词也标记为已背，一打开就显示 20/20）。
+    // Anti-pollution: if >=95% of words in planEn in this device's session are marked passed, treat the round as finished and force a new round.
+    // This usually results from pollution by the cross-device passed union (e.g. the cloud marks words this device hasn't studied as studied, so it shows 20/20 on open).
     if(session && session.date === today && Array.isArray(session.planEn) && session.planEn.length > 0 && !session.finished){
       const _planSet = new Set(session.planEn.map(e => String(e).trim().toLowerCase()));
       const _passedInPlan = (session.passed || []).filter(e => _planSet.has(String(e).trim().toLowerCase()));
@@ -1218,25 +1218,25 @@ async function autoStartSeeWord(){
         wbSave();
       }
     }
-    // 上一轮已做完 -> 强制开新一轮（取全新待学习词）；否则续上当天未完成的轮次（不丢进度）
+    // Previous round already finished -> force a brand-new round (take fresh words to study); otherwise resume today's unfinished round (no progress loss)
     const fresh = !session || session.date !== today || !Array.isArray(session.planEn) || session.planEn.length === 0 || session.finished === true;
     if(fresh){
       const c = pc();
-      // 9/24：今日配额已用完 → 不再开新一轮（她拍板「背满每日上限才算停止」）
+      // 9/24: today's quota already used up → do not start another round (she decided: "stop only after hitting the daily limit")
       const _q = dailyQuotaLeft();
       if(_q === 0){ renderQuotaDone(); return; }
-      const all = buildQueue(today, nowISO(), _q);   // _q=null（不限）时沿用旧的 60 个/轮
-      // 排除「今天任何一轮已经出过的词」，保证新一轮与上一轮完全不重复
+      const all = buildQueue(today, nowISO(), _q);   // When _q=null (unlimited), keep the old 60 words/round
+      // Exclude "words already shown in any round today" to guarantee the new round has zero overlap with prior rounds
       const seen = getTodaySeen();
       let plan = all.filter(w => !seen.words.includes(String(w.en || '').trim().toLowerCase()));
       if(plan.length === 0 && all.length > 0){
-        // 今天到期的词本日各轮已全部出过（完成页点「再来一轮」的常见场景）：复用今日排程重开一轮，不误报空态
+        // Today's due words have all already appeared in earlier rounds today (common case: clicking "one more round" on the completion page): reuse today's schedule to start a round, do not falsely report empty state
         plan = all.slice();
       }
       if(plan.length === 0){
-        // 今天确实没有到期词：未掌握的词被记忆曲线排在之后几天，空态要说清数字，避免与首页「待学习」互相矛盾
+        // There truly are no due words today: unmastered words were scheduled for later days by the memory curve; the empty state should state the numbers clearly to avoid contradicting the home page's "to study" count
         const pending = _wbAll.filter(w => w && w.cleared !== true).length;
-        // 今日错词入口（9/21）：当天答错/不认识过的词随时可重练，不受到期排程限制；N=0 不显示
+        // Today's wrong-words entry (9/21): words answered wrong or marked unknown today can be repracticed any time, not restricted by due scheduling; hidden when N=0
         const wrongEns = todayWrongEns();
         const wrongBtnHtml = (wrongEns.length && typeof startWrongReview === 'function')
           ? '<div style="margin-top:14px"><button class="btn btn-primary" id="dailyWrongBtn" title="重练今天答错/不认识的词">重练今天错词（' + wrongEns.length + '）</button></div>'
@@ -1248,7 +1248,7 @@ async function autoStartSeeWord(){
         if(wrongEns.length && typeof startWrongReview === 'function'){
           const dwb = document.getElementById('dailyWrongBtn');
           if(dwb) dwb.addEventListener('click', () => {
-            // 按 en 取活词对象（已不在词库的自动过滤），走通用重练通道
+            // Fetch the live word object by en (automatically filter those no longer in the bank), then use the general reproach channel
             const words = wrongEns.map(en => findWordByEn(en)).filter(Boolean);
             if(words.length) startWrongReview(words);
           });
@@ -1256,13 +1256,13 @@ async function autoStartSeeWord(){
         clearDailySession();
         return;
       }
-      // 之之 9/18：题序不再随机打乱——buildQueue 已按「逾期越久越先背」排序，shuffle 会把该顺序毁掉
-      //（旧默认 shuffle:true 是「逾期词不先出」的真凶）。选项顺序仍由 makeOptions 独立乱序，不受影响。
-      // 9/24：「每轮题量」设置已下线 —— 一轮的词数改由「每日学习上限」的剩余配额决定
-      //（上限 0=不限时沿用旧口径：buildQueue 自己按 DAILY_DUE_CAP=60 截断）。buildQueue 已按复习优先级排序，直接截断即可。
+      // Zhizhi 9/18: question order is no longer shuffled — buildQueue already sorts by "more overdue first", and shuffle destroys that order
+      // (The old default shuffle:true was the real culprit behind "overdue words not appearing first"). Option order is still shuffled independently by makeOptions, unaffected.
+      // 9/24: the "questions per round" setting is retired — words per round is now decided by the remaining quota of the "daily study limit"
+      // (When the limit is 0=unlimited, the old rule applies: buildQueue truncates at DAILY_DUE_CAP=60 itself). buildQueue already sorts by review priority, so direct truncation is enough.
       if(_q != null && plan.length > _q) plan = plan.slice(0, _q);
-      // 之之 9/9 修正：开轮不再 markSeen（旧逻辑把整轮计划词在没背时就算「今日已练」→ 数字虚高、复用轮永远不动），
-      // 改为 finishPractice 答完才计入；跨轮防重复出题改用「今日真实背完的词」过滤，中途放弃的词下一轮会重新出现（更合理）。
+      // Zhizhi 9/9 fix: starting a round no longer calls markSeen (old logic counted all planned words as "practiced today" before they were studied → inflated numbers, reused rounds never changed),
+      // changed to count only after finishPractice is answered; cross-round duplicate prevention now filters by "words actually finished today", and words abandoned mid-round reappear in the next round (more reasonable).
       session = {
         date: today,
         planEn: plan.map(w => String(w.en).trim().toLowerCase()),
@@ -1279,15 +1279,15 @@ async function autoStartSeeWord(){
       wbSave();
     }
 
-    // —— 题量收归：今日剩余配额小于已锁定轮次词数时，截断到配额（保留已过的词，去除未开始的冗余词）——
-    //    解决「设置改成 20 但当天已建过 50 词轮次、改设置不生效」的问题（之之 8/31 反馈；9/24 配额口径沿用）
-    //    勾选练习轮（poolMode）不收归：她勾多少词就练多少，不受配额影响（9/17）
+    // —— Question-count consolidation: when today's remaining quota is less than the locked round's word count, truncate to quota (keep words already passed, remove unstarted extras)——
+    //    Fixes "setting changed to 20 but a 50-word round already created today, setting change not applied" (Zhizhi reported 8/31; 9/24 quota rule carries forward)
+    //   Selected-word practice rounds (poolMode) are not consolidated: she practices as many words as she selects, unaffected by quota (9/17)
     {
       const _q = dailyQuotaLeft();
       const _cap = (_q != null) ? _q : session.planEn.length;
       if(!session.poolMode && session.planEn.length > _cap){
         const _passedSet = new Set((session.passed || []).map(e => String(e).trim().toLowerCase()));
-        const _capEff = Math.max(_cap, _passedSet.size);   // 绝不丢弃已过的词
+        const _capEff = Math.max(_cap, _passedSet.size);   // Never discard words already passed
         const _order = (session.queueOrder && session.queueOrder.length) ? session.queueOrder : session.planEn;
         const _kept = _order.filter(en => _passedSet.has(en));
         const _rest = _order.filter(en => !_passedSet.has(en));
@@ -1299,28 +1299,28 @@ async function autoStartSeeWord(){
       }
     }
 
-    // —— 重建内存会话：planEn 中未 passed、且仍在词库的，按 queueOrder 顺序 ——
+    // —— Rebuild in-memory session: words in planEn not passed and still in the bank, in queueOrder order ——
     const s = session;
-    // 只把「属于当前 planEn」的 passed 算进本轮进度；避免 mergeData 跨设备/跨轮次并集污染后 counted > initLen
+    // Only count passed words that "belong to the current planEn"; avoids counted > initLen after mergeData cross-device/cross-round union pollution
     const sessionPassedInPlan = new Set((s.passed || []).filter(en => (s.planEn || []).includes(en)));
     pq = { mode:'study', queue:[], idx:0, initLen: s.planEn.length, correct: sessionPassedInPlan.size,
-           lastEn: null,          // 9/26：上一题 en（小写，供顶部「← 上一词」回顾；pq.idx 恒 0 不可用）
+           lastEn: null,          // 9/26: previous question's en (lowercase, for top "← previous word" review; pq.idx is always 0 and unusable)
            revealed:false, answer:null, wrongList:[],
            stats: s.stats || { known:0, unknown:0 },
-           counted: new Set(sessionPassedInPlan), // 已过的词不重复计数（仅限本轮 planEn 内）
+           counted: new Set(sessionPassedInPlan), // Words already passed are not counted twice (limited to this round's planEn)
            passed: Array.from(sessionPassedInPlan),
-           total: sessionPassedInPlan.size,       // 本轮已作答过的唯一词数
-           reholdMap:{},   // P0-2：本词当场重考次数（仅内存，不持久化，key=小写单词）
-           shortMode: new Set(),  // 本轮"答错/不认识过"的词集合 → 需短线分散重复3次才过
-           attempts:{},    // 本词本轮作答次数（防死循环）
+           total: sessionPassedInPlan.size,       // Number of unique words answered in this round
+           reholdMap:{},   // P0-2: number of times this word is retested on the spot (memory only, not persisted, key=lowercase word)
+           shortMode: new Set(),  // Set of words "answered wrong / marked unknown" in this round → require 3 spaced repetitions before passing
+           attempts:{},    // Number of answers for this word in this round (prevents infinite loop)
            sessionStart: s.sessionStart || Date.now(),
-           // WORDBOOK-UX-1（11-10 样子稿）：撤销单槽快照 + 自动进词定时器句柄 + 自评翻卡标记
+           // WORDBOOK-UX-1 (11-10 mockup): undo single-slot snapshot + auto-advance-to-next-word timer handle + self-assessment flip-card flag
            undoStack: [], undoTimer: null, advanceTimer: null, _selfRevealed: false };
     const order = (s.queueOrder && s.queueOrder.length) ? s.queueOrder : s.planEn;
     pq.queue = order
       .map(en => findWordByEn(en))
       .filter(w => w && !(s.passed || []).includes(String(w.en).trim().toLowerCase()));
-    // 续背恢复：把上次没重复满3次的词重新标记为 shortMode，继续分散重复
+    // Resume from interruption: re-mark words that didn't complete 3 repetitions as shortMode, continue spaced repetition
     for(const w of pq.queue){ if((w.shortCount || 0) > 0) pq.shortMode.add(String(w.en).trim().toLowerCase()); }
     $('#progBarWrap').hidden = false;
     updateWordStats();
@@ -1331,7 +1331,7 @@ async function autoStartSeeWord(){
       finishPractice();
       return;
     }
-    // 刷新恢复：若停留在某个词，则直接渲染该题
+    // Restore on refresh: if stopped at a certain word, render that question directly
     if(s.currentEn){
       const cur = findWordByEn(s.currentEn);
       if(cur && pq.queue.some(w => String(w.en).trim().toLowerCase() === String(cur.en).trim().toLowerCase())){
@@ -1352,8 +1352,8 @@ async function autoStartSeeWord(){
   }
 }
 
-// ======= 勾选练习：用词库勾选的词池强制开新轮（9/17 词库四件套）=======
-// 无视当天已锁定的轮次与 batchSize 截断；session 带 poolMode 标记，题量收归段跳过。
+// ======= Selected-word practice: force a new round from the word pool selected in the word bank (9/17 word bank quartet)=======
+// Ignore the day's locked round and batchSize truncation; the session carries a poolMode flag, and the question-count consolidation step is skipped.
 function startSessionFromPool(poolEn){
   const ens = (poolEn || []).map(e => String(e || '').trim().toLowerCase()).filter(Boolean);
   const uniq = Array.from(new Set(ens));
@@ -1377,12 +1377,12 @@ function startSessionFromPool(poolEn){
       finished: false,
       lastTouch: Date.now(),
       sessionStart: Date.now(),
-      poolMode: true        // 勾选练习轮标记：不参与题量收归
+      poolMode: true        // Selected-word practice round flag: not subject to question-count consolidation
     };
     wbSetSession(session);
     wbSave();
     pq = null;
-    switchWordTab('study');  // pq 为空 → autoStartSeeWord() 走「续上当天轮次」分支出题
+    switchWordTab('study');  // pq empty → autoStartSeeWord() takes the "resume today's round" branch to generate a question
     return true;
   }catch(err){
     console.error('[practice] startSessionFromPool 失败', err);
@@ -1390,9 +1390,9 @@ function startSessionFromPool(poolEn){
   }
 }
 
-// ======= 当日词表锁定 + 进度持久化（草稿自动存档）=======
-// 按 en（小写）在词库里取活词对象，用作当日 session 的稳定键。
-// design/78：保留为 wbFind 的别名（数据源路由在 wordbank.js——custom 走 DATA.words、官方走内存词数组）
+// ======= Lock today's word list + persist progress (draft auto-save)=======
+// Fetch the live word object by en (lowercase) from the word bank, used as the stable key for the day's session.
+// design/78: kept as an alias of wbFind (data-source routing is in wordbank.js — custom uses DATA.words, official uses the in-memory word array)
 function findWordByEn(en){
   if(typeof wbFind === 'function') return wbFind(en);
   const k = String(en || '').trim().toLowerCase();
@@ -1402,14 +1402,14 @@ function findWordByEn(en){
 function clearDailySession(){
   if(wbSession()){ wbSetSession(null); wbSave(); }
 }
-// 把当前内存会话快照写入当日 session（仅当天有效），供刷新/跳转后恢复
-// design/78：session 读写经 wbSession/wbSetSession 路由（custom=DATA.dailySession / official=banks[x].session）
+// Write a snapshot of the current in-memory session into the day's session (valid only that day), for restoration after refresh/navigation
+// design/78: session reads/writes route via wbSession/wbSetSession (custom=DATA.dailySession / official=banks[x].session)
 function saveDailySession(){
   if(!pq) return;
   const s = wbSession();
   if(!s) return;
-  if(pq.isWrongReview) return;                   // 重练错词是临时模式，不覆盖正常 dailySession
-  if(s.date !== todayKey()) return;              // 只保存当天，跨天不污染
+  if(pq.isWrongReview) return;                   // Wrong-word repractice is a temporary mode and does not overwrite the normal dailySession
+  if(s.date !== todayKey()) return;              // Save only for the current day, no cross-day pollution
   s.passed = (pq.passed || []).slice();
   s.queueOrder = pq.queue.map(w => String(w.en || '').trim().toLowerCase());
   s.stats = { known: (pq.stats && pq.stats.known) || 0, unknown: (pq.stats && pq.stats.unknown) || 0 };
@@ -1421,12 +1421,12 @@ function saveDailySession(){
   s.lastTouch = Date.now();
   wbSave();
 }
-/* PERF-WRITE-1（11-04 夜班，B2 审计 R1）：一次作答只落一次盘。
-   原来每条答题分支各自 wbSave()，末尾 saveDailySession() 内部又 wbSave() 一次 ——
-   同一份内存状态被整包序列化+写盘两遍（官方词库 2651 词实测约 60ms/遍，她一题吃 120ms）。
-   这里把「一定落盘」收成一个口子：saveDailySession 正常路径内部已写过；
-   它在三种情况下 early return（无 session / 重练错词 / 跨天），那三种才补写一次。
-   🔴 不动 saveDailySession 内部、不动 wbSave、不动 _persist/_dirty、不动判分与 SRS 字段。 */
+/* PERF-WRITE-1 (night shift 11-04, B2 audit R1): one answer writes to storage exactly once.
+   Previously each answer branch called wbSave() on its own, and saveDailySession() called wbSave() once more at the end —
+   the same in-memory state was serialized and written twice (measured ~60ms per write on the official bank of 2651 words, so 120ms per question for her).
+   Here "always write to storage" is consolidated into a single gate: saveDailySession already writes internally on the normal path;
+   it early-returns in three cases (no session / wrong-word repractice / different day), and only those three cases add a write here.
+   🔴 Do not change the internals of saveDailySession, wbSave, _persist/_dirty, grading, or SRS fields. */
 function ensureAnswerSaved(){
   saveDailySession();
   const s = wbSession();
@@ -1434,7 +1434,7 @@ function ensureAnswerSaved(){
     try{ wbSave(); }catch(e){ console.error('[practice] 作答落盘失败', e); }
   }
 }
-// 清空当日 session 并重建（"再来一轮"用：当天内重新锁定一份词表）
+// Clear the day's session and rebuild (for "one more round": re-lock a word list within the same day)
 function restartToday(){
   cancelSpeak();
   clearDailySession();
@@ -1448,13 +1448,13 @@ function setWordFullscreen(on){
   } else {
     document.body.classList.remove('word-fullscreen');
   }
-  /* WORD-2（10-26）：全屏态同步显示/隐藏「退出沉浸」条。
-     🔴 顶栏与页内 tab 在全屏态都被藏了，只剩 #fullscreenBtn 一枚无文字图标 ——
-        用户（尤其手机，没有 Esc）找不到出口。这条是唯一明确可读的退出路径。
-     用 hidden 属性而不是 CSS 类：软导航重跑/状态错乱时不会两处都藏或都露。 */
+  /* WORD-2 (10-26): show/hide the "Exit immersion" bar in sync with fullscreen mode.
+     🔴 In fullscreen the top bar and in-page tabs are hidden, leaving only #fullscreenBtn as an unlabeled icon —
+        users (especially on mobile, with no Esc) cannot find a way out. This bar is the only clearly readable exit path.
+     Use the hidden attribute rather than a CSS class: on soft-navigation reruns or state glitches, the two places cannot both end up hidden or both shown. */
   var exitBar = $('#wdFsExit');
   if(exitBar) exitBar.hidden = true;
-  fitWordOneLine();   // 9/9：全屏字号基准不同（clamp 最大 52px），切换后要按新基准重算单行字号
+  fitWordOneLine();   // 9/9: fullscreen uses a different font-size baseline (clamp max 52px), recalculate single-line font size against the new baseline after switching
   const btn = $('#fullscreenBtn');
   if(!btn) return;
   if(on){
@@ -1476,7 +1476,7 @@ function masterWord(cur){
     if(cur.id && w.id) return w.id === cur.id;
     return String(w.en || '').trim().toLowerCase() === k;
   };
-  // design/78：官方词库静态只读——「已掌握」= 写入 prog 的毕业态（退出学习队列），不从词包删词
+  // design/78: official word bank is static read-only — "Mastered" = write the graduation state into prog (exit the study queue), words are not deleted from the pack
   if(wbActive() !== 'custom'){
     cur.cleared = true;
     cur.level = 7;
@@ -1500,14 +1500,14 @@ function masterWord(cur){
   }
   DATA.words = (DATA.words || []).filter(w => !same(w));
   pq.queue = pq.queue.filter(w => !same(w));
-  // 墓碑（与 words.js deleteWord 同格式 'en:'+小写）：不记墓碑的话，云同步合并会把已掌握的词复活回来
-  if(typeof addWordTombstone === 'function') addWordTombstone(cur.en);   // 内部已处理 deletedIds + 反向墓碑撤销
+  // Tombstone (same format as words.js deleteWord: 'en:'+lowercase): without a tombstone, cloud sync merge would resurrect mastered words
+  if(typeof addWordTombstone === 'function') addWordTombstone(cur.en);   // deletedIds and reverse-tombstone undo are handled internally
   else {
     DATA.deletedIds = DATA.deletedIds || [];
     const _tomb = 'en:' + String(cur.en || '').toLowerCase();
     if(!DATA.deletedIds.includes(_tomb)) DATA.deletedIds.push(_tomb);
   }
-  // 从当日计划移除（分母缩减，不计入已掌握进度）
+  // Remove from today's plan (shrink the denominator, not counted as mastered progress)
   if(!pq.isWrongReview && wbSession() && wbSession().date === todayKey()){
     const s = wbSession();
     s.planEn = (s.planEn || []).filter(e => e !== k);
@@ -1521,14 +1521,14 @@ function masterWord(cur){
   nextQuestion();
 }
 
-// 已掌握按钮：固定在进度条下方工具行（设置按钮左侧）——14:22 头部行只留 chip+数字（照 design/54 原型），
-// 功能按钮整体下移。按钮随每题重绑当前词；非答题态（完成页/空态/错误态）由 removeMasteredBtn 移除。
+// Mastered button: pinned to the tool row below the progress bar (left of the settings button) — at 14:22 the header row kept only chip+number (per design/54 mockup),
+// and function buttons moved down as a whole. The button is rebound to the current word on every question; in non-answering states (completion / empty / error) it is removed by removeMasteredBtn.
 function ensureMasteredBtn(cur){
-  /* 🔴 WD-PAGE-REDESIGN-1（10-28）：她口述第②条「已掌握那个按钮不能去掉」——
-     按钮保留，但位置按终稿底部 .bottom-actions：和「不知道」并排、同高同圆角。
-     原来它被插进头部 #wordToolsRow 第一个位置，终稿头部没有它（头部是回看/工具），
-     放那儿会挤掉「上一个单词」的位置。
-     回退链：优先 .answer-btns（每题重建，所以每题都会新插一次）→ 没有就退回头部（保兼容）。 */
+  /* 🔴 WD-PAGE-REDESIGN-1 (10-28): she dictated point ② "the Mastered button must not be removed" —
+     keep the button, but position it per the final mockup's bottom .bottom-actions: side by side with "Don't know", same height and border radius.
+     Originally it was inserted as the first item in the header #wordToolsRow; the final header has no place for it (header is for review/tools),
+     putting it there would squeeze out the "previous word" slot.
+     Fallback chain: prefer .answer-btns (rebuilt every question, so reinserted each question) → fall back to the header if absent (for compatibility). */
   const row = document.querySelector('#practiceBody .answer-btns') || document.getElementById('wordToolsRow');
   if(!row) return;
   let mb = document.getElementById('masteredBtn');
@@ -1550,26 +1550,26 @@ function removeMasteredBtn(){
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   WD-DICT-LOG-1（11-01）· 听写记录（入口 + 列表）
+   WD-DICT-LOG-1 (11-01) · Dictation log (entry + list)
    ──────────────────────────────────────────────────────────────────
-   需求：听写页要有一个「听写记录」小入口，点开能看到自己听写过哪些词、对没对。
-   🔴 本笔的边界（一行都不许越）：
-      · 判题 / SRS / 短线重复 / 每日上限 / 今日已练 全部原样走既有 judge()，
-        这里只在 judge 之前**记一笔账**，不改任何入参、不看返回值。
-      · 记录存**站点独立 localStorage 键**（不是 DATA 字段）：
-        ① 不参与云同步/合并协议（不用改 common-merge 白名单）；
-        ② 不进 hubSave 的整包 JSON.stringify —— 11-01 词库卡死就是全量写盘压死的，
-           这里如果往 DATA 里塞数组，每答一题都多一份落盘量，属于同一类病根。
-        ③ 与 js/wd-dict.js 的 wdd_key_sound 同口径（轻量偏好类数据走独立键）。
-      · 不新增设置项、不加开关、不做导出删改，只做「入口 + 列表」。
-   🔴 样式用本文件注入 <style>（页面 CSS css/p/practice.css 属 A2 领地，本笔不动它）——
-      与 js/exam-timer.js 注入 .tmr 的写法同源。
-   🔴 软导航会 window.eval 重跑本脚本：函数声明会重新定义（幂等），
-      document 上的 keydown 委托用 window 守卫只挂一次（BANK-ESC-DELEGATE-1 的教训：
-      每次开弹层裸挂监听 = 泄漏）。
+   Requirement: the dictation page needs a small "Dictation log" entry; opening it shows which words were dictated and whether each was correct.
+   🔴 Scope of this change (not one line beyond these boundaries):
+      · Grading / SRS / short-term repetition / daily limit / practiced-today all continue through the existing judge() untouched,
+        this change only **records a log entry** before judge, changing no input arguments and reading no return value.
+      · The log is stored under a **site-specific localStorage key** (not a DATA field):
+        ① It does not participate in cloud sync/merge protocol (no change to the common-merge whitelist);
+        ② It does not enter hubSave's whole-package JSON.stringify — the 11-01 word bank freeze was caused by saturating full-package writes,
+           adding an array to DATA here would increase the write payload on every answer, the same root cause.
+        ③ Consistent with js/wd-dict.js's wdd_key_sound (lightweight preference-like data uses a separate key).
+      · No new settings, no toggles, no export/edit/delete — only "entry + list".
+   🔴 Styles are injected via <style> in this file (page CSS css/p/practice.css belongs to A2's territory and is not touched here) —
+      same pattern as js/exam-timer.js injecting .tmr.
+   🔴 Soft navigation re-runs this script via window.eval: function declarations are redefined (idempotent),
+      the keydown delegation on document is attached once behind a window guard (lesson from BANK-ESC-DELEGATE-1:
+      attaching a bare listener every time a modal opens = leak).
    ══════════════════════════════════════════════════════════════════ */
 var WDD_LOG_KEY = 'ielts_hub_wdd_log_v1';
-var WDD_LOG_CAP = 300;                      // 只留最近 300 条，够看且不撑爆存储
+var WDD_LOG_CAP = 300;                      // Keep only the most recent 300 entries: enough to review without bloating storage
 
 function wddLogRead(){
   try{
@@ -1581,7 +1581,7 @@ function wddLogRead(){
 function wddLogWrite(list){
   try{ localStorage.setItem(WDD_LOG_KEY, JSON.stringify((list || []).slice(0, WDD_LOG_CAP))); }catch(e){}
 }
-/* 记一笔：判定前调用。picked = 她打进去的原文（答对时不留，省体积） */
+/* Log a record: called before grading. picked = the raw text she typed (not kept when correct, to save space) */
 function wddLogAdd(w, picked, ok){
   if(!w || !w.en) return;
   var bk = 'custom';
@@ -1603,12 +1603,12 @@ function wddLogInjectCss(){
   var st = document.createElement('style');
   st.id = 'wddLogCss';
   st.textContent = ''
-    /* 入口：贴着听写提示行走的小文字链，不抢戏（不放头部工具组，避免手机档挤掉模式/设置） */
+    /* Entry: a small text link hugging the dictation hint row, not stealing focus (not placed in the header tool group, to avoid squeezing out mode/settings on mobile) */
     + '#practiceBody .pw-dict-hint .wdd-log-entry{appearance:none;font:inherit;font-size:12px;font-weight:650;'
     +   'color:var(--primary-700,#237a74);background:none;border:0;border-bottom:1px dashed currentColor;'
     +   'padding:0 0 1px;margin-left:2px;cursor:pointer;line-height:1.5}'
     + '#practiceBody .pw-dict-hint .wdd-log-entry:hover{color:var(--primary,#3a9a93)}'
-    /* 遮罩 + 卡片：尺寸全部按视口夹，手机档不可能出现横向溢出 */
+    /* Overlay + card: all dimensions clamped to the viewport, horizontal overflow impossible on mobile */
     + '.wddl-mask{position:fixed;inset:0;z-index:9700;background:rgba(17,24,39,.45);display:flex;'
     +   'align-items:center;justify-content:center;padding:16px;box-sizing:border-box}'
     + '.wddl-card{position:relative;background:var(--surface,#fff);color:var(--ink,#24272c);'
@@ -1642,7 +1642,7 @@ function wddLogInjectCss(){
   document.head.appendChild(st);
 }
 
-/* 关闭：只关存在的那个，不摘监听（监听是常驻委托，见下方 bindWddLogOnce） */
+/* Close: only close the one that exists, do not remove the listener (the listener is a permanent delegation, see bindWddLogOnce below) */
 function wddLogClose(){
   var m = document.getElementById('wddLogMask');
   if(m && m.parentNode) m.parentNode.removeChild(m);
@@ -1655,7 +1655,7 @@ function wddLogRenderBody(list){
   }
   var today = todayKey();
   var html = '', curDay = null, dayCount = 0, okCount = 0;
-  /* 日期分组标题：今天 / 昨天 / YYYY-MM-DD —— 只做分组，不新造统计口径 */
+  /* Date group headings: today / yesterday / YYYY-MM-DD — grouping only, no new statistics definitions */
   function dayLabel(d){
     if(d === today) return '今天';
     var y = new Date(); y.setDate(y.getDate() - 1);
@@ -1685,7 +1685,7 @@ function wddLogRenderBody(list){
 
 function wddLogOpen(){
   if(!document.body) return;
-  if(document.getElementById('wddLogMask')) return;    // 已开着就不重复叠
+  if(document.getElementById('wddLogMask')) return;    // Do not stack duplicates if already open
   try{ wddLogInjectCss(); }catch(e){}
   var list = wddLogRead();
   var ok = 0;
@@ -1705,12 +1705,12 @@ function wddLogOpen(){
   document.body.classList.add('wddl-open');
   var cb = document.getElementById('wddLogClose');
   if(cb) cb.onclick = wddLogClose;
-  /* 点遮罩空白处关闭（点卡片内部不关） */
+  /* Click blank overlay area to close (clicking inside the card does not) */
   mask.addEventListener('click', function(e){ if(e.target === mask) wddLogClose(); });
   bindWddLogEsc();
 }
 
-/* 常驻一条 Esc 委托：只在弹层真的存在时才关闭，不重复挂（软导航重跑脚本也只会有一条） */
+/* One permanent Esc delegation: close only when the modal actually exists, never attach twice (even when soft navigation reruns the script there is only one) */
 function bindWddLogEsc(){
   if(window.__wddLogEscBound) return;
   window.__wddLogEscBound = true;
@@ -1724,30 +1724,30 @@ function bindWddLogEsc(){
 
 function nextQuestion(){
   if(!pq) return;
-  // 9/23 她改口径：进练习/出题不再自动开「背单词」计时——要等她答了第一题（judge 入口）才开表，
-  // 否则「只是打开页面看一眼」的时间也被算成背词时长。
+  // 9/23 she changed the rule: entering practice/generating a question no longer automatically starts the "vocabulary study" timer — the clock starts only after she answers the first question (judge entry),
+  // otherwise time spent "just opening the page for a look" is counted as vocabulary study time.
   try{
     cancelSpeak();
     updateProgBar();
     if(pq.idx >= pq.queue.length){ finishPractice(); return; }
-    // 9/25：上限中途被调低到「已背」以下 → 当场停（她拍板「背满就停」，不能靠剩下一轮慢慢扣）。
-    // 只在本轮还没背完时触发；正常背满时是上面那行 finishPractice 先跑，不重复。
+    // 9/25: if the limit is lowered mid-session below the number already studied → stop immediately (she decided: "stop when the limit is hit", not slowly deducting it over another round).
+    // Trigger only while this round is not yet finished; on a normal limit hit the finishPractice line above runs first, no duplication.
     if(!pq.isWrongReview && typeof dailyQuotaLeft === 'function' && dailyQuotaLeft() === 0){
       try{ flushPracticed(); const s0 = wbSession(); if(s0 && s0.date === todayKey()){ s0.finished = true; saveDailySession(); } }catch(e){}
       renderQuotaDone(); return;
     }
     const cur = pq.queue[pq.idx];
     if(!cur || cur.en == null || String(cur.en).trim() === ''){
-      pq.queue.splice(pq.idx, 1);          // 脏词直接剔除，避免死循环
+      pq.queue.splice(pq.idx, 1);          // Remove dirty words directly to avoid an infinite loop
       saveDailySession();
       nextQuestion();
       return;
     }
-    saveDailySession();   // 记录当前词，刷新可恢复
+    saveDailySession();   // Record the current word so refresh can restore it
     renderQuestion(cur);
   }catch(err){
     console.error('[practice] nextQuestion 失败', err);
-    removeMasteredBtn();   // 错误态没有可作答的当前词：移除「已掌握」按钮
+    removeMasteredBtn();   // Error state has no answerable current word: remove the "Mastered" button
     $('#practiceBody').innerHTML = '<div class="q-word">题目渲染失败</div>' +
       '<div class="q-cn">' + escapeHtml(String(err && err.message ? err.message : err)) + '</div>' +
       '<div style="margin-top:16px"><button class="btn" id="skipBad">跳过本题</button> <button class="btn btn-primary" id="retryStart2">重新开始</button></div>';
@@ -1757,16 +1757,16 @@ function nextQuestion(){
   }
 }
 
-/* 背词场景释义裁剪（9/7 之之要求两轮澄清后定版）：单词只展示**最常用的一个词性**（首个词性组）
-   及**该词性下的全部中文释义**，后续词性组（"v. xxx"段起）整组不显示；词组全显。
-   词库浏览页仍展示全部词性+释义（words.js formatMean），两场景互不影响。
-   段首内联词性（"n. 理由；根据"）提进标签位返回，避免标签+释义重复显示词性。
-   词性缩写白名单匹配（n/v/vt/vi/adj/adv/prep/…），防「U.S. 价格」式段首被误判为新词性组截断。 */
+/* Definition trimming in the study scenario (finalized after two rounds of clarification at Zhizhi's request on 9/7): for a single word show only **the most common part of speech** (first POS group)
+   and **all Chinese definitions under that POS**; hide the whole subsequent POS groups (starting at "v. xxx"); phrases show all.
+   The word bank browsing page still shows all parts of speech + definitions (words.js formatMean); the two scenarios do not affect each other.
+   Inline POS at the start of a segment ("n. reason; basis") is promoted into the label slot and returned, avoiding duplicate POS in label + definition.
+   POS abbreviation whitelist matching (n/v/vt/vi/adj/adv/prep/…) prevents a segment start like "U.S. price" from being misread as a new POS group and truncated. */
 var _RE_POS_SEG = /^(n|v|vt|vi|adj|adv|prep|conj|pron|art|num|int|phrase|phr)\s*\.\s*(.*)$/i;
-/* 听音/看词选义的选项只应显示中文释义。词组词库的 cn 是「carbon 碳 ｜ dioxide 二氧化物」这种
-   「英文原词 中文」段用 ｜ 分隔的格式：段首英文 token 在选项里喧宾夺主，用户看到的就是"选项全是英文"。
-   这里按 ｜ 分段，去掉每段段首的英文 token，保留其后的中文；括号注释等非段首英文不动，空段过滤。
-   只对词组（en 含空格）套用—— 单词词库的 cn 是纯中文+词性缩写，不套这个规则，防误伤词性标注。 */
+/* Options for listen-audio / see-word meaning questions should display only Chinese definitions. For phrase banks, cn is in the format "carbon tan | dioxide eryanghuawu" —
+   segments separated by a fullwidth vertical bar with an English token at the start of each: those English tokens steal the show in options, so users see "all options are English".
+   Here split by the fullwidth vertical bar, strip the leading English token of each segment, keep the Chinese after it; leave non-leading English (e.g. parenthetical notes) untouched, filter empty segments.
+   Apply only to phrases (en contains spaces) — single-word banks have cn as pure Chinese + POS abbreviations, so this rule is not applied, to avoid damaging POS labels. */
 function pureCn(cn){
   return String(cn || '').split('｜').map(seg => {
     const s = seg.trim();
@@ -1776,29 +1776,29 @@ function pureCn(cn){
 }
 function practiceSense(w){
   const cn = String(w.cn || '').trim();
-  if(/\s/.test(String(w.en || '')) || !cn) return { tag: '', cn: pureCn(cn) };   // 词组/空释义：全显（词组 cn 去段首英文 token）
+  if(/\s/.test(String(w.en || '')) || !cn) return { tag: '', cn: pureCn(cn) };   // Phrases / empty definitions: show all (phrase cn has the leading English token stripped)
   const segs = cn.split(/[；;;﹔]/).map(s => s.trim()).filter(Boolean);
   if(!segs.length) return { tag: '', cn };
   const pm = segs[0].match(_RE_POS_SEG);
   const tag = pm ? pm[1].toLowerCase() + '.' : '';
   const parts = [pm ? pm[2] : segs[0]];
   for(let i = 1; i < segs.length; i++){
-    if(_RE_POS_SEG.test(segs[i])) break;      // 撞到下一个词性组即停：只留最常用词性
+    if(_RE_POS_SEG.test(segs[i])) break;      // Stop when hitting the next POS group: keep only the most common part of speech
     parts.push(segs[i]);
   }
   return { tag, cn: parts.filter(Boolean).join('；') };
 }
 
-/* 10-24 RV-1：P-3 v2 加的 wordSideHtml()（「这个词的底细」右侧栏）已整函数撤掉
-   （她 01:1x「回退到原来的样子」）。它的数据全来自现成字段、没新造任何东西，
-   所以撤掉它不影响 w.level / w.errTotal / w.lastReview 任何一个 —— 判题与 SRS 零变化。
-   ⚠️ 外科式摘除，不是整笔 revert：同提交的 1-1 搜索卡与登录引导条必须留着。 */
+/* 10-24 RV-1: the P-3 v2 addition wordSideHtml() (the right-hand "details of this word" sidebar) has been removed entirely
+   (she said at 01:1x: "revert to the original look"). All its data came from existing fields and it created nothing new,
+   so removing it does not affect any of w.level / w.errTotal / w.lastReview — grading and SRS are unchanged.
+   ⚠️ Surgical removal, not a whole-change revert: the 1-1 search card and the login guide bar from the same commit must stay. */
 
-/* WD-PAGE-REDESIGN-1（10-28）：真题原句里把目标词高亮成 <mark>（终稿 .example mark 形态）。
-   要点：① 先整体 escapeHtml 再只对「单词本身」包 mark —— 顺序反过来会把 mark 标签也转义掉；
-        ② 大小写不敏感；③ 词边界用 \b 尽量只高亮整词（species 不命中 subspecies）；
-        ④ 只替换第一处（一句话里同一词出现两次以上，高亮第一处即可，多了反而花）；
-        ⑤ 正则元字符转义（词组词库里有带空格的条目，将来出现 "e.g." 这类也安全）。 */
+/* WD-PAGE-REDESIGN-1 (10-28): highlight the target word as <mark> in authentic example sentences (final form .example mark).
+   Key points: ① escapeHtml the whole string first, then wrap only "the word itself" in mark — reversing the order escapes the mark tags too;
+        ② case-insensitive; ③ use \b word boundaries to try to highlight whole words only (species does not match subspecies);
+        ④ replace only the first occurrence (if the same word appears twice in one sentence, highlight the first only; more looks cluttered);
+        ⑤ escape regex metacharacters (the phrase bank contains spaced entries, and future entries like "e.g." must also be safe). */
 function highlightWord(sentence, word){
   const safe = (typeof escapeHtml === 'function') ? escapeHtml(sentence) : String(sentence || '');
   const w = String(word || '').trim();
@@ -1808,7 +1808,7 @@ function highlightWord(sentence, word){
   try{
     const re = new RegExp('\\b(' + reSrc + ')\\b', 'i');
     if(re.test(safe)) return safe.replace(re, '<mark>$1</mark>');
-    /* 词组/带连字符这类 \b 边界不成立时，退回「不加边界的第一处」 */
+    /* For phrases / hyphenated words where \b boundaries do not apply, fall back to "first occurrence without boundaries" */
     const re2 = new RegExp(reSrc, 'i');
     if(re2.test(safe)) return safe.replace(re2, '<mark>$&</mark>');
   }catch(e){}
@@ -1818,45 +1818,45 @@ function highlightWord(sentence, word){
 function renderQuestion(cur, isRehold){
   if(!pq) return;
   pq.answer = cur;
-  ensureWordV12(cur);    // design/77：applyOverdue 已退役——逾期由 p 衰减自然表达（出题排序 p 升序先考快忘的）
+  ensureWordV12(cur);    // design/77: applyOverdue is retired — overdue is expressed naturally by p decay (question sorting is ascending p, so the fastest-forgetting words are tested first)
   const c = pc();
   pq.revealed = false;
   pq._picked = false;
-  pq._qStartAt = Date.now();   // ETA：本题作答起点（重考/requeue 重置，重复作答时间自然累计；纯内存不落库）
-  // 听音选义：决定本题呈现模式。当场重考（isRehold）沿用原模式（不让用户换题后从听切看）。
-  // 混合模式已删（11-01 她口令「把那个混合模式删掉，就只要三个模式就行了」）。
+  pq._qStartAt = Date.now();   // ETA: answer start time for this question (reset on retest/requeue, repeated answering time accumulates naturally; memory only, not persisted)
+  // Listen-to-audio meaning questions: decide this question's presentation mode. On retest (isRehold) keep the original mode (do not let the user switch a question from audio to visual).
+  // Mixed mode has been deleted (11-01 her instruction: "delete that mixed mode, just three modes is enough").
   if(!isRehold || !pq._curQMode){
     pq._curQMode = (c.questionMode === 'audio') ? 'audio'
       : (c.questionMode === 'dictation') ? 'dictation'
       : (c.questionMode === 'self') ? 'self'
       : 'visual';
   }
-  /* 11-20 智能模式：当前词库是 smart 时，每题按词的 _smartMode 覆盖全局 questionMode。
-     词对象在 wordbank.js 的 _smartReady() 里已标注 _smartMode（dictation/audio/visual）。
-     isRehold（当场重考）时沿用原 _curQMode，不重新按词覆盖。 */
+  /* 11-20 smart mode: when the current word bank is smart, each question overrides the global questionMode with the word's _smartMode.
+     Word objects were annotated with _smartMode (dictation/audio/visual) in wordbank.js's _smartReady().
+     On isRehold (on-the-spot retest) keep the original _curQMode, do not re-override by word. */
   if(!isRehold && typeof wbActive === 'function' && wbActive() === 'smart' && cur._smartMode){
     pq._curQMode = cur._smartMode;
   }
-  /* WD-DICT-MODE-1（10-31）：听写模式。形态与听音选义同源（题干英文隐藏、只留音标+喇叭），
-     差别只有一处 —— **选项从「选释义」换成「选拼写」**（四个拼写变体）。
-     🔴 判题链路一个字不改：选项仍然挂 data-en，点击仍然走 judge(cur, dataset.en, dataset.en===cur.en)，
-        所以 SRS / 短线重复 / 统计 / 已掌握 / 不知道 全部沿用，不存在第二套判题。 */
+  /* WD-DICT-MODE-1 (10-31): dictation mode. Same form as listen-to-audio meaning questions (English stem hidden, only IPA + speaker left),
+     with exactly one difference — **options change from "choose the meaning" to "choose the spelling"** (four spelling variants).
+     🔴 The grading chain is not changed at all: options still carry data-en, clicks still go through judge(cur, dataset.en, dataset.en===cur.en),
+        so SRS / short-term repetition / statistics / Mastered / Don't Know all continue as before; there is no second grading system. */
   const audioMode = (pq._curQMode === 'audio');
   const dictMode  = (pq._curQMode === 'dictation');
-  const selfMode  = (pq._curQMode === 'self');   // WORDBOOK-UX-1：自评三档（翻卡后自己评级）
-  /* 从设置页直接进入听写/听音时，头部模式胶囊可能还停在旧值；
-     以本题真实模式为准同步一次，通用框架的文案与中间答题区保持一致。 */
+  const selfMode  = (pq._curQMode === 'self');   // WORDBOOK-UX-1: self-assessment in three tiers (user rates after flipping the card)
+  /* When entering dictation/audio directly from the settings page, the header mode pill may still show the old value;
+     sync it once against this question's actual mode so the generic framework's copy matches the middle answering area. */
   try{ if(typeof window.__wdSyncMode === 'function') window.__wdSyncMode(); }catch(e){}
 
-  /* 听写只要拼写，不需要释义干扰项那套「释义撞车」判据，单独一套生成器 */
+  /* Dictation only needs spelling and does not need the "definition collision" criterion used for definition distractors; it has its own generator */
   const opts = selfMode ? [] : (dictMode ? genDictationOptions(cur, wbWords()) : genDistractors(cur, wbWords()));
 
   let html = '';
-  // ── 顶部区：上一词回顾 ──
+  // ── Top area: previous-word review ──
   let top = '';
-  // 9/26 修：「上一词回顾」原判据 `pq.idx > 0` 恒不成立 —— pq.idx 全程为 0（过词一律
-  // splice(idx,1) 后队首滑到 idx，从不递增）→ 回顾区从未渲染过。改按 pq.lastEn 记录上一题。
-  // （isRehold=当场重考同一词，回顾保持不变）
+  // 9/26 fix: the old condition for "previous-word review", `pq.idx > 0`, was never true — pq.idx stays 0 throughout (passed words are always
+  // removed by splice(idx,1) and the head slides to idx, so it never increments) → the review area never rendered. Changed to record the previous question via pq.lastEn.
+  // (isRehold = retesting the same word on the spot, the review stays unchanged)
   const _lastEn = (!isRehold && pq.lastEn) ? pq.lastEn : '';
   if(_lastEn){
     const last = (typeof findWordByEn === 'function') ? findWordByEn(_lastEn) : null;
@@ -1866,42 +1866,42 @@ function renderQuestion(cur, isRehold){
       (last.cn ? '<span class="lw-cn">' + escapeHtml(practiceSense(last).cn) + '</span>' : '') +
       '</div>';
   }
-  /* 🔴 WD-PAGE-REDESIGN-1（10-28）：她口述第⑦条把「上一个单词」定在**左上角**（头部）。
-     原来这题正文顶上还有一条「← actually /音标/ 释义」的回顾条（.last-word），
-     跟头部那个重复了 —— 一条信息在两处出现，就是她说的「乱」。
-     保留头部那一个（点开能看整张旧词卡），正文这条不再渲染。
-     ⚠️ 容器 .practice-topzone 仍然输出空壳 —— common.css 的 fit 布局按它排，
-       直接删节点会让上下间距变（不改共享层，改这里就够）。 */
+  /* 🔴 WD-PAGE-REDESIGN-1 (10-28): she dictated point ⑦ to place "previous word" in the **top-left corner** (header).
+     Previously the question body also had a review strip above it, "← actually /IPA/ definition" (.last-word),
+     duplicating the header one — the same information in two places is the "clutter" she described.
+     Keep the header one (clicking it opens the whole old word card), stop rendering the strip in the body.
+     ⚠️ The container .practice-topzone is still emitted as an empty shell — common.css's fit layout sizes against it,
+        removing the node outright would change vertical spacing (no shared-layer changes needed; this file is enough). */
   html += '<div class="practice-topzone"></div>';
 
-  // ── 主区域 ──
-  // 🔴 WD-PAGE-REDESIGN-1（10-28）：她点头终稿 design/ssr-practice-final-2026-10-28.html 逐条落。
-  //   她 15:0x 口述 11 条里与本段直接相关的三条：
-  //   ① 顶部要真题原句（高亮目标词）—— 词库 json 的 `eg` 字段本来就存着原文例句（lstext/rdtext/phr/lstans 四本齐全），
-  //      不用造数据；aw l / qstem 两本没有 eg，那就留空不硬编。
-  //   ⑤ 答对 / 答错那一行字去掉 —— 原来 judge() 会把「✓ 释义」写进 #pwCn；
-  //      现在 #pwCn 只做「答后揭示释义」用，去掉 ✓/✗ 前缀，不再有「答对了/答错了」那句。
-  //   ⑩ 播放按钮重做 —— 新的 .wd-sound 圆钮放在音标右侧（终稿形态），旧的 #qSpeaker 通栏喇叭撤掉。
-  //   已掌握按钮已上移至顶部 word-stats 行（见 ensureMasteredBtn），题干区不再放按钮。
-  // 🔴 WD-PAGE-REDESIGN-1（10-28）：她口述第①条要「顶部真题原句」。
-  //   数据本来就在词库 json 里（rdtext/lstext/lstans/phr 四本每个词都有 `eg` 字段，存的是原文原句），
-  //   但 js/wordbank.js 的 obBankReady() 建词表时只搬了 en/cn/pos/ipa/sl，**没搬 eg** ——
-  //   那个文件是共用层（practice.html 与 home.html 共用），A2 不动它。
-  //   页面层解法：practice.html 里自己按词库 id 懒拉一份 en → eg 的只读映射（window.wdGetExample），
-  //   这里只负责用。拿不到就留空，绝不造数据 —— 她原话「词库没有例句字段的词可暂空不造数据」。
+  // ── Main area ──
+  // 🔴 WD-PAGE-REDESIGN-1 (10-28): she approved the final mockup design/ssr-practice-final-2026-10-28.html, implemented point by point.
+  //   Of the 11 points she dictated at 15:0x, these three directly concern this section:
+  //   ① Top should show an authentic example sentence (highlight the target word) — the word bank json's `eg` field already stores original example sentences (all four banks lstext/rdtext/phr/lstans),
+  //      so no data needs to be invented; the aw l / qstem banks have no eg, leave it empty there rather than fabricating.
+  //   ⑤ Remove the "correct / incorrect" line of text — previously judge() wrote "✓ definition" into #pwCn;
+  //      now #pwCn is used only to "reveal the definition after answering", with ✓/✗ prefixes removed and no more "correct/incorrect" sentence.
+  //   ⑩ Redo the play button — the new .wd-sound round button sits to the right of the IPA (final form), the old full-width #qSpeaker horn is removed.
+  // The Mastered button has been moved up to the top word-stats row (see ensureMasteredBtn); no buttons in the question stem area.
+  // 🔴 WD-PAGE-REDESIGN-1 (10-28): her dictated point ① calls for an "authentic example sentence at the top".
+  //   The data is already in the word bank json (every word in rdtext/lstext/lstans/phr has an `eg` field storing an original sentence),
+  //   but js/wordbank.js's obBankReady() only copied en/cn/pos/ipa/sl when building the word list — **eg was not copied** —
+  //   That file is the shared layer (shared by practice.html and home.html), A2 does not touch it.
+  //   Page-layer solution: practice.html lazy-loads its own read-only en -> eg mapping by wordbook id (window.wdGetExample),
+  //   this section is only responsible for consuming it. If it cannot be obtained, leave it blank and never fabricate data —— her exact words: "words in the wordbook that lack an example field can be left blank for now, do not fabricate data".
   const _eg = (function(){
     try{
       if(typeof window.wdGetExample === 'function') return String(window.wdGetExample(cur) || '').trim();
     }catch(e){}
     return (cur.eg && String(cur.eg).trim()) ? String(cur.eg).trim() : '';
   })();
-  /* WD-DICT-MODE-1：听写与听音共用 .pw-audio 那套「题干隐藏」的 CSS，
-     区别只在提示文案（选释义 / 选拼写）与标签。 */
+  /* WD-DICT-MODE-1: dictation and listening-sound share the ".pw-audio" CSS for the "hide the question stem" behavior,
+     the only difference is the hint text (choose the definition / choose the spelling) and the label. */
   const hideStem = (audioMode || dictMode);
-  /* WORDBOOK-UX-1：音标归一成「一层斜杠」（贴她点头样子稿的单斜杠样式）。
-     数据源两制：官方词库 ipa 自带斜杠（形如 /ˈænəlaɪz/），words.js 导入/补全路径
-     存的是剥掉斜杠的裸串（形如 ˈænəlaɪz）。旧模板一律再包一层斜杠，官方词
-     就显示成两层斜杠。这里归一：已带斜杠原样出，裸串才补斜杠 —— 两种来源都只显示一层。 */
+  /* WORDBOOK-UX-1: normalize IPA to "one layer of slashes" (matching the single-slash style of the layout she approved).
+     Two data sources: the official wordbook ipa already carries slashes (e.g. /ˈænəlaɪz/), while the import/completion path in
+     words.js stores the bare string with slashes stripped (e.g. ˈænəlaɪz). The old template always wrapped another layer of slashes,
+     so official words displayed with two layers of slashes. Here we normalize: if it already has slashes, output as-is; only bare strings get slashes added —— both sources then show exactly one layer. */
   const _ipaTx = (function(){
     var s = String((cur && cur.ipa) || '').trim();
     if(!s) return '&nbsp;';
@@ -1914,48 +1914,48 @@ function renderQuestion(cur, isRehold){
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>' +
       '</button>' +
     '</div>' +
-    /* WD-DICT-LOG-1（11-01）：听写提示行尾巴加一个「听写记录」小入口。
-       放这里而不是头部工具组：手机档头部右上是模式/设置/全屏三枚，加第四枚会挤掉模式钮。 */
+    /* WD-DICT-LOG-1 (11-01): add a small "dictation record" entry at the tail of the dictation hint line.
+       Placed here rather than in the header tool group: on the mobile layout the header top-right already holds mode/settings/fullscreen, adding a fourth button would crowd out the mode button. */
     (dictMode ? '<div class="pw-audio-hint pw-dict-hint"><span class="pw-dict-tag">听写模式</span>听发音，打出单词 · 点喇叭重播'
               + '<button class="wdd-log-entry" id="wddLogEntry" type="button">听写记录</button></div>'
               : (audioMode ? '<div class="pw-audio-hint">听发音，选释义 · 点喇叭重播</div>' : '')) +
     '<div class="pw-cn" id="pwCn"></div>' +
-    /* 听写模式不显示真题例句 —— 例句里就带着目标词的拼写，等于把答案印在题干上；
-       自评三档同理：例句应等「显示意思」后再出现，不能提前印在题干里（WORDBOOK-UX-1） */
+    /* Dictation mode does not show real-exam example sentences —— the examples already carry the target word's spelling, which is like printing the answer on the question stem;
+       the three-level self-assessment follows the same rule: examples should appear only after "show meaning", not be printed prematurely on the question stem (WORDBOOK-UX-1) */
     (_eg && !dictMode && !selfMode ? '<p class="wd-example" id="wdExample">' + highlightWord(_eg, cur.en) + '</p>' : '') +
   '</div>';
 
-  // ── 选项网格：电脑四宫格 / 手机四条横排（终稿 @media 700 切列）──
+  // ── Option grid: four-cell grid on desktop / four horizontal bars on mobile (final version switches columns at 700 via @media) ──
   html += '<div class="opts-grid" id="opts"></div>';
-  /* ⑥ 「不知道」不学爱听写：保持原来那条长条、与上面选项同宽（终稿 .bottom-actions = flex:1 通栏）。
-     旧 #qSpeaker 通栏喇叭已撤（播放键并入音标行，见上）。 */
+  /* ⑥ "Don't know" does not learn dictation: keep the original long bar, the same width as the options above (final version .bottom-actions = flex:1 full width).
+     The old full-width #qSpeaker speaker has been removed (the play button is merged into the IPA line, see above). */
   html += '<div class="answer-btns"><button class="abtn abtn-unknown" id="unknownBtn" title="不知道">不知道</button>'
         + '<button class="abtn abtn-undo" id="wbUndoBtn" type="button" title="撤销上一词，重新评级" hidden>↶ 撤销上一词</button></div>';
-  /* 🔴 WD-PAGE-REDESIGN-4 第③条（她 21:2x「我们下面也要弄一个就是播放音量的喇叭按钮」）：
-     对照爱听写 —— 单词区上方有一颗喇叭，页面下部也有一颗。我们原来只有音标右侧那一颗（32px 透明，
-     她根本没看见），所以这轮：①音标那颗改成 40px 实底圆钮（CSS 里改）；②在底部按钮行下面
-     再补一颗**带文字的**喇叭，明确写着「再读一遍」，跟爱听写一样分上下两处都能点。
-     🔴 只新增按钮 + 绑新事件，判题/SRS/选项逻辑一行不动；两处都调同一个 speakN，不复制发音逻辑。 */
+  /* 🔴 WD-PAGE-REDESIGN-4 item ③ (she said at 21:2x "we also need to add one down there, a speaker button for playback volume"):
+     Compare with the reference app —— there is a speaker above the word area and another one in the lower part of the page. We originally had only the one to the right of the IPA (32px transparent,
+     and she never saw it), so this round: ① change the IPA one to a 40px solid circular button (changed in CSS); ② add another **text-bearing** speaker
+     below the bottom button row, clearly labeled "read again", so like the reference app there are two clickable spots, upper and lower.
+     🔴 Only adds buttons + binds new events; the grading/SRS/option logic is not touched at all; both spots call the same speakN, no duplicated pronunciation logic. */
   html += '<div class="wd-bottom-audio"><button class="wd-audio-btn" id="wdBottomSpeaker" type="button" title="再读一遍" aria-label="播放发音">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>' +
       '<span>再读一遍</span>' +
     '</button></div>';
-  /* WD-PAGE-REDESIGN-2：只保留头部 #progBarWrap 一条当天配额进度；
-     题目块内不再生成第二条进度条。 */
+  /* WD-PAGE-REDESIGN-2: keep only the single daily-quota progress bar in the header #progBarWrap;
+     no second progress bar is generated inside the question block. */
 
   const body = $('#practiceBody');
   body.innerHTML = html;
-  /* WORDBOOK-UX-1：音标开关只隐音标文本（喇叭在 .pw-ipa 内，不能整块隐）；self-mode 供页内 CSS 隐藏「不知道」并改选项区布局 */
+  /* WORDBOOK-UX-1: the IPA toggle only hides the IPA text (the speaker sits inside .pw-ipa, the whole block cannot be hidden); self-mode lets the in-page CSS hide "don't know" and change the option-area layout */
   body.classList.toggle('wb-hide-ipa', c.showIpa === false);
   body.classList.toggle('self-mode', !!selfMode);
-  /* 🔴 DICT-HEADER-SLIM-1（11-03）：听写态把例句彻底关掉。
-     原逻辑两处：①renderQuestion 的模板对 dictMode 已经不输出 .wd-example；
-     ②practice.html 的 refreshExampleFor() 在例句表异步到位后，只判断「#wdExample 有没有」就往回补 ——
-       它不看模式，于是听写态会被补进一条含目标词拼写的真题原句（等于把答案印在题干上，她截图里
-       那句 Most species use camouflage… 就是这么来的）。
-     这一版在渲染时先插一个隐藏占位：#wdExample 存在 → refreshExampleFor 直接 return；
-     反过来也不影响看词选义/听音选义（那两种模式整块 HTML 重渲染，占位不会带过去）。
-     这是本笔唯一改判分之外的一处逻辑，判分/SRS/落盘一行未动。 */
+  /* 🔴 DICT-HEADER-SLIM-1 (11-03): in dictation mode, turn example sentences off completely.
+     Original logic had two spots: ① the renderQuestion template already does not output .wd-example for dictMode;
+     ② practice.html's refreshExampleFor(), once the example-sentence table arrives asynchronously, only checks "does #wdExample exist" and backfills ——
+       it does not look at the mode, so in dictation mode a real-exam sentence containing the target word's spelling gets backfilled (equivalent to printing the answer on the question stem;
+       the "Most species use camouflage…" sentence in her screenshot came exactly from this).
+     This version inserts a hidden placeholder at render time first: if #wdExample exists → refreshExampleFor returns immediately;
+     conversely it does not affect look-word-choose-meaning / listen-and-choose-meaning (those two modes re-render the whole HTML block, the placeholder does not carry over).
+     This is the only logic change outside grading in this whole task; grading/SRS/persistence are not touched at all. */
   if(dictMode || selfMode){
     var _ar = document.querySelector('#practiceBody .practice-word-area');
     if(_ar && !document.getElementById('wdExample')){
@@ -1964,21 +1964,21 @@ function renderQuestion(cur, isRehold){
       _ar.appendChild(_ph);
     }
   }
-  /* WD-DICT-TYPE-1（11-01 她口令）：听写模式改打字型 —— 不再渲染四选一拼写变体，
-     改成「听发音 → 键盘打出单词 → 逐键打字音 + 对/错反馈音」（音效素材与逻辑在 js/wd-dict.js，
-     与她自己 sentence-typing 站同一套）。判定走既有 judge(cur, 输入值, 对错)：
-     SRS / 短线重复 / 统计 / 已掌握 / 不知道 全部沿用，不存在第二套判题。 */
+  /* WD-DICT-TYPE-1 (her verbal order on 11-01): dictation mode switches to typing —— no longer renders four-choice spelling variants,
+     instead "hear the pronunciation → type the word on the keyboard → per-key typing sound + correct/wrong feedback sound" (audio assets and logic live in js/wd-dict.js,
+     the same set as her own sentence-typing site). Judging goes through the existing judge(cur, input value, right/wrong):
+     SRS / short-interval repetition / statistics / mastered / don't-know all carry over, there is no second set of judging. */
   if(dictMode){
     $('#opts').innerHTML = '';
     try{
-      /* WD-DICT-LOG-1（11-01）：听写记录——本笔只在判定前后加一次「记账」，
-         判题/SRS/短线/统计/每日上限一行不动（judge 原样调用，不返回值、不改入参）。 */
+      /* WD-DICT-LOG-1 (11-01): dictation record —— this task only adds one "accounting" step before and after judging,
+         grading/SRS/short-interval/statistics/daily cap are not touched at all (judge is called as-is, no return value, no parameter changes). */
       window.__wdJudge = (c2, picked, ok, isUnknown) => {
         try{ wddLogAdd(c2, picked, ok); }catch(e){}
         try{ judge(c2, picked, ok, !!isUnknown); }
         finally{
-          /* 听写错题不进入「停顿后重渲染」：保留当前输入横线，让她接着打。
-             清掉 judge 刚排下的停顿定时器，避免几秒后本题被重新渲染。 */
+          /* Wrong dictation answers do not enter the "re-render after the pause": keep the current input line so she can keep typing.
+             Clear the pause timer judge just scheduled, to avoid this question being re-rendered a few seconds later. */
           try{
             if(pq){ clearTimeout(pq._holdTimer); pq._holdTimer = null; pq._holdCur = null; }
           }catch(e){}
@@ -1986,7 +1986,7 @@ function renderQuestion(cur, isRehold){
         }
       };
       if(window.WD_DICT && window.WD_DICT.mount) window.WD_DICT.mount(cur);
-      else { /* wd-dict.js 未就绪的兜底：退回四选一拼写（旧形态，可作答不卡死） */
+      else { /* Fallback when wd-dict.js is not ready: fall back to four-choice spelling (old form, answerable without getting stuck) */
         $('#opts').innerHTML = opts.map((o, i) =>
           '<button class="opt-big opt-big-dict" data-en="' + escapeHtml(o.en) + '" data-idx="' + i + '" title="选项 ' + (i + 1) + '">' +
           '<span class="opt-big-tag opt-big-letter">' + String.fromCharCode(65 + i) + '</span>' +
@@ -1995,13 +1995,13 @@ function renderQuestion(cur, isRehold){
       }
     }catch(e){ try{ console.error('[wd-dict] mount failed', e); }catch(_e){} }
   } else if(selfMode){
-    renderSelfMode(cur);     /* WORDBOOK-UX-1：显示意思 → 三档自评 */
+    renderSelfMode(cur);     /* WORDBOOK-UX-1: show meaning → three-level self-assessment */
   } else {
   $('#opts').innerHTML = opts.map((o, i) => {
     const ps = practiceSense(o);
     const tag = singlePos(o.pos) || ps.tag || inferPos(o.en) || '';
-    /* 她口述第⑨条「快捷键这几个字不用写上」—— title 里的「（按 1）」这类键位提示一并去掉，
-       只留「选项 N」用于读屏与悬停定位。 */
+    /* Her verbal item ⑨ "no need to write the keyboard-shortcut words" —— key-position hints like "(press 1)" in the title are removed as well,
+       keeping only "Option N" for screen readers and hover positioning. */
     return '<button class="opt-big" data-en="' + escapeHtml(o.en) + '" data-idx="' + i + '" title="选项 ' + (i + 1) + '">' +
       '<span class="opt-big-tag">' + escapeHtml(tag) + '</span>' +
       '<span class="opt-big-cn">' + escapeHtml(ps.cn) + '</span>' +
@@ -2010,15 +2010,15 @@ function renderQuestion(cur, isRehold){
   }).join('');
   bindOpts(cur);
   }
-  // 9/26：记录「上一题」（不看 pq.idx —— 那个值恒为 0），下一题渲染时用它出回顾条；重考不覆盖
-  // 🔴 WD-PAGE-REDESIGN-1（10-28）：头部左上角要显示「上一个单词」（她口述第⑦条）。
-  //   注意 pq.lastEn 语义是「当前题」（渲染完就被覆盖成 cur），真正要显示的上一词是局部 _lastEn ——
-  //   另存到 pq._prevEn 供 practice.html 的 syncPrevWord() 读，避免把当前词当成上一词显示。
-  /* 🔴 WD-DICT-TYPE-2（11-02 A1 实测）：听写模式必须把「上一个」整条藏掉 ——
-     听写题的题干本来就故意隐藏（只留音标），而头部那枚「上一个 xxx」胶囊印的是**上一个词的英文拼写**；
-     第 1 题时 pq.lastEn 已被上一次渲染写成当前词，实测屏上就是「上一个 analyse」而本题答案正是 analyse，
-     等于把答案直接印出来。所以听写模式一律清空 _prevEn，让 practice.html 的 syncPrevWord() 走 hidden 分支。
-     其他两种模式（看词选义/听音选义）行为一字不变。 */
+  // 9/26: record the "previous question" (not reading pq.idx —— that value is always 0), used to produce the review bar when the next question renders; retaking does not overwrite it
+  // 🔴 WD-PAGE-REDESIGN-1 (10-28): the top-left of the header should show "the previous word" (her verbal item ⑦).
+  //   Note: pq.lastEn's semantics are "the current question" (overwritten with cur right after rendering); the previous word to actually display is the local _lastEn ——
+  //   also saved to pq._prevEn for practice.html's syncPrevWord() to read, to avoid displaying the current word as the previous word.
+  /* 🔴 WD-DICT-TYPE-2 (A1 live test on 11-02): dictation mode must hide the "previous" strip entirely ——
+     the dictation question stem is deliberately hidden anyway (only IPA remains), while the header "previous xxx" capsule prints the **previous word's English spelling**;
+     on question 1, pq.lastEn had already been written as the current word by the previous render, so the live screen showed "previous analyse" while this question's answer is exactly analyse,
+     which is equivalent to printing the answer directly. So dictation mode always clears _prevEn, letting practice.html's syncPrevWord() take the hidden branch.
+     The other two modes (look-word-choose-meaning / listen-and-choose-meaning) are unchanged in a single character. */
   if(dictMode){ pq._prevEn = ''; }
   else if(!isRehold && _lastEn) pq._prevEn = _lastEn;
   if(!isRehold) pq.lastEn = String(cur.en).trim().toLowerCase();
@@ -2028,35 +2028,35 @@ function renderQuestion(cur, isRehold){
     ? () => window.WD_DICT.unknown(cur)
     : () => judge(cur, null, false, true);
   ensureMasteredBtn(cur);
-  /* WORDBOOK-UX-1：撤销按钮随每题重建 → 每题重绑；显隐按 8 秒窗口内的单槽快照 */
+  /* WORDBOOK-UX-1: the undo button is rebuilt with each question → rebind per question; visibility follows a single-slot snapshot within the 8-second window */
   var _undoBtn = document.getElementById('wbUndoBtn');
   if(_undoBtn) _undoBtn.onclick = () => undoLast();
   syncUndoBtn();
-  /* 10-24 RV-1：撤 P-3 v2 的「答题态收掉底部工具行」—— 底部那枚喇叭已恢复输出，
-     工具行也就跟着回来（#practiceTools 不再被强制 display:none）。
-     qSpeakerInline（单词右侧那枚）已随 DOM 一并撤掉，这里只认回 #qSpeaker。 */
+  /* 10-24 RV-1: revert P-3 v2's "collapse the bottom tool row in answering state" —— the bottom speaker has been restored to output,
+     so the tool row comes back with it (#practiceTools is no longer forced to display:none).
+     qSpeakerInline (the one next to the word) was removed along with the DOM; here only #qSpeaker is recognized again. */
   const qsp = document.getElementById('qSpeaker');
   if(qsp) qsp.onclick = () => speakN(cur.en);
-  /* WD-PAGE-REDESIGN-4：底部那颗带文字的喇叭（她第③条）—— 与音标那颗同一套 speakN，不复制发音逻辑 */
+  /* WD-PAGE-REDESIGN-4: the text-bearing speaker at the bottom (her item ③) —— same speakN set as the IPA one, no duplicated pronunciation logic */
   const bsp = document.getElementById('wdBottomSpeaker');
   if(bsp) bsp.onclick = () => speakN(cur.en);
-  /* WD-DICT-LOG-1（11-01）：听写记录入口。每题重建 DOM，所以每题重新绑（onclick 直赋即幂等） */
+  /* WD-DICT-LOG-1 (11-01): dictation-record entry. The DOM is rebuilt per question, so rebind per question (direct onclick assignment is idempotent) */
   const wle = document.getElementById('wddLogEntry');
   if(wle) wle.onclick = () => { try{ wddLogOpen(); }catch(e){ try{ console.error('[wdd-log] open failed', e); }catch(_e){} } };
-  /* MODE-DOUBLE-READ-1（11-03）：这两行原来各排一个裸 setTimeout(300)，改走 _scheduleAutoSpeak
-     统一去重 —— 同一个词 800ms 内只自动读一次，切模式/重渲染都不会叠读。手动喇叭不受影响。 */
-  if(c.autoPlay) _scheduleAutoSpeak(cur.en, 300);   // autoPlay=false 时不自动朗读，仅手动点喇叭
-  if((audioMode || dictMode) && !c.autoPlay) _scheduleAutoSpeak(cur.en, 300);   // 听音/听写题必须先发音：即便关了自动播报，本题也强制读一次（喇叭可手动重播）
-  if(!hideStem) fitWordOneLine();   // 9/9：渲染完立即按单词长度自适应字号（题干隐藏的模式，揭示后再补算）
+  /* MODE-DOUBLE-READ-1 (11-03): these two lines originally each scheduled a bare setTimeout(300); switch to _scheduleAutoSpeak
+     for unified deduplication —— the same word is auto-read at most once within 800ms; mode switching/re-rendering never stack reads. Manual speakers are unaffected. */
+  if(c.autoPlay) _scheduleAutoSpeak(cur.en, 300);   // When autoPlay=false, no auto speech; only manual speaker clicks
+  if((audioMode || dictMode) && !c.autoPlay) _scheduleAutoSpeak(cur.en, 300);   // Listening-sound / dictation questions must be spoken first: even with auto-play off, this question forces one read (the speaker allows manual replay)
+  if(!hideStem) fitWordOneLine();   // 9/9: right after rendering, adapt the font size by word length (for modes with a hidden question stem, recompute after revealing)
 }
 
-// 9/9 之之需求：题干单词固定一行显示，字号按长度自动收缩（长词变小、短词不变）。
-// 做法：先清空 inline font-size 拿到 CSS 基准字号（9/13 起全屏/非全屏统一为 38px，矮屏 32px），
-// 再逐 1px 下调直到 scrollWidth 不超出容器宽度；下限 15px（≈36 字符仍可单行）。
+// 9/9 Zhizhi's requirement: the question-stem word is fixed to a single line, font size auto-shrinks by length (long words get smaller, short words unchanged).
+// Approach: first clear the inline font-size to get the CSS baseline (since 9/13 unified to 38px for fullscreen/non-fullscreen, 32px for short screens),
+// then decrement by 1px at a time until scrollWidth no longer overflows the container width; floor of 15px (≈36 characters still fits one line).
 function fitWordOneLine(){
   const el = document.querySelector('#practiceBody .pw-en');
   if(!el) return;
-  el.style.fontSize = '';                    // 还原基准值 → 切换全屏/改窗口后能重新取到正确起点
+  el.style.fontSize = '';                    // Restore the baseline value → after switching fullscreen / changing window size, the correct starting point can be re-obtained
   const max = el.clientWidth;
   if(!max) return;
   let size = parseFloat(getComputedStyle(el).fontSize);
@@ -2072,19 +2072,19 @@ window.addEventListener('resize', () => {
   window._fitWordT = setTimeout(fitWordOneLine, 160);
 });
 
-// 选项点击 → 立即判定对错（对=认识，错=不认识）；不另设「认识」按钮
+// Option click → immediately judge right/wrong (right=known, wrong=unknown); no separate "known" button is set up
 function bindOpts(cur){
   document.querySelectorAll('#opts .opt-big').forEach(b => {
     b.addEventListener('click', () => {
-      // 9/24 她需求：答错的强制停顿期内，主动点中正确答案 → 立刻按「重考答对」结算并跳转下一题，
-      // 不用干等 wrongHoldMs；没点、或点的是错误选项 → 照旧等满停顿再重考（judge 的 rehold 分支）。
+      // 9/24 her requirement: during the forced pause after a wrong answer, actively clicking the correct answer → immediately settle as "retake correct" and jump to the next question,
+      // no need to wait out wrongHoldMs; if not clicked, or a wrong option is clicked → still wait out the full pause before the retake (judge's rehold branch).
       if(pq.revealed && pq._holdTimer){
-        if(b.dataset.en !== cur.en) return;            // 点错的不作数
+        if(b.dataset.en !== cur.en) return;            // A click on the wrong one does not count
         const c2 = pq._holdCur || cur;
         clearTimeout(pq._holdTimer); pq._holdTimer = null; pq._holdCur = null;
         pq.revealed = false;
         shortLineCorrect(c2, todayKey(), String(c2.en).trim().toLowerCase());
-        ensureAnswerSaved();   // PERF-WRITE-1：同一条「只落一次盘」口径（重练错词/跨天时补写）
+        ensureAnswerSaved();   // PERF-WRITE-1: the same "write to disk only once" rule (supplementary write for re-practicing wrong words / crossing days)
         updateProgBar();
         updateWordStats();
         nextQuestion();
@@ -2097,26 +2097,26 @@ function bindOpts(cur){
   });
 }
 
-/* 短线答对的统一出口（9/24）：judge() 的正常作答 与「答错停顿期内点中正确答案」走完全同一条口径，
-   避免两条线各写一份导致计数不一致。n = 本轮**连续**答对次数（含本次；judge 错误分支答错时清零）；
-   连续够 SHORT_PASS 才 promote 过关，否则按 gapFor(n) 隔 N 个词插回。返回 'pass' / 'requeue'。 */
+/* Unified exit for short-interval correct answers (9/24): judge()'s normal answering and "clicking the correct answer during the wrong-answer pause" go through exactly the same rule,
+   to avoid two lines each writing their own version and producing inconsistent counts. n = the number of **consecutive** correct answers in this round (including this one; cleared to zero by judge's error branch on a wrong answer);
+   only when consecutive reaches SHORT_PASS is it promoted to pass, otherwise it is inserted back every gapFor(n) words. Returns 'pass' / 'requeue'. */
 function shortLineCorrect(cur, today, k){
   const n = (cur.shortCount || 0) + 1;
-  pq.reholdMap[k] = 0;                           // 已答对，重考链清零
+  pq.reholdMap[k] = 0;                           // Already answered correctly, clear the retake chain
   if(n >= SHORT_PASS){
     promoteLongTerm(cur, today);
     pq.queue.splice(pq.idx, 1);
     pq.correct++;
     pq.passed.push(k);
     pq.shortMode.delete(k);
-    if(!pq.counted.has(k)){ pq.counted.add(k); pq.total++; }   // 连续答对满 3 次，此时才算过
+    if(!pq.counted.has(k)){ pq.counted.add(k); pq.total++; }   // 3 consecutive correct answers reached, only then does it count as passed
     if(!pq.isWrongReview){ const _ws = wbSession(); if(_ws) _ws.total = pq.total; }
     return 'pass';
   }
-  cur.shortCount = n;                            // 记录进度（持久化，续背接得上）
-  cur.lastPracticeAt = Date.now();               // design/84：短线中途答对也是练习，进度要随最后练习者胜传出去
+  cur.shortCount = n;                            // Record progress (persisted, so continued study can pick up where it left off)
+  cur.lastPracticeAt = Date.now();               // design/84: answering correctly mid-short-interval is still practice; progress must propagate out with the last practitioner
   pq.queue.splice(pq.idx, 1);
-  const gap = gapFor(cur, n);                    // n=1→隔2、n=2→隔4（难词更密）；n=3 已过关不走这里
+  const gap = gapFor(cur, n);                    // n=1→gap 2, n=2→gap 4 (harder words are denser); n=3 has already passed and does not go through here
   const pos = Math.min(pq.queue.length, pq.idx + gap);
   if(pos >= pq.queue.length) pq.queue.push(cur);
   else pq.queue.splice(pos, 0, cur);
@@ -2124,19 +2124,19 @@ function shortLineCorrect(cur, today, k){
 }
 
 /* =====================================================================
-   WORDBOOK-UX-1（11-10 她点头的样子稿）：撤销 + 自评三档
-   · 撤销用「整快照还原」：判分会改词对象进度字段、splice 队列、改 pq 计数、
-     markPracticed、recordDailyWrong、写 session，DHP 公式不可逆，绝不逐字段反算。
-   · 单槽：只反悔「最近一次判定」。新判定覆盖旧快照（开始答下一题＝放弃上一题撤销）。
-   · 8 秒窗口；窗口内哪怕已自动进到下一词，也能把那词拉回队首重评。
-   · self 三档：认识→答对过词、完全不会→答错本轮重考、有点卡→模糊排程本轮过词。
-   全部复用既有 promote/demote/judge，不新造第二套判题。
+   WORDBOOK-UX-1 (the layout she approved on 11-10): undo + three-level self-assessment
+   · Undo uses "whole-snapshot restore": judging changes the word object's progress fields, splices the queue, changes pq counters,
+     markPracticed, recordDailyWrong, writes session; the DHP formula is irreversible, never reverse-calculate field by field.
+   · Single slot: only the "most recent judgment" can be undone. A new judgment overwrites the old snapshot (starting the next question = giving up undo of the previous one).
+   · 8-second window; even if it has already auto-advanced to the next word within the window, that word can still be pulled back to the head of the queue for re-rating.
+   · self three levels: know → passed word, completely don't know → wrong answer, retake this round, a bit stuck → fuzzy scheduling, pass this round.
+   All reuse the existing promote/demote/judge, no second set of judging is invented.
    ===================================================================== */
 var WB_PROG_KEYS = ['level','nextReview','errTotal','errStreak','okStreak','lastReview','cleared',
                     'shortCount','lastShortTouch','cleanRounds','hist','resetEpoch','dd','dh',
                     'mcDue','hardWord','keyWord','ts','lastPracticeAt'];
 function _wbDeep(v){ try{ return JSON.parse(JSON.stringify(v)); }catch(e){ return v; } }
-/* 取当天错词桶的数组引用（判定只会往里 push，不换引用）——供撤销原地回填 */
+/* Take the array reference of today's wrong-word bucket (judging only pushes into it, never replaces the reference) —— for undo to backfill in place */
 function _wbWrongHost(){
   try{
     var t = todayKey(), a = (typeof wbActive === 'function') ? wbActive() : 'custom';
@@ -2188,14 +2188,14 @@ function syncUndoBtn(){
 }
 function undoLast(){
   if(!pq || !pq.undoStack || !pq.undoStack.length) return;
-  /* 取消还没触发的自动进词 / 答错重考停顿 */
+  /* Cancel the auto-advance / wrong-answer retake pause that has not fired yet */
   clearTimeout(pq.advanceTimer); pq.advanceTimer = null;
   clearTimeout(pq._holdTimer);  pq._holdTimer = null; pq._holdCur = null;
   clearTimeout(pq.undoTimer);
   var s = pq.undoStack.pop();
   pq.undoStack = [];
   try{
-    /* ① 词对象进度字段整体还原（promote/demote 写过的一律覆盖回去） */
+    /* ① Restore the word object's progress fields wholesale (anything promote/demote wrote is overwritten back) */
     var w = (typeof findWordByEn === 'function') ? findWordByEn(s.en) : null;
     if(w){
       WB_PROG_KEYS.forEach(function(k){
@@ -2203,10 +2203,10 @@ function undoLast(){
         else w[k] = _wbDeep(s.word[k]);
       });
     }
-    /* ② 队列按判定前顺序重建（被 splice 掉的词回到队首） */
+    /* ② Rebuild the queue in pre-judgment order (spliced-out words return to the head of the queue) */
     pq.queue = (s.queueEn || []).map(function(en){ return findWordByEn(en); }).filter(Boolean);
     pq.idx = 0;
-    /* ③ pq 计数还原 */
+    /* ③ Restore pq counters */
     pq.correct = s.correct; pq.total = s.total; pq.initLen = s.initLen;
     pq.passed = (s.passed || []).slice();
     pq.counted = new Set(s.counted || []);
@@ -2217,7 +2217,7 @@ function undoLast(){
     pq.reholdMap = Object.assign({}, s.reholdMap || {});
     pq.streak = s.streak; pq.maxStreak = s.maxStreak; pq.xp = s.xp;
     pq.lastEn = s.lastEn; pq._prevEn = s._prevEn; pq._curQMode = s.curQMode;
-    /* ④ 持久层：今日已练（落盘 + 内存）、今日错词桶、当日 session */
+    /* ④ Persistence layer: practiced today (disk + memory), today's wrong-word bucket, today's session */
     try{ wbPracticed().words = (s.practicedWords || []).slice(); }catch(e){}
     _practicedSet = new Set(s.practicedMem || []);
     _practicedDirty = 0; _practicedFlushAt = Date.now();
@@ -2225,7 +2225,7 @@ function undoLast(){
       s.wrongHost.length = 0;
       (s.wrongArr || []).forEach(function(x){ s.wrongHost.push(x); });
     }else{
-      /* 判定前没有当天错词桶：判定新建了它，撤掉 */
+      /* There was no today's wrong-word bucket before judging: judging created it, so remove it */
       try{
         var t = todayKey(), a = (typeof wbActive === 'function') ? wbActive() : 'custom';
         if(a === 'custom'){ if(DATA.dailyWrong) delete DATA.dailyWrong[t]; }
@@ -2237,10 +2237,10 @@ function undoLast(){
       Object.keys(sess).forEach(function(k){ if(!(k in s.session)) delete sess[k]; });
       Object.keys(s.session).forEach(function(k){ sess[k] = _wbDeep(s.session[k]); });
     }
-    /* ⑤ 一次落盘 */
+    /* ⑤ Write to disk once */
     try{ wbSave(); }catch(e){}
     try{ if(typeof hubSave === 'function') hubSave(); }catch(e){}
-    /* ⑥ 回到那个词重新评级 */
+    /* ⑥ Return to that word to re-rate */
     pq.revealed = false; pq._picked = false; pq._selfRevealed = false;
     pq._qStartAt = Date.now();
     renderQuestion(pq.queue[pq.idx] || w);
@@ -2250,7 +2250,7 @@ function undoLast(){
   syncUndoBtn();
 }
 
-/* 自评三档：只负责翻卡与把三档接到既有判题，不改 judge 语义 */
+/* Three-level self-assessment: only responsible for flipping the card and wiring the three levels to existing judging, does not change judge semantics */
 function renderSelfMode(cur){
   var box = document.getElementById('opts');
   if(!box) return;
@@ -2295,9 +2295,9 @@ function settleSelfGrade(grade, cur){
   if(typeof toast === 'function') toast('记下了：' + grade);
   var gb = document.getElementById('wbGradeBtns');
   if(gb){ gb.style.pointerEvents = 'none'; gb.style.opacity = '.55'; }
-  if(grade === '认识'){ judge(cur, cur.en, true, false); return; }       /* 复用答对过词 + 自动进词 */
-  if(grade === '完全不会'){ judge(cur, null, false, true); return; }      /* 复用答错本轮重考 */
-  /* 有点卡：模糊 → 按遗忘排程（明天再现），本轮过词、不重考 */
+  if(grade === '认识'){ judge(cur, cur.en, true, false); return; }       /* Reuse passed-word + auto-advance */
+  if(grade === '完全不会'){ judge(cur, null, false, true); return; }      /* Reuse wrong-answer retake this round */
+  /* A bit stuck: fuzzy → schedule by forgetting curve (reappear tomorrow), pass this round, no retake */
   pushUndoSnapshot(cur);
   pq.revealed = true;
   cur = findWordByEn(cur && cur.en) || cur;
@@ -2318,29 +2318,29 @@ function settleSelfGrade(grade, cur){
   pq.advanceTimer = setTimeout(function(){ pq.advanceTimer = null; if(pq && pq.revealed){ nextQuestion(); } }, c.autoNextDelay);
 }
 
-// 统一处理一次作答（4 选 1 直接判 / 点「完全不认识」）。
-// 长线由 promote/demote 排程（design/77 DHP 策略表）；短线由 shortCount + gapFor 间隔插回队列实现「**连续** 3 次答对才放行」（10/9 她拍板改回 3 次，同日二次修正：中途答错清零，见下方错误分支）。
-// P0-2（9/24 她拍板改）：答错 → 当场重考，一直重考到选对为止（不再「只重考 1 次」）。
+// Unified handling of one answer (4-choice direct judging / clicking "completely don't know").
+// Long-term is scheduled by promote/demote (design/77 DHP strategy table); short-term is implemented by shortCount + gapFor interval reinsertion into the queue: "**consecutive** 3 correct answers before release" (she decided on 10/9 to change back to 3; same-day second correction: a wrong answer mid-way resets to zero, see the error branch below).
+// P0-2 (changed by her decision on 9/24): wrong answer → retake on the spot, keep retaking until the correct choice is made (no longer "retake only once").
 function judge(cur, pickedEn, correct, isUnknownBtn){
   if(!pq || pq.revealed) return;
-  // WORDBOOK-UX-1：判定前存整快照（含词进度/队列/计数/已练/错词/会话），供 8 秒内「撤销」整体还原
+  // WORDBOOK-UX-1: save a whole snapshot before judging (including word progress/queue/counters/practiced/wrong words/session), for whole restore by "undo" within 8 seconds
   pushUndoSnapshot(cur);
-  // 9/23 她改口径：第一次作答才自动开「背单词」计时（原为进练习/出题即开——打开页面不动也算时长）
-  // 9/26：真作答开的表不算「跳转误开」，撤销 30s 门槛标记（门槛只拦「点了任务但没学就走」的碎片）
+  // 9/23 she changed the rule: only the first answer automatically starts the "vocabulary memorization" timer (previously started on entering practice / generating a question —— leaving the page open without acting also counted as time)
+  // 9/26: a timer started by an actual answer does not count as "accidentally started by navigation", so the 30s-threshold flag is removed (the threshold only catches the fragments of "clicked a task but left without studying")
   try{ window.__wordTimerByJump = false; maybeStartWordTimer(); }catch(e){}
   pq.revealed = true;
-  // 云同步合并后页面闭包里的 cur 可能还是旧 DATA.words 的孤儿对象（common.js 只重映射 pq.queue）：
-  // 作答前按 en 换成合并后的活对象，避免 promote/demote 写到旧对象上、hubSave 落盘时丢失。
+  // After cloud-sync merge, cur in the page closure may still be an orphan object of the old DATA.words (common.js only remaps pq.queue):
+  // before answering, swap it for the merged live object by en, to avoid promote/demote writing to the old object and losing it when hubSave persists.
   cur = findWordByEn(cur && cur.en) || cur;
-  // 揭示反馈（照抄爱听写：词性标签变 "n. english" 格式，对=绿框，错=红框+正确也绿框）
+  // Reveal feedback (copied from the reference app: the part-of-speech label becomes "n. english" format, correct=green border, wrong=red border + the correct one also gets a green border)
   document.querySelectorAll('#opts .opt-big').forEach(x => {
     const isCorrect = (x.dataset.en === cur.en);
     const isWrong = (!correct && pickedEn != null && x.dataset.en === pickedEn);
     if(isCorrect || isWrong){
-      // 在词性标签旁显示英文： "n." → "n. tone" / "n. loan"；空标签 → 直接显示英文
-      /* WD-DICT-MODE-1：听写模式的选项上已经就是拼写本身（.opt-big-spell），
-         不该再往字母占位里拼一遍英文（会变成「A seabed」压在拼写上面）。
-         这一支只在「选项是释义」的两种模式里补英文。 */
+      // Show English next to the part-of-speech label: "n." → "n. tone" / "n. loan"; empty label → show the English directly
+      /* WD-DICT-MODE-1: in dictation mode the options already are the spelling itself (.opt-big-spell),
+         so do not spell the English into the letter placeholder again (it would become "A seabed" pressed on top of the spelling).
+         This branch only adds the English in the two modes where "the options are definitions". */
       const tagEl = x.querySelector('.opt-big-tag');
       if(tagEl && !x.classList.contains('opt-big-dict')){
         var pos = tagEl.textContent.trim();
@@ -2349,30 +2349,30 @@ function judge(cur, pickedEn, correct, isUnknownBtn){
     }
     if(isCorrect) x.classList.add('correct');
     if(isWrong) x.classList.add('wrong');
-    // 9/24：正确答案保持可点——答错停顿期内点中它即立刻跳转（见 bindOpts）；其余选项一律锁死。
-    // 答对场景点它无副作用（bindOpts 只在 pq._holdTimer 存在时才认，那是答错停顿期的凭证）。
+    // 9/24: keep the correct answer clickable —— clicking it during the wrong-answer pause jumps immediately (see bindOpts); all other options are locked.
+    // In the correct-answer scenario clicking it has no side effect (bindOpts only honors it when pq._holdTimer exists, which is the proof of being in the wrong-answer pause).
     if(!isCorrect) x.style.pointerEvents = 'none';
   });
-  // 揭示题干中文释义（背词场景只显示最常用的第一义项，词组全显——9/7 之之要求）
-  // ── W-3（10-24 她：「点完选项直接跳下一词，没有答对提示、也没显示这词的释义」）──
-  // 实测：反馈其实一直在（答对加 .correct 绿框 + 这行释义），但这行是 15px 灰字，
-  // 夹在一个 38px 大单词下面，和答案前的占位长得一样 → 视觉上等于没有。
-  // 改法：同一行升格成「结论前缀 + 释义」，✓ 绿 / ✗ 红。**不新增任何节点**
-  //        （#pwCn 本来就是固定 24px min-height 的空占位，塞字不撑高 → 布局零跳动）；
-  //        **不动 autoNextDelay / wrongHoldMs 任何一个时间常量**（她最烦长停顿）。
-  // 🔴 WD-PAGE-REDESIGN-1（10-28，她口述第⑤条）：「像什么答对了呀，还有一行字答错了还有一行字，
-  //   那一行字去掉，不要这个东西。」
-  //   → #pwCn 只留「这词的中文释义」（答后揭示，终稿 .sense 的形态），
-  //     不再带 ✓ / ✗ 前缀、也不再出现「答对了 / 答错了」这类结论句。
-  //     对错判断本来就靠选项本身的绿框/红框（.opt-big.correct/.wrong），不需要再多一行字重复一遍。
-  //   ⚠️ 节点与 id 不动（#pwCn 仍被 fitWordOneLine / 全屏布局依赖），只改写入内容。
+  // Reveal the question stem's Chinese definition (in the vocabulary-memorization scenario only the most common first sense is shown; phrases show fully —— Zhizhi's requirement on 9/7)
+  // ── W-3 (10-24 she said: "after clicking an option it jumps straight to the next word, no correct-answer hint, and it doesn't show this word's definition either") ──
+  // Live test: the feedback was actually always there (correct answers get the .correct green border + this line of definition), but this line is 15px gray text,
+  // sandwiched under a 38px large word, looking the same as the placeholder before the answer → visually equivalent to nothing.
+  // Fix: upgrade the same line to "conclusion prefix + definition", ✓ green / ✗ red. **No new nodes added**
+  //        (#pwCn was originally a fixed 24px min-height empty placeholder; filling text does not stretch it → zero layout jump);
+  //        **do not touch either time constant autoNextDelay / wrongHoldMs** (she hates long pauses the most).
+  // 🔴 WD-PAGE-REDESIGN-1 (10-28, her verbal item ⑤): "like 'answered correctly' and another line of text 'answered incorrectly',
+  //   remove that line of text, don't want this thing."
+  //   → #pwCn keeps only "the word's Chinese definition" (revealed after answering, in the final version's .sense form),
+  //     no more ✓ / ✗ prefix, and no more conclusion sentences like "answered correctly / answered incorrectly".
+  //     Right/wrong judgment already relies on the option's own green/red border (.opt-big.correct/.wrong); no need for an extra line repeating it.
+  //   ⚠️ Nodes and ids unchanged (#pwCn is still depended on by fitWordOneLine / fullscreen layout), only the written content changes.
   const reveal = document.getElementById('pwCn');
   if(reveal){
     const cnTxt2 = cur.cn ? practiceSense(cur).cn : '';
     reveal.textContent = cnTxt2 || '';
     reveal.classList.add(correct ? 'fb-ok' : 'fb-bad');
   }
-  // 听音题揭示：.pw-reveal 让 CSS 恢复题干英文/音标显示（提示文案随之隐藏），再按词长补一次自适应字号
+  // Listening-question reveal: .pw-reveal lets CSS restore the question stem's English/IPA display (the hint text hides accordingly), then recompute adaptive font size once more by word length
   const warea = document.querySelector('#practiceBody .practice-word-area');
   if(warea && warea.classList.contains('pw-audio')){
     warea.classList.add('pw-reveal');
@@ -2382,11 +2382,11 @@ function judge(cur, pickedEn, correct, isUnknownBtn){
   if(ub){ ub.style.pointerEvents = 'none'; ub.disabled = true; }
 
   const k = String(cur.en).toLowerCase();
-  // 9/25：答一个记一个（今日已练 → 每日上限的已背数），与 counted（过关进度）是两套计数
+  // 9/25: record one per answer (practiced today → the memorized count of the daily cap), separate from counted (pass progress) — two sets of counters
   try{ markPracticed(cur.en); }catch(e){}
   if(!pq.counted) pq.counted = new Set();
-  // 进度计数口径（9/7 之之要求）：一个词「完全过去」才计数——答错进短线重复的词，要分散过完 3 遍全对才 +1。
-  // counted/total 的自增移到下方两个 pass 分支；judge 入口只记对错 stats。
+  // Progress counting rule (Zhizhi's requirement on 9/7): a word counts only when it has "completely passed" —— words that enter short-interval repetition after a wrong answer must be spread out over 3 all-correct passes before +1.
+  // The counted/total increment moves to the two pass branches below; the judge entry only records right/wrong stats.
   if(correct) pq.stats.known++; else pq.stats.unknown++;
   if(!pq.attempts) pq.attempts = {};
   if(!pq.reholdMap) pq.reholdMap = {};
@@ -2399,47 +2399,47 @@ function judge(cur, pickedEn, correct, isUnknownBtn){
 
   const c = pc();
   const today = todayKey();
-  // v7.1 秒答判定：本题展示到作答的耗时（pq._qStartAt 在 renderQuestion 重置）；听音题放宽阈值
+  // v7.1 quick-answer detection: elapsed time from question display to answering (pq._qStartAt is reset in renderQuestion); a relaxed threshold for listening questions
   const _fastMs = (pq && pq._qStartAt) ? (Date.now() - pq._qStartAt) : Infinity;
   const _fastThresh = document.querySelector('#practiceBody .practice-word-area.pw-audio') ? FAST_FIRST_AUDIO_MS : FAST_FIRST_MS;
   const _fast = _fastMs < _fastThresh;
   let result;
 
   if(correct){
-    // 从未答错过的词 → 选对直接过（v5 核心变更：一直对的词不重复3次）
+    // Words that have never been answered wrong → pass immediately on a correct choice (v5 core change: words always answered right are not repeated 3 times)
     const inShort = pq.shortMode && pq.shortMode.has(k);
     if(!inShort){
-      promoteLongTerm(cur, today, { fast: _fast });   // v7.1：秒答信息只对「首次复习」生效（p==null 分支内部判断）
+      promoteLongTerm(cur, today, { fast: _fast });   // v7.1: quick-answer info only takes effect for "first review" (judged inside the p==null branch)
       pq.queue.splice(pq.idx, 1);
       pq.correct++;
       pq.passed.push(String(cur.en).trim().toLowerCase());
-      if(!pq.counted.has(k)){ pq.counted.add(k); pq.total++; }   // 完全过关才计入进度
-      if(!pq.isWrongReview){ const _ws = wbSession(); if(_ws) _ws.total = pq.total; }  // 持久化，刷新续背时不丢（design/78 路由）
+      if(!pq.counted.has(k)){ pq.counted.add(k); pq.total++; }   // Only a complete pass counts toward progress
+      if(!pq.isWrongReview){ const _ws = wbSession(); if(_ws) _ws.total = pq.total; }  // Persisted, so continued study after a refresh loses nothing (design/78 routing)
       result = 'pass';
     } else {
-      // 答错/不认识的词 → 短线分散重复：需连续答对 SHORT_PASS(3) 次才过关（10/9 她拍板改回 3 次；中途答错清零，见错误分支）
+      // Words answered wrong / not known → short-interval distributed repetition: requires SHORT_PASS(3) consecutive correct answers to pass (she decided on 10/9 to change back to 3; a wrong answer mid-way resets to zero, see the error branch)
       result = shortLineCorrect(cur, today, k);
     }
   } else {
-    demoteLongTerm(cur, today, !!isUnknownBtn); // P1-1：点「完全不认识」时惩罚加重
+    demoteLongTerm(cur, today, !!isUnknownBtn); // P1-1: heavier penalty when "completely don't know" is clicked
     if(!pq.shortMode) pq.shortMode = new Set();
-    pq.shortMode.add(k);                          // 标记：该词进入短线重复模式
-    // 10/9 她二次拍板（批② 口径修正）：短线进度是「连续答对」计数——中途答错 = 连续被打断，
-    // 进度清零重新记（之后的重考选对 = 新周期第 1 次），不是累计 3 次。
+    pq.shortMode.add(k);                          // Mark: this word enters short-interval repetition mode
+    // 10/9 her second decision (batch ② rule correction): short-interval progress is a "consecutive correct answers" count —— a wrong answer mid-way = the streak is broken,
+    // progress resets to zero and is re-counted (a later correct retake = the 1st of a new cycle), not a cumulative 3.
     if((cur.shortCount || 0) > 0){
       cur.shortCount = 0;
-      cur.lastShortTouch = null;                  // 清零后时间戳置空（与 reconcileShortCount 清零惯例一致）
+      cur.lastShortTouch = null;                  // After reset, blank out the timestamp (consistent with the reconcileShortCount reset convention)
     }
-    // 9/24 她拍板：答错就当场重考，一直重考到选对为止（原「只重考 1 次，再错就隔 1 个插回」）
-    // 兜底仍在：MAX_ATTEMPT(15) 次还没答对 → 移出本轮队列，留到明天（下方死循环防护）
-    // （errTotal 由 demoteLongTerm 每次 +1，此处不额外加，避免重考链把错误数刷爆）
+    // 9/24 her decision: on a wrong answer, retake on the spot, keep retaking until the correct choice is made (originally "retake only once, if wrong again insert back after 1 word")
+    // The safety net remains: if MAX_ATTEMPT(15) attempts still not correct → removed from this round's queue, left for tomorrow (dead-loop protection below)
+    // (errTotal is incremented by demoteLongTerm each time; not added extra here, to avoid the retake chain blowing up the error count)
     pq.reholdMap[k] = (pq.reholdMap[k] || 0) + 1;
-    /* PERF-WRITE-1：这句落盘挪到末尾 ensureAnswerSaved() —— 它对「重练错词模式下 saveDailySession
-       会跳过」这一条专门补写，所以「不落盘则本次降级/dailyWrong 全丢」的顾虑照样被照顾到，只是不再写两遍。 */
+    /* PERF-WRITE-1: this persistence write moves to ensureAnswerSaved() at the end —— it specifically covers the case "saveDailySession
+       is skipped in re-practice wrong-word mode", so the concern "if not persisted, this downgrade/dailyWrong is all lost" is still taken care of, just no longer written twice. */
     result = 'rehold';
   }
 
-  // 死循环防护：同一词本轮作答次数过多 → 强制移出队列（保持降级状态，明天再来）
+  // Dead-loop protection: the same word answered too many times this round → force-remove from the queue (keep the downgraded state, come back tomorrow)
   if(result !== 'pass' && (pq.attempts[k] || 0) >= MAX_ATTEMPT){
     const at = pq.queue.indexOf(cur);
     if(at >= 0) pq.queue.splice(at, 1);
@@ -2451,11 +2451,11 @@ function judge(cur, pickedEn, correct, isUnknownBtn){
       pq.wrongList.push({ en: cur.en, cn: cur.cn || '', user: '(本轮放弃)', grade: 'unknown' });
     }
     result = 'requeue';
-    // toast 已删
+    // Toast removed
   }
 
-  // ETA 剩余时间预估（纯内存 pq，禁止落库/进云同步）：每次判定结算本段作答耗时；
-  // 完全过关（result='pass'）才计完成题数——重考/requeue 的重复作答时间都算进总耗时，滚动平均自然反映真实节奏
+  // ETA remaining-time estimate (pure in-memory pq, forbidden to persist / enter cloud sync): settle this segment's answering time on every judgment;
+  // only a complete pass (result='pass') counts toward completed questions —— retake/requeue repeated answering time is all included in the total, so the rolling average naturally reflects the real pace
   if(pq._qStartAt){
     pq._etaMs = (pq._etaMs || 0) + Math.max(0, Date.now() - pq._qStartAt);
     pq._qStartAt = null;
@@ -2464,12 +2464,12 @@ function judge(cur, pickedEn, correct, isUnknownBtn){
 
   updateProgBar();
   updateWordStats();
-  ensureAnswerSaved();   // PERF-WRITE-1：每次作答只落一次盘（原来这里 + 各分支各写一遍 = 两遍）
+  ensureAnswerSaved();   // PERF-WRITE-1: write to disk only once per answer (previously here + each branch wrote its own = twice)
 
   if(result === 'rehold'){
-    // 9/24 她需求：答错后的强制停顿期内，若她主动点中了正确答案 → 立刻算「重考答对」并跳转，
-    // 不用干等到 wrongHoldMs 结束（没点或点错了就照旧等满）。pq._holdTimer 是「停顿期」的凭证，
-    // 到期/被点掉都要清空，否则后续点击会误触发。
+    // 9/24 her requirement: during the forced pause after a wrong answer, if she actively clicks the correct answer → immediately count as "retake correct" and jump,
+    // no need to wait until wrongHoldMs ends (if not clicked or a wrong one is clicked, wait out the full pause as usual). pq._holdTimer is the proof of "being in the pause period",
+    // it must be cleared both on expiry and when clicked away, otherwise subsequent clicks would falsely trigger.
     clearTimeout(pq._holdTimer);
     pq._holdCur = cur;
     pq._holdTimer = setTimeout(() => {
@@ -2478,7 +2478,7 @@ function judge(cur, pickedEn, correct, isUnknownBtn){
       if(pq.revealed){ pq.revealed = false; renderQuestion(cur, true); }
     }, c.wrongHoldMs);
   } else {
-    // 注意：cur 已从队列移除并被重新插到 idx 之后，队首已「滑」到 pq.idx，故不递增 idx
+    // Note: cur has been removed from the queue and reinserted after idx, the queue head has "slid" to pq.idx, so idx is not incremented
     const delay = correct ? c.autoNextDelay : 1400;
     clearTimeout(pq.advanceTimer);
     pq.advanceTimer = setTimeout(() => {
@@ -2488,8 +2488,8 @@ function judge(cur, pickedEn, correct, isUnknownBtn){
     }, delay);
   }
 
-  // ── design/54 趣味性反馈（只追加，不动上方任何过词逻辑/跳转时机）──
-  // streak/xp 只存 pq 内存态，禁止写 DATA、禁止 hubSave、禁止参与 mergeData。
+  // ── design/54 fun feedback (append-only, not touching any word-passing logic / jump timing above) ──
+  // streak/xp only stored in pq memory state, forbidden to write DATA, forbidden to hubSave, forbidden to participate in mergeData.
   if(!pq.streak) pq.streak = 0;
   if(!pq.maxStreak) pq.maxStreak = 0;
   if(!pq.xp) pq.xp = 0;
@@ -2498,11 +2498,11 @@ function judge(cur, pickedEn, correct, isUnknownBtn){
     if(pq.streak > pq.maxStreak) pq.maxStreak = pq.streak;
     pq.xp += 10;
   }else{
-    pq.streak = Math.floor(pq.streak / 2);   // 减半不归零（10→5），全程无惩罚文案
+    pq.streak = Math.floor(pq.streak / 2);   // Halve, never reset to zero (10→5), no punishment copy throughout
   }
   updateWordStats();
-  // 之之 9/7 11:03：答对/答错气泡与流转条模块整体撤掉（实测=纯噪音）；其余照 design/54 原型。
-  // 答错时顶部 chip 切红心「再认一次就记住」（原型状态3），下一题 renderQuestion→updateWordStats 自动恢复连击文案。
+  // Zhizhi 9/7 11:03: the correct/wrong bubbles and flow bar modules are removed entirely (live test = pure noise); the rest follows the design/54 prototype.
+  // On a wrong answer the top chip switches to a red heart "recognize it once more and you'll remember it" (prototype state 3); the next question's renderQuestion→updateWordStats automatically restores the streak copy.
   if(!correct && c.fxFeedback){
     const chip = document.getElementById('streakChip');
     if(chip){
@@ -2518,37 +2518,37 @@ function judge(cur, pickedEn, correct, isUnknownBtn){
 }
 
 function finishPractice(){
-  // 本轮「背单词」实际学习时长 = 距上一停留点（上一轮结束 / 计时开始）的增量，只计真实学习、不计轮间空隙
+  // This round's actual "vocabulary memorization" study duration = increment since the last stopping point (end of the previous round / timer start), counting only real study, not the gaps between rounds
   let wordMs = 0;
   if(window.__wordTimerAuto && window.active && !window.active.ended && window.active.moduleId === WORD_TIMER_MODULE){
     const segStart = window.__lastSegTs || window.active.startTs || Date.now();
     wordMs = Math.max(0, Date.now() - segStart);
-    window.__lastSegTs = Date.now();   // 标记本轮结束点，下一轮增量从此算起
+    window.__lastSegTs = Date.now();   // Mark this round's end point, the next round's increment is counted from here
   }
-  // 完成一轮不立刻停止计时：进入 2 分钟宽限，期间若又开始背单词则保持连续（背单词合并成一段）
+  // A completed round does not stop the timer immediately: enter a 2-minute grace period; if vocabulary memorization starts again during it, stay continuous (vocabulary memorization merged into one segment)
   scheduleWordTimerStop();
 
-  // 之之 9/9 口径修正：只把「本轮实际作答完成」的词计入今日已练（答完才记，不再开轮即记）
+  // Zhizhi's rule correction on 9/9: only words "actually answered to completion in this round" count toward practiced today (recorded only after answering, no longer recorded at round start)
   if(pq) markSeen([].concat(pq.passed || [], pq.wrongList || []));
 
-  // 今日已练 = 今天真正作答过的 unique 词数（9/25：与每日上限的已背口径统一，答一个记一个）
+  // Practiced today = the number of unique words actually answered today (9/25: unified with the daily cap's memorized rule, record one per answer)
   flushPracticed();
   const todayLearned = practicedCount();
 
-  // 剩余待学习：未掌握或今天到期的词数
+  // Remaining to learn: the number of words not mastered or due today
   const due = (wbWords() || []).filter(w => w && (w.cleared !== true || (w.nextReview || '') <= todayKey())).length;
 
-  // 累加今日统计：时长累加，词数用今日 unique 数（覆盖，非累加）
+  // Accumulate today's stats: duration accumulates, word count uses today's unique count (overwrite, not accumulate)
   addTodayStats(todayLearned, wordMs);
   const { st: todaySt } = getTodayStats();
   const snap = (typeof wbTodaySnapshot === 'function') ? wbTodaySnapshot() : null;
   const streak = (typeof wbStreakDays === 'function') ? wbStreakDays() : 0;
   try{ wbOptEvent('word_finish', { words: todayLearned, streak: streak, due: snap ? snap.due : due, weak: snap ? snap.weak : 0 }); }catch(e){}
 
-  // 之之 9/9 完成页改版：删三宫格（XP/最高连击按反馈去掉，待学习保留在统计行），勋章+标题+统计行保留
+  // Zhizhi's 9/9 completion-page redesign: remove the three-cell grid (XP/max streak removed per feedback, remaining-to-learn kept in the stats row), badge + title + stats row kept
   const medalNum = pq ? (pq.correct || 0) : 0;
-  // 今日清零终结态（9/21）：严格按 buildQueue 同口径（en 非空且无排程或已到期）计数今日到期词——
-  // 不复用上方 due（那个口径含未掌握的未来词，会把「明天才再见」的词算成未清零）；isWrongReview 结束同样按此判定
+  // Today-cleared terminal state (9/21): count today's due words strictly by the same rule as buildQueue (en non-empty and unscheduled or already due) ——
+  // do not reuse due above (that rule includes unmastered future words, which would count "see you tomorrow" words as not cleared); isWrongReview finish is judged the same way
   const todayDue = (wbWords() || []).filter(w => w && typeof w.en === 'string' && w.en.trim() !== '' && (!w.nextReview || w.nextReview <= todayKey())).length;
   const zeroCard = (todayDue === 0)
     ? '<div class="finish-zero-card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>今天到期的词全部背完了</div>'
@@ -2566,7 +2566,7 @@ function finishPractice(){
     seen.add(k); return true;
   });
   if(wrong.length){
-    // 之之 9/9 紧凑重设计：粉卡+提示条合并为一张卡，词条单行流式（词加粗+释义同行省略），去掉重复的说明条
+    // Zhizhi's 9/9 compact redesign: merge the pink card + hint bar into one card, entries flow single-line (bold word + definition on the same line with ellipsis), remove the duplicated explanation bar
     bodyHtml += '<div class="rw-card">' +
       '<div class="rw-head"><span class="rw-t">想再认一次的词</span><span class="rw-n">' + wrong.length + ' 个</span>' +
       '<span class="rw-s">立刻重练 · 1 周后只需复习 1 次</span></div>' +
@@ -2581,18 +2581,18 @@ function finishPractice(){
     '<button class="btn btn-primary" id="restartBtn">再来一轮</button></div>';
   $('#practiceBody').innerHTML = bodyHtml;
   $('#progBarWrap').hidden = true;
-  removeMasteredBtn();   // 完成页没有当前词：移除「已掌握」按钮，防误点删除
+  removeMasteredBtn();   // The completion page has no current word: remove the "mastered" button to prevent accidental deletion
   updateWordStats();
   if(!pq.isWrongReview){
-    const _fs = wbSession();   // design/78 路由
+    const _fs = wbSession();   // design/78 routing
     if(_fs && _fs.date === todayKey()){ _fs.finished = true; _fs.currentEn = null; wbSave(); }
   }
-  // ⭐ 9/19 修「换设备背词丢一截」（她实测：电脑背 200 剩 900，手机打开显示还剩 950）：
-  // 旧上传链路有两个断点——① 正常通道 60s debounce，背完立刻关页/合盖就来不及传；
-  // ② 关页兜底 sendBeacon 超过 60KB 直接放弃，而整库词远超 60KB → 兜底对大词库永不生效。
-  // 结果=背词过程中每 3 分钟强制上传的批次都上云了，最后一批永远留在本机，
-  // 另一台设备拉到的就是「同步了一部分」。一轮结束是她必经的停顿点，在此立即静默上传；
-  // cloudUpload 内部有 hash 去重（数据没变化不 PUT），不浪费 KV 写入配额。
+  // ⭐ 9/19 fix "switching devices loses a chunk of vocabulary progress" (her live test: 200 memorized on the computer with 900 left, the phone showed 950 left):
+  // The old upload chain had two breakpoints —— ① the normal channel had a 60s debounce, so closing the page / lid immediately after finishing was too late to upload;
+  // ② the close-page fallback sendBeacon gives up directly above 60KB, while the whole word library far exceeds 60KB → the fallback never takes effect for large word libraries.
+  // Result = every batch force-uploaded every 3 minutes during memorization made it to the cloud, the last batch always stayed local,
+  // and the other device pulled "partially synced" data. The end of a round is a pause point she inevitably passes through; upload silently right there;
+  // cloudUpload has internal hash deduplication (no PUT when data is unchanged), not wasting KV write quota.
   if(typeof cloudUpload === 'function'){ try{ cloudUpload(false); }catch(e){} }
   const rwb = document.getElementById('reviewWrongBtn');
   if(rwb) rwb.addEventListener('click', () => startWrongReview(wrong));
@@ -2606,7 +2606,7 @@ function finishPractice(){
   if(rb) rb.addEventListener('click', restartToday);
 }
 
-// 完成页「重练错词」：用本轮答错的词生成临时队列，不影响正常 dailySession
+// Completion page "re-practice wrong words": generate a temporary queue from this round's wrong words, without affecting the normal dailySession
 function startWrongReview(wrongItems){
   if(!wrongItems || wrongItems.length === 0) return;
   cancelSpeak();
@@ -2625,7 +2625,7 @@ function startWrongReview(wrongItems){
     mode:'study',
     queue: shuffle(words.slice()),
     idx: 0,
-    lastEn: null,          // 9/26：重练模式下同样用 lastEn 记录上一题
+    lastEn: null,          // 9/26: in re-practice mode, lastEn is likewise used to record the previous question
     initLen: words.length,
     correct: 0,
     revealed: false,
@@ -2646,8 +2646,8 @@ function startWrongReview(wrongItems){
   nextQuestion();
 }
 
-// ======= 每日单词学习统计（跨轮累计：再来一轮不清零）=======
-// design/78：存储位置按 wbActive() 路由（custom=DATA.wordDayStats / official=banks[x].dayStats），签名不变
+// ======= Daily vocabulary learning stats (accumulated across rounds: starting another round does not reset) =======
+// design/78: the storage location is routed by wbActive() (custom=DATA.wordDayStats / official=banks[x].dayStats), signature unchanged
 function getTodayStats(){
   return { key: todayKey(), st: wbDayStats() };
 }
@@ -2662,10 +2662,10 @@ function formatMs(millis){
   return m + '分' + s + '秒';
 }
 
-/* ======= 背单词自动计时接入「计时」模块 =======
-   用户常忘记开计时：进练习即自动开一个「背单词」计时（模块 id 与 data.js MODULES 的 vocab 一致），
-   完成一轮/离开页面时结算进 DATA.sessions（首页「今日学习时长」与计时页「今日学习记录」都读它）。
-   若本机已在跑「背单词」计时（手动在计时页开的，或上轮未结束的），绝不重复开，避免双份时长。 */
+/* ======= Hook vocabulary-memorization auto-timing into the "timing" module =======
+   Users often forget to start the timer: entering practice automatically starts a "vocabulary" timer (the module id matches vocab in data.js MODULES),
+   and it settles into DATA.sessions when a round completes / when leaving the page (both the home page's "today's study duration" and the timer page's "today's study records" read it).
+   If a "vocabulary" timer is already running on this device (started manually on the timer page, or left over from the previous round), never start another one, to avoid double duration. */
 const WORD_TIMER_MODULE = 'vocab';
 const WORD_TIMER_NAME = '背单词';
 function wordTimerDeviceId(){
@@ -2682,12 +2682,12 @@ function isWordTimerActive(){
   if(m && !m.ended && m.timerId && m.moduleId === WORD_TIMER_MODULE) return true;
   return false;
 }
-/* ⭐ 正规结算「其他模块」的进行中计时（听力/口语/手动）：时长记到当前时刻（暂停折算），绝不丢表。
-   （9/16 之之定版：背词打断其他计时=结束前一个再开新表；此前是无条件硬覆盖致听力计时丢失） */
+/* ⭐ Properly settle the in-progress timers of "other modules" (listening/speaking/manual): record the duration up to the current moment (pause prorated), never lose the timer.
+   (Finalized by Zhizhi on 9/16: vocabulary study interrupting another timer = end the previous one before starting a new one; previously it unconditionally hard-overwrote, causing the listening timer to be lost) */
 function settleForeignTimerForWord(){
   const a = (window.active && !window.active.ended) ? window.active
           : ((DATA.activeTimer && !DATA.activeTimer.ended && DATA.activeTimer.timerId) ? DATA.activeTimer : null);
-  if(!a || a.moduleId === WORD_TIMER_MODULE) return;   // 无表 / 本来就是背词表 → 交给既有逻辑
+  if(!a || a.moduleId === WORD_TIMER_MODULE) return;   // No timer / already a vocabulary timer → hand over to the existing logic
   const timerId = a.timerId;
   const endTs = Date.now();
   let pause = Number(a.pauseAccum) || 0;
@@ -2714,18 +2714,18 @@ function settleForeignTimerForWord(){
   }catch(e){}
 }
 function maybeStartWordTimer(){
-  // 一轮结束后处于「2 分钟宽限」中又开始学习 → 取消停止计时，保持连续（背单词合并成一段）
+  // Starting to study again during the "2-minute grace period" after a round ends → cancel the timer stop, stay continuous (vocabulary memorization merged into one segment)
   if(window.__wordTimerStopTimer){
     clearTimeout(window.__wordTimerStopTimer);
     window.__wordTimerStopTimer = null;
     window.__lastSegTs = Date.now();
   }
-  // 本页之前已自动开、且仍活跃 → 保持，不重复开
+  // Already auto-started earlier on this page and still active → keep it, do not start again
   if(window.__wordTimerAuto && window.active && !window.active.ended && window.active.moduleId === WORD_TIMER_MODULE) return;
-  // 已有任意进行中的「背单词」计时（手动开的或其他入口）→ 不重复开、也不接管提交
+  // Any in-progress "vocabulary" timer already exists (started manually or from another entry) → do not start again, and do not take over submission
   if(isWordTimerActive()) return;
-  // ⭐ 其他模块的进行中计时（听力/口语/手动）→ 先正规结算（时长记到打断时刻，不丢），再往下开背词新表
-  //（9/16 之之定版：被打断=结束前一个再重新计；第一版「静默不开表」不合她的用法，已废弃）
+  // ⭐ In-progress timers of other modules (listening/speaking/manual) → settle them properly first (duration recorded up to the interruption moment, nothing lost), then start a new vocabulary timer below
+  // (Finalized by Zhizhi on 9/16: being interrupted = end the previous one and start over; the first version's "silently do not start a timer" did not fit her usage and has been deprecated)
   settleForeignTimerForWord();
   const now = Date.now();
   const id = uid();
@@ -2747,32 +2747,32 @@ function maybeStartWordTimer(){
   window.__lastSegTs = window.active.startTs || Date.now();
   hubSave();
 }
-// 一轮结束后的「2 分钟宽限」：到时仍未继续背单词才结算本轮「背单词」时长；期间开始新的一轮则取消（保持连续）
+// The "2-minute grace period" after a round ends: settle this round's "vocabulary" duration only if vocabulary memorization has still not resumed when it expires; starting a new round during it cancels the settlement (stay continuous)
 function scheduleWordTimerStop(){
-  if(!window.__wordTimerAuto) return;          // 手动计时等不由本模块接管，跳过
+  if(!window.__wordTimerAuto) return;          // Manual timers etc. are not managed by this module, skip
   if(window.__wordTimerStopTimer) clearTimeout(window.__wordTimerStopTimer);
   window.__wordTimerStopTimer = setTimeout(() => {
     window.__wordTimerStopTimer = null;
-    // 宽限结束：只计到上一轮结束点（window.__lastSegTs），不把轮间空隙算进学习时长
+    // Grace period ends: count only up to the previous round's end point (window.__lastSegTs), do not count the inter-round gap as study duration
     commitWordTimer(window.__lastSegTs || Date.now());
   }, 120000);
 }
-// 9/26（她拍板 30s）：autostart 跳转自动开的计时，若 <30s 就结束 → 视为误点，不落 session。
-// ⚠️ 顶层 var 且必须在 commitWordTimer 之前（defer 脚本同步执行期就赋值，避免 TDZ）。
+// 9/26 (her decision: 30s): for a timer auto-started by an autostart navigation, if it ends in <30s → treat as an accidental click, do not write a session.
+// ⚠️ Top-level var and must be before commitWordTimer (assigned during the synchronous execution of the defer script, avoiding TDZ).
 var WORD_AUTO_MIN_SEC = 30;
 function commitWordTimer(endTsOverride){
   if(!window.__wordTimerAuto) return;
   const a = window.active;
   if(!a || a.ended || a.moduleId !== WORD_TIMER_MODULE){ window.__wordTimerAuto = false; window.__wordTimerByJump = false; return; }
   const timerId = a.timerId;
-  // 正常离开：计到当前；处于「轮间宽限」时：只计到上一轮结束点（不把空隙算进学习时长）
+  // Normal leave: count up to now; during the "inter-round grace period": count only up to the previous round's end point (do not count the gap as study duration)
   const endTs = (endTsOverride != null) ? endTsOverride
               : (window.__wordTimerStopTimer ? (window.__lastSegTs || Date.now()) : Date.now());
   const durationSec = Math.max(0, Math.round((endTs - (a.startTs || endTs)) / 1000));
   DATA.sessions = DATA.sessions || [];
   const already = DATA.sessions.some(s => s.timerId && s.timerId === timerId);
-  // 9/26（她拍板 30s）：autostart 跳转开的表，若人没真学就走了（<30s）→ 不落库，避免几秒的碎片记录。
-  // 真答过题开的表（judge 里清标记）不受此限，短学也记。
+  // 9/26 (her decision: 30s): for a timer opened by autostart navigation, if the person leaves without really studying (<30s) → do not persist, avoiding a few-second fragment record.
+  // Timers started by actually answering questions (flag cleared in judge) are not subject to this; even short study is recorded.
   const _minSec = window.__wordTimerByJump ? WORD_AUTO_MIN_SEC : 1;
   if(!already && durationSec >= _minSec){
     DATA.sessions.push({
@@ -2791,8 +2791,8 @@ function commitWordTimer(endTsOverride){
     document.dispatchEvent(new CustomEvent('hub:timer-state'));
   }catch(e){}
 }
-// 离页兜底：关标签页 / 切到别的程序时结算本次计时（防悬挂的进行中计时）
-// 9/25：顺手把「今日已练」未落盘的部分补写，避免背了几十个就切走时上限计数丢掉
+// Leave-page fallback: settle this timer when the tab is closed / switching to another app (prevent a dangling in-progress timer)
+// 9/25: while at it, backfill the not-yet-persisted part of "practiced today", so the daily-cap count isn't lost when someone practices a few dozen words and switches away
 if(!window.__wordTimerLeaveHook){
   window.__wordTimerLeaveHook = true;
   const _onLeave = () => { try{ commitWordTimer(); }catch(e){} try{ flushPracticed(); }catch(e){} };
@@ -2801,21 +2801,21 @@ if(!window.__wordTimerLeaveHook){
 }
 
 function updateWordStats(){
-  // 9/26（她拍板）：设了「每日学习上限」（>0）→ 进度条显示「今日累计已背 / 上限」，
-  // 背了 100 再进来是「100 / 300」，不再是「0 / 200」（旧口径只数本轮、每轮重置，看着像从头开始）。
-  // 上限 = 0（不限）时维持原口径「本轮第几个 / 本轮总数」。
+  // 9/26 (she approved): when a "daily study cap" is set (>0) → the progress bar shows "cumulative memorized today / cap",
+  // after memorizing 100 and coming back it shows "100 / 300", no longer "0 / 200" (the old rule only counted the current round and reset every round, so it looked like starting from scratch).
+  // when cap = 0 (unlimited), keep the original rule "which one in this round / total in this round".
   let progress = '0/0';
   const _progCap = Number(pc().dailyCap) || 0;
   if(_progCap > 0){
     progress = Math.min(practicedCount(), _progCap) + ' / ' + _progCap;
   } else if(pq){
-    // 进度条显示「本轮读到第几个 / 本轮总数」，例如 3/50
+    // progress bar shows "which one read in this round / total in this round", e.g. 3/50
     const total = pq.initLen || pq.queue.length || 0;
-    // 9/7 口径：只数「完全过关」的词（答错进短线的词过完 3 遍全对才计入），不含正在看的题
+    // 9/7 rule: only count words that are "fully cleared" (a word that went into the short line after a wrong answer counts only after all 3 passes are fully correct), excluding the question currently being viewed
     const current = Math.min(pq.counted ? pq.counted.size : 0, total);
-    progress = current + ' / ' + total;   // 14:22 对齐 design/54 原型数字格式「7 / 20」
+    progress = current + ' / ' + total;   // 14:22 align with the design/54 prototype number format "7 / 20"
   } else if(wbSession() && wbSession().date === todayKey() && !wbSession().finished){
-    // 仅「进行中」的当日 session 才用其进度；已完成/过期的 session 不再当作当前进度（避免重开即显 20/20）
+    // only an "in progress" session of the day uses its progress; completed/expired sessions are no longer treated as current progress (avoids showing 20/20 immediately on reopening)
     const s = wbSession();
     const total = (s.planEn || []).length;
     const inPlanPassed = (s.passed || []).filter(en => (s.planEn || []).includes(en)).length;
@@ -2823,11 +2823,11 @@ function updateWordStats(){
     progress = answered + ' / ' + total;
   }
   const el = $('#statProgress'); if(el) el.textContent = progress;
-  /* 10-24 RV-1：这里原本是 P-3 v2 加的「第 N / M 个」文案（写进顶部状态带的 #wProgTxt）。
-     状态带整块撤掉后这个节点不存在了，这段随之删除。裸数字「186 / 200」回到原来的样子。 */
+  /* 10-24 RV-1: this used to be the "N / M" text added by P-3 v2 (written into #wProgTxt in the top status band).
+     After the whole status band was removed this node no longer exists, so this block was deleted with it. The bare number "186 / 200" is back to its original form. */
 
-  // ETA 剩余时间预估（9/21，纯内存）：完全过关 ≥3 题且队列仍有未过词时，按滚动平均每题耗时 × 剩余词数估算。
-  // 样本不足/无剩余/完成页/空态一律隐藏；续背刷新后随答题自然收敛，不要求跨刷新精确。
+  // ETA remaining-time estimate (9/21, purely in-memory): when ≥3 questions are fully cleared and the queue still has uncleared words, estimate as rolling average time per question × remaining word count.
+  // hidden whenever the sample is insufficient / nothing remains / completion page / empty state; after resuming, it converges naturally as questions are answered after a refresh — no cross-refresh precision required.
   const etaEl = document.getElementById('statEta');
   if(etaEl){
     let etaShow = false, etaTxt = '';
@@ -2841,9 +2841,9 @@ function updateWordStats(){
   }
 
   const bar = $('#wordStats'); if(bar) bar.hidden = false;
-  const tools = document.getElementById('wordToolsRow'); if(tools) tools.hidden = false;   // 进度条下按钮行随练习态显示
+  const tools = document.getElementById('wordToolsRow'); if(tools) tools.hidden = false;   // button row below the progress bar shows according to the practice state
 
-  // design/54：连击 chip（streak ≥1 才显示；满 STREAK_BOOST 的整数倍触发 ×2 高光；开关关闭则永不显示）
+  // design/54: streak chip (shown only when streak ≥1; ×2 highlight triggers at exact multiples of STREAK_BOOST; never shown when the toggle is off)
   const chip = document.getElementById('streakChip');
   if(chip){
     const s = (pq && pq.streak) || 0;
@@ -2862,33 +2862,33 @@ function updateProgBar(){
   const pct = Math.min(100, ((pq.correct || 0) / pq.initLen) * 100);
   const _old = $('#progBarFill');
   if(_old) _old.style.width = pct + '%';
-  /* WD-PAGE-REDESIGN-2：头部唯一进度条固定采用「今日已练 / 每日上限」，
-     不再混用本轮队列口径。 */
+  /* WD-PAGE-REDESIGN-2: the single header progress bar always uses "practiced today / daily cap",
+     no longer mixing in the current-round queue rule. */
   updateDailyProgress();
-  /* 10-23 P-3：新状态带里的进度条与旧条同源同步（旧条 DOM 留着，JS 写入点不改） */
+  /* 10-23 P-3: the progress bar in the new status band syncs from the same source as the old bar (old bar DOM is kept, JS write points unchanged) */
   const _nf = document.getElementById('wProgFill');
   if(_nf){
     _nf.style.width = pct + '%';
     const _wrap = document.getElementById('wProg');
     if(_wrap) _wrap.setAttribute('aria-valuenow', String(Math.round(pct)));
   }
-  /* 🔴 WD-PAGE-REDESIGN-1（10-28，她口述第③条）：「下面不是有一个进度条吗？就不要加任何的文字，
-     直接下面一个进度条显示就行了。而且这个进度条是每天是固定的，就比如说我今天我一天要背 50 个，
-     我早上背了 25 个，我下午点进去的时候进度条是在一半的。」
-     → 口径 = 今日已背 / 每日上限（跨会话固定，不是本轮队列进度）。
-       所以这里不复用上面的 pq.correct/initLen（那是本轮队列），改读「今天背了多少」与 dailyCap。
-       dailyCap=0（不限）时没有分母，条按「今天已背 > 0 就显示细条」处理，不印任何文字。 */
+  /* 🔴 WD-PAGE-REDESIGN-1 (10-28, her item ③ stated verbally): "Isn't there already a progress bar below? Don't add any text,
+     just show a progress bar below. And this progress bar is fixed per day — say I need to memorize 50 in a day,
+     I memorize 25 in the morning, and when I tap in during the afternoon the progress bar is at the halfway point."
+     → rule = memorized today / daily cap (fixed across sessions, not current-round queue progress).
+       So this does not reuse pq.correct/initLen above (that is the current-round queue); it reads "how much has been memorized today" and dailyCap instead.
+       When dailyCap=0 (unlimited) there is no denominator, so the bar is handled as "show a thin bar when memorized today > 0", printing no text. */
   updateDailyProgress();
 }
 
-/* 今日配额进度条（终稿 .progress-track 形态）：只画条，不写字。 */
+/* Today's quota progress bar (final .progress-track form): draw only the bar, no text. */
 function updateDailyProgress(){
   const wrap = document.getElementById('progBarWrap');
   const fill = document.getElementById('progBarFill');
   if(!wrap || !fill) return;
   let done = 0;
-  /* 口径就用 practicedCount()：按日期存的「今天练过的词数」，跨会话/关掉再打开都还在，
-     正是她说的「早上背 25 个，下午点进去停在一半」。不是本轮队列进度（pq.correct）。 */
+  /* The rule uses practicedCount(): the "number of words practiced today" stored by date, which survives across sessions / closing and reopening,
+     exactly what she described: "memorize 25 in the morning, tap in during the afternoon and it stays at halfway". Not current-round queue progress (pq.correct). */
   try{
     done = (typeof practicedCount === 'function') ? (Number(practicedCount()) || 0) : 0;
   }catch(e){ done = 0; }
@@ -2899,7 +2899,7 @@ function updateDailyProgress(){
   if(cap > 0) wrap.setAttribute('aria-valuemax', String(cap));
 }
 
-// ======= 设置模态弹窗（齿轮触发，仅学习模块使用）=======
+// ======= Settings modal (gear-triggered, used by the study module only) =======
 function renderCfgModal(){
   const c = pc();
   const body = $('.cfg-modal-body');
@@ -2907,9 +2907,9 @@ function renderCfgModal(){
     {
       name:'答题', icon:'☑',
       items:[
-        // 9/24：batchSize（每轮题量）已下线——一轮背多少改由「每日学习上限」的剩余配额决定
-        // 9/25：newPerDay（每日新词上限）已下线——总量只按「每日学习上限」为准
-        // 9/29 之之：小字说明删掉（嫌多余）；0=不限/背满就停的逻辑不变
+        // 9/24: batchSize (questions per round) has been retired — how many to memorize in a round is now decided by the remaining quota of the "daily study cap"
+        // 9/25: newPerDay (daily new-word cap) has been retired — the total follows only the "daily study cap"
+        // 9/29 Zhizhi: the small-print note was deleted (found redundant); the 0 = unlimited / stop-when-full logic is unchanged
         { key:'dailyCap',      label:'每日学习上限',  type:'num', min:0, max:999, unit:' 个' },
         { key:'questionMode',  label:'题型',          type:'select', opts:[{v:'visual',t:'看词选义'},{v:'audio',t:'听音选义'},{v:'dictation',t:'听写模式'},{v:'self',t:'自评三档'}] },
         { key:'shuffle',       label:'勾选练习乱序',  type:'toggle' },
@@ -2963,11 +2963,11 @@ function renderCfgModal(){
         for(const p of presets) html += '<option value="' + p.v + '"' + (String(val) === p.v ? ' selected' : '') + '>' + p.t + '</option>';
         html += '</select>';
       } else if(item.type === 'num'){
-        // v7.2 自由数字输入（她拍板：参数不许只给档位）
+        // v7.2 free numeric input (she approved: parameters must not offer only preset tiers)
         html += '<input type="number" class="cfg-num" data-key="' + item.key + '" min="' + item.min + '" max="' + item.max + '" step="' + (item.step || 1) + '" value="' + Number(val) + '" style="width:76px;padding:4px 6px;border:1px solid var(--border,#ccc);border-radius:6px;background:var(--card,#fff);color:var(--text,#222)">';
         if(item.unit) html += '<span class="cfg-range-val">' + escapeHtml(item.unit) + '</span>';
       } else if(item.type === 'numall'){
-        // v7.2 每轮题量：自由数字 + 「全部」勾选（勾上= batchSize -1，输入框禁用）
+        // v7.2 questions per round: free numeric input + an "All" checkbox (checked = batchSize -1, input box disabled)
         const isAll = Number(val) === -1;
         html += '<input type="number" class="cfg-num" data-key="' + item.key + '" min="1" max="500" step="1" value="' + (isAll ? PC_DEFAULTS.batchSize : Number(val)) + '"' + (isAll ? ' disabled' : '') + ' style="width:76px;padding:4px 6px;border:1px solid var(--border,#ccc);border-radius:6px;background:var(--card,#fff);color:var(--text,#222)">';
         html += '<label style="display:inline-flex;align-items:center;gap:5px;margin-left:10px;font-size:12px;cursor:pointer"><input type="checkbox" class="cfg-num-all" data-key="' + item.key + '"' + (isAll ? ' checked' : '') + '>全部</label>';
@@ -2984,7 +2984,7 @@ function renderCfgModal(){
   });
   body.querySelectorAll('.cfg-select').forEach(el => {
     el.addEventListener('change', () => {
-      // questionMode 是字符串枚举（visual/audio/dictation），parseInt 会变 NaN——只有数值型 select 才转数字
+      // questionMode is a string enum (visual/audio/dictation); parseInt would turn it into NaN — only convert numeric selects to numbers
       const v = (el.dataset.key === 'questionMode') ? el.value : parseInt(el.value, 10);
       pcSave({ [el.dataset.key]: v });
     });
@@ -2999,7 +2999,7 @@ function renderCfgModal(){
   body.querySelectorAll('.cfg-batch-select').forEach(el => {
     el.addEventListener('change', () => pcSave({ [el.dataset.key]: parseInt(el.value, 10) }));
   });
-  // v7.2 自由数字输入：失焦/回车生效，钳位到 min~max，非法回退当前值
+  // v7.2 free numeric input: applies on blur/Enter, clamped to min~max, invalid input falls back to the current value
   body.querySelectorAll('.cfg-num').forEach(el => {
     el.addEventListener('change', () => {
       let v = parseInt(el.value, 10);
@@ -3038,22 +3038,22 @@ function toggleCfgShowIf(){
   });
 }
 
-// ======= 朗读（集中管理，切题取消排队避免串台）=======
+// ======= Read-aloud (centrally managed; cancel the queued read on question switch to avoid cross-talk) =======
 function cancelSpeak(){
   (_speakTimers || []).forEach(t => clearTimeout(t));
   _speakTimers = [];
-  /* MODE-DOUBLE-READ-1（11-03 B1 报的模式切回双读）：自动朗读那个定时器原来没人管，
-     cancelSpeak 清不掉 → 快速切模式/切题时会有多个 pending 定时器各自 speakN。一并清。 */
+  /* MODE-DOUBLE-READ-1 (11-03, B1 reported double reads when switching modes back): the auto-read timer was previously unmanaged,
+     cancelSpeak couldn't clear it → rapid mode/question switches left multiple pending timers each calling speakN. Cleared together here. */
   if(_autoSpeakT){ clearTimeout(_autoSpeakT); _autoSpeakT = null; }
   try{ window.speechSynthesis.cancel(); }catch(e){}
 }
-/* MODE-DOUBLE-READ-1（11-03 · B1 报「听音选义切走再切回，同一个词连读 2 次」）：
-   自动朗读原来是一句裸 setTimeout(300) —— ①句柄没人管，cancelSpeak 清不掉，快速切模式/切题时
-   会有多个 pending 定时器各自 speakN；②模式切换与切题都走 renderQuestion，同一个词被渲染两次
-   就排两次 300ms → 双读。现在自动朗读统一从 _scheduleAutoSpeak 走：
-     · 先清掉自己排的上一个定时器（同一时刻只留一个）；
-     · 同一个词 800ms 内已经自动读过就不再读（折叠重复触发）。
-   手动点喇叭（音标旁 / 底部「再读一遍」/ 快捷键 R）不走这里 —— 连点几次播几次，行为一字不变。 */
+/* MODE-DOUBLE-READ-1 (11-03 · B1 reported "switch away from sound-to-meaning and back, the same word is read twice in a row"):
+   auto-read used to be a bare setTimeout(300) — ① the handle was unmanaged and cancelSpeak couldn't clear it, so fast mode/question switches
+   left multiple pending timers each calling speakN; ② both mode switches and question switches go through renderQuestion, so rendering the same word twice
+   queued two 300ms timers → double read. Auto-read now always goes through _scheduleAutoSpeak:
+     · first clear the previous timer it scheduled itself (only one at any moment);
+     · if the same word was already auto-read within 800ms, don't read it again (collapses duplicate triggers).
+   Manually tapping the speaker (next to the phonetics / bottom "read again" / shortcut R) doesn't go through here — tap N times, it plays N times, behavior unchanged word for word. */
 function _scheduleAutoSpeak(text, delay){
   const key = String(text || '').trim().toLowerCase();
   if(!key) return;
@@ -3070,7 +3070,7 @@ function speakN(text){
   if(!text || !('speechSynthesis' in window)) return;
   const c = pc();
   cancelSpeak();
-  try{ window.speechSynthesis.resume(); }catch(e){}   // 唤醒被自动播放策略卡在 paused 的引擎
+  try{ window.speechSynthesis.resume(); }catch(e){}   // wake the engine stuck in paused by the autoplay policy
   const doSpeak = () => {
     let n = 0;
     const run = () => {
@@ -3083,7 +3083,7 @@ function speakN(text){
     };
     run();
   };
-  // 语音包可能首屏尚未加载（getVoices 为空则 speak 静默失败），等 voiceschanged 再读，兜底 1.2s
+  // the voice pack may not have loaded on the first screen (if getVoices is empty, speak fails silently); wait for voiceschanged before reading, with a 1.2s fallback
   try{
     const vs = window.speechSynthesis.getVoices();
     if(vs && vs.length) doSpeak();
@@ -3096,10 +3096,10 @@ function speakN(text){
   }catch(e){ doSpeak(); }
 }
 
-// ======= 工具函数 =======
-// 当前 ISO 8601 时间戳（UI 层注入算法函数，算法函数内部不自行取时）
+// ======= Utility functions =======
+// current ISO 8601 timestamp (the UI layer injects the clock into algorithm functions; algorithm functions never read the time themselves)
 function nowISO(){ return new Date().toISOString(); }
-// 把任意时间表示（YYYY-MM-DD 字符串 / ms 时间戳 / Date 可解析串）统一转为 YYYY-MM-DD。
+// normalize any time representation (YYYY-MM-DD string / ms timestamp / Date-parseable string) into YYYY-MM-DD.
 function dateKeyOf(d){
   const p = x => String(x).padStart(2, '0');
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
@@ -3107,7 +3107,7 @@ function dateKeyOf(d){
 function toDateKey(x){
   if(x == null) return null;
   if(typeof x === 'string'){
-    if(/^\d{4}-\d{2}-\d{2}$/.test(x)) return x;       // 已是标准日期串
+    if(/^\d{4}-\d{2}-\d{2}$/.test(x)) return x;       // already a standard date string
     const d = new Date(x);
     return isNaN(d.getTime()) ? null : dateKeyOf(d);
   }
@@ -3129,13 +3129,13 @@ function daysBetween(a, b){
 }
 function shuffle(a){ for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function speak(text, lang){ try{ const u = new SpeechSynthesisUtterance(text); u.lang = lang; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); }catch(e){} }
-/* ======= design/58 间隔重复算法可视化（纯只读展示层，零算法改动）=======
-   只读 level / nextReview / hardWord / keyWord / cleared，不改任何字段。
-   ⚠️ 展示的是真实算法结果：promoteLongTerm 是「先按当前 level 算间隔、再升级」，
-   因此答对当场看不到跳格，下次再遇到该词才显示新等级 —— 这是算法真实行为，不许造假。 */
+/* ======= design/58 spaced-repetition algorithm visualization (pure read-only display layer, zero algorithm changes) =======
+   Read-only level / nextReview / hardWord / keyWord / cleared; no field is modified.
+   ⚠️ What is shown is the real algorithm result: promoteLongTerm "computes the interval from the current level first, then promotes",
+   so no level jump is visible the moment you answer correctly; the new level appears only the next time the word is encountered — this is the algorithm's real behavior, no faking allowed. */
 
-// 把单个词的排程状态翻译成人话：等级 + 下次复习时间描述（含逾期态）
-// design/77：展示真实 DHP 口径——半衰期来自 dh，「N 天后」= nextReview 距今天数（策略表排程结果）
+// translate a single word's scheduling state into plain language: level + next-review-time description (including the overdue state)
+// design/77: show the real DHP rule — the half-life comes from dh, "N days later" = days from today to nextReview (scheduling result of the strategy table)
 function wordIntervalDesc(w){
   const lv = Number(w.level) || 0;
   const dhTxt = (w.dh != null) ? ' · 半衰期 ' + (Math.round(Number(w.dh) * 10) / 10) + ' 天' : '';
@@ -3143,16 +3143,16 @@ function wordIntervalDesc(w){
   if(!nr) return { level: lv, next: (w.dh != null ? ('半衰期 ' + (Math.round(Number(w.dh) * 10) / 10) + ' 天') : ''), overdue: false };
   const d = daysBetween(todayKey(), nr);
   let next, overdue = false;
-  if(d < 0){ next = '已逾期 ' + Math.abs(d) + ' 天'; overdue = true; }   // 逾期态文案原样（warn 色判定不受影响）
+  if(d < 0){ next = '已逾期 ' + Math.abs(d) + ' 天'; overdue = true; }   // overdue-state wording kept as-is (the warn-color judgment is unaffected)
   else if(d === 0) next = '今天' + dhTxt;
   else if(d === 1) next = '明天' + dhTxt;
-  else next = d + ' 天后' + dhTxt;   // 原 ≥7 天显示日期 → 统一「N 天后」= 下次隔 N 天（策略表口径）
+  else next = d + ' 天后' + dhTxt;   // previously ≥7 days showed a date → unified to "N days later" = next interval is N days (strategy-table rule)
   return { level: lv, next: next, overdue: overdue };
 }
 
-// 块 2 · 排程统计：未来 7 天复习量分桶（已逾期全部归「今天」）。
-// design/77 清理（她 9/21 拍板）：Leitner 盒子分布整块删除——design/77 后 Lv 只是 dh 反推的显示代理，
-// 旧「1/2/4/7…90 天」档位文案会误导为仍在走固定梯子；真实节奏看词条行「· 半衰期 N 天」。
+// Block 2 · scheduling stats: bucket the review volume for the next 7 days (all overdue items go into "today").
+// design/77 cleanup (she approved 9/21): the Leitner box distribution block is deleted entirely — after design/77, Lv is only a display proxy derived from dh,
+// the old "1/2/4/7…90 days" tier wording would mislead people into thinking the fixed ladder is still in use; the real rhythm is in the word-row "· half-life N days".
 function buildPlanStats(){
   const words = (wbWords() || []).filter(w => w && typeof w.en === 'string' && w.en.trim());
   const today = todayKey();
@@ -3179,7 +3179,7 @@ function buildPlanStats(){
   return { days, total: words.length, mastered, pending: words.length - mastered };
 }
 
-// 块 2 · 面板渲染：条形宽度按当日最大值等比缩放（不是绝对词数，防「今天」巨量把后面几天压成线）
+// Block 2 · panel rendering: bar width scaled proportionally to the day's maximum (not absolute word count, so a huge "today" doesn't squash the following days into lines)
 function renderPlanPanel(){
   const box = document.getElementById('planPanel');
   if(!box) return;
@@ -3217,14 +3217,14 @@ ready(() => {
   });
   const fsBtn = $('#fullscreenBtn');
   if(fsBtn) fsBtn.addEventListener('click', () => toggleWordFullscreen());
-  /* WORD-2：全屏态常驻「退出沉浸」键。幂等守卫打在元素上（软导航换 <main> 后元素是新的、
-     不会误判成已绑；同一轮重复执行也不会双绑）。Esc 行为在下面原样保留。 */
+  /* WORD-2: the "exit immersion" key stays visible in fullscreen mode. The idempotency guard is on the element (after soft navigation replaces <main> the element is new,
+     so it won't be misjudged as already bound; repeated execution in the same round won't double-bind either). Esc behavior is kept as-is below. */
   const fsExitBtn = $('#wdFsExitBtn');
   if(fsExitBtn && !fsExitBtn.__word2Bound){
     fsExitBtn.__word2Bound = true;
     fsExitBtn.addEventListener('click', () => setWordFullscreen(false));
   }
-  // design/58 块2：复习计划按钮（词库卡内）→ 记忆曲线排程面板（默认收起，点开即渲染最新数据，只读展示层）
+  // design/58 block 2: review-plan button (inside the word-bank card) → memory-curve scheduling panel (collapsed by default; renders the latest data on open; read-only display layer)
   const bankPlanBtn = document.getElementById('bankPlanBtn');
   if(bankPlanBtn) bankPlanBtn.addEventListener('click', () => {
     const p = document.getElementById('planPanel');
@@ -3232,7 +3232,7 @@ ready(() => {
     if(p.hidden){ renderPlanPanel(); p.hidden = false; }
     else p.hidden = true;
   });
-  // ESC / F11 退出全屏
+  // ESC / F11 exits fullscreen
   document.addEventListener('keydown', e => {
     if(e.key === 'Escape' && document.body.classList.contains('word-fullscreen')){
       setWordFullscreen(false);
@@ -3244,54 +3244,54 @@ ready(() => {
   });
   $('#cfgClose').addEventListener('click', () => { $('#cfgModal').hidden = true; });
   $('#cfgModal').addEventListener('click', e => { if(e.target === $('#cfgModal')) $('#cfgModal').hidden = true; });
-  /* 🔴 LISTEN-LEAK-ESC-1（10-29）：这两处原来有两个问题，一起修：
-     ① 无幂等守卫 —— 软导航重跑 ready 块（runPageScript → window.eval）每进一次单词页
-        就多绑一条 document:keydown，永不摘除。同一块下面 2302 行 `__wordKbdBound` 是
-        有守卫的，说明作者知道要防重绑，只是这一行漏了（与 LISTEN-LEAK-1 同一类型）。
-     ② 空引用风险 —— `!$('#cfgModal').hidden`：软导航离开单词页后这条监听仍挂在 document 上，
-        而 #cfgModal 已随 <main> 换掉 → `$('#cfgModal')` 返回 null，取 .hidden 直接抛 TypeError。
-     修法：外面套 window 级幂等闸 + 处理器内现取节点并判空（不缓存闭包，换页后也能安全工作）。 */
+  /* 🔴 LISTEN-LEAK-ESC-1 (10-29): these two spots originally had two problems, fixed together:
+     ① No idempotency guard — soft navigation re-runs the ready block (runPageScript → window.eval), adding
+        one more document:keydown listener every time the word page is entered, never removed. The `__wordKbdBound`
+        at line 2302 in the same block has a guard, showing the author knew rebinding must be prevented; this line was just missed (same class as LISTEN-LEAK-1).
+     ② Null-reference risk — `!$('#cfgModal').hidden`: after soft navigation leaves the word page this listener is still on document,
+        but #cfgModal has been replaced along with <main> → `$('#cfgModal')` returns null and reading .hidden throws a TypeError directly.
+     Fix: wrap it in a window-level idempotency gate + fetch the node fresh inside the handler and null-check it (no cached closure, so it works safely after page switches). */
   if(!window.__wordCfgEscBound){
     window.__wordCfgEscBound = true;
     document.addEventListener('keydown', e => {
       if(e.key !== 'Escape') return;
-      const m = document.getElementById('cfgModal');   /* 现取：软导航换页后可能已不存在 */
+      const m = document.getElementById('cfgModal');   /* fetched fresh: it may no longer exist after a soft-navigation page switch */
       if(m && !m.hidden) m.hidden = true;
     });
   }
-  // ======= 电脑端键盘快捷键（9/21）：数字 1-4=选项 / 空格或 0=不知道 / R=重播；仅答题态生效 =======
-  // 软导航会重跑 ready 块 → window 一次性守卫防重复绑定（重复绑定=一次按键触发多次判定）
+  // ======= Desktop keyboard shortcuts (9/21): digits 1-4 = options / Space or 0 = don't know / R = replay; active only in the answering state =======
+  // soft navigation re-runs the ready block → a one-time window guard prevents duplicate binding (duplicate binding = one keypress triggers multiple judgments)
   if(!window.__wordKbdBound){
     window.__wordKbdBound = true;
     document.addEventListener('keydown', function(e){
-      if(e.ctrlKey || e.metaKey || e.altKey) return;   // 不劫持浏览器/系统组合键（Cmd+R 刷新等）
-      if(!pq || pq.revealed || pq._picked) return;     // 已判定/已选择后按键一律忽略；完成页/空态 pq 无 opts 也不生效
+      if(e.ctrlKey || e.metaKey || e.altKey) return;   // don't hijack browser/system modifier combos (Cmd+R refresh etc.)
+      if(!pq || pq.revealed || pq._picked) return;     // ignore all key presses after a judgment/selection; the completion page/empty state has no opts in pq so nothing applies either
       const optsBox = document.getElementById('opts');
-      if(!optsBox) return;                             // 无选项区（完成页/空态/错误态）不绑键
+      if(!optsBox) return;                             // no option area (completion page/empty state/error state) → don't bind keys
       const cfgM = document.getElementById('cfgModal');
-      if(cfgM && !cfgM.hidden) return;                 // 设置弹窗打开时不响应
+      if(cfgM && !cfgM.hidden) return;                 // don't respond while the settings modal is open
       const studyV = document.getElementById('studyView');
       const bankV = document.getElementById('bankView');
-      if(!studyV || studyV.hidden || (bankV && !bankV.hidden)) return;   // 仅学习 tab 生效，词库 tab 不响应
+      if(!studyV || studyV.hidden || (bankV && !bankV.hidden)) return;   // only active on the study tab; the word-bank tab doesn't respond
       const ae = document.activeElement;
-      if(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;     // 焦点在输入控件时不劫持数字/空格
+      if(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;     // don't hijack digits/Space when focus is in an input control
       if(e.key >= '1' && e.key <= '4'){
         const btns = optsBox.querySelectorAll('.opt-big');
         const n = parseInt(e.key, 10) - 1;
-        if(n < btns.length) btns[n].click();           // 按实际存在的选项数量兜底（不足 4 个不误触）
+        if(n < btns.length) btns[n].click();           // fall back to the number of options that actually exist (no mis-trigger when fewer than 4)
       } else if(e.key === ' ' || e.key === 'Spacebar' || e.key === '0'){
-        e.preventDefault();                            // 防空格滚动页面
+        e.preventDefault();                            // prevent Space from scrolling the page
         const ub = document.getElementById('unknownBtn');
         if(ub && !ub.disabled) ub.click();
       } else if(e.key === 'r' || e.key === 'R'){
         const qsp = document.getElementById('qSpeaker');
-        if(qsp) qsp.click();                           // 重播当前词发音
+        if(qsp) qsp.click();                           // replay the pronunciation of the current word
       }
     });
   }
   $('#toolSpeaker').addEventListener('click', () => { if(!pq || !pq.answer) return; speakN(pq.answer.en); });
-  // 解锁浏览器语音合成：自动播放策略要求首次朗读须在用户手势内/后触发，否则 Chrome/Edge 会把引擎
-  // 卡在 paused，导致整轮静音。页面首次任意交互即唤醒引擎；同时预加载语音包。
+  // unlock browser speech synthesis: the autoplay policy requires the first read-aloud to fire within/after a user gesture, otherwise Chrome/Edge leave the engine
+  // stuck in paused, muting the whole round. Any first interaction on the page wakes the engine; the voice pack is preloaded at the same time.
   try{ window.speechSynthesis.getVoices(); }catch(e){}
   const _unlockSpeech = () => {
     try{ window.speechSynthesis.resume(); }catch(e){}
@@ -3302,18 +3302,18 @@ ready(() => {
   document.addEventListener('click', _unlockSpeech);
   document.addEventListener('keydown', _unlockSpeech);
   document.addEventListener('touchstart', _unlockSpeech);
-  // 云端合并后刷新当前统计：避免另一端/旧 session 合并进来后，顶部「待学习/本轮剩余/已复习」仍显示旧数
+  // refresh the current stats after a cloud merge: avoid the top "to learn / remaining this round / reviewed" still showing old numbers after another device/old session merges in
   document.addEventListener('hub:data-merged', () => {
-    // 9/26：合并后必须先让「今日已背」缓存失效——内存里的 _practicedSet 还是合并前的本机集合，
-    // 不重置就永远显示旧数字（云端并进来的那部分一个都看不到）。
-    // resetPracticedCache 内部会先把本机待落盘的部分 flush 掉，不会丢进度。
+    // 9/26: after a merge the "memorized today" cache must be invalidated first — the in-memory _practicedSet is still the local set from before the merge,
+    // without resetting it would show the old numbers forever (not a single word merged in from the cloud would be visible).
+    // resetPracticedCache flushes the local not-yet-persisted part internally first, so no progress is lost.
     try{ resetPracticedCache(); }catch(e){}
     updateWordStats();
     updateProgBar();
-    // 合并后当前题目/队列里可能还挂着旧 DATA.words 的孤儿对象 → 统一换成合并后的活对象引用，
-    // 保证 promote/demote 写回落盘不丢（judge() 里也有同口径兜底，这里是提前对齐）。
-    // ⚠️ 严禁在这里重渲染当前题：renderQuestion() 会重新抽干扰项并重排 4 个选项，
-    // 用户手指正点下去的瞬间选项瞬变 = 误点错误答案（她 9/22 实测反馈）。只换引用，界面零变化。
+    // after a merge the current question/queue may still hold orphan objects from the old DATA.words → replace them uniformly with the live object references from the merge,
+    // ensuring promote/demote write-backs persist without loss (judge() has the same-rule fallback; this aligns ahead of time).
+    // ⚠️ Strictly forbidden to re-render the current question here: renderQuestion() re-draws the distractors and reshuffles the 4 options,
+    // the options flipping at the instant the user's finger taps down = a mis-tap on the wrong answer (her real-device feedback on 9/22). Swap only the references; zero change to the UI.
     if(pq){
       if(pq.answer && pq.answer.en){
         const live = findWordByEn(pq.answer.en);
@@ -3328,16 +3328,16 @@ ready(() => {
       }
     }
   });
-  // design/78：切换词库 → 清空会话重新出题（词库页刷新/筛选重置由 words.js 自己监听同一事件）
+  // design/78: switching word bank → clear the session and re-generate questions (the word-bank page refresh/filter reset is handled by words.js listening to the same event itself)
   document.addEventListener('wb:switched', () => {
     cancelSpeak();
-    try{ resetPracticedCache(); }catch(e){}   // 9/26：新词库的「今日已背」要按新库读，不能沿用旧库
+    try{ resetPracticedCache(); }catch(e){}   // 9/26: the new bank's "memorized today" must be read from the new bank, not carried over from the old one
     pq = null;
     autoStartSeeWord();
     setTimeout(bindWordOptimizationEntry, 0);
   });
-  // design/78 §四.10：跨页暗号——首页/引导页跳转带 sessionStorage hub_wb_goto，
-  // 落地后先切到目标词库再渲染/出题（处理完即删，只生效一次）
+  // design/78 §4.10: cross-page handshake — home/guide page jumps carry sessionStorage hub_wb_goto,
+  // after landing, switch to the target word bank first, then render/generate questions (deleted right after processing, effective only once)
   try{
     const _goto = sessionStorage.getItem('hub_wb_goto');
     if(_goto){
@@ -3346,11 +3346,11 @@ ready(() => {
     }
   }catch(e){}
   if(typeof wbRenderSwitchers === 'function') wbRenderSwitchers();
-  repairResetDh();      // 9/24 一次性：重排「答对却被塌成 1 天」的词（幂等，跑完置 _repairResetDhV）
-  repairDhReplay();     // 9/24 一次性：按 hist 全链重放，补回被 bug 吞掉的半衰期（幂等，_repairDhReplayV）
-  // 9/24：首页今日任务跳转带 autostart=1 → 落地即开「背单词」计时（她拍板：跳转过去直接开始计时）。
-  // maybeStartWordTimer 自带「已有背词表不重复开 + 他模块先正规结算」，重复调用安全。
+  repairResetDh();      // 9/24 one-time: re-schedule words that "were answered correctly but collapsed to 1 day" (idempotent; sets _repairResetDhV when done)
+  repairDhReplay();     // 9/24 one-time: replay the full hist chain to restore the half-lives swallowed by the bug (idempotent, _repairDhReplayV)
+  // 9/24: the home-page today-task jump carries autostart=1 → starts the "memorize words" timer on landing (she approved: jump over and start timing immediately).
+  // maybeStartWordTimer handles "don't start again if a word-memorizing list is already running + let other modules settle properly first" itself; repeated calls are safe.
   try{ if(new URLSearchParams(location.search).get('autostart')){ window.__wordTimerByJump = true; maybeStartWordTimer(); } }catch(e){}
-  // 12-14：去掉首屏 autoStartSeeWord()——它会在无点击时出题并触发 TTS；出题/朗读只在用户动作后进行。
+  // 12-14: removed the first-screen autoStartSeeWord() — it generated questions and triggered TTS without any click; question generation/read-aloud happens only after a user action.
 });
 

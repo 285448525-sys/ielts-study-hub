@@ -1,15 +1,15 @@
-/* 10/17 拆分：只属于 vip.html 的样式块。
-   ⚠️ 这里的样式只在这一个页面生效；改这里不用管别的页面。 */
+/* Split on 10/17: styles belonging only to vip.html.
+   ⚠️ These styles apply only to this page; changing them doesn't affect other pages. */
 
-/* 会员页页头轻量化：一行标题 + 一行说明，不再用落地页式大字。 */
+/* Lightweight membership page header: one title line + one description line, no more landing-page-style large type. */
 body .su-page-head{margin-bottom:16px}
 body .su-page-head h1{font-size:17px;line-height:1.4;font-weight:700;letter-spacing:0}
 body .su-page-head p{margin-top:6px;font-size:12.5px;line-height:1.6}
 body .su-head-row{align-items:center}
 
-/* ===== 定价卡（10/12 全站设计改造批1：pricing.js / vip.js 共用，禁内联）=====
-   原 vip.js 内联样式 11+22 处全部搬到这里；DOM class 与原渲染结果等价（零视觉变化）。
-   ⚠️ 10/11 嵌套注释事故：CSS 注释里绝不再写注释（外层被提前闭合会吞掉整个 :root）。 */
+/* ===== Pricing cards (10/12 site-wide design overhaul batch 1: shared by pricing.js / vip.js, inline styles forbidden) =====
+   All 11+22 original inline styles in vip.js moved here; DOM classes are equivalent to the original render (zero visual change).
+   ⚠️ 10/11 nested-comment incident: never write a comment inside a CSS comment again (an early outer close swallows the entire :root). */
 .plan-card{flex:1;min-width:180px;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--radius);padding:18px 16px;position:relative;background:var(--surface)}
 .plan-card--featured{border:2px solid var(--primary);background:var(--primary-soft);box-shadow:0 3px 14px rgba(58,154,147,.16)}
 .plan-card--free{border-style:dashed}
@@ -138,20 +138,20 @@ details.kv-faq p{ color: var(--kv-muted); font-size: 13px; margin: 0px 0px 16px;
 .kv-page, .kv-page *{ transition: none !important; }
 }
 
-/* ===== 站点全局标签规则（common.css:470 input / :490 label）的冲突钉死 =====
-   这两条标签选择器直接写在元素上，会盖掉未显式声明的 font-size / line-height。
-   下面按设计稿实测值钉一遍，本文件追加在 common.css 之后 → 同比分靠顺序赢。 */
+/* ===== Pinning down the conflict with the site-wide tag rules (common.css:470 input / :490 label) =====
+   These two tag selectors are written directly on the element and override any undeclared font-size / line-height.
+   Below we pin the values measured from the design mockup; this file is appended after common.css → same specificity wins by order. */
 .kv-page .kv-plan{font-size:14px}
 .kv-page .kv-plan button, .kv-page .kv-plan>button{font-size:14px}
 
 
-/* ===== 加固副本：选择器统一加 .kv-page（具体度 +1 级） =====
-   为什么有这一段：common.css 有两条标签选择器直接写在元素上、优先于继承——
-     :470 input:not([type=checkbox]):not([type=radio]):not([type=range]) → 具体度 0, 3, 1
-     :490 label → 全局把 font-size 压成 13px、color 压成 muted、margin-bottom 4px
-   本文件里 (0,2,1) 的规则打不过它们 → 输入框出现「外框包一层、内层又多一个框」，
-   字号也会被压成 13px。这一段靠提高具体度 + 排在最后来压住。
-   🔴 别删：删了输入框立刻变双层框。 */
+/* ===== Hardened copy: selectors uniformly get .kv-page (specificity +1 level) =====
+   Why this section exists: common.css has two tag selectors written directly on the element that win over inheritance —
+     :470 input:not([type=checkbox]):not([type=radio]):not([type=range]) → specificity 0, 3, 1
+     :490 label → globally forces font-size to 13px, color to muted, margin-bottom 4px
+   The (0,2,1) rules in this file can't beat them → input boxes show "an outer frame wrapping another inner frame",
+   and font size also gets forced to 13px. This section wins by raising specificity + being last in order.
+   🔴 Don't delete: deleting it immediately turns input boxes into double frames. */
 .kv-page [hidden]{ display: none !important; }
 .kv-page .kv-layout{ display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
 .kv-page .kv-card{ background: var(--surface); border: 1px solid var(--kv-line); border-radius: 14px; padding: 24px; box-shadow: var(--kv-shadow); margin-bottom: 20px; }
@@ -230,25 +230,25 @@ details.kv-faq p{ color: var(--kv-muted); font-size: 13px; margin: 0px 0px 16px;
 .kv-page .kv-plan s{ display: inline; margin-left: 5px; }
 }
 
-/* ===== 站点全局标签规则（common.css:470 input / :490 label）的冲突钉死 =====
-   这两条标签选择器直接写在元素上，会盖掉未显式声明的 font-size / line-height。
-   下面按设计稿实测值钉一遍，本文件追加在 common.css 之后 → 同比分靠顺序赢。 */
+/* ===== Pinning down the conflict with the site-wide tag rules (common.css:470 input / :490 label) =====
+   These two tag selectors are written directly on the element and override any undeclared font-size / line-height.
+   Below we pin the values measured from the design mockup; this file is appended after common.css → same specificity wins by order. */
 
 
 
 /* ════════════════════════════════════════════════════════════════════
-   KIMI-P5-5（10-26）· 会员页按 Kimi 样子稿 1:1 重排
-   样子稿 = design/kimi-visual-upgrade-2026-10-25/05-vip.html
-   结构原文 = 同目录 _KV-vip_结构原文.html（机器导出，前缀 kv-）
-   精确样式 = 同目录 _KV-vip_精确样式.css（上面整段，一字未改）
-   验收基线 = 同目录 _KV-vip_验收基线.json（36 元素；收尾跑 scripts/mockup-1to1-check.cjs）
-   🔴 上面 kv- 块全部来自导出件。我只在其后补三件事：深色档、本页既有组件的兼容、
-      以及 js/vip.js 用 .on 类（不是 aria-pressed）导致的选中态。
+   KIMI-P5-5 (10-26) · Membership page re-laid out 1:1 per the Kimi mockup
+   Mockup = design/kimi-visual-upgrade-2026-10-25/05-vip.html
+   Structure source = _KV-vip_结构原文.html ("structure source") in the same directory (machine-exported, kv- prefix)
+   Exact styles = _KV-vip_精确样式.css ("exact styles") in the same directory (the entire block above, not a character changed)
+   Acceptance baseline = _KV-vip_验收基线.json ("acceptance baseline") in the same directory (36 elements; run scripts/mockup-1to1-check.cjs at the end)
+   🔴 The kv- block above comes entirely from the export. I only added three things after it: the dark tier, compatibility for this page's existing components,
+      and the selected state caused by js/vip.js using the .on class (not aria-pressed).
    ════════════════════════════════════════════════════════════════════
 
-/* ---- 深色档：kv- 私有变量按设计稿 05-vip.html 的 [data-theme=dark] 原值重指 ----
-   设计稿深色「不是简单反色」：背景/卡片/边框/正文/次文分别设档。站点深色 token 与稿子
-   不是一套，所以这里直接钉稿子值，不引用站点 token（引用了就会偏色）。 */
+/* ---- Dark tier: kv- private variables redirected per the original [data-theme=dark] values in the design mockup 05-vip.html ----
+   The design's dark mode "isn't a simple inversion": background/card/border/body text/secondary text are each tiered separately. The site's dark tokens and the mockup's
+   aren't the same set, so here the mockup's values are pinned directly without referencing site tokens (referencing them would shift colors). */
 [data-theme="dark"] .kv-page{
   --kv-teal-d:#7ccac2;
   --kv-title:#edf4f2;
@@ -260,19 +260,19 @@ details.kv-faq p{ color: var(--kv-muted); font-size: 13px; margin: 0px 0px 16px;
   --kv-ink:#e6ecea;
   --kv-soft:#202a28;
 }
-/* ② 选中档：js/vip.js 用 .on 类（不是 aria-pressed），按稿子选中态补一条 */
+/* ② Selected tier: js/vip.js uses the .on class (not aria-pressed); added a rule per the mockup's selected state */
 .kv-page .kv-plan.on{border:2px solid var(--kv-teal);padding:14px 11px;background:var(--kv-teal-s)}
-/* ③ 章标签：稿子是描边小标签，旧 .semi-plan .nm .tag 是实底青（具体度 0, 3, 0）——
-      提具体度改回描边，否则会「实底 + 描边」两副面孔 */
+/* ③ Chapter tag: the mockup uses a small outlined tag, while the old .semi-plan .nm .tag is solid teal (specificity 0, 3, 0) —
+      raise specificity to restore the outline, otherwise it shows two faces: "solid fill + outline" */
 .kv-page .kv-plan .kv-nm .kv-tag{background:transparent;color:var(--kv-teal-d);border:1px solid var(--kv-line);font-weight:500}
-/* ④ 名称行字号对齐稿子 14px（旧 .semi-plan .nm 是 13.5px） */
+/* ④ Name-row font size aligned to the mockup's 14px (old .semi-plan .nm was 13.5px) */
 .kv-page .kv-plan .kv-nm{font-size:14px}
-/* ⑥ 对比矩阵：表格由 js/pricing.js 渲染（.mx-scroll > table），稿子类名 kv-compare
-      由 js/vip.js 挂上；图例 .mx-foot 按稿子 .kv-fine 的口径收成一行小字 */
+/* ⑥ Comparison matrix: the table is rendered by js/pricing.js (.mx-scroll > table), the mockup class name kv-compare
+      is attached by js/vip.js; the legend .mx-foot is condensed into one line of small text per the mockup's .kv-fine */
 .kv-page .mx-foot{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--kv-muted)}
 .kv-page .mx-foot svg{width:13px;height:13px;vertical-align:-2px;margin-right:3px}
-/* ⑦ 价格卡（#vipPlans 由 js/pricing.js 渲染 .plan-card）：稿子那格只放一行说明，
-      本站保留真实价格卡（功能不回退）→ 只在卡片内收紧间距、字号跟随新卡皮 */
+/* ⑦ Price cards (#vipPlans rendered as .plan-card by js/pricing.js): the mockup's cell only holds one line of description,
+      the site keeps the real price cards (no feature regression) → only tighten spacing inside the card, font sizes follow the new card skin */
 .kv-page #vipPlans{gap:12px}
 .kv-page .plan-card{padding:16px 14px}
 .kv-page .plan-price-num{font-size:24px}

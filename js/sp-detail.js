@@ -1,32 +1,32 @@
-/* === js/sp-detail.js · 口语页 F 区：详情页与保存 ===
+/* === js/sp-detail.js · Speaking page Section F: detail page and saving ===
  *
- * 10-24 T-009 S-5：从 js/speaking.js 原样搬来，函数体一个字没改。
- * 本文件取自 speaking.js 的 12 段 / 761 行。
+ * 10-24 T-009 S-5: moved verbatim from js/speaking.js; the function bodies were not changed by a single character.
+ * This file is taken from 12 segments / 761 lines of speaking.js.
  *
- * 内容清单：
- *   addLogicSteps / updateWordCount / appendStoryTools / tdSpeakRate   详情页展示层小工具
- *   openDetail                                                        **515 行**，只换住址绝不拆函数体
- *   spGoPracticeCat / gotoNextTopic / spBackToListWithFeedback         详情页内跳转
- *   saveDetail / deleteSpeaking                                        保存与删除
- *   matLoadStore / matAddDetailBits                                    素材库读写（被 G 区串题调用）
+ * Content inventory:
+ *   addLogicSteps / updateWordCount / appendStoryTools / tdSpeakRate   small display-layer helpers for the detail page
+ *   openDetail                                                        **515 lines**, only the file address is swapped; the function body is never split
+ *   spGoPracticeCat / gotoNextTopic / spBackToListWithFeedback         in-page navigation on the detail page
+ *   saveDetail / deleteSpeaking                                       saving and deletion
+ *   matLoadStore / matAddDetailBits                                    reading/writing the material library (called by Section G's chaining)
  *
- * 🔴 红线一：只换文件住址，函数体一字未改（T-009 唯一要求）。
- * 🔴 红线二：所有顶层声明一律 var / function —— 软导航用 window.eval 逐文件重跑，
- *   const 只活在那一次 eval 的词法作用域，到隔壁文件里就是 undefined。
- *   （函数体内部的 const/let 不受影响，本文件保留原样。）
- * 🔴 红线三：不带 BOM。
+ * 🔴 Red line 1: only the file address is swapped; the function bodies are unchanged by a single character (the sole T-009 requirement).
+ * 🔴 Red line 2: all top-level declarations must use var / function —— soft navigation re-runs each file via window.eval,
+ *   const only lives in the lexical scope of that one eval, and becomes undefined in a neighboring file.
+ *   (const/let inside function bodies are unaffected; this file keeps them as-is.)
+ * 🔴 Red line 3: no BOM.
  *
- * 依赖（全局 function，defer 全部执行完才调用，顺序不影响）：
+ * Dependencies (global functions; called only after all defer scripts have finished executing, so order does not matter):
  *   F → A ×4 · F → I ×4 · F → G ×2 · F → J ×2 · F → H ×2 · F → E ×2 · F → K ×1
- *   （有环 F↔E / F↔G / F↔I / F↔J / I↔J / G↔F，不阻塞 —— 全靠 defer 全载完才调用）
+ *   (there are cycles F↔E / F↔G / F↔I / F↔J / I↔J / G↔F, which do not block —— everything relies on defer having fully loaded before the calls)
  *
- * 加载位置：speaking.html 里排在 sp-diag.js 之后、speaking.js 之前（F 是最顶层的域）。
+ * Load position: in speaking.html, placed after sp-diag.js and before speaking.js (F is the topmost domain).
  */
-/* T-017d：串题逻辑在数据里是一整段文本（j.logicChain / j.mappingZh），不是数组。
-   设计稿要求编号步骤块 → 这里按句末标点/换行/分号切成若干行，包成 .td-step，
-   外层加 .td-plain 让 CSS 走「逐行编号」那条分支。
-   切不出 2 行就原样保留一整块 —— 绝不硬拆，免得把一句话拆断。
-   纯展示层：只读 DOM 文本再重建，不动任何数据字段。 */
+/* T-017d: the chaining logic is stored in the data as a single whole block of text (j.logicChain / j.mappingZh), not an array.
+   The design spec requires numbered step blocks → here we cut it into several lines by sentence-ending punctuation / newlines / semicolons and wrap them as .td-step,
+   adding .td-plain on the outer layer so CSS takes the "line-by-line numbering" branch.
+   If it cannot be cut into 2 lines, keep the whole block as-is —— never force the split, so as not to break a sentence apart.
+   Pure display layer: only reads the DOM text and rebuilds it; no data field is touched. */
 function addLogicSteps(root){
   if(!root) return;
   root.querySelectorAll('.mat-logic').forEach(box => {
@@ -38,14 +38,14 @@ function addLogicSteps(root){
     if(parts.length < 2){
       parts = raw.split(/(?<=[。；;！!？?])\s*/).map(x => x.trim()).filter(Boolean);
     }
-    if(parts.length < 2) return;   // 一句话就够，不硬拆
+    if(parts.length < 2) return;   // One sentence is enough; do not force the split
     box.classList.add('td-plain');
     box.innerHTML = parts.map(x => '<div class="td-step">' + escapeHtml(x) + '</div>').join('');
     box.dataset.tdSteps = '1';
   });
 }
 
-/* T-017d：作答词数。现算，不引依赖。 */
+/* T-017d: answer word count. Computed on the fly, no dependency pulled in. */
 function updateWordCount(){
   const ta = document.getElementById('p2Ans');
   const out = document.getElementById('p2WordCount');
@@ -55,23 +55,23 @@ function updateWordCount(){
   out.innerHTML = '已写 <b>' + n + '</b> 词 · 目标 220';
 }
 
-/* T-017d：串题原文底部的四枚工具条（设计稿 ⑤）。
-   现有渲染已经给了「复制 / 朗读 / 关键词」，这里**只补缺的两枚**：
-     · 调整语速 —— 0.7 → 1.0 三档循环，状态挂 el.dataset.tdRate（只影响朗读，不改数据）
-     · 看中文对照 —— 折叠显示 mappingZh（串题思路，本来就是给中文看的）；没有就整枚不渲染
-   不动任何已有按钮与 id。 */
+/* T-017d: the four toolbar buttons at the bottom of the chaining source text (design spec ⑤).
+   The existing rendering already provides "copy / read aloud / keywords"; here we **only add the two missing ones**:
+     · Adjust speech rate —— a three-step loop 0.7 → 1.0, state stored on el.dataset.tdRate (affects reading only, does not change data)
+     · Show Chinese reference —— collapsible display of mappingZh (the chaining thoughts, which were always meant for Chinese readers); if absent, the whole button is not rendered
+   No existing button or id is touched. */
 function appendStoryTools(root, s, j){
   if(!root) return;
   const story = root.querySelector('.mat-story-en');
   if(!story) return;
-  if(root.querySelector('.td-story-tools')) return;   // 已经加过
+  if(root.querySelector('.td-story-tools')) return;   // Already added
   const bar = document.createElement('div');
   bar.className = 'td-story-tools';
 
-  /* 设计稿 ⑤ 的四枚：朗读全文 / 复制英文 / 调整语速 / 看中文对照。
-     前两枚在现有渲染里已经有了（在卡头的 mp-actions 里，id 是 storySpeakBtn / storyCopyBtn），
-     但设计稿要求它们落在**原文下方**那条工具条里 → 这里做两枚**转发按钮**，
-     点了去点原按钮，朗读/复制的逻辑一行没改、原 id 一个没动。 */
+  /* The four buttons from design spec ⑤: read full text aloud / copy English / adjust speech rate / show Chinese reference.
+   The first two already exist in the current rendering (in the card header's mp-actions, ids storySpeakBtn / storyCopyBtn),
+   but the design spec requires them to sit in the toolbar **below the source text** → here we make two **forwarding buttons**;
+   clicking them dispatches a click to the original buttons, so the read-aloud/copy logic is unchanged line for line and no original id is touched. */
   const mkForward = (id, label) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -88,7 +88,7 @@ function appendStoryTools(root, s, j){
   bar.appendChild(mkForward('tdSpeakBtn', '朗读全文'));
   bar.appendChild(mkForward('tdCopyBtn', '复制英文'));
 
-  // 语速：三档循环
+  // Speech rate: three-step loop
   const rates = [0.7, 0.85, 1];
   const rateBtn = document.createElement('button');
   rateBtn.type = 'button';
@@ -109,7 +109,7 @@ function appendStoryTools(root, s, j){
   });
   bar.appendChild(rateBtn);
 
-  // 中文对照：有 mappingZh 才出现
+  // Chinese reference: only appears when mappingZh exists
   const zh = j && (j.mappingZh || (j.logicChain ? j.logicChain : ''));
   if(zh){
     const zhBtn = document.createElement('button');
@@ -133,7 +133,7 @@ function appendStoryTools(root, s, j){
   story.insertAdjacentElement('afterend', bar);
 }
 
-/* 朗读时把语速传给 TTS（默认 0.95，与全站一致；用户改过才用他的） */
+/* Pass the speech rate to TTS when reading aloud (default 0.95, consistent with the whole site; the user's value is used only if they have changed it) */
 function tdSpeakRate(){
   const root = document.getElementById('aiResult');
   const v = root ? Number(root.dataset.tdRate || 0) : 0;
@@ -143,15 +143,15 @@ function tdSpeakRate(){
 function openDetail(id){
   const s = DATA.speaking.find(x => x.id === id);
   if(!s) return;
-  __clearP2Timer();   // 修(f)：切话题/重进详情页先停掉上一题残留的 2 分钟倒计时
+  __clearP2Timer();   // Fix(f): when switching topic / re-entering the detail page, first stop the leftover 2-minute countdown from the previous question
   curDetailId = id;
   $('#listView').hidden = true;
   $('#detailView').hidden = false;
 
   const title = s.titleEn || s.title || '';
-  /* 10/2（她拍板）：详情头部只留总标题——kicker（SPEAKING·PART x）/ 中文副标 / 标签行 / 平均分行全部删掉
-     10-23 T-017d：设计稿把它请回来了一部分 —— 三枚小标签（P2 / 人物 / 高频）+ 23px 标题，
-     中文副标留在题头里。标签只渲染**数据里真有的**，没有就不渲染，绝不编。 */
+  /* 10/2 (she approved): the detail header keeps only the main title —— the kicker (SPEAKING·PART x) / Chinese subtitle / tag row / average-score row are all deleted
+     10-23 T-017d: the design spec brought part of it back —— three small tags (P2 / person / high-frequency) + a 23px title,
+     with the Chinese subtitle staying in the question header. Tags are rendered **only when the data actually has them**; if absent, they are not rendered, never fabricated. */
   const __chips = [];
   if(s.type) __chips.push('<span class="td-chip part">' + escapeHtml(s.type) + '</span>');
   if(s.category) __chips.push('<span class="td-chip cat">' + escapeHtml(s.category) + '</span>');
@@ -162,18 +162,18 @@ function openDetail(id){
     + (s.promptZh ? '<div class="sp-detail-zh">' + escapeHtml(s.promptZh) + '</div>' : '')
     + '</div>';
 
-  // P1 问题列表（逐题可点开 + 录 + 诊断）；9/15 之之：删「Part 1 小问题…」说明行
+  // P1 question list (each question can be opened + recorded + diagnosed); 9/15 Zhizhi: deleted the "Part 1 sub-questions…" explanation line
   if(s.type === 'P1' && s.questions && s.questions.length){
     html += '<ol class="sp-q-list">';
     s.questions.forEach((q, i) => { html += questionItemHtml(q, i, s); });
     html += '</ol>';
   }
 
-  // P2 单窗口答题（不分小问题，一次性作答 2 分钟）
+  // P2 single-window answering (not split into sub-questions, answered all at once in 2 minutes)
   if(s.type === 'P2'){
-    // P2 提示卡：题目 + You should say: 子提示统一合并到同一个 sp-prompt 白底黑字块（与官方题卡一致）
-    /* T-017d：题目 + You should say 合并成一张卡；四条子提示改编号圆圈列表。
-       中文副标已经提到题头卡里了，这里不再重复一遍。 */
+    // P2 prompt card: the question + You should say: sub-prompts are merged into the same sp-prompt block with a white background and black text (consistent with the official question card)
+    /* T-017d: the question + You should say are merged into one card; the four sub-prompts are turned into a numbered circle list.
+       The Chinese subtitle has already been moved into the question header card, so it is not repeated here. */
     if(s.promptEn || (s.youShouldSay && s.youShouldSay.length)){
       html += '<div class="sp-prompt">';
       if(s.promptEn) html += '<div class="td-ysay-t">题目</div><div style="margin-bottom:12px">' + escapeHtml(s.promptEn) + '</div>';
@@ -186,8 +186,8 @@ function openDetail(id){
       html += '</div>';
     }
 
-    /* T-017d：作答卡视觉抬起来（浅品牌底卡头 + 更重阴影），与上面"参考用的"串题卡一眼分开。
-       🔴 卡头是新加的装饰层，不承担任何逻辑；下面所有业务 id 原样保留、顺序不变。 */
+    /* T-017d: lift the answer card visually (light brand-colored card header + heavier shadow), so it is distinguishable at a glance from the "for reference" chaining card above.
+       🔴 The card header is a newly added decorative layer that carries no logic; all business ids below are kept as-is, in the same order. */
     html += '<div class="sp-p2-answer">';
     html += '<div class="td-anshead">'
       +   '<span class="ic" aria-hidden="true">'
@@ -197,7 +197,7 @@ function openDetail(id){
       +   '<span class="sub">照着上面串题原文讲一遍，或者用自己的话</span>'
       + '</div>';
     html += '<div class="td-ansbody">';
-    // design/17 3.3：一句话备注（存 answers.p2.note，防抖 600ms 云同步）
+    // design/17 3.3: one-sentence note (stored in answers.p2.note, debounced 600ms cloud sync)
     html += '<input class="pd-input sp-note-input" id="p2Note" placeholder="一句话备注（提醒自己怎么答、用什么例子）" autocomplete="off">';
     html += '<textarea class="sp-ans" id="p2Ans" placeholder="在这里写下你的 Part 2 回答，目标讲满 2 分钟（约 220–260 词）…"></textarea>';
     html += '<div class="sp-q-btns">';
@@ -205,7 +205,7 @@ function openDetail(id){
     html += '<button class="sp-ans-clear" id="p2Clear" type="button">清空</button>';
     html += '<button class="sp-timer-btn" id="p2TimerBtn" type="button" title="开始 2 分钟倒计时，逼自己讲满 2 分钟"><svg class="sp-timer-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9 2h6"/></svg>2分钟</button>';
     html += '<span class="sp-timer-display" id="p2TimerDisplay" hidden>02:00</span>';
-    // T-017d：词数（现算，不引新依赖；textarea.value.trim().split(/\s+/).length）
+    // T-017d: word count (computed on the fly, no new dependency; textarea.value.trim().split(/\s+/).length)
     html += '<span class="td-wordcount" id="p2WordCount">已写 <b>0</b> 词 · 目标 220</span>';
     html += '</div>';
     html += '<div class="sp-q-result" id="p2Result"></div>';
@@ -214,26 +214,26 @@ function openDetail(id){
     html += '</div>';
   }
 
-  // P2 串题素材（逻辑 + 原文）：来自 AI 串题方案，自动回填；design/82 起整体收进「更多工具」折叠区
+  // P2 chaining material (logic + source text): comes from the AI chaining plan and is auto-filled; from design/82 the whole block is folded into the "More tools" collapse area
   if(s.type === 'P2'){
-    // design/82：折叠分组默认态按数据算（不持久化，每次进详情重算）——
-    // 已有串题稿 → 分组 A 默认 open；已有 P3 题 → 分组 B 默认 open；分组 C 永远默认收起
+    // design/82: the collapse group default state is computed from the data (not persisted, recomputed every time the detail page is entered) ——
+    // A chaining draft already exists → group A defaults to open; P3 questions already exist → group B defaults to open; group C is always collapsed by default
     const __p2a = (s.answers && s.answers.p2) || {};
     const storyHas = !!__p2a.aiStoryLink;
     const p3Has = !!(__p2a.p3 && Array.isArray(__p2a.p3.questions) && __p2a.p3.questions.length);
     const linkLabel = storyHas ? '重新生成串题思路' : 'AI 串题思路';
-    /*10/3 B 版（她 21:23 拍板）：「更多工具」灰盒整个拆掉，两个工具做成**并排两张常驻卡**。
-       ① 删「句型参考」整组（她说用不上；数据文件 patterns.json 不删，将来想恢复再加回来）
-       ② 「AI 串题思路」不再折叠 —— 它是写 P2 时最常用的功能，藏起来最亏
-       ③ 「P3 深度追问」不再折叠，提为常驻紫色卡（#p3Area 本来就在详情页容器内，与折叠无关）
-       所有业务 id 一律保留：aiStoryLinkBtn / aiResult / p3GenBtn / p3Area / p3List / p3NextWrap / p3NextBtn / p3SaveWrap / p3SaveBtn */
+    /* 10/3 version B (she approved at 21:23): remove the "More tools" gray box entirely, and turn the two tools into **two side-by-side always-present cards**.
+       ① Delete the whole "Sentence pattern reference" group (she said she does not use it; the data file patterns.json is not deleted, add it back if it is ever wanted in the future)
+       ② "AI chaining thoughts" no longer collapses —— it is the most-used feature when writing P2, so hiding it is the worst loss
+       ③ "P3 deep follow-ups" no longer collapses, promoted to an always-present purple card (#p3Area is already inside the detail-page container, unrelated to collapsing)
+       All business ids are kept without exception: aiStoryLinkBtn / aiResult / p3GenBtn / p3Area / p3List / p3NextWrap / p3NextBtn / p3SaveWrap / p3SaveBtn */
     html += '<div class="sp-tools-wrap" id="p2ToolsWrap">';
-    /* 🔴 SPK-CHUANTI-COMPACT-1（10-29）：串题卡减层。
-       原结构 = 外卡(.sp-tool-card 圆角16+边框+阴影) 里嵌一条渐变卡头(.sp-tc-head 自带底色+底边线)
-                + 提示行 + 「串题素材」小标题行 + 内容区(.sp-ai-result 又一层内边距) —— 四层盒子叠着，
-                视觉上就是她说的「大壳嵌小块」。改法：只留一块，标题行与内容同在一个面上（去掉渐变带
-                与底边线），按钮进卡头同行，内边距收紧。id 与 class 一个不动，纯视觉层。
-       emoji 一并换自绘 SVG（她点名的一律换）：🌿 → 叶片、✍️ → 笔、⏱ → 表盘。 */
+    /* 🔴 SPK-CHUANTI-COMPACT-1 (10-29): flatten the layers of the chaining card.
+       Original structure = outer card (.sp-tool-card with 16px radius + border + shadow) containing a gradient card header (.sp-tc-head with its own background color + bottom border line)
+                + a hint row + a "chaining material" subtitle row + the content area (.sp-ai-result with yet another layer of padding) —— four stacked boxes,
+                visually exactly the "big shell wrapping a small block" she described. The fix: keep only one block, with the title row and the content on the same plane (remove the gradient band
+                and the bottom border line), move the buttons into the same row as the card header, and tighten the padding. Not a single id or class is touched; purely a visual layer.
+       The emojis are also swapped for hand-drawn SVGs (anything she named gets swapped): 🌿 → leaf, ✍️ → pen, ⏱ → dial. */
     html += '<section class="sp-tool-card sp-tool-card-a" id="p2ToolA">';
     html +=   '<div class="sp-tc-head">'
       +     '<span class="sp-tc-ic" aria-hidden="true">'
@@ -248,7 +248,7 @@ function openDetail(id){
       +   '</div>';
     html +=   '<div class="sp-ai-result" id="aiResult"></div>';
     html += '</section>';
-    // 卡 B「P3 深度追问」：常驻，紫色系（与上方绿色卡区分），逐题追问
+    // Card B "P3 deep follow-ups": always present, purple theme (to distinguish it from the green card above), follow-up question by question
     html += '<section class="sp-tool-card sp-tool-card-p3" id="p2ToolB"' + (p3Has ? ' data-has-p3="1"' : '') + '>';
     html +=   '<div class="sp-tc-head">'
       +     '<span class="sp-tc-badge">P3 追问</span>'
@@ -264,10 +264,10 @@ function openDetail(id){
     html += '</section>';
     html += '</div>';
 
-    /* SPK-BTN-DUP-1（10-29）→ 11-18 更新：页内动作行以 #p2BottomBar 为准（见下，常显正常页流）。
-       这行 .sp-action-row 只作 hidden 占位保留 id（p2FinishBtn / p2NextBtn），不渲染可见按钮 ——
-       下面的绑定段与 P3 提示文案按这两个 id 找节点，历史上就是拿不到节点才出的死按钮，故节点不能删。
-       （原底部 fixed 粘条 .td-dock 已于 11-18 删除，不再需要它那对可见按钮。） */
+    /* SPK-BTN-DUP-1 (10-29) → updated 11-18: the in-page action row follows #p2BottomBar (see below, always shown in normal page flow).
+       This .sp-action-row only keeps its ids (p2FinishBtn / p2NextBtn) as a hidden placeholder, rendering no visible buttons ——
+       the binding section below and the P3 hint text look up nodes by these two ids; the historical dead-button bug happened because the nodes could not be found, so the nodes must not be deleted.
+       (The original bottom fixed sticky bar .td-dock was deleted on 11-18, so its pair of visible buttons is no longer needed.) */
     html += '<div class="sp-action-row" id="p2ActionRow" hidden>';
     html += '<div class="sp-action-row-right">';
     html += '<button class="btn btn-med" id="p2FinishBtn" type="button">完成</button>';
@@ -275,32 +275,32 @@ function openDetail(id){
     html += '</div>';
     html += '</div>';
 
-    /* SPK-BTN-DUP-1（10-29）历史注记：曾给底部粘条 .td-dock 的 tdDockDone / tdDockNext 绑 click，
-       但绑定写在 innerHTML 赋值之前、节点尚不存在 → 永久死按钮（她报「标为已练点了没反应」）。
-       11-18：.td-dock 整条删除，这两个绑定随之移除；页面动作统一由下方 #p2BottomBar 承担（已绑真实逻辑）。 */
+    /* SPK-BTN-DUP-1 (10-29) historical note: click handlers were once bound to the bottom sticky bar .td-dock's tdDockDone / tdDockNext,
+       but the bindings were written before the innerHTML assignment, when the nodes did not exist yet → permanently dead buttons (she reported "marked as practiced but clicking does nothing").
+       11-18: .td-dock was deleted entirely and these two bindings removed with it; page actions are now handled uniformly by #p2BottomBar below (already bound to real logic). */
 
-    // 底部动作栏：完成 / 下一大题。11-18 起常显（正常页流，替换已删的 fixed 粘条 .td-dock），
-    // 滚到正文底部即可点，不再悬浮遮内容。保留 id，兼容旧引用。
+    // Bottom action bar: finish / next big question. Always shown since 11-18 (normal page flow, replacing the deleted fixed sticky bar .td-dock),
+    // Scroll to the bottom of the body to click it; no longer floating over and covering the content. Ids kept, compatible with old references.
     html += '<div class="sp-bottom-bar" id="p2BottomBar">';
     html += '<button class="btn btn-med" id="p2FinishBtn2" type="button">完成</button>';
     html += '<button class="btn btn-primary" id="p2NextBtn2" type="button">下一大题 →</button>';
     html += '</div>';
 
-    /* 11-18 她报：底部 fixed 粘条 .td-dock 删掉——它 position:fixed 常驻底部，
-       往下滚时把正文下方内容全遮住了。动作不丢：改用页内正常流的 #p2BottomBar
-       （完成 / 下一大题，已绑 spBackToListWithFeedback / gotoNextTopic），
-       随内容滚到、不遮正文。p2ActionRow 仍是 hidden 占位，不重复渲染。 */
+    /* 11-18 reported by her: delete the bottom fixed sticky bar .td-dock —— it was position:fixed and always pinned to the bottom,
+       and while scrolling down it covered all the content below the body text. No action is lost: switch to the in-page normal-flow #p2BottomBar
+       (finish / next big question, already bound to spBackToListWithFeedback / gotoNextTopic),
+       which arrives with the scrolling content and does not cover the body text. p2ActionRow remains a hidden placeholder, rendered no second time. */
   }
 
-  // 底部动作区：9/15 之之 — P1 删除「保存/删除此题/下一个话题」三按钮（草稿自动落库，无需保存）；
-  // P2 的动作已合并到上方 AI 串题思路同一行，此处仅 P2 占位
+  // Bottom action area: 9/15 Zhizhi — P1 deletes the three buttons "save / delete this question / next topic" (the draft is persisted automatically, no save needed);
+  // P2's actions have been merged into the same row as the AI chaining thoughts above; here is only a P2 placeholder
   html += '<div class="sp-detail-actions">';
   html += '</div>';
 
   $('#detailBody').innerHTML = html;
-  /* T-017d：设计稿的区块顺序是「题头 → 串题素材（主角）→ 你的作答 → P3 追问」，
-     而原代码是「作答 → 串题 → P3」。这里只调 DOM 顺序，不重排任何生成逻辑、不动任何 id：
-     把作答卡挪到串题卡后面，再把 P3 条挪到作答卡后面。 */
+  /* T-017d: the design spec's block order is "question header → chaining material (the protagonist) → your answer → P3 follow-ups",
+     while the original code was "answer → chaining → P3". Here only the DOM order is adjusted: no generation logic is reordered and no id is touched:
+     move the answer card behind the chaining card, then move the P3 bar behind the answer card. */
   if(s.type === 'P2'){
     const __wrap = $('#p2ToolsWrap'), __ans = document.querySelector('#detailBody .sp-p2-answer'), __p3 = $('#p2ToolB');
     if(__wrap && __ans && __p3 && __wrap.parentNode){
@@ -308,20 +308,20 @@ function openDetail(id){
       __ans.insertAdjacentElement('afterend', __p3);
     }
   }
-  addLogicSteps($('#aiResult'));   // T-017d：串题逻辑整段 → 编号步骤块（纯展示层）
-  appendStoryTools($('#aiResult'), s, null);   // T-017d：工具条补「语速 / 中文对照」
-  updateWordCount();               // T-017d：词数初值
-  spAutoGrowAll();   // 9/15：已存草稿的输入框初始渲染即按内容增高
+  addLogicSteps($('#aiResult'));   // T-017d: the whole chaining logic → numbered step blocks (pure display layer)
+  appendStoryTools($('#aiResult'), s, null);   // T-017d: the toolbar gains "speech rate / Chinese reference"
+  updateWordCount();               // T-017d: initial word count
+  spAutoGrowAll();   // 9/15: the input box of an already-saved draft is rendered at a height matching its content from the start
 
-  // 绑定事件（9/15 之之：P1 保存/删除/下一话题三按钮已删，草稿输入即自动落库）
+  // Bind events (9/15 Zhizhi: P1's save / delete / next-topic three buttons have been deleted; draft input is persisted automatically)
   if(s.type === 'P2'){
-    // 9/22 之之：完成 = 回题库列表 + 明确反馈（toast/定位/高亮，spBackToListWithFeedback）；
-    // 下一大题 = 按当前筛选列表顺序直接进下一题（gotoNextTopic 同 Part 内轮转）
+    // 9/22 Zhizhi: finish = return to the question-bank list + explicit feedback (toast / locate / highlight, spBackToListWithFeedback);
+    // Next big question = go straight into the next question in the current filtered list order (gotoNextTopic rotates within the same Part)
     const fin = $('#p2FinishBtn');
     if(fin) fin.addEventListener('click', () => spBackToListWithFeedback(curDetailId));
     const nx = $('#p2NextBtn');
     if(nx) nx.addEventListener('click', () => gotoNextTopic());
-    // 底部动作栏的「完成/下一大题」复用同一逻辑
+    // The "finish / next big question" in the bottom action bar reuses the same logic
     const fin2 = $('#p2FinishBtn2');
     if(fin2) fin2.addEventListener('click', () => spBackToListWithFeedback(curDetailId));
     const nx2 = $('#p2NextBtn2');
@@ -329,12 +329,12 @@ function openDetail(id){
 
   }
   if(s.type === 'P2'){
-    /* 10/3 B 版（她 21:23 拍板）：「更多工具」灰盒拆掉，两个工具改成**并排常驻卡**（<section> 不是 <details>），
-       「句型参考」整组删除（data/patterns.json 数据文件保留，将来想恢复再加回来）。
-       —— 所以下面不再需要 toolA.open / toolB.open 的「展开分组」兜底，只保留「结果自动滚到可见」。 */
+    /* 10/3 version B (she approved at 21:23): remove the "More tools" gray box, turn the two tools into **side-by-side always-present cards** (<section>, not <details>),
+       delete the whole "Sentence pattern reference" group (the data file data/patterns.json is kept, add it back if it is ever wanted in the future).
+       —— So the "expand group" fallback for toolA.open / toolB.open is no longer needed below; only "scroll the result into view automatically" is kept. */
     const aiStoryLinkBtn = document.getElementById('aiStoryLinkBtn');
     if(aiStoryLinkBtn) aiStoryLinkBtn.addEventListener('click', () => { aiStoryLink(id); });
-    // 串题结果渲染出内容（成稿 / 无 Key 引导 / 无素材引导 / 失败提示）→ 自动滚到可见（卡常驻，不存在"还收着"的情况）
+    // The chaining result renders content (final draft / no-Key guidance / no-material guidance / failure notice) → automatically scrolls into view (the card is always present; there is no such case as "still collapsed")
     const aiRes = document.getElementById('aiResult');
     if(aiRes){
       let __lastChildN = 0;
@@ -346,7 +346,7 @@ function openDetail(id){
         }
       }).observe(aiRes, { childList: true });
     }
-    // 新 P3 题 / 引导卡渲染进 #p3List → 自动滚到 P3 区
+    // A new P3 question / guidance card renders into #p3List → automatically scrolls to the P3 area
     const p3AreaEl = document.getElementById('p3Area');
     const p3ListEl = document.getElementById('p3List');
     if(p3AreaEl && p3ListEl){
@@ -355,10 +355,10 @@ function openDetail(id){
         p3AreaEl.scrollIntoView({ behavior:'smooth', block:'nearest' });
       }).observe(p3ListEl, { childList: true });
     }
-    /* 10/3 B 版：P3 卡底部「不想再追问了？→ 练下一大题」出口（她 21:26 拍板要的第二个动作） */
+    /* 10/3 version B: the "Don't want to follow up anymore? → practice the next big question" exit at the bottom of the P3 card (the second action she approved at 21:26) */
     const p3ExitBtn = document.getElementById('p3ExitBtn');
     if(p3ExitBtn) p3ExitBtn.addEventListener('click', () => { gotoNextTopic(); });
-    // 备注框防抖保存（600ms → hubSave）
+    // Debounced save of the note box (600ms → hubSave)
     const note = document.getElementById('p2Note');
     if(note){
       let __nt = null;
@@ -375,42 +375,42 @@ function openDetail(id){
     }
   }
 
-  // 逐题展开 + 语音 + AI 诊断 事件绑定（含 localStorage 回填）
+  // Per-question expand + voice + AI diagnosis event bindings (including localStorage backfill)
   bindQuestionEvents(id);
 
-  // 26 · P1 问答流：一题一卡 + 进度 + 步进（只影响 P1 详情显示，不动数据）
+  // 26 · P1 Q&A flow: one card per question + progress + stepping (only affects P1 detail display; data is not touched)
   if(s.type === 'P1') p1FlowInit(s);
 
-  // P2 单窗口事件绑定（仅手写 + AI 纠错 + 提交记录；无录音）
+  // P2 single-window event bindings (handwritten input + AI correction + submit records only; no recording)
   if(s.type === 'P2'){
     const p2Diag = document.getElementById('p2Diag');
     if(p2Diag) p2Diag.addEventListener('click', e => { e.stopPropagation(); diagnoseP2(id); });
-    // 9/13 修：P2 大答案框同样输入即存草稿（原只能靠点「保存」或 AI 诊断）
+    // Fix 9/13: the P2 large answer box also saves a draft on input (previously only via the "Save" button or AI diagnosis)
     const p2AnsEl = document.getElementById('p2Ans');
     if(p2AnsEl) p2AnsEl.addEventListener('input', () => {
       spDraftSave(id, 'p2', p2AnsEl.value);
-      updateWordCount();   // T-017d：词数随输入实时变
+      updateWordCount();   // T-017d: the word count updates live as input changes
     });
-    // 9/22 之之：回车即 AI 纠错（Shift+Enter 换行；纠错中按钮 disabled 天然防连击）
+    // 9/22 Zhizhi: Enter triggers AI correction (Shift+Enter for a newline; the button being disabled during correction naturally prevents repeated clicks)
     bindEnterSubmit(p2AnsEl, p2Diag);
     const p2Clear = document.getElementById('p2Clear');
     if(p2Clear) p2Clear.addEventListener('click', e => {
       e.stopPropagation();
       const ta = $('#p2Ans');
-      if(ta){ ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); }   // 9/13：同上，清空即落库
+      if(ta){ ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); }   // 9/13: same as above; clearing the box also persists to storage
       const res = $('#p2Result'); if(res){ res.innerHTML = ''; res.style.display = 'none'; }
-      // 仅清空当前编辑框与诊断结果，不删历史提交记录
+      // Only clear the current editing box and the diagnosis result; do not delete historical submit records
     });
 
-    // P2 倒计时按钮：点一下开始 2 分钟倒计时，到 0 停；再点重置重来
+    // P2 countdown button: one click starts a 2-minute countdown, stopping at 0; click again to reset and start over
     const p2TimerBtn = document.getElementById('p2TimerBtn');
     const p2TimerDisp = document.getElementById('p2TimerDisplay');
     if(p2TimerBtn && p2TimerDisp){
-      const TOTAL = 120; // 2 分钟
+      const TOTAL = 120; // 2 minutes
       const fmt = s => { const m = Math.floor(s / 60), sec = s % 60; return String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0'); };
-      /* 🔴 SPK-CHUANTI-COMPACT-1（10-29）：emoji 从按钮文案里撤掉后，按钮结构变成
-         「<svg class="sp-timer-ic"> + 文字」。JS 若继续写 textContent 会把 SVG 一起抹掉，
-         所以统一走这里：保留图标节点，只换后面的文字。 */
+      /* 🔴 SPK-CHUANTI-COMPACT-1 (10-29): after the emoji was removed from the button text, the button structure becomes
+         "<svg class="sp-timer-ic"> + text". If JS kept writing textContent, it would wipe out the SVG as well,
+         so everything goes through here: keep the icon node, only replace the text after it. */
       const setTimerLabel = (btn, text) => {
         if(!btn) return;
         const ic = btn.querySelector('.sp-timer-ic');
@@ -420,8 +420,8 @@ function openDetail(id){
       };
       p2TimerBtn.addEventListener('click', e => {
         e.stopPropagation();
-        // 9/16 修：按钮文案写的是「停止」，原来再点却是从 02:00 重来——文案与行为对不上。
-        // 现在：正在跑 → 真的停（收起计时显示、按钮回到「⏱ 2分钟」）；没在跑 → 重新开始。
+        // Fix 9/16: the button text said "stop", but clicking it again actually restarted from 02:00 —— the text and the behavior did not match.
+        // Now: running → it really stops (collapses the timer display, the button returns to "⏱ 2 minutes"); not running → start over.
         if(window.__p2TimerId){
           __clearP2Timer();
           p2TimerDisp.hidden = true;
@@ -430,18 +430,18 @@ function openDetail(id){
           p2TimerBtn.classList.remove('sp-timer-running');
           return;
         }
-        __clearP2Timer();   // 修(f)：改用可跨页清理的句柄，原 p2TimerBtn._timer 随节点丢弃后无人清理
+        __clearP2Timer();   // Fix(f): switch to a handle that can be cleaned up across pages; the original p2TimerBtn._timer was discarded along with the node and no one cleaned it up
         let left = TOTAL;
         p2TimerDisp.hidden = false;
         p2TimerDisp.textContent = fmt(left);
         p2TimerDisp.classList.remove('sp-timer-end');
         setTimerLabel(p2TimerBtn, '停止');
         p2TimerBtn.classList.add('sp-timer-running');
-        // 自动聚焦输入框，方便语音输入转文字
+        // Auto-focus the input box, to make voice-input-to-text easier
         const ta = $('#p2Ans'); if(ta) ta.focus();
         window.__p2TimerId = setInterval(() => {
-          // 修(f)：详情页被重建（切话题/完成）或软导航离开口语页后，这两个节点会脱离文档。
-          // 检测到脱离就立刻自停，避免心跳在别的页面继续跑、2 分钟后弹出无关的「⏰ 2 分钟到」。
+          // Fix(f): after the detail page is rebuilt (topic switch / finish) or soft navigation leaves the speaking page, these two nodes become detached from the document.
+          // On detecting detachment, stop immediately, to avoid the heartbeat continuing to run on another page and popping an unrelated "⏰ 2 minutes up" after 2 minutes.
           if(!p2TimerDisp.isConnected){ __clearP2Timer(); return; }
           left--;
           if(left <= 0){
@@ -458,7 +458,7 @@ function openDetail(id){
       });
     }
 
-    // P3 逐题追问：先出第 1 题，考生答完后点「下一道追问」基于上一题回答继续出题
+    // P3 question-by-question follow-ups: ask question 1 first; after the candidate finishes answering, clicking "Next follow-up" continues asking based on the previous answer
     const MAX_P3 = 3;
     function getP2TextForP3(){
       const ta = $('#p2Ans');
@@ -475,17 +475,17 @@ function openDetail(id){
     function showP3Area(){
       const area = $('#p3Area'); if(area){ area.hidden = false; area.dataset.p3State = 'generated'; }
       const saveWrap = $('#p3SaveWrap'); if(saveWrap) saveWrap.hidden = false;
-      /* 10/3 B 版：底部「练下一大题」出口（她 21:26 拍板：「也可以选择直接练下一题」）。
-         每出一题都常驻可见 —— 答完当前题后两个出口并排：再追问一题 / 练下一大题。 */
+      /* 10/3 version B: the "practice the next big question" exit at the bottom (she approved at 21:26: "you can also choose to practice the next question directly").
+         Always visible with each question asked —— after answering the current question, two exits sit side by side: ask one more follow-up / practice the next big question. */
       const exitWrap = $('#p3ExitWrap'); if(exitWrap) exitWrap.hidden = false;
-      // 已生成过题：按钮变「重新生成 P3」，提示可重出
+      // Questions already generated: the button becomes "Regenerate P3", hinting that it can be regenerated
       const genBtn = $('#p3GenBtn');
       if(genBtn && area && area.dataset.p3State === 'generated'){
         genBtn.textContent = '重新生成';
       }
-      // 顶栏提示更新为「已答 N 题」（她要能知道 AI 准备了几个、还剩几个）
-      /* ⚠️ p3.questions / p3.answers 的真实格式是【字符串数组】（见保存处 answers.push(ta.value)），
-         这里必须按字符串读；早先误按对象 a.text / q.q 统计，真实数据下恒为 0，提示永远退回默认文案。 */
+      // Top-bar hint updated to "N questions answered" (she wants to know how many the AI has prepared and how many remain)
+      /* ⚠️ The real format of p3.questions / p3.answers is a [string array] (see the save site, answers.push(ta.value)),
+         so they must be read as strings here; earlier they were mistakenly counted as objects a.text / q.q, so with real data the count was always 0 and the hint always fell back to the default text. */
       const hint = $('#p3Hint');
       if(hint){
         const p3 = ensureP3();
@@ -535,13 +535,13 @@ function openDetail(id){
     const p3GenBtn = document.getElementById('p3GenBtn');
     if(p3GenBtn) p3GenBtn.addEventListener('click', e => {
       e.stopPropagation();
-      // design/82：点按钮即展开分组 B（首次生成 / 内联二次确认 / 重新生成都适用）
+      // design/82: clicking the button expands group B (applies to first generation / inline second confirmation / regeneration)
       const toolB2 = document.getElementById('p2ToolB'); if(toolB2) toolB2.open = true;
       const p2Text = getP2TextForP3();
       if(!p2Text){ toast('请先在 P2 答题框写点东西，再生成 P3 追问'); return; }
       const p3 = ensureP3();
-      // 已有题：内联两步确认（design/81，替代原生 confirm）——第一次点变「再点一次确认清空」，
-      // 3 秒内未再点自动还原；第二次点才真正清空重出。点「取消」或超时零数据变化。
+      // Questions already exist: inline two-step confirmation (design/81, replacing the native confirm) —— the first click turns into "click again to confirm clearing",
+      // If not clicked again within 3 seconds it auto-reverts; only the second click really clears and regenerates. Clicking "Cancel" or timing out means zero data change.
       if(p3.questions.length && !p3GenBtn.dataset.confirming){
         const orig = p3GenBtn.innerHTML;
         clearTimeout(p3GenBtn._confirmT);
@@ -569,7 +569,7 @@ function openDetail(id){
         }, 3000);
         return;
       }
-      // 第二次点击（确认）或首次无旧题：清理确认态后走原有生成流程
+      // Second click (confirm) or first time with no old questions: clear the confirmation state, then run the original generation flow
       if(p3GenBtn.dataset.confirming){
         clearTimeout(p3GenBtn._confirmT);
         delete p3GenBtn.dataset.confirming;
@@ -578,7 +578,7 @@ function openDetail(id){
         if(cc) cc.parentNode.removeChild(cc);
       }
       if(p3.questions.length){
-        // 清空旧数据，从第 0 题重新出
+        // Clear the old data, regenerate starting from question 0
         p3.questions = []; p3.answers = []; p3.aiHelper = [];
         const list = $('#p3List'); if(list) list.innerHTML = '';
         updateP3NextBtn();
@@ -616,12 +616,12 @@ function openDetail(id){
       toast('已保存 P3 答案');
     });
 
-    // P2 答案回填
+    // Backfill the P2 answer
     if(s.answers && s.answers.p2){
       const ta = $('#p2Ans');
       if(ta && s.answers.p2.text) ta.value = s.answers.p2.text;
       const noteEl = $('#p2Note');
-      if(noteEl && s.answers.p2.note) noteEl.value = s.answers.p2.note;   // design/17：备注回显
+      if(noteEl && s.answers.p2.note) noteEl.value = s.answers.p2.note;   // design/17: echo the note back
       const res = $('#p2Result');
       if(res && s.answers.p2.result){
         try{
@@ -633,31 +633,31 @@ function openDetail(id){
           res.style.display = 'block';
         }
       }
-      // 回填 AI 串题方案（design/87：新结构走 V2 渲染，旧结构在 V2 内部兜底走旧渲染原样保留）
+      // Backfill the AI chaining plan (design/87: the new structure goes through V2 rendering; the old structure falls back to the old rendering inside V2 and is kept as-is)
       if(s.answers.p2.aiStoryLink){
         renderStoryLinkV2($('#aiResult'), s.answers.p2.aiStoryLink, s);
-        addLogicSteps($('#aiResult'));   // T-017d：回填的稿子同样要切编号块
+        addLogicSteps($('#aiResult'));   // T-017d: the backfilled draft must also be split into numbered blocks
         appendStoryTools($('#aiResult'), s, s.answers.p2.aiStoryLink);
       }
-      /* 回填已生成的 P3 追问列表 + 答案。
-         10/3 B 版：统一走 showP3Area()（原先这里手抄了一份显示逻辑，漏掉了「已答 N 题」提示
-         和「练下一大题」出口 —— 有存量 P3 数据时这两个不显示，是同一根因）。 */
+      /* Backfill the already-generated P3 follow-up list + answers.
+         10/3 version B: route everything uniformly through showP3Area() (this spot previously hand-copied the display logic, which missed the "N questions answered" hint
+         and the "practice the next big question" exit —— with existing P3 data these two did not display; same root cause). */
       if(s.answers.p2.p3 && Array.isArray(s.answers.p2.p3.questions) && s.answers.p2.p3.questions.length){
         renderP3All(s, $('#p3List'));
         updateP3NextBtn();
         showP3Area();
       }
     }
-    // design/87 草稿恢复：阶段一已跑（补槽中/成稿前）→ 打开详情即恢复草稿态，不重复调 AI。
-    // ⚠️ 不做「开题自动跑 AI」：doc 假设的抽题自动联动在历史版本中从未存在（68027df 起就是按钮触发，
-    // 原 1156 行注释只是 matLoadStore 段落壳），且自动触发会破坏 design/82 的干净收起态、每次开新题都烧 token。
+    // design/87 draft restoration: stage one has already run (filling slots / before the final draft) → on opening the detail page, restore the draft state, do not call the AI again.
+    // ⚠️ Do not do "auto-run AI on opening a question": the question-picking auto-linking assumed by the doc never existed in historical versions (button-triggered since 68027df,
+    // the original 1156-line comment was only a matLoadStore section shell), and auto-triggering would break design/82's clean collapsed state and burn tokens on every new question opened.
     if(s.type === 'P2' && $('#aiResult')){
       const p2now = (s.answers && s.answers.p2) || {};
       if(p2now.linkDraft && p2now.linkDraft.plan){
         renderStoryLinkV2($('#aiResult'), p2now.linkDraft.plan, s);
       }
     }
-    // 渲染 P2 提交历史记录
+    // Render the P2 submit history records
     renderSubmitRecords((s.answers.p2 && s.answers.p2.records) || [], $('#p2Records'), (rec) => {
       const ta = $('#p2Ans'); if(ta && rec.text != null){ ta.value = rec.text; ta.dispatchEvent(new Event('input', { bubbles: true })); }
       const res = $('#p2Result');
@@ -670,10 +670,10 @@ function openDetail(id){
 }
 
 function spGoPracticeCat(catId){
-  // 显隐对齐 PRACTICE tab 逻辑（speaking.js ready 里同款），并展开该类重渲染
+  // Show/hide aligned with the PRACTICE tab logic (the same one in speaking.js ready), and re-render with that category expanded
   spActivateTab('PRACTICE');
   $('#listView').hidden = true; $('#detailView').hidden = true; $('#mockView').hidden = true; $('#matView').hidden = true;
-  // 10/2：coach 接管后，题库详情「去练该类」统一进 AI 陪练（catId 是句型类别，coach 用不上忽略）
+  // 10/2: after coach takes over, the question-bank detail's "practice this category" uniformly enters AI companion practice (catId is the sentence-pattern category; coach does not use it, so ignore it)
   if(window.__COACH_ON){
     $('#sentView').hidden = true; $('#coachView').hidden = false;
     try{ window.__coachShow && window.__coachShow(); }catch(_){}
@@ -688,12 +688,12 @@ function spGoPracticeCat(catId){
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-/* === P1 详情页「下一题」：跳到当前筛选列表里的下一道 P1 话题 ===
-   沿用用户刚筛选的条件（curFreq/curCat/curSearch），到末尾循环回第一道，方便连续练。 */
+/* === The P1 detail page's "Next question": jump to the next P1 topic in the current filtered list ===
+   Reuse the conditions the user just filtered by (curFreq/curCat/curSearch), cycling back to the first one at the end, for continuous practice. */
 function gotoNextTopic(){
   let list = getFiltered();
-  // 9/16 修：「下一题」只在同 Part 内轮（题库 tab 是 P1+P2 合并列表，
-  // 原来从 P2 一路点下去迟早会串到 P1 话题上，答 P2 的节奏被打断）
+  // Fix 9/16: "Next question" only rotates within the same Part (the question-bank tab is a merged P1+P2 list,
+  // originally, clicking all the way down from P2 would sooner or later cross over into P1 topics, breaking the answering rhythm of P2)
   const cur = DATA.speaking.find(x => x.id === curDetailId);
   if(cur && cur.type){
     const same = list.filter(x => x.type === cur.type);
@@ -701,13 +701,13 @@ function gotoNextTopic(){
   }
   if(!list.length) return;
   const idx = list.findIndex(s => s.id === curDetailId);
-  if(idx === -1){ openDetail(list[0].id); return; }   // 当前题不在筛选结果里（如刚改了筛选）→ 打开第一条
+  if(idx === -1){ openDetail(list[0].id); return; }   // The current question is not in the filter results (e.g. the filter was just changed) → open the first one
   const nextIdx = (idx + 1) % list.length;
   openDetail(list[nextIdx].id);
 }
 
-/* 「完成」统一出口（9/22 之之：原 P1 流程「完成 ✓」只弹 toast、P2 完成静默切视图，反馈感为零）：
-   回题库列表 + 三层反馈——toast 练过题数、列表定位刚练的那张卡、1.5s 高亮闪烁。 */
+/* The unified "Finish" exit (9/22 Zhizhi: the original P1 flow's "Finish ✓" only popped a toast, and P2 finishing silently switched the view, with zero sense of feedback):
+   Return to the question-bank list + three layers of feedback —— a toast with the number of questions practiced, locating the just-practiced card in the list, and a 1.5s highlight flash. */
 function spBackToListWithFeedback(id){
   $('#listView').hidden = false;
   $('#detailView').hidden = true;
@@ -738,7 +738,7 @@ function spBackToListWithFeedback(id){
 function saveDetail(id){
   const s = DATA.speaking.find(x => x.id === id);
   if(!s) return;
-  // P2 单窗口答案回存（仅写 text，不覆盖已存的诊断结果/时长）
+  // P2 single-window answer re-save (writes only text; does not overwrite the stored diagnosis result / duration)
   if(s.type === 'P2'){
     const ans = $('#p2Ans');
     if(ans && ans.value.trim()){
@@ -748,8 +748,8 @@ function saveDetail(id){
       s.answers.p2.ts = Date.now();
     }
   } else {
-    // 9/13 修：P1 原来点「保存」什么都没存（只有 AI 诊断会写库），toast 却说「已保存」→ 假反馈丢数据。
-    // 现在把当前所有小题输入框的值同步写回；只补 text/ts，保留 records 与 result。
+    // Fix 9/13: P1 originally saved nothing when "Save" was clicked (only AI diagnosis wrote to the store), yet the toast said "Saved" → fake feedback that lost data.
+    // Now sync all the current sub-question input box values back; only fill in text/ts, keeping records and result.
     document.querySelectorAll('.sp-ans[data-qi]').forEach(ta => {
       const qi = ta.getAttribute('data-qi');
       const v = (ta.value || '').trim();
@@ -763,10 +763,10 @@ function saveDetail(id){
   toast('已保存');
 }
 
-/* === 删除口语题（9/23：不再记黑名单，官方题一律可恢复）===
-   旧逻辑把被删 id 写进 DATA.deletedIds「墓碑」，换季升级也不复活——她拍板取消：
-   题库里的官方题都是要练的范围，不该被永久隐藏（历史结果就是 100 题只显示 99）。
-   现在删除只影响当前会话的数组；升级/换设备同步后官方题全量回来（个人答案仍按 id 保留）。 */
+/* === Delete a speaking question (9/23: no blacklist anymore, official questions are all recoverable) ===
+   The old logic wrote the deleted id into DATA.deletedIds as a "tombstone", never resurrected even across seasonal upgrades —— she approved removing it:
+   the official questions in the question bank are all within the practice scope and should not be permanently hidden (the historical result was 100 questions showing only 99).
+   Now deletion only affects the current session's array; after an upgrade / cross-device sync, all official questions come back (personal answers are still kept by id). */
 function deleteSpeaking(id){
   const s = DATA.speaking.find(x => x.id === id);
   if(!s) return;
@@ -779,16 +779,16 @@ function deleteSpeaking(id){
   toast('已隐藏该口语题（下次题库升级会自动回来）');
 }
 
-  /* === 素材生成器联动：P2 抽题命中个人素材 → AI 自动匹配串题方案 === */
+  /* === Material-generator linkage: a P2 topic pick hits personal material → the AI automatically matches a chaining plan === */
 function matLoadStore(){
   if(DATA.materials && Array.isArray(DATA.materials.materials)) return DATA.materials;
   try{ const s = JSON.parse(localStorage.getItem('ielts_materials_v1')); if(s && Array.isArray(s.materials)) return s; }catch(_){}
   return null;
 }
 
-/* v7.2 细节碎片库：串题时考生自己补的细节 / AI 代补的细节，沉淀进素材库（DATA.materials.detailBits）。
-   她背过的每个细节都进池子，之后任何题串题时都注入给 AI 当真实事实用——记一次，处处复用，不浪费记忆。
-   按 (en|zh) 文本去重防重复入库；成功返回新增条数。 */
+/* v7.2 detail fragment library: details the candidate filled in themselves / details filled in by AI on their behalf during chaining are deposited into the material library (DATA.materials.detailBits).
+   Every detail she has memorized enters the pool, and afterwards, when chaining any question, they are injected into the AI as real facts —— recorded once, reused everywhere, no memory wasted.
+   Deduplicate by (en|zh) text to prevent duplicate entries; returns the number of newly added entries on success. */
 function matAddDetailBits(bits){
   if(!Array.isArray(bits) || !bits.length) return 0;
   const store = matLoadStore();

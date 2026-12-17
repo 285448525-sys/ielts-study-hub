@@ -1,28 +1,28 @@
-/* === 句型页引擎 sentence-drill v2（design/16 P0）===
-   接管口语页「练习」tab（#sentView），替换场景闯关（SD_DEFAULT_ON=false 退场）与老 pdLegacy。
-   结构（照抄 scene-drill 成熟模式）：
-   - 顶层一律 var（speaking 页软导航 window.eval 重跑不炸）+ window 缓存跨软导航状态
-   - 提交按钮 onclick 单通道（sentOnSubmit 按当前态分派，禁止 addEventListener 双绑定）
-   - 判定：本地归一化（5.5 放过：a/the/单复数/三单/大小写/标点）→ AI sentence_check 3.2s 兜底
-   - AI 三态：true 过 / false 错 / null pending（design/15 口径：pending 不算过可重交，绝不无声放行；
-     ⚠️ ok 收敛必须 === true，!==false 会把 pending 放进「过了」分支——design/15 已踩坑）
-   - 进度：DATA.patternDrill.sentences.status = { [句型id]: { st:'mastered'|'wrong', ts } }，随云同步
-     （common.js mergeData 按 ts 新者胜合并）
-   - design/19 素材驱动通用化：题干/判定基准/AI 参照三者同源走 sentCurView()（9/13「AI 收到主句基准」
-     的教训固化）；内容层=data/sentences.json v3 模板 + data/materialsets.json 素材集，配置层=DATA.materialSets
-     （随云同步）。全路径回落：主题缺槽位 → 换主题 → 槽位示例值 → 原句。默认内置示例集通用虚构零个人信息；
-     关联素材只取 title/storyEn，禁读 persona。 */
+/* === Sentence-pattern page engine sentence-drill v2 (design/16 P0) ===
+   Takes over the speaking page's "Practice" tab (#sentView), replacing scene challenges (SD_DEFAULT_ON=false retired) and the old pdLegacy.
+   Structure (copied from the proven scene-drill pattern):
+   - Top level is always var (re-running speaking page soft-navigation window.eval won't blow up) + window caches state across soft navigations
+   - Submit button is onclick single-channel (sentOnSubmit dispatches by current state; no addEventListener dual binding)
+   - Judging: local normalization (5.5 passes: a/the/singular-plural/third-person -s/case/punctuation) → AI sentence_check with 3.2s fallback
+   - AI three states: true pass / false wrong / null pending (design/15 rule: pending doesn't count as pass and can be resubmitted; never silently let it through;
+     ⚠️ ok convergence must be === true; !==false would put pending into the "passed" branch — design/15 already stepped in this pit)
+   - Progress: DATA.patternDrill.sentences.status = { [patternId]: { st:'mastered'|'wrong', ts } }, synced to the cloud
+     (common.js mergeData merges by newest ts wins)
+   - design/19 material-driven generalization: prompt/judging baseline/AI reference all come from the same source via sentCurView() (the 9/13 "AI received the main-sentence baseline"
+     lesson made permanent); content layer = data/sentences.json v3 templates + data/materialsets.json material sets, config layer = DATA.materialSets
+     (synced to the cloud). Fallback across the whole path: topic missing a slot → switch topic → slot example value → original sentence. Default built-in example set is generic fiction with zero personal info;
+     related material reads only title/storyEn, reading persona is forbidden. */
 window.__SENT_V2_ON = true;
 
-var SENT_BANK = null;             // data/sentences.json 解析结果
-var SENT_AUTO_T = null;           // 判对 1.1s 自动流转句柄（window 缓存防软导航残留）
+var SENT_BANK = null;             // Parsed result of data/sentences.json
+var SENT_AUTO_T = null;           // Auto-advance handle 1.1s after a correct verdict (window-cached to survive soft navigation)
 if(window.__SENT_CUR == null) window.__SENT_CUR = null;
-if(window.__SENT_OPEN == null) window.__SENT_OPEN = {};    // 列表折叠展开态（跨软导航保留）
+if(window.__SENT_OPEN == null) window.__SENT_OPEN = {};    // List collapse/expand state (preserved across soft navigation)
 if(window.__SENT_WRONG_OPEN == null) window.__SENT_WRONG_OPEN = false;
-if(window.__SENT_QUEUE == null) window.__SENT_QUEUE = null;   // design/17 错题专项练队列（防软导航残留旧 bank 引用）
+if(window.__SENT_QUEUE == null) window.__SENT_QUEUE = null;   // design/17 wrong-answer focused practice queue (prevents stale bank references surviving soft navigation)
 if(window.__sentBankCache == null) window.__sentBankCache = null;
 
-/* design/17 focus 中文映射（薄弱条用；未列出的显示原值） */
+/* design/17 focus Chinese mapping (used by the weakness bar; unlisted values shown as-is) */
 var SENT_FOCUS_CN = {
   'missing-be': '缺be动词', 'past-tense': '时态', 'word-choice': '用词搭配', 'double-verb': '双谓语',
   'adj-after-feel': 'feel后用形容词', 'parallel': '并列结构', 'plural': '单复数',
@@ -30,9 +30,9 @@ var SENT_FOCUS_CN = {
 };
 function sentFocusCn(f){ return SENT_FOCUS_CN[f] || f || ''; }
 
-/* 9/17 之之拍板：批改分两条线——①题意线：对照「句意」判学生是否理解错题目（答非所问），
-   偏题时输出 misread + 贴题版改进表达（按她的用词改到题目上，禁甩标准句）；
-   ②语法线：只看学生答案本身的语法（5.5 尺度不变），与题意无关。 */
+/* 9/17 Zhizhi approved: correction splits into two tracks — ① intent track: compare against the "sentence meaning" to judge whether the student misread the prompt (answer doesn't fit the question);
+   on tangents, output misread + an improved expression that sticks to the prompt (rewrite their wording onto the prompt; never dump a canned sentence);
+   ② grammar track: only looks at the grammar of the student's answer itself (5.5 standard unchanged), unrelated to intent. */
 var SENT_CHECK_SYS = '你是雅思口语句型教练。学生按中文句意输出英文。你做两件事，只输出 JSON：\n'
   + '一、判题意：对照「句意」与学生答案，判断是否理解错题目（答非所问）。同义改写不算偏题，只判内容方向明显对不上句意的。字段："misread":true/false，"misreadNote"：一句话说题目在问什么、学生答了什么，≤25字；misread 为 false 时给空串。\n'
   + '二、挑语法错：只看学生答案本身的语法，与题意无关，按以下尺度挑错：词序错误、时态错误、双动词（一个句子里两个谓语）、缺 be 动词、词性用错。单复数、a/an/the 冠词、三单 -s 一律不算错、不标。语法错照常标在学生原句上（即使偏题也照标）。\n'
@@ -48,7 +48,7 @@ function sentEsc(s){
 }
 function sent$(id){ return document.getElementById(id); }
 
-/* ── 内容库加载（window 级缓存：软导航重进不打第二次） ── */
+/* ── Content library loading (window-level cache: re-entering via soft navigation doesn't fetch twice) ── */
 async function sentLoadBank(){
   if(window.__sentBankCache){ SENT_BANK = window.__sentBankCache; return SENT_BANK; }
   try{
@@ -63,31 +63,31 @@ async function sentLoadBank(){
 }
 function sentBank(){ return window.__sentBankCache || SENT_BANK || { cats: [] }; }
 
-/* ═══════ design/19 素材驱动通用化：素材集 / 主题 / 模板填充 ═══════ */
+/* ═══════ design/19 material-driven generalization: material sets / topics / template filling ═══════ */
 if(!('__sentSetsRaw' in window)) window.__sentSetsRaw = null;
 if(window.__SENT_TOPIC == null) window.__SENT_TOPIC = '';
 if(!('__SENT_MSET_OPEN' in window)) window.__SENT_MSET_OPEN = false;
 
 var SENT_LEVEL_RANK = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5 };
-var SENT_REVIEW_DAYS = 7;               // 主题超过 N 天没练 → 顶部复习提醒
+var SENT_REVIEW_DAYS = 7;               // Topic not practiced for more than N days → review reminder at the top
 var SENT_SLOT_KEYS = ['who', 'what', 'where', 'when', 'why', 'feel'];
 var SENT_CAT_OPTS = ['place', 'person', 'event', 'thing', 'habit'];
-/* 主题 category → 题库类目（P2 题 category 为中文：人物/事件/地点/事物；habit 无对应 → 回落随机） */
+/* Topic category → question bank category (P2 question categories are Chinese: people/events/places/things; habit has no match → fall back to random) */
 var SENT_CAT2BANK = { place: '地点', person: '人物', event: '事件', thing: '事物' };
 var SENT_LEVEL_OPTS = ['A1', 'A2', 'B1', 'B2'];
 
-/* 素材集 JSON（内容层，B 交付；window 级缓存，软导航重进不打第二次） */
+/* Material-set JSON (content layer, delivered by B; window-level cache, re-entering via soft navigation doesn't fetch twice) */
 async function sentLoadSets(){
   if(window.__sentSetsRaw) return window.__sentSetsRaw;
   try{
     var r = await fetch('data/materialsets.json?v=20260914a');
     window.__sentSetsRaw = await r.json();
   }catch(e){
-    window.__sentSetsRaw = null;         // 加载失败 = 无素材集，全路径回落原句，绝不崩
+    window.__sentSetsRaw = null;         // Load failure = no material sets; the whole path falls back to original sentences, never crashes
   }
   return window.__sentSetsRaw;
 }
-/* 用户配置：DATA.materialSets = { active, topic, enabled, sets:{...}, updatedAt } */
+/* User config: DATA.materialSets = { active, topic, enabled, sets:{...}, updatedAt } */
 function sentStore(){
   if(typeof DATA === 'undefined') return null;
   if(!DATA.materialSets || typeof DATA.materialSets !== 'object') DATA.materialSets = { active: '', topic: '', enabled: true, sets: {}, updatedAt: 0 };
@@ -96,10 +96,10 @@ function sentStore(){
   if(typeof m.enabled !== 'boolean') m.enabled = true;
   return m;
 }
-/* 内置集首次 / JSON 版本更新时写进 DATA（用户改过的内置主题按 _seedV 判断，不被覆盖掉 lastPracticedAt）。
-   ⚠️ 只改内存不落盘：播种是幂等版本门控的，下次 boot 会重跑；boot 期 hubSave 会把刚载入的
-   localStorage 整库回写，存在覆盖并发写入的竞态（9/14 smoke_sentp1 薄弱条被清实锤）。
-   用户真正改配置时（选主题/新增/开关）才由那条路径 hubSave。 */
+/* Write built-in sets into DATA on first run / when the JSON version changes (built-in topics the user edited are judged by _seedV, so lastPracticedAt isn't overwritten).
+   ⚠️ Memory only, never persisted: seeding is idempotently version-gated and reruns on the next boot; during boot, hubSave writes back the entire just-loaded
+   localStorage, creating a race that can overwrite concurrent writes (9/14 smoke_sentp1 weakness bar being cleared confirmed this).
+   Only when the user actually changes config (select topic / add / toggle) does that path call hubSave. */
 function sentSeedBuiltin(){
   var raw = window.__sentSetsRaw, m = sentStore();
   if(!raw || !raw.sets || !m) return;
@@ -116,7 +116,7 @@ function sentSeedBuiltin(){
   if(!window.__SENT_TOPIC) window.__SENT_TOPIC = m.topic || '';
 }
 function sentUseMine(){ var m = sentStore(); return !!(m && m.enabled !== false); }
-/* 当前素材集：开关关 → 强制内置示例集（通用虚构，零个人信息，毕设投屏/换设备安全） */
+/* Current material set: switch off → forces the built-in example set (generic fiction, zero personal info; safe for thesis-defense screen sharing / switching devices) */
 function sentActiveSet(){
   var m = sentStore(); if(!m) return null;
   var key = sentUseMine() ? (m.active || 'builtin_demo') : 'builtin_demo';
@@ -127,8 +127,8 @@ function sentActiveTopics(){
   if(!s || s.enabled === false) return [];
   return (s.topics || []).filter(function(t){ return t && t.slots; });
 }
-/* 挑主题：优先「当前主题」，缺所需槽位则换第一个含全部槽位的主题；都缺 → null（调用方回落）
-   excludeId：换场景时用，强制换一个不同的主题，保证「同句型 + 换话题」真跨话题 */
+/* Pick a topic: prefer the "current topic"; if it lacks a required slot, switch to the first topic containing all slots; if none → null (caller falls back)
+   excludeId: used when switching scenes, forces a different topic so "same pattern + new topic" really crosses topics */
 function sentPickTopic(need, excludeId){
   var ts = sentActiveTopics(); if(!ts.length) return null;
   var need2 = need || [];
@@ -146,13 +146,13 @@ function sentPickTopic(need, excludeId){
   for(var j = 0; j < cand.length; j++){ if(cand[j].id !== excludeId) return cand[j]; }
   return cand[0];
 }
-/* 最后兜底：sentences.json 槽位元信息里的「例：xxx」（通用虚构），保证永不出现 {{占位符}} */
+/* Last fallback: the "e.g. xxx" in sentences.json slot metadata (generic fiction), guarantees {{占位符}} never appears */
 function sentDefaultSlot(k){
   var meta = (sentBank().slots || {})[k] || '';
   var mm = /例[:：]\s*([^）)]+)/.exec(String(meta));
   return mm ? String(mm[1]).trim() : '';
 }
-/* 填充：成功返回字符串；任一槽位连兜底都没有 → null（调用方回落原句）。英文句首自动大写 */
+/* Fill: returns a string on success; if any slot has no fallback either → null (caller falls back to the original sentence). English sentence starts auto-capitalized */
 function sentFill(str, topic){
   if(str == null) return '';
   var miss = false;
@@ -166,13 +166,13 @@ function sentFill(str, topic){
   if(/^[a-z]/.test(out)) out = out.charAt(0).toUpperCase() + out.slice(1);
   return out;
 }
-/* 兜底清理：任何路径都不要把 {{占位符}} 甩到界面上——用槽位示例值补，实在没有就去掉 */
+/* Fallback cleanup: no path should ever put {{占位符}} on the UI — fill with the slot example value, remove it if truly absent */
 function sentLoose(str){
   var out = String(str == null ? '' : str);
   if(out.indexOf('{{') < 0) return out;
   return out.replace(/\{\{(\w+)\}\}/g, function(_, k){ return sentDefaultSlot(k) || ''; });
 }
-/* 取「句意对象」：填充成功用填充版，否则原句（scene 无占位符时原样） */
+/* Get the "meaning object": use the filled version if filling succeeds, otherwise the original sentence (unchanged when the scene has no placeholders) */
 function sentViewOf(sent, sceneIdx, excludeId){
   var t = sentPickTopic(sent.slots || [], excludeId);
   var base = (sceneIdx != null) ? (sent.scene[sceneIdx] || {}) : sent;
@@ -182,7 +182,7 @@ function sentViewOf(sent, sceneIdx, excludeId){
   }
   return { cn: sentLoose(base.cn), right: sentLoose(base.right), topic: t };
 }
-/* 换场景巩固：有槽位的句 → 同模板 + 换一个主题（真跨话题）；主题不够 → 回落 scene[idx] 原句 */
+/* Scene-switch reinforcement: sentence with slots → same template + different topic (truly cross-topic); not enough topics → fall back to the scene[idx] original sentence */
 function sentSceneView(sent, c){
   if((sent.slots || []).length){
     var t = sentPickTopic(sent.slots, c.topicId);
@@ -195,13 +195,13 @@ function sentSceneView(sent, c){
   v.byTopic = false;
   return v;
 }
-/* ⭐ 当前题的「句意对象」：题干 / 判定基准 / AI 参照 三者同源（design/19 §2） */
+/* ⭐ The current question's "meaning object": prompt / judging baseline / AI reference all from one source (design/19 §2) */
 function sentCurView(){
   var c = sentCur(), sent = sentFind(c.sentId);
   if(!sent) return { cn: '', right: '', topic: null };
   return (c.phase === 'scene') ? sentSceneView(sent, c) : sentViewOf(sent, null, null);
 }
-/* 练过就记时间（本地帧毫秒，禁 toISOString）；复习提醒按它算天数 */
+/* Record time once practiced (local-frame milliseconds, toISOString forbidden); the review reminder counts days from it */
 function sentTouchTopic(tid){
   if(!tid) return;
   var m = sentStore(), set = sentActiveSet();
@@ -212,7 +212,7 @@ function sentTouchTopic(tid){
   if(typeof hubSave === 'function') hubSave();
 }
 
-/* ── 进度 ── */
+/* ── Progress ── */
 function sentStatus(){
   if(typeof DATA === 'undefined' || !DATA.patternDrill) return {};
   DATA.patternDrill.sentences = DATA.patternDrill.sentences || {};
@@ -224,28 +224,28 @@ function sentMark(id, st){
   if(typeof hubSave === 'function') hubSave();
 }
 function sentWrongCount(){
-  /* design/17：按 bank 遍历计数——孤儿 id（旧库已删句型）不显示也不计数（列表/错题库同口径） */
+  /* design/17: count by iterating the bank — orphan ids (patterns deleted from the old library) are neither shown nor counted (same rule for list/wrong-answer bank) */
   var st = sentStatus(), n = 0;
   sentAllSentences().forEach(function(s){ if(st[s.id] && st[s.id].st === 'wrong') n++; });
   return n;
 }
 
-/* 「我的语法错题」整模块已于 10/1 下线（她拍板：板块和收录功能都不要了）。
-   收录/修复练习/分组/删除的代码全删；DATA.patternDrill.sentences.custom 不再被读写，
-   本地与云端的存量错题由 common.js mergeData 合并时强制清空洗掉。 */
+/* The entire "My grammar mistakes" module was retired on 10/1 (she approved: neither the section nor the collection feature is wanted).
+   All collection/fix-practice/grouping/deletion code removed; DATA.patternDrill.sentences.custom is no longer read or written,
+   and existing mistakes locally and in the cloud are forcibly cleared during common.js mergeData merges. */
 
-/* 断句（不用 lookbehind，老 Safari 也能跑）：保留句末标点 */
-/* AI 给的 corrected 常带备选（"We have got / We've got"）→ 取第一个；顺手去掉包夹引号 */
-/* 官方句型库全量：错题库计数 / 全部重练 / 错题库列表统一走它，口径一致
-   （10/1 起「我的语法错题」已下线，只剩官方库） */
+/* Sentence splitting (no lookbehind, works in old Safari): keeps end punctuation */
+/* AI's corrected often carries alternatives ("We have got / We've got") → take the first; also strip wrapping quotes */
+/* Full official pattern library: wrong-answer counts / retry-all / wrong-answer list all go through it, consistent rules
+   (since 10/1 "My grammar mistakes" is retired; only the official library remains) */
 function sentAllSentences(){
   var out = [];
   sentBank().cats.forEach(function(cat){ cat.sentences.forEach(function(s){ out.push(s); }); });
   return out;
 }
 
-/* ── design/17 3.1 薄弱条：源 A = patternDrill.weakness（存量），源 B = 错题库句型 focus 计数；
-   topFocus 取两源计数最大者，两源皆空 → 条隐藏 ── */
+/* ── design/17 3.1 weakness bar: source A = patternDrill.weakness (existing data), source B = wrong-answer bank pattern focus counts;
+   topFocus takes the larger count from the two sources; both empty → bar hidden ── */
 function sentWeakTop(){
   var wa = {}, best = null, bestN = 0, srcA = 0, srcB = 0;
   var w = (typeof DATA !== 'undefined' && DATA.patternDrill && DATA.patternDrill.weakness) || {};
@@ -266,7 +266,7 @@ function sentWeakTop(){
   });
   return { focus: best, srcA: srcA, srcB: srcB };
 }
-/* 薄弱条点击：展开含该 focus 句型的第一个分类 → 滚动到位 */
+/* Weakness bar click: expand the first category containing that focus pattern → scroll into place */
 function sentWeakClick(){
   var top = sentWeakTop();
   if(!top.focus) return;
@@ -275,11 +275,11 @@ function sentWeakClick(){
     var hit = cat.sentences.some(function(s){ return s.focus === top.focus; });
     if(hit) window.__SENT_OPEN[cat.id] = true;
   });
-  window.__SENT_CUR = null;               // 若停在练习态，先回列表
+  window.__SENT_CUR = null;               // If currently in practice view, return to the list first
   sentRender();
   var row = document.querySelector('[data-sent-weak]');
   if(row && row.scrollIntoView) row.scrollIntoView({ block: 'start' });
-  window.__SENT_WEAK_JUMP = true;         // 展开后把含该 focus 的分类滚到可视区
+  window.__SENT_WEAK_JUMP = true;         // After expanding, scroll the category containing that focus into view
   setTimeout(function(){
     var host = sent$('sentBody');
     if(!host || !window.__SENT_WEAK_JUMP) return;
@@ -300,7 +300,7 @@ function sentWeakHtml(){
   return '<div class="sent-weak" data-sent-weak>' + sentEsc(parts.join('')) + ' →</div>';
 }
 
-/* ── design/17 3.2 错题专项练队列 ── */
+/* ── design/17 3.2 wrong-answer focused practice queue ── */
 function sentNextFromQueue(){
   var q = window.__SENT_QUEUE;
   if(!q || !q.length){ window.__SENT_QUEUE = null; return false; }
@@ -317,7 +317,7 @@ function sentStartWrongAll(){
   toast('专项练 ' + ids.length + ' 题，过完自动下一题');
 }
 
-/* ── 本地判定（5.5 放过：a/an/the 冠词、单复数、三单 -s、大小写、标点）── */
+/* ── Local judging (5.5 passes: a/an/the articles, singular/plural, third-person -s, case, punctuation) ── */
 function sentTokens(s){
   return String(s || '').toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean);
 }
@@ -332,14 +332,14 @@ function sentLocalJudge(u, r){
   return true;
 }
 
-/* ── AI 兜底：sentence_check（3.2s 超时；三态 true/false/null）── */
+/* ── AI fallback: sentence_check (3.2s timeout; three states true/false/null) ── */
 function sentWithTimeout(p, ms){
   return new Promise(function(res, rej){
     var t = setTimeout(function(){ res('__TIMEOUT__'); }, ms);
     p.then(function(v){ clearTimeout(t); res(v); }, function(e){ clearTimeout(t); rej(e); });
   });
 }
-/* topicName：design/19 素材主题名，作为上下文告知 AI（5.5 尺度与最小改正口径不动） */
+/* topicName: design/19 material topic name, passed to the AI as context (5.5 standard and minimal-correction rule unchanged) */
 async function sentAskAI(sent, answer, topicName){
   try{
     var raw = await sentWithTimeout(
@@ -352,7 +352,7 @@ async function sentAskAI(sent, answer, topicName){
     if(raw === '__TIMEOUT__') return { ok: null, err: '判定超时' };
     var j = aiJson(raw);
     if(!j || typeof j.ok !== 'boolean') return { ok: null, err: '判定结果异常' };
-    /* 9/17：misread=理解错题目（答非所问），misreadNote=一句话说明偏在哪 */
+    /* 9/17: misread = misread the prompt (answer doesn't fit the question), misreadNote = one sentence explaining where it went off */
     return { ok: j.ok, errors: Array.isArray(j.errors) ? j.errors : [], right: j.right || '', fix: j.fix || '',
       misread: j.misread === true, misreadNote: String(j.misreadNote || '') };
   }catch(e){
@@ -360,8 +360,8 @@ async function sentAskAI(sent, answer, topicName){
   }
 }
 
-/* ── 原文内标红（design/16 §1.3.4）：errors[].old 在原答案中按顺序定位 → 红字+上标序号；
-   任一片段定位失败 → 降级为原样显示 + 错误单列，绝不崩 ── */
+/* ── Inline red marking in the original text (design/16 §1.3.4): errors[].old located in order in the original answer → red text + superscript number;
+   if any fragment fails to locate → degrade to as-is display + errors listed separately, never crash ── */
 function sentRenderErrors(answer, errors){
   var items = (errors || []).filter(function(e){ return e && e.old; });
   if(!items.length) return { html: sentEsc(answer), notes: '', degraded: items.length > 0 };
@@ -387,7 +387,7 @@ function sentRenderErrors(answer, errors){
   return { html: parts.join(''), notes: notesHtml, degraded: false };
 }
 
-/* ── 状态（跨软导航走 window）── */
+/* ── State (via window across soft navigation) ── */
 function sentCur(){
   if(!window.__SENT_CUR){
     window.__SENT_CUR = { view: 'list', catId: '', sentId: '', phase: 'main', sceneIdx: 0, topicId: '', curTopicId: '', tries: 0, revealed: false, draft: '', fb: null };
@@ -396,17 +396,17 @@ function sentCur(){
 }
 function sentClearAuto(){ if(SENT_AUTO_T){ clearTimeout(SENT_AUTO_T); SENT_AUTO_T = null; } }
 
-/* ── 渲染 ── */
+/* ── Render ── */
 function sentRender(){
   var host = sent$('sentBody');
-  if(!host) return;                       // 不在口语页
+  if(!host) return;                       // Not on the speaking page
   sentClearAuto();
   var c = sentCur();
   host.innerHTML = (c.view === 'practice') ? sentPracticeHtml() : sentListHtml();
   if(c.view === 'list') sentBindList(); else sentBindPractice();
 }
 
-/* ── design/19 §4 素材集配置 UI（内联在 #sentBody 内，不新增任何 body 级浮层／悬浮元素）── */
+/* ── design/19 §4 material-set config UI (inline inside #sentBody; adds no body-level overlays / floating elements) ── */
 function sentMsetRowHtml(){
   var set = sentActiveSet();
   if(!set) return '';
@@ -439,7 +439,7 @@ function sentMsetPanelHtml(set, ts){
     h += '<input class="pd-input sent-slot" data-sent-slot="' + k + '" placeholder="' + k + '" autocomplete="off">';
   });
   h += '</div><button class="btn btn-primary" id="sentNewTopic" type="button">新增主题</button>';
-  /* 关联素材：只取 title / storyEn，禁读 persona（隐私红线） */
+  /* Related material: read only title / storyEn; reading persona is forbidden (privacy red line) */
   var mats = (typeof DATA !== 'undefined' && DATA.materials && DATA.materials.materials) || [];
   h += '<div class="sent-mset-lab">关联素材（只取标题与故事，不读人设）</div>';
   if(!mats.length) h += '<div class="sent-err-note">还没有素材卡，先去「素材」tab 生成。</div>';
@@ -458,7 +458,7 @@ function sentMsetPanelHtml(set, ts){
     + '<span class="sent-mset-hint">关 = 只用内置示例集（通用虚构，零个人信息）</span></div>';
   return h + '</div>';
 }
-/* 复习提醒：主题超过 SENT_REVIEW_DAYS 天没练 → 一行，点它切到该主题 */
+/* Review reminder: topic not practiced for more than SENT_REVIEW_DAYS days → one line; click it to switch to that topic */
 function sentReviewHtml(){
   var set = sentActiveSet(); if(!set) return '';
   var out = '';
@@ -470,7 +470,7 @@ function sentReviewHtml(){
   });
   return out;
 }
-/* 难度提示：当前主题 level < B1 时，c6/c7 两类在类名旁加小字「进阶」（只提示，不改结构/可练性） */
+/* Difficulty hint: when the current topic level < B1, c6/c7 categories get a small "advanced" label next to the name (hint only; structure/practiceability unchanged) */
 function sentAdvMark(catId){
   if(catId !== 'c6' && catId !== 'c7') return '';
   var t = sentPickTopic([], null);
@@ -479,13 +479,13 @@ function sentAdvMark(catId){
   return '<span class="sent-adv">进阶</span>';
 }
 
-/* 列表：薄弱条占位（P0 留空）+ 5 类折叠（顺序=sentences.json 固定 P2 答题顺序）+ 错题库入口 */
+/* List: weakness-bar placeholder (empty in P0) + 5 collapsible categories (order = fixed P2 answer order in sentences.json) + wrong-answer bank entry */
 function sentListHtml(){
   var bank = sentBank(), st = sentStatus();
   var wh = sentWeakHtml();
   var html = '<div id="sentWeakBar"' + (wh ? '' : ' hidden') + '>' + wh + '</div>';
-  html += sentReviewHtml();                    // design/19：久未练的主题提醒
-  html += sentMsetRowHtml();                   // design/19：当前素材集 · 主题（点开=内联配置面板）
+  html += sentReviewHtml();                    // design/19: reminder for topics not practiced in a while
+  html += sentMsetRowHtml();                   // design/19: current material set · topic (click to open = inline config panel)
   html += '<div class="sent-list">';
   bank.cats.forEach(function(cat){
     var mastered = cat.sentences.filter(function(s){ return st[s.id] && st[s.id].st === 'mastered'; }).length;
@@ -513,7 +513,7 @@ function sentListHtml(){
   });
   html += '</div>';
   var wn = sentWrongCount();
-  // 10/1 UI polish：错题库 0 题时降权为灰字提示，去掉实心背景
+  // 10/1 UI polish: when the wrong-answer bank has 0 questions, de-emphasize to gray hint text and drop the solid background
   if(wn === 0){
     html += '<div class="sent-wrong-entry sent-wrong-empty" data-sent-wrong>错题库（还空着）· 练错就自动出现</div>';
   } else {
@@ -533,7 +533,7 @@ function sentListHtml(){
   return html;
 }
 
-/* 单句练习：题干区（小字分类 · 用途 + 大字纯中文，无英文提示）+ 输入 + 提交 + 反馈区 */
+/* Single-sentence practice: prompt area (small text: category · purpose + large pure Chinese, no English hints) + input + submit + feedback area */
 function sentPracticeHtml(){
   var bank = sentBank(), c = sentCur();
   var cat = null, sent = null;
@@ -544,14 +544,14 @@ function sentPracticeHtml(){
   if(c.revealed) btnText = c.phase === 'main' ? '看答案，回列表 ▸' : '看答案，回列表 ▸';
   else if(c.tries > 0) btnText = '再交一次';
   var sceneTag = c.phase === 'scene' ? ' · 换场景巩固 ' + (c.sceneIdx + 1) + '/2' : '';
-  var v = sentCurView();                       // design/19：题干取自同一个句意对象
-  c.curTopicId = (v.topic && v.topic.id) || '';// 供 sentTouchTopic / 换主题排除用（确定性派生，重渲染幂等）
+  var v = sentCurView();                       // design/19: prompt comes from the same meaning object
+  c.curTopicId = (v.topic && v.topic.id) || '';// Used by sentTouchTopic / topic-switch exclusion (deterministic derivation, idempotent across re-renders)
   var taskHtml = '<div class="sent-cn">' + sentEsc(v.cn) + '</div>';
   var ph = '用英文说出这句';
-  /* BACK-BTN-PAGES-1（10-31）：接线统一基类 .site-back。
-     🔴 只换外观：data-sent-back 这个钩子必须保留 —— sentBindPractice() 里
-        `host.querySelector('[data-sent-back]')` 靠它找节点绑 click（那句一字未改）。
-     箭头 &larr;（字符）→ 16px svg；文案原样「返回句型列表」已是「返回+去向」，符合规范稿。 */
+  /* BACK-BTN-PAGES-1 (10-31): wiring uses the unified base class .site-back.
+     🔴 Appearance only: the data-sent-back hook must be kept — in sentBindPractice(),
+        `host.querySelector('[data-sent-back]')` uses it to find the node and bind click (that line is unchanged).
+     Arrow &larr; (character) → 16px svg; the copy "Back to pattern list" already reads "back + destination", matching the spec draft. */
   return '<div class="site-back" data-sent-back role="button" tabindex="0">'
     + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/></svg>'
     + '<span class="site-back-txt">返回句型列表</span></div>'
@@ -563,7 +563,7 @@ function sentPracticeHtml(){
     + '<div class="pd-feedback ' + fb.cls + '" id="sentFeedback">' + fb.html + (fb.notes || '') + '</div>';
 }
 
-/* ── 绑定（每次渲染都是全新节点，无重复绑定风险；提交按钮 onclick 单通道） ── */
+/* ── Bindings (every render creates fresh nodes, no double-binding risk; submit button uses onclick single channel) ── */
 function sentBindList(){
   var host = sent$('sentBody');
   host.querySelectorAll('[data-sent-cat]').forEach(function(row){
@@ -589,7 +589,7 @@ function sentBindList(){
   sentBindMset(host);
 }
 
-/* ── design/19 素材集面板绑定（全部内联在 #sentBody 内，零浮层）── */
+/* ── design/19 material-set panel bindings (all inline inside #sentBody, zero overlays) ── */
 function sentBindMset(host){
   var ms = host.querySelector('[data-sent-mset]');
   if(ms) ms.addEventListener('click', function(e){
@@ -622,11 +622,11 @@ function sentBindMset(host){
     var m = null;
     list.forEach(function(x){ if(String(x.id) === String(id)) m = x; });
     if(!m){ toast('没找到这张素材卡'); return; }
-    /* 隐私红线：只取 title / storyEn 两个字段，绝不读 persona 与任何个人字段 */
+    /* Privacy red line: take only the title / storyEn fields; never read persona or any personal field */
     var t = sentAddTopic(String(m.title || '未命名素材').slice(0, 40), 'event', 'A2', {});
     if(!t) return;
     t.linkedMaterialId = m.id;
-    t.storyEn = String(m.storyEn || '').slice(0, 400);      // 仅故事正文，供她照着填槽位
+    t.storyEn = String(m.storyEn || '').slice(0, 400);      // Story body only, so she can fill the slots from it
     var mm = sentStore(); if(mm) mm.updatedAt = Date.now();
     if(typeof hubSave === 'function') hubSave();
     sentRender();
@@ -669,7 +669,7 @@ function sentBindMset(host){
     toast(m.enabled ? '已开启：用我的素材集' : '已关闭：只用内置示例集（零个人信息）');
   });
 }
-/* 用户自建主题落「我的素材集」，绝不写进内置集（否则下次 JSON 升级会被覆盖） */
+/* User-created topics go into "My material sets", never into the built-in sets (otherwise they'd be overwritten on the next JSON upgrade) */
 function sentUserSet(){
   var m = sentStore(); if(!m) return null;
   if(!m.sets.my_set) m.sets.my_set = { id: 'my_set', name: '我的素材集', enabled: true, updatedAt: 0, topics: [] };
@@ -708,27 +708,27 @@ function sentBindPractice(){
   var inp = sent$('sentAnswer');
   if(inp) inp.addEventListener('input', function(){ sentCur().draft = inp.value; });
   var sub = sent$('sentSubmit');
-  if(sub) sub.onclick = sentOnSubmit;    // onclick 单通道（照抄 pattern-drill 9/9 教训）
-  bindEnterSubmit(inp, sub);   // 9/22 之之：回车即提交（已判定时输入框 disabled，Enter 天然失效）
+  if(sub) sub.onclick = sentOnSubmit;    // onclick single channel (lesson copied from pattern-drill 9/9)
+  bindEnterSubmit(inp, sub);   // 9/22 Zhizhi: Enter submits (the input is disabled once judged, so Enter naturally stops working)
 }
 
 function sentStart(sentId){
   window.__SENT_CUR = { view: 'practice', catId: '', sentId: sentId, phase: 'main', sceneIdx: 0, topicId: '', curTopicId: '', tries: 0, revealed: false, draft: '', fb: null };
   sentRender();
-  /* 9/18 修：拼接验证弹窗（#sentReplayMask，fixed z-index 999）在场时不抢焦点。
-     原链：sentPass 分支里 sentMaybeReplay() 弹窗并 focus #sentReplayAns，紧接着
-     sentNextFromQueue()→sentStart() 又把焦点抢回被遮罩盖住的 #sentAnswer
-     → 她看着弹窗打字却一个字都进不去。触发条件：错题库「全部重练」且这句正好让某类首次练满。 */
+  /* 9/18 fix: don't steal focus while the replay-verification modal (#sentReplayMask, fixed z-index 999) is present.
+     Original chain: in the sentPass branch, sentMaybeReplay() opens the modal and focuses #sentReplayAns; right after,
+     sentNextFromQueue()→sentStart() steals focus back to #sentAnswer, which is covered by the mask
+     → she typed at the modal but not a single character went in. Trigger: "retry all" from the wrong-answer bank and this sentence happens to complete a category's practice for the first time. */
   if(document.getElementById('sentReplayMask')) return;
   var inp = sent$('sentAnswer');
   if(inp && inp.focus) inp.focus();
 }
 
-/* ── 提交分派（onclick 单通道入口）──
-   10/1 晚修复：她实测「判定中…」永久卡死——原函数无 BUSY 锁、无 try/catch，
-   判定链路里任何一个同步异常（渲染/取视图/本地判定）都会让 async 函数静默 reject，
-   按钮停在 disabled + 「判定中…」永不恢复。三层保险：①SENT_BUSY 防重入
-   ②整体 try/catch 兜底恢复 ③8s 看门狗强制解锁。 */
+/* ── Submit dispatch (onclick single-channel entry) ──
+   10/1 evening fix: she found in testing that "Judging…" got stuck forever — the original function had no BUSY lock and no try/catch,
+   so any synchronous exception in the judging chain (render/get view/local judging) made the async function silently reject,
+   leaving the button disabled + "Judging…" never recovering. Three layers of protection: ① SENT_BUSY prevents re-entry
+   ② overall try/catch fallback recovery ③ 8s watchdog force-unlocks. */
 var SENT_BUSY = false;
 async function sentOnSubmit(){
   var c = sentCur();
@@ -736,7 +736,7 @@ async function sentOnSubmit(){
   var inp = sent$('sentAnswer');
   var answer = ((inp && inp.value) || '').trim();
   if(!answer){ toast('先说出/输入这句英文'); return; }
-  if(c.revealed){ sentReveal(); return; }          // 兜底态：按钮变「看答案，回列表」
+  if(c.revealed){ sentReveal(); return; }          // Fallback state: button becomes "See answer, back to list"
   var sub = sent$('sentSubmit'), st = sent$('sentStatus');
   if(sub) sub.disabled = true;
   if(st) st.textContent = '判定中…';
@@ -749,16 +749,16 @@ async function sentOnSubmit(){
   }, 8000);
   try{
     var sent = sentFind(c.sentId);
-    /* design/19：判定基准走 sentCurView()——与题干、AI 参照三者同源。
-       原实现按 phase 分头取 scene[c.sceneIdx].right vs sent.right，场景态一旦是「换主题填充」
-       就对不上题干（9/13 同类 bug 的根因：基准取自另一层）。 */
+    /* design/19: the judging baseline goes through sentCurView() — same source as the prompt and AI reference.
+       The original implementation branched by phase, taking scene[c.sceneIdx].right vs sent.right; once the scene state was a "topic-switch fill",
+       it no longer matched the prompt (root cause of the 9/13 same-type bug: baseline taken from another layer). */
     var v = sentCurView();
     var ok = sentLocalJudge(answer, v.right);
     var ai = null;
     if(!ok){
       ai = await sentAskAI({ cn: v.cn, right: v.right }, answer, (v.topic && v.topic.name) || '');
-      /* design/15 口径：三态。⚠️ ok 必须 === true 收敛——pending(null) 不算过（灰字可重交），
-         绝不静默放行；连续两次（错+pending 合计 tries）落「看答案」兜底不卡死。 */
+      /* design/15 rule: three states. ⚠️ ok must converge with === true — pending(null) doesn't count as pass (gray text, resubmittable),
+         never silently let through; two consecutive attempts (wrong + pending combined in tries) fall to the "see answer" fallback so it never gets stuck. */
       ok = (ai.ok === true);
     }
     c.tries++;
@@ -770,7 +770,7 @@ async function sentOnSubmit(){
       if(c.tries >= 2){ c.revealed = true; }
       sentRenderFail(ai);
     } else {
-      /* pending：超时/异常 → 灰字不算过、原答案保留可重交、零数据写入 */
+      /* pending: timeout/exception → gray text, doesn't count as pass, original answer kept for resubmission, zero data written */
       if(c.tries >= 2){ c.revealed = true; }
       sentRenderPending();
     }
@@ -788,7 +788,7 @@ async function sentOnSubmit(){
   }finally{
     clearTimeout(watchdog);
     SENT_BUSY = false;
-    /* 按钮态不在这里恢复：sentPass（判过锁定）/sentRenderFail/Pending 各自管理 */
+    /* Button state isn't restored here: sentPass (locked after pass) / sentRenderFail / Pending each manage it */
   }
 }
 
@@ -798,7 +798,7 @@ function sentFind(id){
   return out;
 }
 
-/* 判对：主句 → 1.1s 后进换场景；场景 1 → 1.1s 后进场景 2；场景 2 → mastered 回列表 */
+/* Correct: main sentence → after 1.1s go to scene switch; scene 1 → after 1.1s go to scene 2; scene 2 → mastered, back to list */
 function sentPass(){
   var c = sentCur();
   var fb = sent$('sentFeedback'), st = sent$('sentStatus'), sub = sent$('sentSubmit'), inp = sent$('sentAnswer');
@@ -806,10 +806,10 @@ function sentPass(){
   if(st) st.textContent = '';
   if(inp) inp.disabled = true;
   if(sub) sub.disabled = true;
-  sentTouchTopic(c.curTopicId);               // design/19：练过就记主题时间（复习提醒用）
+  sentTouchTopic(c.curTopicId);               // design/19: record topic time once practiced (for the review reminder)
   SENT_AUTO_T = setTimeout(function(){
     if(c.phase === 'main'){
-      /* topicId = 上一题用过的主题 → 换场景时强制换一个（同句型 + 换话题） */
+      /* topicId = topic used by the previous question → force a different one when switching scenes (same pattern + new topic) */
       c.phase = 'scene'; c.sceneIdx = 0; c.topicId = c.curTopicId || '';
       c.tries = 0; c.revealed = false; c.draft = ''; c.fb = null; c.lastAi = null;
       sentRender();
@@ -820,27 +820,27 @@ function sentPass(){
     } else {
       sentMark(c.sentId, 'mastered');
       toast('已掌握');
-      sentMaybeReplay(c.sentId);            // design/17 3.4：一类练满 → 拼接验证弹窗（过/跳过写 replay）
-      if(sentNextFromQueue()) return;       // design/17 专项练队列还有题 → 自动下一题
+      sentMaybeReplay(c.sentId);            // design/17 3.4: a category fully practiced → replay verification modal (pass/skip writes replay)
+      if(sentNextFromQueue()) return;       // design/17 focused-practice queue still has questions → auto-advance to next
       window.__SENT_CUR = null;
       sentRender();
     }
   }, 1100);
 }
 
-/* 判错反馈：① 原文内标红+角标（5.5 尺度内错误）② 第 1 次不含整句 ③ 第 2 次给整句 + 看答案兜底
-   ④ 9/17 偏题标注：misread 时置顶「⚠️ 你可能理解错题目了」（第 1 次就给，她需要立刻知道重答方向），
-   reveal 态改进版标签随偏题切换为「贴着题目说」（AI 的 right 语义在偏题时=贴题版）
-   📌 句型公式 / 💡 用法 仅主句态显示（替换题以 fix 为主，保持轻） */
+/* Wrong-answer feedback: ① inline red marks + superscript numbers in the original (errors within the 5.5 standard) ② first attempt shows no full sentence ③ second attempt gives the full sentence + see-answer fallback
+   ④ 9/17 off-topic marking: on misread, pin "⚠️ You may have misread the question" at the top (given on the first attempt; she needs to know the direction for a retry immediately),
+   the improved-version label in reveal state switches with off-topic to "stick to the question" (the AI's right semantics on off-topic = prompt-fitting version)
+   📌 Pattern formula / 💡 Usage shown only in main-sentence state (replacement questions focus on fixes, keep it light) */
 function sentRenderFail(ai){
   var c = sentCur();
   var sent = sentFind(c.sentId);
   var ans = c.draft;
   var mark = sentRenderErrors(ans, ai.errors || []);
-  /* 参考句同走 sentCurView()：与她看到的题干、AI 判定基准一致（design/19 §2） */
+  /* The reference sentence also goes through sentCurView(): consistent with the prompt she sees and the AI judging baseline (design/19 §2) */
   var ref = sentCurView().right;
-  /* design/17 最小改正口径：reveal 首选「她原句的最小改正版」（AI right），只在改写与参考说法
-     本质不同时才另起一行给参考——判定口径不动，这里只管展示 */
+  /* design/17 minimal-correction rule: reveal prefers "the minimal correction of her original sentence" (AI right), and only when the rewrite differs
+     materially from the reference wording does it add a separate reference line — judging rules untouched, this is display-only */
   var fixed = (ai.right && String(ai.right).trim()) ? String(ai.right).trim() : '';
   var sameAsRef = fixed && sentLocalJudge(fixed, ref);
   var misHtml = (ai.misread && ai.misreadNote)
@@ -851,8 +851,8 @@ function sentRenderFail(ai){
     if(fixed && !sameAsRef){ html += '<div class="sent-note">📄 参考说法：' + sentEsc(ref) + '</div>'; }
     if(!fixed){ html += '<div class="sent-right">✅ 正确句：' + sentEsc(ref) + '</div>'; }
   } else if(ai.misread){
-    /* 9/19：偏题首交也闭环——偏题不是改个词的事，不给方向她没法重答（语法错仍守「首交不含整句」）。
-       AI 给了贴题版 → 直接展示；AI 漏给 right（截断/省略）→ 退而给参考说法兜底。 */
+    /* 9/19: off-topic first submissions also get closure — off-topic isn't just a word fix; without direction she can't retry (grammar errors still follow "first attempt has no full sentence").
+       If the AI gave a prompt-fitting version → show it directly; if the AI omitted right (truncated/elided) → fall back to the reference wording. */
     if(fixed){ html += '<div class="sent-right">✅ 改进版（贴着题目说，用你的词，照这个方向再交一次）：' + sentEsc(fixed) + '</div>'; }
     else { html += '<div class="sent-right">✅ 参考说法（照这个方向改）：' + sentEsc(ref) + '</div>'; }
   }
@@ -865,37 +865,37 @@ function sentRenderFail(ai){
   c.fb = { cls: 'bad', html: html, notes: '' };
   var statusText = c.revealed ? '' : '再试一次：把这句重新说一遍';
   sentRender();
-  var st = sent$('sentStatus');          // 渲染后取新节点再写（render 前写会被 innerHTML 重建冲掉）
+  var st = sent$('sentStatus');          // Fetch fresh nodes after render before writing (writing before render gets wiped by innerHTML rebuild)
   if(st) st.textContent = statusText;
 }
 
-/* pending 反馈：灰字中性（非红），不算过可重交 */
+/* pending feedback: neutral gray text (not red), doesn't count as pass, resubmittable */
 function sentRenderPending(){
   var c = sentCur();
   c.fb = { cls: '', html: 'AI 没来得及判，这句不算过——再交一次或看答案', notes: '' };
   var statusText = c.revealed ? '' : '网络慢了，等一下再交';
   sentRender();
-  var st = sent$('sentStatus');          // 渲染后写（同 sentRenderFail）
+  var st = sent$('sentStatus');          // Write after render (same as sentRenderFail)
   if(st) st.textContent = statusText;
 }
 
-/* 兜底出口：主句/替换题最终没过 → 标错题进错题库，回列表（不污染 mastered） */
+/* Fallback exit: main sentence / replacement question ultimately not passed → mark wrong, add to wrong-answer bank, back to list (doesn't pollute mastered) */
 function sentReveal(){
   var c = sentCur();
   if(c.phase === 'main' || c.phase === 'scene'){
     sentMark(c.sentId, 'wrong');
     toast('已放进错题库，下次重点练');
-    if(sentNextFromQueue()) return;         // design/17：专项练队列没过的留错题库，自动进下一题
+    if(sentNextFromQueue()) return;         // design/17: failed items in the focused-practice queue stay in the wrong-answer bank; auto-advance to the next question
   }
   window.__SENT_CUR = null;
   sentRender();
 }
 
-/* ── design/17 3.4 拼接验证：一类全部 mastered 且该类未 replay 过 → 弹面板拿真实 P2 题练一手 ── */
+/* ── design/17 3.4 replay verification: all items in a category mastered and the category hasn't been replayed → pop a panel to practice one real P2 question ── */
 function sentReplayDone(catId){
   try{
     var pd = (typeof DATA !== 'undefined' && DATA.patternDrill) ? DATA.patternDrill : null;
-    if(pd && catId){                       // catId 为空 = 只是关闭（切 tab/切页），不写 replay 标记
+    if(pd && catId){                       // empty catId = just closing (tab switch/page switch), don't write the replay marker
       pd.sentences = pd.sentences || {};
       pd.sentences.replay = pd.sentences.replay || {};
       pd.sentences.replay[catId] = Date.now();
@@ -906,7 +906,7 @@ function sentReplayDone(catId){
   var m = document.getElementById('sentReplayMask');
   if(m) m.remove();
 }
-function sentReplayClose(){ sentReplayDone(null); }   /* 关闭但不写 replay 标记：切 tab/切页用，下次练满还会再弹 */
+function sentReplayClose(){ sentReplayDone(null); }   /* Close without writing the replay marker: for tab/page switches; it will pop again the next time the category is fully practiced */
 async function sentReplaySubmit(cat, topic){
   var inp = document.getElementById('sentReplayAns');
   var go = document.getElementById('sentReplayGo');
@@ -916,14 +916,14 @@ async function sentReplaySubmit(cat, topic){
   if(!answer){ toast('先写出这句英文'); return; }
   if(go) go.disabled = true;
   if(st) st.textContent = '判定中…';
-  /* 10/1 晚：与 sentOnSubmit 同批加 try/finally——弹窗判定链路抛错不再永久锁死按钮 */
+  /* 10/1 evening: try/finally added in the same batch as sentOnSubmit — an error in the modal judging chain no longer permanently locks the button */
   try{
     var pseudo = {
       cn: '为这道题写一句' + cat.name + '：' + (topic.titleZh || topic.titleEn || topic.title || ''),
       right: (cat.sentences[0] || {}).right || ''
     };
     var ai = await sentAskAI(pseudo, answer);
-    var ok = (ai.ok === true);                    // design/15 口径：pending 不算过
+    var ok = (ai.ok === true);                    // design/15 rule: pending doesn't count as pass
     if(ok){
       sentReplayDone(cat.id);
       toast(cat.name + '通关 ✅');
@@ -968,13 +968,13 @@ function sentReplayOpen(cat, topic, topicName){
     + '</div>';
   document.body.appendChild(mask);
   var go = mask.querySelector('#sentReplayGo');
-  if(go) go.onclick = function(){ sentReplaySubmit(cat, topic); };   // onclick 单通道
-  bindEnterSubmit(mask.querySelector('#sentReplayAns'), go);   // 9/22 之之：回车即提交
+  if(go) go.onclick = function(){ sentReplaySubmit(cat, topic); };   // onclick single channel
+  bindEnterSubmit(mask.querySelector('#sentReplayAns'), go);   // 9/22 Zhizhi: Enter submits
   var skip = mask.querySelector('[data-sent-replay-skip]');
   if(skip) skip.addEventListener('click', function(){ sentReplayDone(cat.id); toast('已跳过，下次练满不再弹'); });
-  /* 9/13 修：给遮罩留自救出口。原实现只有「提交 / 跳过」两个按钮能关，
-     一旦她不处理就走人（切页/软导航），fixed inset:0 z-index:999 的遮罩会继续盖住整页，
-     之后所有点击全部失效（实测题库卡片 elementFromPoint 命中遮罩 = BLOCKED）。 */
+  /* 9/13 fix: give the mask a self-rescue exit. Originally only the "Submit / Skip" buttons could close it,
+     so if she left without handling it (page switch/soft navigation), the fixed inset:0 z-index:999 mask kept covering the whole page,
+     and every subsequent click failed (tested: elementFromPoint on question-bank cards hit the mask = BLOCKED). */
   mask.addEventListener('click', function(e){ if(e.target === mask){ sentReplayDone(cat.id); toast('已跳过，下次练满不再弹'); } });
   if(window.__sentReplayKey) document.removeEventListener('keydown', window.__sentReplayKey);
   window.__sentReplayKey = function(e){
@@ -999,15 +999,15 @@ function sentMaybeReplay(sentId){
     var pool = (DATA.speaking || []).filter(function(s){
       return s && s.type === 'P2' && !s.framework && !/^sp_p[12]_\d+$/.test(s.id || '');
     });
-    if(!pool.length){                           // 无 P2 题可抽 → 不弹，直接写 replay 标记
+    if(!pool.length){                           // No P2 questions available to draw → don't show the popup, just write the replay marker
       DATA.patternDrill.sentences = DATA.patternDrill.sentences || {};
       DATA.patternDrill.sentences.replay = rep;
       rep[catId] = Date.now();
       if(typeof hubSave === 'function') hubSave();
       return false;
     }
-    /* design/19 §5：优先按「启用主题」的 category 抽同类的真实 P2 题（主题 → 题库类目映射）；
-       没匹配到（或主题是 habit 这类题库没有的类目）→ 回落原有全库随机，行为不变。 */
+    /* design/19 §5: prefer drawing a real P2 question of the same kind based on the "enabled topic"'s category (topic → question bank category mapping);
+       if there is no match (or the topic is a category the bank doesn't have, such as habit) → fall back to the original whole-bank random draw, behavior unchanged. */
     var t = sentPickTopic([], null);
     var bankCat = SENT_CAT2BANK[(t && t.category) || ''] || '';
     var pref = bankCat ? pool.filter(function(s){ return s.category === bankCat; }) : [];
@@ -1018,16 +1018,16 @@ function sentMaybeReplay(sentId){
   }catch(e){ return false; }
 }
 
-/* ── 启动 ── */
+/* ── Startup ── */
 async function sentBoot(){
   if(!window.__SENT_V2_ON) return;
-  if(!sent$('sentBody')) return;         // 不在口语页
+  if(!sent$('sentBody')) return;         // Not on the speaking page
   var bank = await sentLoadBank();
   if(!bank || !bank.cats || !bank.cats.length) return;
-  await sentLoadSets();                    // design/19：素材集（失败=无，全路径回落原句）
+  await sentLoadSets();                    // design/19: material set (failure = none, all paths fall back to the original sentence)
   sentSeedBuiltin();
   var c = sentCur();
-  if(c.view === 'practice' && !sentFind(c.sentId)){ window.__SENT_CUR = null; }   // 防脏状态
+  if(c.view === 'practice' && !sentFind(c.sentId)){ window.__SENT_CUR = null; }   // Guard against dirty state
   sentRender();
 }
 ready(function(){ sentBoot(); });

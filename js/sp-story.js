@@ -1,11 +1,11 @@
-/* === js/sp-story.js · 口语页 G 区：P2 串题（design/87） ===
+/* === js/sp-story.js · Speaking page Section G: P2 story linking (design/87) ===
  *
- * 10-23 T-009 S-4：从 js/speaking.js 原样搬来，函数体一个字没改。
- * 本文件取自 speaking.js 的 24 段 / 685 行。
+ * 10-23 T-009 S-4: moved verbatim from js/speaking.js; not a single character of function bodies changed.
+ * This file was taken from speaking.js's 24 blocks / 685 lines.
  *
- * 内容清单：
- *   var SYS_CHUAN_PLAN / SYS_CHUAN_FINAL / CHUAN_AIFILL_SUFFIX   三个串题提示词模板
- *   window.buildStoryPlainText                                    串题稿 → 可复制纯英文全文（挂 window 便于探针单测）
+ * Contents:
+ *   var SYS_CHUAN_PLAN / SYS_CHUAN_FINAL / CHUAN_AIFILL_SUFFIX   three story-linking prompt templates
+ *   window.buildStoryPlainText                                    story-link script → copyable plain-English full text (on window for probe unit tests)
  *   storyWordBudget / spTargetBand / spDiagTierHead / spPersonaLine
  *   spGuideCardHtml / spBindMatGuideBtn
  *   chuanMatsText / chuanUserMsg / chuanSysWithMats / chuanFillPh
@@ -15,44 +15,44 @@
  *   extractStoryKeywords / renderChuanSlotFill / renderChuanUnfit
  *   bindStoryTools / watchSpeakEnd / resetSpeakBtn
  *
- * 🔴 红线一：只换文件住址，函数体一字未改（T-009 唯一要求）。
- * 🔴 红线二：所有顶层声明一律 var / function —— 软导航用 window.eval 逐文件重跑，
- *   const 只活在那一次 eval 的词法作用域，到隔壁文件里就是 undefined。
- *   （函数体内部的 const/let 不受影响，本文件保留原样。）
- * 🔴 红线三：不带 BOM。
+ * 🔴 Red line 1: only the file address changed; function bodies are untouched (T-009's only requirement).
+ * 🔴 Red line 2: all top-level declarations must be var / function — soft navigation re-runs each file via window.eval,
+ *   const only lives in that one eval's lexical scope and is undefined in the file next door.
+ *   (const/let inside function bodies are unaffected; this file keeps them as-is.)
+ * 🔴 Red line 3: no BOM.
  *
- * 依赖（全局 function，defer 全部执行完才调用，顺序不影响）：
+ * Dependencies (global functions; defer has fully executed before calls, so order doesn't matter):
  *   G → F  matLoadStore / matAddDetailBits
- *   被 F（详情页）、J（诊断）、H（P3）调用（含 spTargetBand / spDiagTierHead / spPersonaLine）
- *   另用 sp-core 的 $ / escapeHtml，sp-stats 的 aiJson / callRelay
+ *   Called by F (detail page), J (diagnosis), H (P3) (including spTargetBand / spDiagTierHead / spPersonaLine)
+ *   Also uses sp-core's $ / escapeHtml and sp-stats's aiJson / callRelay
  *
- * 加载位置：speaking.html 里排在 sp-core / sp-stats / sp-list 之后、sp-diag.js 之前。
+ * Load position: in speaking.html, after sp-core / sp-stats / sp-list and before sp-diag.js.
  */
-/* === 口语目标分 → 串题稿词数预算（P1：按考生目标语速校准，目标越低语速越慢/卡顿越多，稿子越短）=== */
+/* === Speaking target score → story-link script word budget (P1: calibrated to the candidate's target speaking rate; the lower the target, the slower the speech/more hesitation, the shorter the script) === */
 function storyWordBudget(){
-  const t = spTargetBand();   /* 10/12：与全站口语分档统一口径（原 parseFloat(...)||5.5 是独立第二套口径） */
-  // 口径（9/21 修订）：考生慢语速约 100wpm、卡顿较多；正文(open+bridge+body+feel)目标念 70–85 秒，
-  // 其余时间靠 paddingEn 加时句补足 2 分钟。padding 是必背项不是可选项。
+  const t = spTargetBand();   /* 10/12: unified with the site-wide speaking tier basis (the original parseFloat(...)||5.5 was an independent second basis) */
+  // Basis (revised 9/21): a slow candidate pace of about 100wpm with plenty of hesitation; body (open+bridge+body+feel) targeted to read in 70–85 seconds,
+  // the rest of the time is filled to 2 minutes with paddingEn time-buying sentences. Padding is mandatory, not optional.
   if(t >= 6.5) return { target: t, min: 140, max: 160 };
   if(t >= 6.0) return { target: t, min: 130, max: 150 };
   return { target: t, min: 120, max: 140 };
 }
 
-/* 口语目标分动态画像（商业化）：全部 prompt 的「目标/基础」描述统一从这里出，不再写死 5.5 */
+/* Dynamic speaking-target profile (commercialization): the "target/baseline" descriptions in all prompts come from here uniformly, no more hardcoded 5.5 */
 function spTargetBand(){
   const tg = (DATA && DATA.settings && DATA.settings.targets) || {};
   const s = parseFloat(tg.speaking);
-  /* 10/2 修：空目标分落库是数字 0（data.js 默认/settings 保存口径），isNaN(0)=false 会穿透，
-     画像句变成「考生目标口语 0 分」，与「没填兜底 5.5」的设计相悖。0 一律按未填处理。
-     10/12 分档改造：引导只写 overall（common.js onbWriteTarget），只走引导没进设置页的用户
-     speaking=0 → 兜底链升级 speaking>0 → overall>0 → 5.5，否则整站口语 AI 全按 5.5 档伺候 6.5 用户。 */
+  /* 10/2 fix: an empty target score is persisted as the number 0 (data.js default / settings save basis); isNaN(0)=false lets it through,
+     and the profile sentence becomes "the candidate's target speaking score is 0", contradicting the "fallback 5.5 when unfilled" design. Treat 0 as unfilled.
+     10/12 tier rework: onboarding writes only overall (common.js onbWriteTarget); users who only went through onboarding and never entered settings
+     with speaking=0 → fallback chain upgraded to speaking>0 → overall>0 → 5.5, otherwise the entire site's speaking AI serves a 6.5 user at the 5.5 tier. */
   if(s > 0) return s;
   const o = parseFloat(tg.overall);
   if(o > 0) return o;
   return 5.5;
 }
-/* P1/P2 纠错（speaking_diagnose）档位头：SYS_DIAG/SYS_DIAG_P2 常量本体零改动（P1 prompt 铁律），
-   只在调用点 system 前拼接目标分校准段，让 5 分和 7 分用户收到不同严格度的纠错（2026-10-12 四档改造）。 */
+/* P1/P2 correction (speaking_diagnose) tier header: the SYS_DIAG/SYS_DIAG_P2 constants themselves are unchanged (P1 prompt iron rule);
+   only at the call site a target-score calibration segment is prepended to system, so 5-band and 7-band users get corrections of different strictness (2026-10-12 four-tier rework). */
 function spDiagTierHead(){
   const t = spTargetBand();
   return '【考生目标分】口语 ' + t + ' 分。纠错的严格度、词汇建议的难度、改写示范的档位，全部按这个水平校准：'
@@ -70,16 +70,16 @@ function spPersonaLine(){
   return '考生目标口语 ' + t + ' 分：句子以简单句为主，词汇难度上限=高中词汇水平（如 important, enjoy, convenient, improve 这类常见词），严禁使用生僻词、学术词、GRE/雅思高级词汇（如 detrimental, paramount, facilitate 一律不行）；拿不准的词一律换成最简单的说法。';
 }
 
-/* 空依赖引导卡（design/81）：AI 功能撞到「没素材」等空态时给一张可点的下一步卡片，
-   替代一闪而过的 toast。btnHtml 由调用方传入（内部已 escape / 固定文案，不再二次处理）。
-   （「去设置填 Key」按钮 spKeyGuideBtn 已随设置页 AI 模块下线删除，10/1。） */
+/* Empty-dependency guide card (design/81): when an AI feature hits an empty state such as "no materials", show a clickable next-step card
+   instead of a fleeting toast. btnHtml is passed by the caller (already escaped / fixed copy; no second processing).
+   (The "Go to settings and enter Key" button spKeyGuideBtn was removed along with the settings-page AI module, 10/1.) */
 function spGuideCardHtml(title, desc, btnHtml){
   return '<div class="sp-guide"><div class="sp-guide-title">' + escapeHtml(title) + '</div>'
     + '<div class="sp-guide-desc">' + desc + '</div>'
     + (btnHtml ? '<div class="sp-guide-actions">' + btnHtml + '</div>' : '')
     + '</div>';
 }
-/* 无素材引导卡的「去素材生成」：复用顶部 pill-tabs 的 MAT 按钮（点它 = 走现有切换入口，不另写切换） */
+/* The "go generate materials" action on the no-materials guide card: reuses the top pill-tabs MAT button (clicking it = the existing switch entry; no separate switching code) */
 function spBindMatGuideBtn(el){
   const b = el && el.querySelector('#spGoMatBtn');
   if(!b) return;
@@ -89,9 +89,9 @@ function spBindMatGuideBtn(el){
   });
 }
 
-/* === design/87：P2 串题要点驱动（bullet-driven）=== */
-/* 阶段一规划 prompt：{FORBIDDEN} 为禁词表占位，调用时替换，严禁硬编码。
-   她拍板（9/23）：只出一段整段稿、字数够用——不出「标准版/加时版」两版，词数固定 180~200（约 100wpm 念满 2 分钟）。 */
+/* === design/87: P2 story linking driven by key points (bullet-driven) === */
+/* Stage-one planning prompt: {FORBIDDEN} is the forbidden-words placeholder, replaced at call time; never hardcode.
+   She approved (9/23): produce only one full script long enough — no "standard version/extra-time version" pair; word count fixed at 180~200 (about 2 minutes at 100wpm). */
 var SYS_CHUAN_PLAN = `你是雅思口语 P2 串题规划师。{SP_TARGET} 语速平稳。你拿到一道 P2 真题（含 You should say 四个 bullet）和考生的真实素材库。
 
 【素材库通用兼容（任何用户的素材都按语义认，不依赖固定字眼）】
@@ -180,7 +180,7 @@ H. keywords：从 fullEn 提取 8~14 个按叙事顺序排列的英文关键词�
  "keywords":[""],
  "unfitReason":"","suggestCard":""}`;
 
-/* 阶段二成稿 prompt：素材事实 + 考生补槽答案 → 一段完整独白 */
+/* Stage-two final-script prompt: material facts + candidate's slot-fill answers → one complete monologue */
 var SYS_CHUAN_FINAL = `你是雅思口语 P2 串题成稿助手。考生对一道 P2 题已完成素材核对，并通过几个小问题补充了真实细节（见下）。请把【素材事实 + 考生补充答案】按题目 bullet 的顺序写成一段可直接朗读的完整独白。
 
 铁律：
@@ -202,7 +202,7 @@ var SYS_CHUAN_FINAL = `你是雅思口语 P2 串题成稿助手。考生对一�
 {"fit":"adaptable|natural","fullEn":"","selfCheck":[{"idx":0,"by":"稿中回应该 bullet 的原句（引英文）"}],
  "logicChain":"","mappingZh":"","keywords":[""],"weakBullets":[]}`;
 
-/* 素材分级注入（沿用旧口径）：pinned 优先；第 1 张发全文，其余只发摘要（storyEn 是最长字段，多卡时 90% 输入 token 烧在它身上） */
+/* Tiered material injection (same basis as before): pinned first; the first card gets the full text, the rest only summaries (storyEn is the longest field; with multiple cards 90% of input tokens burn on it) */
 function chuanMatsText(){
   const store = matLoadStore();
   const mats = ((store && store.materials) || []).filter(Boolean).slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
@@ -214,7 +214,7 @@ function chuanMatsText(){
     if(i === 0) return head + '\n英文可背故事：' + (m.storyEn || '') + '\n' + logic + '\n' + golden + '\n' + cov;
     return head + '（仅摘要·无英文正文）\n' + logic + '\n' + golden + '\n' + cov;
   }).join('\n---\n');
-  // v7.2 细节碎片库：她记住的细节（自己补的 + AI 代补的）随素材一起注入，任何题的槽位都能用
+  // v7.2 detail-fragment library: details she remembers (added by her + filled in by the AI) are injected together with the materials, usable in any question's slots
   const bits = ((store && store.detailBits) || []).filter(b => b && (b.en || b.zh)).slice(-12);
   if(bits.length){
     t += (t ? '\n\n' : '') + '【考生已记住的细节碎片（真实事实，可直接用于填充任何题的槽位，优先使用）】';
@@ -228,7 +228,7 @@ function chuanUserMsg(s){
     '\nYou should say: ' + ((s.youShouldSay || []).join('; '));
 }
 function chuanSysWithMats(base){
-  // 把语料库写进 system（而非仅 user），弱模型读漏就会编，写死为唯一积木更稳
+  // Write the corpus into system (not just user); weak models miss it and make things up; hardcoding it as the only building blocks is more stable
   return base + '\n\n【考生真实素材库】（唯一事实来源，严禁编造；已按考生标记的熟悉度排序，排在最前的最熟；库里若含 { } 占位或「照背 / 不换词」铁律的固定原句，逐字沿用、只替换 { } 里的词）：\n' + chuanMatsText();
 }
 function chuanFillPh(base){
@@ -242,7 +242,7 @@ async function aiStoryLink(id){
   if(!s) return;
   const resultEl = $('#aiResult');
 
-  // 无素材：直接在结果区给可点引导卡
+  // No materials: show a clickable guide card directly in the result area
   const store = matLoadStore();
   if(!store || !store.materials || !store.materials.length){
     if(resultEl){
@@ -260,7 +260,7 @@ async function aiStoryLink(id){
   finally{ if(window.AiTask) window.AiTask.end(); }
 }
 
-/* design/87 阶段一：逐 bullet 核对素材。natural → 整段稿；adaptable → 补槽卡；unfit → 拒绝硬串卡 */
+/* design/87 stage one: check materials bullet by bullet. natural → full script; adaptable → slot-fill card; unfit → refusal card instead of forcing a link */
 async function planChuan(s){
   const resultEl = $('#aiResult');
   const linkBtn = document.getElementById('aiStoryLinkBtn');
@@ -272,14 +272,14 @@ async function planChuan(s){
     const content = await callRelay('speaking_chuan_plan', [
       { role:'system', content: sys },
       { role:'user', content: user }
-    ], 0.5);   // 结构化 JSON 输出：降温度减少同题重开的波动
+    ], 0.5);   // Structured JSON output: lower temperature reduces variance when reopening the same question
     const j = aiJson(content);
     if(!(j && (j.fit === 'natural' || j.fit === 'adaptable' || j.fit === 'unfit') && Array.isArray(j.slotCheck) && j.slotCheck.length)){
       throw new Error('__RAW__' + (content || ''));
     }
     s.answers = s.answers || {};
     s.answers.p2 = s.answers.p2 || {};
-    // 草稿（阶段一结果 + 已补答案）实时落库：关页/切题再回来可恢复；成稿后清掉
+    // Draft (Stage 1 result + filled answers) is persisted in real time: close the page or switch topics and come back to resume; cleared once the final draft is generated
     s.answers.p2.linkDraft = { plan: j, supplements: {}, aiTask: window.AiTask ? window.AiTask.token() : '', ts: Date.now() };
     s.updatedAt = Date.now();
     hubSave();
@@ -297,12 +297,12 @@ async function planChuan(s){
   }
 }
 
-/* v7.2 AI 代补模式附加指令：她不想自己补 → AI 按铁律 A 亲自为 missing/weak 槽位设计可信细节，
-   织进讲稿并逐条输出 inventedDetails（en=织进稿子的英文句，zh=中文对照），供存入细节碎片库 */
+/* v7.2 AI fill-in mode extra instruction: she doesn't want to fill in details herself → AI follows iron rule A and personally designs credible details for missing/weak slots,
+   weaves them into the script and outputs inventedDetails item by item (en = English sentence woven into the draft, zh = Chinese reference), for storage in the detail fragment library */
 var CHUAN_AIFILL_SUFFIX = `\n\n【AI 代补模式】考生明确不想自己补充细节。请你按写作铁律 A 的血肉细节规则，亲自为上面 slotCheck 中 missing/weak 的槽位设计可信细节（与故事骨架一致、不离谱、只用初高中常见词），把它们自然织进 fullEn；并额外输出 "inventedDetails" 数组：每项 {"slot":"槽位短句","en":"织进讲稿的英文细节句","zh":"中文对照"}。inventedDetails 里的英文句必须原样出现在 fullEn 中。`;
 
-/* design/87 阶段二：补槽答案 + 素材 → 一段完整讲稿。失败不落库、不盖旧结果（AI 红线）
-   v7.2 aiFill=true = AI 代补模式（她不想自己补细节，让 AI 编可信细节并沉淀进碎片库） */
+/* design/87 Stage 2: slot-filling answers + materials → one complete script. On failure, don't persist and don't overwrite old results (AI red line)
+   v7.2 aiFill=true = AI fill-in mode (she doesn't want to fill in details herself; let AI invent credible details and save them into the fragment library) */
 async function finalChuan(s, aiFill){
   const resultEl = $('#aiResult');
   const linkBtn = document.getElementById('aiStoryLinkBtn');
@@ -339,7 +339,7 @@ async function finalChuan(s, aiFill){
     }
     delete s.answers.p2.linkDraft;
     s.updatedAt = Date.now();
-    // v7.2 沉淀进素材碎片库：①考生自己补的细节 ②AI 代补的细节——她记过的每一句都复用到别的题
+    // v7.2 saved into the material fragment library: ① details the candidate filled in herself ② details AI filled in — every sentence she recorded is reused across other questions
     const supBits = Object.keys(sup || {}).map(k => {
       const v = sup[k];
       const zh = Array.isArray(v) ? v.join('、') : (typeof v === 'string' ? v.trim() : '');
@@ -351,7 +351,7 @@ async function finalChuan(s, aiFill){
     renderStoryLinkV2(resultEl, out, s);
     toast('讲稿已生成' + (addedBits ? '，' + addedBits + ' 条细节已存入素材库' : ''));
   }catch(e){
-    // 失败不落库：数据里旧稿原样保留；界面回到草稿态（补槽/判定卡）让她能直接重试
+    // On failure, don't persist: the old draft in data stays as-is; the UI returns to the draft state (slot-filling / verdict card) so she can retry directly
     if(resultEl){
       if(String(e && e.message || '').indexOf('__RAW__') === 0){
         resultEl.innerHTML = '<div class="diag-note">AI 这次没按格式回，先把它说的原样贴在这儿：</div><pre>' + escapeHtml(String(e.message).slice(7)) + '</pre>';
@@ -367,7 +367,7 @@ async function finalChuan(s, aiFill){
   }
 }
 
-/* 串题按钮换文案：只替换文字部分，保留 SVG 图标 */
+/* Swap the story-link button copy: replace only the text part, keep the SVG icon */
 function setStoryLinkBtn(btn, text, disabled){
   if(!btn) return;
   const svg = btn.querySelector('svg');
@@ -375,18 +375,18 @@ function setStoryLinkBtn(btn, text, disabled){
   btn.innerHTML = (svg ? svg.outerHTML : '') + text;
 }
 
-// 把 AI 输出的 **文字** 转成 <b>文字</b>（串题稿里改动句用 ** 标注）
+// Convert **text** in AI output to <b>text</b> (changed sentences in the story-link script are marked with **)
 function mdInline(t){
   if(!t) return '';
   return escapeHtml(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 }
 
-/* 串题稿 → 可复制/可朗读的纯英文全文（design/81）。
-   只取英文字段，中文的逻辑链 / 映射讲解一律不带（复制到备忘录里背时不需要，也避免中英混排）。
-   挂 window 便于探针单测。 */
+/* Story-link script → copyable/read-aloud plain English full text (design/81).
+   Take only the English fields; never include the Chinese logic chain / mapping explanations (not needed when copying to notes for memorization, and avoids mixed Chinese-English text).
+   Attached to window for probe unit tests. */
 window.buildStoryPlainText = function(j, version){
   if(!j || typeof j !== 'object') return '';
-  // design/87 新结构（v2）：单版整段稿，version 参数仅为兼容旧调用签名（copy/朗读统一取 fullEn）
+  // design/87 new structure (v2): single-version full script; the version parameter only exists for backward-compatible call signatures (copy/read-aloud always use fullEn)
   if(j.v === 2 || (typeof j.fullEn === 'string' && j.fullEn)){
     return String(j.fullEn || '').trim();
   }
@@ -394,7 +394,7 @@ window.buildStoryPlainText = function(j, version){
   const push = v => { const t = String(v == null ? '' : v).trim(); if(t) parts.push(t); };
   const pushArr = a => { if(Array.isArray(a)) a.forEach(x => push(x)); };
   if(j.article){
-    // 老结构：整段 article 即为正文
+    // Old structure: the whole article is the body text
     push(j.article);
   } else {
     push(j.openEn);
@@ -410,7 +410,7 @@ window.buildStoryPlainText = function(j, version){
   return out.trim();
 };
 
-/* 复制：优先 navigator.clipboard，不可用时退回 textarea + execCommand（http/旧浏览器兜底） */
+/* Copy: prefer navigator.clipboard; fall back to textarea + execCommand when unavailable (fallback for http/old browsers) */
 function copyTextFallback(text){
   try{
     const ta = document.createElement('textarea');
@@ -447,7 +447,7 @@ function renderStoryLink(el, j, s){
     + '<button class="btn btn-sm mp-btn" id="storySpeakBtn" type="button">▶ 朗读全文</button>'
     + '</span></div>';
   if(j.article){
-    // 老结构（本期改版前已生成的数据）：维持原三块渲染，不得让历史串题变空白
+    // Old structure (data generated before this round of changes): keep the original three-block rendering; historical story-links must not go blank
     if(j.logicChain) h += '<div class="mat-plan-sec"><b>串题逻辑</b><div class="mat-logic">' + escapeHtml(j.logicChain) + '</div></div>';
     h += '<div class="mat-plan-sec"><b>串题原文</b><div class="mat-story-en">' + mdInline(j.article) + '</div></div>';
     if(Array.isArray(j.paddingEn) && j.paddingEn.length){
@@ -479,7 +479,7 @@ function renderStoryLink(el, j, s){
     if(j.mappingZh) h += '<div class="mat-plan-sec"><b>怎么串过来的（照这个逻辑自己也能串）</b><div class="mat-logic">' + escapeHtml(j.mappingZh) + '</div></div>';
   }
   h += '<div class="mat-plan-tips">💡 方案根据你的万能故事库跨故事拼细节生成；点「AI 串题思路」可重新生成。</div>';
-  // design/87：旧稿只读保留，但给一个手动入口走新逻辑（她拍板：不主动点旧稿永远原样）
+  // design/87: old drafts are kept read-only, but provide a manual entry point to the new logic (she approved: old drafts stay untouched unless actively clicked)
   if(s && s.id){
     h += '<div class="sp-chuan-actions"><button class="mat-mini" id="spReplanV2" type="button">按新逻辑重新生成</button><span class="sp-slot-evidence">按题目要点逐条核对素材，出一段整段讲稿；会替换这份旧稿</span></div>';
   }
@@ -493,7 +493,7 @@ function renderStoryLink(el, j, s){
   bindStoryTools(el, j);
 }
 
-/* === design/87 新结构渲染分发：final 成稿态 / adaptable 补槽态 / unfit 拒绝卡；其余兜底旧渲染（旧稿只读保留，用户已拍板） === */
+/* === design/87 new structure rendering dispatch: final = finished state / adaptable = slot-filling state / unfit = rejection card; everything else falls back to the old rendering (old drafts kept read-only, user already approved) === */
 function renderStoryLinkV2(el, j, s){
   if(!el || !j || typeof j !== 'object'){ return; }
   if(typeof j.fullEn === 'string' && j.fullEn){ renderChuanFinal(el, j, s); return; }
@@ -502,7 +502,7 @@ function renderStoryLinkV2(el, j, s){
   renderStoryLink(el, j, s);
 }
 
-/* 整段稿按语义粗分 2~3 自然段（句子计数均分），段间留白，无任何拼装痕迹 */
+/* Roughly split the full script into 2–3 paragraphs by semantics (evenly by sentence count), with spacing between paragraphs, leaving no trace of assembly */
 function chuanParas(t){
   const s0 = String(t || '').trim();
   const sents = s0.match(/[^.!?]+[.!?]+["')\]]*\s*/g) || (s0 ? [s0] : []);
@@ -522,12 +522,12 @@ function renderChuanFinal(el, j, s, kwMode){
     + '<span class="mp-actions">'
     + '<button class="btn btn-sm mp-btn" id="storyCopyBtn" type="button">📋 复制</button>'
     + '<button class="btn btn-sm mp-btn" id="storySpeakBtn" type="button">▶ 朗读</button>'
-    // design/88：关键词切换/提取按钮
+    // design/88: keyword toggle/extract button
     + (hasKw
       ? '<button class="btn btn-sm mp-btn" id="storyKwBtn" type="button">' + (kwMode ? '📄 全文' : '🔑 关键词') + '</button>'
       : '<button class="btn btn-sm mp-btn" id="storyKwBtn" type="button">🔑 提取关键词</button>')
     + '</span></div>';
-  // 讲稿渲染：kwMode=true 时显示 chips，否则显示段落
+  // Script rendering: show chips when kwMode=true, otherwise show paragraphs
   if(kwMode && hasKw){
     h += '<div class="mat-story-en sp-fulldraft sp-story-kw">'
       + j.keywords.map(k => '<span class="sp-kw-chip">' + escapeHtml(k) + '</span>').join('')
@@ -556,22 +556,22 @@ function renderChuanFinal(el, j, s, kwMode){
   if(fix) fix.addEventListener('click', () => aiStoryLink(s.id));
   const regen = el.querySelector('#spRegenChuan');
   if(regen) regen.addEventListener('click', () => aiStoryLink(s.id));
-  // design/88：关键词按钮
+  // design/88: keyword button
   const kwBtn = el.querySelector('#storyKwBtn');
   if(kwBtn) kwBtn.addEventListener('click', async () => {
-    // 切换/提取前先停朗读（朗读取全文，状态挂死会闹）
+    // Stop read-aloud before toggling/extracting (read-aloud reads the full text; a stuck state would cause trouble)
     if(typeof speakQuestion === 'function') speakQuestion.stop();
     const resetBtn = el.querySelector('#storySpeakBtn');
     if(resetBtn){ resetBtn.textContent = '▶ 朗读'; resetBtn.classList.remove('playing'); }
     if(hasKw){
-      // 已有 keywords → 切换态
+      // Keywords exist → toggle state
       renderChuanFinal(el, j, s, !kwMode);
     } else {
-      // 无 keywords → 走提取流程
+      // No keywords → go through the extraction flow
       if(typeof extractStoryKeywords === 'function') await extractStoryKeywords(el, j, s);
     }
   });
-  // 复制/朗读永远取全文（bindStoryTools 读 j.fullEn，不受 kwMode 影响）
+  // Copy/read-aloud always take the full text (bindStoryTools reads j.fullEn, unaffected by kwMode)
   bindStoryTools(el, j);
 }
 
@@ -591,19 +591,19 @@ async function extractStoryKeywords(el, j, s){
     if(!j2 || !Array.isArray(j2.keywords) || j2.keywords.length < 4){
       throw new Error('AI 返回无效（可能短路），可重试');
     }
-    // 成功：写入 keywords，**绝不改 fullEn/fit/mappingZh 等任何其他字段**
+    // Success: write keywords, **never modify fullEn/fit/mappingZh or any other field**
     j.keywords = j2.keywords;
     if(s && s.id){
       s.updatedAt = Date.now();
       if(typeof hubSave === 'function') hubSave();
       else if(typeof saveData === 'function') saveData();
     }
-    // 以关键词态重渲（用户点的就是看关键词）
+    // Re-render in keyword mode (the user clicked precisely to view keywords)
     renderChuanFinal(el, j, s, true);
   } catch(e){
     const msg = (e && e.message) || '未知错误';
     toast('关键词提取失败：' + msg + '（旧稿未动，可重试）');
-    // 重渲恢复按钮
+    // Re-render restores the button
     if(btn){ btn.disabled = false; btn.textContent = '🔑 提取关键词'; }
   }
 }
@@ -678,21 +678,21 @@ function renderChuanSlotFill(el, j, s){
       if(at >= 0) arr.splice(at, 1); else arr.push(o);
       sup[k] = arr;
     } else {
-      sup[k] = (sup[k] === o) ? '' : o;   // 单选再点同项=取消
+      sup[k] = (sup[k] === o) ? '' : o;   // Single-select: clicking the same item again = deselect
     }
     saveSup();
     renderChuanSlotFill(el, j, s);
   }));
   el.querySelectorAll('[data-slot-text]').forEach(ta => ta.addEventListener('input', () => {
-    sup[ta.dataset.slotText] = ta.value;   // 文本输入静默保存不重渲（保光标）
+    sup[ta.dataset.slotText] = ta.value;   // Text input saves silently without re-rendering (preserve cursor)
     saveSup();
   }));
   const fin = el.querySelector('#spFinalBtn');
   if(fin) fin.addEventListener('click', () => finalChuan(s));
   const aif = el.querySelector('#spAiFillBtn');
-  if(aif) aif.addEventListener('click', () => finalChuan(s, true));   // v7.2：AI 代补模式，细节自动沉淀进素材库
+  if(aif) aif.addEventListener('click', () => finalChuan(s, true));   // v7.2: AI fill-in mode; details are automatically saved into the material library
   const skip = el.querySelector('#spSkipSupBtn');
-  if(skip) skip.addEventListener('click', () => finalChuan(s));   // supplements 原样传（可能为空），SYS_CHUAN_FINAL 第 2 条处理
+  if(skip) skip.addEventListener('click', () => finalChuan(s));   // Pass supplements as-is (may be empty); handled by rule 2 of SYS_CHUAN_FINAL
   spBindMatGuideBtn(el);
 }
 
@@ -725,9 +725,9 @@ function bindStoryTools(el, j){
     speakBtn.classList.add('playing');
     speakBtn.textContent = '■ 停止';
     try{
-      // speakQuestion.speak 内部先 cancel，重复点击不会叠加朗读；但它不返回 utterance，
-      // 用「轮询 speechSynthesis 状态」感知结束（含点停止的 cancel），结束后还原文案。
-      speakQuestion.speak(t, speakBtn, tdSpeakRate());   // T-017d：接上限速选项，默认 0.95 与改前一致
+      // speakQuestion.speak cancels first internally, so repeated clicks don't stack read-aloud; but it doesn't return an utterance,
+      // so poll the speechSynthesis state to detect the end (including cancel from clicking stop), then restore the button text.
+      speakQuestion.speak(t, speakBtn, tdSpeakRate());   // T-017d: hook up the rate option; default 0.95 matches pre-change behavior
       watchSpeakEnd(speakBtn);
     }catch(e){ resetSpeakBtn(speakBtn); toast('朗读失败：' + e.message); }
   });

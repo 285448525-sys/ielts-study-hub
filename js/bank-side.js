@@ -1,6 +1,6 @@
-/* BANK-V2（11-16）：机经五格侧栏与手机五入口。
-   只服务 bank.html；阅读 / 听力转发 #mockTabs 原按钮，记录 / 错题 / 统计转发 __bankRecords。
-   今日任务沿用 DATA.plans 当天 items，勾选写回与计划页一致。 */
+/* BANK-V2 (11-16): five-cell sidebar and five mobile entries for the mock exam section.
+   Serves bank.html only; reading/listening forward to the original #mockTabs buttons, records/wrong answers/stats forward to __bankRecords.
+   Today's tasks reuse DATA.plans items for the current day; checkbox writes go back the same way as on the plan page. */
 (function () {
   'use strict';
   var $ = function (s) { return document.getElementById(s); };

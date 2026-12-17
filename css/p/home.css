@@ -1,47 +1,47 @@
-/* home.html 专属样式（design/113A3a 零滚动驾驶舱）
-   ⚠️ 外壳（顶栏/胶囊/搜索框/留白）已于 10-22 上搬 css/common.css 末尾，全站共用；
-      本文件只管首页驾驶舱自己的布局。
-   设计口径：间距 12px 档 / 字阶 13·12·11px / 行高 1.4；首屏预算 1280×720（1080p 与 1366×768 都装得下）。 */
+/* home.html specific styles (design/113A3a zero-scroll cockpit)
+   ⚠️ The shell (topbar / capsule / search box / spacing) was moved to the end of css/common.css on 10-22 and is shared site-wide;
+      this file only handles the home cockpit's own layout.
+   Design guidelines: 12px spacing tier / font sizes 13·12·11px / line-height 1.4; first-screen budget 1280×720 (fits both 1080p and 1366×768). */
 
-/* ===== 外壳（10-22 起已上搬 css/common.css 末尾「顶栏外壳」段） =====
-   顶栏 .hub-topbar / .tb-* 与 body[data-shell="top"] 的留白都在全站样式表里了；
-   本文件只剩「首页驾驶舱」自己的布局。首页的桌面内容上边距 12px（比通用 14px 紧一点），
-   窄屏 10px 由 common.css 的 @media(max-width:560px) 统一接管。 */
-/* HOME-REDESIGN-1210（她 12-10 点头）：首页内容区加宽到 1280（其它页仍 1160），上下留白收紧 */
+/* ===== Shell (moved to the end of css/common.css, section "topbar shell", starting 10-22) =====
+   The topbar .hub-topbar / .tb-* and the body[data-shell="top"] spacing are all in the site-wide stylesheet;
+   only the "home cockpit" layout remains here. Home's desktop content top margin is 12px (slightly tighter than the general 14px),
+   and on narrow screens 10px is handled uniformly by common.css's @media(max-width:560px). */
+/* HOME-REDESIGN-1210 (approved by her 12-10): home content area widened to 1280 (other pages stay 1160), vertical spacing tightened */
 body.hub-home .container{max-width:1280px;padding:14px 24px 18px}
 
-/* ===== 主布局（HOME-VISUAL-1 · 稿：主列 + 260px 侧轨，gap 24） ===== */
+/* ===== Main layout (HOME-VISUAL-1 · spec: main column + 260px side rail, gap 24) ===== */
 .hlayout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
 .hmain{display:flex;flex-direction:column;gap:12px;min-width:0}
 
-/* HOME-GLOW-1（10-27 她：「首页右上角还是怪怪的，还有绿色的残留」）：
-   全站装饰光晕在 css/common.css:353（body 的 radial-gradient，颜色 = 主色 teal）。
-   别的页顶部被白卡盖住看不出来；**首页的 hero 被本文件 19 行摘成全透明 + 无边框**
-   （`.hero{background:none !important;border:0 !important}`）→ 倒计时大数字直接裸在 body 底色上，
-   那层 teal 光晕就垫在数字后面 = 她看到的「绿色残留」。
-   首页平底：只在本页去掉这层光晕（body.hub-home 是首页专属类，不碰 common.css，别的页光晕保留）。 */
+/* HOME-GLOW-1 (10-27, she said: "the top-right of the home page still looks odd, there's leftover green"):
+   The site-wide decorative glow is in css/common.css:353 (body radial-gradient, color = primary teal).
+   On other pages it is hidden under white cards; **on the home page the hero is stripped to fully transparent with no border by line 19 of this file**
+   (`.hero{background:none !important;border:0 !important}`) → the big countdown number sits naked on the body background,
+   with that teal glow behind it = the "green residue" she saw.
+   Home flat background: remove this glow only on this page (body.hub-home is a home-only class; common.css is untouched, other pages keep the glow). */
 body.hub-home{ background-image:none; }
 
-/* HOME-GLOW-1 之二（10-27，A/B 像素实证补刀）：上面这条只关掉 body 那层光晕，但**倒计时后面那块绿**
-   另有来源 —— common.css:1281 的 `.hero::before`（280×280 圆形 teal 光斑，right:-70/top:-90，
-   本来是贴在「卡片版 hero」右上角做装饰的）。首页 hero 已被本文件 19 行摘成透明、无边框、无阴影
-   （`.hero{background:none !important;border:0 !important}`），这枚光斑于是漂在页面底色上、正好压在
-   倒计时大数字右上方 = 她截图的「绿色残留」。
-   实证：只把 .hero::before 关掉、body 光晕保持原样 → 绿块消失；只关 body 光晕、留 .hero::before → 绿块还在。
-   🔴 首页不需要这层装饰（它服务的卡片形态在本页已不存在）→ 只在首页关掉，别的页/别的组件一行不碰。 */
+/* HOME-GLOW-1 part 2 (10-27, A/B pixel evidence finishing blow): the rule above only turns off the body glow, but the **green patch behind the countdown**
+   has another source — .hero::before at common.css:1281 (a 280×280 circular teal light spot, right:-70/top:-90,
+   originally meant as decoration in the top-right of the "card hero"). The home hero has already been stripped transparent, borderless and shadowless at line 19 of this file
+   (`.hero{background:none !important;border:0 !important}`), so this light spot floats on the page background right above and behind
+   the big countdown number = the "green residue" in her screenshot.
+   Evidence: turning off .hero::before alone while leaving the body glow as-is → the green patch disappears; turning off only the body glow while keeping .hero::before → the patch remains.
+   🔴 The home page doesn't need this decoration (the card form it served no longer exists on this page) → turn it off only on the home page, don't touch a single line for other pages/components. */
 body.hub-home .hero::before{ display:none; }
 
-/* ===== hero 一行（稿 §二.1）：左 eyebrow + 问候大字 + 副行；右 距考大数字 =====
-   🔴 11-05 她本人拍板恢复（选 A）：撤销 11-04 PAGEHEAD-SLIM-1 第 3 笔对左上角问候块的压缩 ——
-      日期回独立一行小字（11px uppercase）、问候回独立一行大字（24px）、chips 回第三行。
-      只撤她点名的这一处；同笔的 .hero-setdate 收成纯文字、.setup 收空间两处保留。
-      别再把这几行当死规则压回一行 —— 她 11-05 明确要这个层级。
-   11-11 她 m02257 再次纠正：NO-DECO-HEAD 本意只删别的页面装饰大字，首页这块要留着。 */
+/* ===== hero single row (spec §2.1): left eyebrow + big greeting + subline; right big days-until-exam number =====
+   🔴 11-05 she personally decided to restore this (option A): undo the 11-04 PAGEHEAD-SLIM-1 stroke 3 compression of the top-left greeting block —
+      date back to its own line of small text (11px uppercase), greeting back to its own line of large text (24px), chips back to a third line.
+      Undo only the one spot she named; keep the other two changes from the same stroke: .hero-setdate reduced to plain text and .setup space tightened.
+      Don't compress these lines back into one row as a hard rule again — she explicitly wanted this hierarchy on 11-05.
+   11-11 she corrected again via m02257: NO-DECO-HEAD was only meant to remove decorative large text on other pages; this block on the home page stays. */
 .hero{display:flex;align-items:center;justify-content:space-between;gap:20px;position:relative;overflow:hidden;
   margin-bottom:0;border:1px solid var(--line);border-radius:16px;padding:16px 18px;
   background:linear-gradient(115deg,#e9f8f5 0%,#f6fbfb 42%,#ffffff 70%);
   box-shadow:0 1px 2px rgba(16,24,40,.04),0 18px 40px -30px rgba(16,24,40,.28)}
-/* 12-10：光晕改用 ::after（common.css 的 .hero::before 仍按 HOME-GLOW-1 关着） */
+/* 12-10: glow switched to ::after (common.css's .hero::before remains off per HOME-GLOW-1) */
 .hero::after{content:"";position:absolute;right:-70px;top:-90px;width:260px;height:260px;border-radius:50%;
   background:radial-gradient(circle,rgba(58,154,147,.18),rgba(58,154,147,0) 68%);pointer-events:none}
 .hero>div:first-child{position:relative;z-index:1;min-width:0}
@@ -55,25 +55,25 @@ body.hub-home .hero::before{ display:none; }
 .hero .vip-chip{font-size:11.5px}
 .hero .vip-chip.free{color:var(--muted)}
 .hero .vip-chip.vip{color:var(--warn-ink)}
-/* 距考大数字：38px 等宽（§四.1 只有数字 + 「天后机考」，没有编造小字） */
-/* HOME-CD-1 / CD-1b：JS 输出的是**行内混排**「距机考还有<b>N</b>天」（js/index.js:190），
-   旧版 CSS 让 b 独占一行（竖排大字残留）→ 三行 / 容器 75×87px（她 22:3x 截图报「有点怪怪的」）。
+/* Big days-until-exam number: 38px monospace (§4.1 has only the number + "days until the computer test", no invented small text) */
+/* HOME-CD-1 / CD-1b: what JS outputs is **inline mixed content** "the UI string meaning "N days until the computer-based test" (<b>N</b>) (meaning N days until the computer-based test)" (js/index.js:190);
+   the old CSS made b occupy its own line (leftover vertical big-number layout) → three lines / container 75×87px (she reported "looks a bit odd" in a 22:3x screenshot).
 
-   🔴 CD-1 第一版把父容器改成了 flex —— **反而把修法作废**：
-      CSS Flexbox 规范规定 flex/grid 的**直接子元素会被强制块级化（blockification）**，
-      `display:inline` / `inline-block` 一律按 `block` 计算，这是规范行为、不报错。
-      实测：规则匹配到了、`el.style.display='inline'` 强改、甚至塞一个裸 <b> 进去，计算值全是 block。
-   → CD-1b 按方案 A 返工：**父容器回到普通行内流（不是 flex）**，b 的 inline 才生效。
-      大数字 38px 与 12px 文字混排，用 vertical-align 微调视觉重心；line-height:1 防撑高。 */
+   🔴 CD-1's first version changed the parent container to flex — **which actually invalidated the fix**:
+      The CSS Flexbox spec requires **direct children of flex/grid containers to be blockified**;
+      `display:inline` / `inline-block` are computed as `block`, with no error. This is spec behavior.
+      Verified: even with the rule matching, forcing `el.style.display='inline'`, or dropping in a bare <b>, the computed value was still block.
+   → CD-1b reworked per option A: **parent container back to normal inline flow (not flex)**, so b's inline takes effect.
+      The 38px big number and 12px text mix inline; vertical-align fine-tunes the visual center of gravity; line-height:1 prevents extra height. */
 .countdown{position:relative;z-index:1;text-align:right;white-space:nowrap;flex:none;font-size:13px;color:var(--ink-2);line-height:1}
 .countdown b{display:inline;margin:0 5px;font:800 44px/1 ui-monospace,SFMono-Regular,Menlo,monospace;
   letter-spacing:-.05em;color:var(--primary-700);font-variant-numeric:tabular-nums;vertical-align:-4px}
 .countdown span{font-size:11px;color:var(--muted);white-space:nowrap}
-/* 未设考试日期态：一行小 chip（§四.1 要求，不许出现稿上没有的承诺）
-   🔴 chip 内部两个 span 也必须是 inline —— 一行显示，不能拆成两段。 */
-/* 未设考试日期态：PAGEHEAD-SLIM-1 第 3 笔 —— 定版要「压成一行小字」，所以把原来的浅青底
-   chip（底色 + 边框 + 10px 圆角 + 6/12 padding）收成纯文字一行，只留颜色区分可点。
-   🔴 这里只减不加：底色、边框、圆角、padding 全归零，字号比大数字小一档，链接照旧可点。 */
+/* No exam date set state: a single small chip (required by §4.1; no promises not present in the spec)
+   🔴 The two spans inside the chip must also be inline — displayed on one line, not split into two pieces. */
+/* No exam date set state: PAGEHEAD-SLIM-1 stroke 3 — the final version called for "compressed to one small line", so the original light teal
+   chip (background + border + 10px radius + 6/12 padding) was reduced to plain text on one line, leaving only the color to indicate it is clickable.
+   🔴 Only subtract here, nothing added: background, border, radius and padding all zeroed; font one step smaller than the big number; links remain clickable as before. */
 .countdown .hero-setdate{display:inline-flex;align-items:center;gap:6px;background:#fff;
   border:1px solid var(--primary-200);color:var(--primary-700);text-decoration:none;
   font-size:12.5px;font-weight:700;padding:7px 13px;border-radius:999px;white-space:nowrap;width:auto;
@@ -82,11 +82,11 @@ body.hub-home .hero::before{ display:none; }
 .countdown .hero-setdate .hs-t,.countdown .hero-setdate .hs-a{display:inline;white-space:nowrap}
 .countdown .hero-setdate .hs-a{font-size:12px;color:var(--primary-600)}
 
-/* ===== 设置补齐条（W-UI-1 原结构：.ic + .tx + .bar，见 js/index.js homeSetupItems） =====
-   样式定义在下方「W-UI-1 第 2 批」段，这里只保留显隐藏行为。 */
+/* ===== Setup completion bar (W-UI-1 original structure: .ic + .tx + .bar, see js/index.js homeSetupItems) =====
+   Styles are defined in the "W-UI-1 batch 2" section below; this section only keeps the show/hide behavior. */
 .setup[hidden]{display:none}
 
-/* ===== 四数字 = 一张横卡四格（稿 §二.3）：格间 1px 竖线，内圆角 14 ===== */
+/* ===== Four numbers = one horizontal card with four cells (spec §2.3): 1px vertical divider between cells, inner radius 14 ===== */
 .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .metric{display:block;padding:13px 18px 12px;min-width:0;position:relative;
   background:var(--surface);border:1px solid var(--line);border-radius:14px;
@@ -97,7 +97,7 @@ body.hub-home .hero::before{ display:none; }
 .metric:focus-visible{outline:2px solid var(--primary-600);outline-offset:-2px}
 .metric .label{font-size:12.5px;color:var(--ink-2);font-weight:700;display:flex;align-items:center;gap:8px}
 .metric .label svg{width:15px;height:15px;color:var(--primary-600);flex:none}
-/* 数字：26px 等寬（稿 .metric .value） */
+/* Numbers: 26px monospace (spec .metric .value) */
 .metric .value{font:800 28px/1.15 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:-.04em;
   color:var(--ink);margin:9px 0 5px;font-variant-numeric:tabular-nums;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -113,7 +113,7 @@ body.hub-home .hero::before{ display:none; }
 .dash-tasks{display:flex;flex-direction:column}
 #threeThings[hidden]{display:none}
 
-/* 三件事（A3a 行式：图标 + 文字 + 胶囊按钮） */
+/* Three things (A3a row style: icon + text + capsule button) */
 .three-card{flex:0 1 auto;display:flex;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--line);
   border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(16,24,40,.04),0 18px 40px -30px rgba(16,24,40,.28)}
 .three-h{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 18px 8px}
@@ -135,13 +135,13 @@ body.hub-home .hero::before{ display:none; }
   display:inline-flex;align-items:center;gap:5px;flex:none;
   box-shadow:0 6px 14px -8px rgba(58,154,147,.8);transition:background .16s,transform .16s}
 .three-row:hover .three-go{background:var(--primary-700);border-color:var(--primary-700);transform:translateY(-1px)}
-/* 收起态 */
+/* Collapsed state */
 .three-fold{display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;
   background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:9px 13px;font:inherit;color:var(--muted)}
 .three-fold:hover{background:var(--n-50)}
 .tf-dot{width:7px;height:7px;border-radius:50%;background:var(--primary-500);flex:none}
 .tf-tx{font-size:12.5px;font-weight:700;color:var(--ink)}
-/* 底部「自己布置今天」双入口（兜底，视觉必须比三条建议轻） */
+/* Bottom dual entry for "arrange today yourself" (fallback; visually must be lighter than the three suggestions) */
 .three-plan{flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 18px 11px;border-top:1px dashed var(--line)}
 .three-plan-t{font-size:12px;color:var(--muted);margin-right:auto}
 .three-plan-b{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 15px;border-radius:999px;
@@ -149,7 +149,7 @@ body.hub-home .hero::before{ display:none; }
   text-decoration:none;white-space:nowrap;transition:border-color .15s,color .15s}
 .three-plan-b:hover{border-color:var(--primary-200);color:var(--primary-700)}
 
-/* 今日任务卡（markup 由 index.js renderDashTasks 生成） */
+/* Today's task card (markup generated by index.js renderDashTasks) */
 .dash-tasks{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 18px 9px;
   box-shadow:0 1px 2px rgba(16,24,40,.04),0 18px 40px -30px rgba(16,24,40,.28)}
 .dash-tasks-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
@@ -172,8 +172,8 @@ body.hub-home .hero::before{ display:none; }
 .dash-tasks .plan-item.jumpable{cursor:pointer;border-radius:10px}
 .dash-tasks .plan-item.jumpable:hover{background:var(--primary-50)}
 .dash-tasks-done{padding:6px 0 2px;font-size:12.5px;font-weight:700;color:var(--primary)}
-/* 10-22：任务超过 5 条时首页只显示前 5 条，其余收进这一行（点了去计划页看全部）。
-   —— 首页「一屏不滚」是 10-21 定的口径，所以这里不展开、只给去向。 */
+/* 10-22: when there are more than 5 tasks, the home page shows only the first 5; the rest collapse into this row (click to see all on the plan page).
+   — The home page's "one screen, no scrolling" rule was set on 10-21, so this row does not expand, it only provides a way through. */
 .dash-tasks-more{display:block;margin:4px 0 2px;padding:5px 0 1px;border-top:1px solid var(--line);
   font-size:11.5px;color:var(--primary);font-weight:700;text-decoration:none}
 .dash-tasks-more b{font-weight:800}
@@ -185,7 +185,7 @@ body.hub-home .hero::before{ display:none; }
   font-weight:600;text-decoration:none}
 .dash-tasks-empty .btn:hover{border-color:var(--primary-200);color:var(--primary-700)}
 
-/* 常用模块 2×2 */
+/* Frequently used modules 2×2 */
 .hmods{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .hmod{display:flex;flex-direction:column;align-items:flex-start;gap:9px;position:relative;background:var(--surface);
   border:1px solid var(--line);border-radius:14px;padding:13px 18px;text-decoration:none;color:inherit;min-width:0;
@@ -196,14 +196,14 @@ body.hub-home .hero::before{ display:none; }
 .hmod .ic svg{width:18px;height:18px}
 .hmod .tx{min-width:0}
 .hmod b{display:block;font-size:14px;font-weight:800;color:var(--ink)}
-/* 🔴 .arrow 是稿里的右箭头，home.css 原先漏定义 → SVG 无尺寸按默认 300×150 撑开，
-   把「常用模块」4 张卡顶到 602px（首屏 1295 的主因）。必须钉死尺寸。 */
+/* 🔴 .arrow is the right-arrow from the spec; home.css originally missed its definition → the SVG had no dimensions and expanded to the default 300×150,
+   pushing the four "frequently used modules" cards to 602px (the main cause of the 1295 first screen). Its size must be pinned down. */
 .hmod .arrow{width:15px;height:15px;flex:none;color:var(--n-400);position:absolute;right:14px;top:15px;transition:color .16s,transform .15s}
 .hmod:hover .arrow{color:var(--primary-600);transform:translateX(3px)}
 
-/* ===== 右侧侧轨 ===== */
+/* ===== Right side rail ===== */
 .hrail{display:flex;flex-direction:column;gap:12px;min-height:0}
-/* 12-10：空槽位不占 flex gap —— 否则右栏卡顶比 hero 卡顶低 12px、手机 hero 下多一截空白 */
+/* 12-10: empty slots do not consume flex gap — otherwise the right column card top is 12px lower than the hero card top, and there is an extra blank space below the hero on phones */
 #guideMobileSlot:empty,#railGuideSlot:empty{display:none}
 .hrail-toggle{display:none}
 .hrail-body{display:flex;flex-direction:column;gap:12px;min-height:0}
@@ -217,11 +217,11 @@ body.hub-home .hero::before{ display:none; }
 .rfg2{fill:none;stroke:var(--primary-500);stroke-width:9;stroke-linecap:round;stroke-dasharray:238.8;stroke-dashoffset:238.8;
   transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset .6s ease}
 .ringtxt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.12}
-/* 10-23：环内只剩百分比 → 字号从 20 提到 24，96px 的圆里才不空 */
+/* 10-23: only the percentage remains inside the ring → font-size raised from 20 to 24 so the 96px circle does not look empty */
 .ringtxt b{font-size:26px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .ringtxt b i{font-style:normal;font-size:11px;color:var(--muted);font-weight:700}
 .ringtxt span{font-size:10px;color:var(--muted)}
-/* 10-23：环下那行从 10.5 提到 11.5、只留一行（nowrap 超长才省略），比原来两行小字好读 */
+/* 10-23: the line below the ring raised from 10.5 to 11.5 and kept to a single line (nowrap with ellipsis only when too long); easier to read than the original two lines of small text */
 .rc-sub{font-size:12px;color:var(--muted);text-align:center;margin-top:10px;line-height:1.45;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rc-sub b{color:var(--warn)}
@@ -236,12 +236,12 @@ body.hub-home .hero::before{ display:none; }
 .streak .sub{font-size:10.5px;color:var(--muted);margin-top:8px;line-height:1.5}
 .rail-quick{flex:1;display:flex;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--line);
   border-radius:16px;padding:15px 18px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 18px 40px -30px rgba(16,24,40,.28)}
-/* 10-23 5-1：快速入口改由 js/home-quick.js 渲染，外面多包了一层 .rq-list。
-   原来 .qk 是 .rail-quick 的直接 flex 子元素（吃 flex:1 平分高度），现在中间多一层，
-   必须让 .rq-list 继承同样的弹性上下文，否则 .qk 的 flex:1 失效 → 侧轨变高时三条会顶在上边。
-   这样写 = 改前逐像素等价（1280/390 实测差异 0 像素）。 */
+/* 10-23 5-1: quick entries are now rendered by js/home-quick.js, with an extra .rq-list wrapper.
+   Originally .qk was a direct flex child of .rail-quick (taking equal height via flex:1); now there is an extra layer in between,
+   .rq-list must inherit the same flex context, otherwise .qk's flex:1 stops working → when the side rail gets taller, the three items stick to the top.
+   Written this way = pixel-for-pixel equivalent to before the change (0px difference measured at 1280/390). */
 .rq-list{flex:1;min-height:0;display:flex;flex-direction:column}
-/* ---- 10-23 5-2 快速入口编辑 ---- */
+/* ---- 10-23 5-2 quick entry editing ---- */
 .rc-cap{display:flex;align-items:center;justify-content:space-between}
 .rq-edit{border:0;background:none;color:var(--primary-700);font-size:11px;font-weight:700;
   cursor:pointer;padding:2px 6px;border-radius:10px;font-family:inherit;line-height:1.4}
@@ -285,7 +285,7 @@ body.hub-home .hero::before{ display:none; }
   border-radius:999px;pointer-events:none;opacity:0;transition:opacity .16s}
 .rq-toast.on{opacity:1}
 @media (max-width:640px){
-  /* 手机：面板宽度由 JS 定位时按 88% 视口收，这里只保证行命中区 ≥44px */
+  /* On mobile: panel width is set to 88% of viewport by JS positioning; here we only guarantee a row hit area ≥44px */
   .rq-row{min-height:44px}
   .rq-btn{height:40px}
 }
@@ -301,18 +301,18 @@ body.hub-home .hero::before{ display:none; }
 .qk .ar{color:var(--n-400);flex:none;width:14px;height:14px;transition:transform .16s,color .16s}
 .qk:hover .ar{transform:translateX(2px);color:var(--primary-600)}
 
-/* 今日学习记录（首屏预算之外） */
+/* Today's study log (outside the first-screen budget) */
 .rec{margin-top:12px}
 .rec-row .dur{font-size:12.5px;color:var(--muted);min-width:54px;text-align:right;font-weight:600}
 
-/* 引导提示条 */
+/* Guidance tip bar */
 .onb-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;margin-bottom:12px;
   border:1px solid var(--line);border-radius:14px;background:var(--primary-soft)}
 .onb-bar-title{font-size:13px;font-weight:700;color:var(--ink)}
 .onb-landed{animation:onbGlow 2.4s ease}
 @media (prefers-reduced-motion:reduce){.onb-landed{animation:none}}
 
-/* 昨日聚合（rec 卡内小节） */
+/* Yesterday's aggregation (subsection inside the rec card) */
 .rec-yday{margin:2px 0 10px;padding:10px 12px;background:var(--n-50);border-radius:10px}
 [data-theme="dark"] .rec-yday{background:rgba(255,255,255,.04)}
 .rec-yday-h{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.02em;margin-bottom:3px}
@@ -320,24 +320,24 @@ body.hub-home .hero::before{ display:none; }
 .rec-yday-due{margin-top:0;background:transparent;padding:8px 2px 2px}
 .rec-yday-due a{font-size:13px}
 
-/* ===== 桌面：主列撑满视口（弹性行高吃满剩余空间 = 驾驶舱观感） =====
-   🔴 10-21 23:0x 她要求「100% 缩放下首页一屏占满、不需要滑动」。
-   实测根因：.container 通用内边距是 28/14/**48**，首页只覆盖了顶部 12px，
-   而这里的 calc 一直按「44 + 36」算 —— 底部实际是 48，于是文档恒定比视口高 **24px**
-   （1920×950 / 1600×860 / 1440×800 / 1366×660 四档溢出一模一样的 24px，最容易误判成内容太多）。
-   修法：首页把底部内边距也压到 12，calc 改成「顶栏 44 + 上 12 + 下 12」→ 两端对齐，
-   溢出一律为 0；内容本身一格没动。 */
+/* ===== Desktop: main column fills the viewport (flexible row height consumes remaining space = cockpit feel) =====
+   🔴 10-21 23:0x she asked for "100% zoom, home page fills one screen, no scrolling needed".
+   Root cause measured: .container's general padding is 28/14/**48**; the home page only overrode the top to 12px,
+   while the calc here always assumed "44 + 36" — the actual bottom is 48, so the document was consistently **24px** taller than the viewport
+   (identical 24px overflow at 1920×950 / 1600×860 / 1440×800 / 1366×660; easy to misdiagnose as too much content).
+   Fix: on the home page also compress the bottom padding to 12, and change calc to "topbar 44 + top 12 + bottom 12" → both ends align,
+   overflow is always 0; not a single pixel of the content itself moved. */
 @media (min-width:861px){
   body.hub-home .container{padding-bottom:18px}
   .hmain{min-height:calc(100vh - 44px - 14px - 18px - env(safe-area-inset-top))}
   .hrail{min-height:calc(100vh - 44px - 14px - 18px - env(safe-area-inset-top))}
-  /* ⚠️ 试过让 2×2 模块卡 flex:1 吃掉剩余高度来「填满」—— 1080p 下四张卡会变成 226px 高的大空框，
-     非常难看（截图在 design/_shots_notimer_1022/desk_home_stretch_bad.png）。所以**不做**这种硬撑。
-     剩余高度留给「今天先做…/今日任务」那一段自然呼吸（她的真实账号有今日任务，会比我这里空 profile 满）。 */
+  /* ⚠️ Tried giving the 2×2 module cards flex:1 to eat the remaining height and "fill it up" — at 1080p the four cards became 226px-tall empty frames,
+     which looked terrible (screenshot at design/_shots_notimer_1022/desk_home_stretch_bad.png). So **don't** do this kind of forced stretching.
+     The remaining height is left to the the UI string meaning "do first today / today's tasks" (meaning "do first today / today's tasks") section to breathe naturally (her real account has today's tasks and will be fuller than my empty profile here). */
 }
 
-/* ===== 矮屏（高度 ≤760px）：1280×720 这类一屏放不下 12-10 新布局，收紧留白与行高；
-   1440×900 / 1366×768 不触发，观感与样子稿一致 ===== */
+/* ===== Short screens (height ≤760px): layouts like 1280×720 can't fit the new 12-10 layout in one screen; tighten spacing and line-height;
+   1440×900 / 1366×768 do not trigger it and look identical to the mockup ===== */
 @media (min-width:861px) and (max-height:760px){
   body.hub-home .container{padding-top:10px;padding-bottom:12px}
   .hmain{gap:10px}
@@ -347,7 +347,7 @@ body.hub-home .hero::before{ display:none; }
   .hmain,.hrail{min-height:calc(100vh - 44px - 10px - 12px - env(safe-area-inset-top))}
 }
 
-/* ===== 窄屏（≤860px）：顶栏只留 logo + 头像；侧轨折成顶部折叠块 ===== */
+/* ===== Narrow screens (≤860px): topbar keeps only logo + avatar; side rail folds into a collapsible block at the top ===== */
 @media (max-width:860px){
   .hlayout{grid-template-columns:1fr}
   .hmain{min-height:0}
@@ -356,7 +356,7 @@ body.hub-home .hero::before{ display:none; }
     border:1px solid var(--line);border-radius:10px;font:inherit;font-size:12px;font-weight:700;color:var(--ink);
     cursor:pointer;text-align:left;box-shadow:0 1px 2px rgba(16,24,40,.05)}
   .hrail-toggle .ht-ring{display:inline-flex;flex:none}
-  /* 10-23：手机折叠块上的小环也要跟桌面环一样平滑转动（勾选任务时同步） */
+  /* 10-23: the small ring on the mobile collapsed block should also rotate as smoothly as the desktop ring (in sync when a task is checked) */
   .hrail-toggle .ht-ring circle{transition:stroke-dashoffset .6s ease}
   .hrail-toggle .ht-tx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hrail-toggle .ht-tx b{font-weight:800;color:var(--primary-700)}
@@ -389,14 +389,14 @@ body.hub-home .hero::before{ display:none; }
   .rec-yday-t{font-size:12.5px}
 }
 
-/* ==================== W-UI-1 第 2 批（10-26）· 设置完成度条 + 7 格小日历 ====================
-   1:1 还原设计稿 §二（design/全站UI补强-公告-完成度-消息中心-2026-10-25.html，
-   她 10-25 19:2x 点头「大概没什么问题派吧」）。数值从样子稿逐条搬，颜色换成本站 token：
+/* ==================== W-UI-1 batch 2 (10-26) · setup completion bar + 7-cell mini calendar ====================
+   1:1 restoration of design spec §2 (design/sitewide-UI-enhancements-announcements-completion-message-center-2026-10-25.html (meaning sitewide UI enhancements - announcements - completion - message center - 2026-10-25),
+   she approved at 10-25 19:2x: "probably fine, go ahead"). Values copied from the mockup one by one, colors swapped to site tokens:
    --p50→--primary-50 · --p100→--primary-100 · --p300→--primary-300 · --p500→--primary-500 ·
-   --p700→--primary-700 · --card→--surface · --line2→--surface-2 · --ink2→--ink-2。
-   🔴 类名已全站查重（.setup / .week7 / .w7 在 home.css 与 common.css 均 0 命中）。 */
+   --p700→--primary-700 · --card→--surface · --line2→--surface-2 · --ink2→--ink-2.
+   🔴 Class names checked for collisions site-wide (.setup / .week7 / .w7 have 0 hits in both home.css and common.css). */
 
-/* 完成度条：hero 下方一条，四项配齐整条不渲染（不占位） */
+/* Completion bar: one strip below the hero; when all four items are set, it does not render (takes no space) */
 .setup{display:flex;align-items:center;gap:14px;background:var(--surface);border:1px solid var(--line);
   border-radius:14px;padding:14px 18px;margin-top:14px;flex-wrap:wrap}
 .setup .ic{width:32px;height:32px;border-radius:10px;background:var(--primary-50);color:var(--primary-700);
@@ -409,44 +409,44 @@ body.hub-home .hero::before{ display:none; }
 .setup .bar{width:120px;height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden;flex:none}
 .setup .bar i{display:block;height:100%;background:var(--primary-500);border-radius:999px}
 
-/* PAGEHEAD-SLIM-1 第 3 笔 · 设置补齐条收敛（只收空间，**文案一个字没动** ——
-   这句「还有 N 项没设置（…）配齐后…才准。30 秒搞定 →」是 js/index.js:489 拼出来的，
-   本笔禁改动任何 js；所以只在 CSS 里把 padding / 行高 / 图标 / 进度条收紧，
-   让它在首屏少占高度，文字与两个链接（去设置、30 秒搞定）照旧完整可点。 */
+/* PAGEHEAD-SLIM-1 stroke 3 · setup completion bar tightened (only space reduced, **not a single character of copy changed** —
+   the sentence the UI string meaning "N items are not set up yet; only after everything is complete will it be allowed. Done in 30 seconds ->" (meaning "N items are not set up yet; only after everything is complete will it be allowed. Done in 30 seconds →") is assembled at js/index.js:489;
+   this stroke forbids any js changes; so only padding / line-height / icon / progress bar are tightened in CSS,
+   to take less height in the first screen, while the text and both links (go to settings, 30-second setup) stay complete and clickable as before. */
 .setup{padding:11px 18px;gap:10px;margin-top:0;border-radius:14px}
 .setup .ic{width:26px;height:26px;border-radius:8px}
 .setup .tx{min-width:0;font-size:12.5px;line-height:1.55}
 .setup .bar{width:88px;height:5px}
 
-/* 7 格小日历：本周（周一起），格内当天小时数，没学 = --，今天格外框 */
+/* 7-cell mini calendar: this week (starting Monday), hours studied shown in each cell, none studied = --, today gets an outline */
 .week7{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:12px}
 .w7{text-align:center}
 .w7 .d{font-size:11px;color:var(--muted)}
 .w7 .c{margin-top:4px;border-radius:9px;padding:7px 0;background:var(--surface-2);
   font-size:12.5px;font-weight:750;color:var(--ink-2)}
-/* 🔴 档位类在 .c 上（设计稿 HTML 就是 <div class="c l2">），所以选择器必须写 .week7 .c.l1。
-   不能照抄设计稿 CSS 里的 .w7.l1 .c —— 那条要求档位挂在 .w7 上，与它自己的 HTML 矛盾，
-   照抄 = 四档永不命中、格子全是灰底（首跑探针实测：四档 computed 全是默认灰，
-   对比度"全过"是在量一个没生效的样式 = 假绿）。 */
+/* 🔴 The tier class is on .c (the spec HTML is literally <div class="c l2">), so the selector must be written .week7 .c.l1.
+   Do not copy the .w7.l1 .c from the spec's CSS — that requires the tier on .w7, contradicting its own HTML,
+   copying it = none of the four tiers ever match and all cells stay gray (first probe measured: all four tiers computed as default gray,
+   the "all passed" contrast check was measuring a style that never took effect = a false green). */
 .w7 .c.l1{background:var(--primary-50);color:var(--primary-700)}
-/* l2 字色用 800：p100 底配 700 实测 4.16 不过 4.5（_chk_setup_1026 实锤），加深一档 5.96 */
+/* l2 text color uses 800: a p100 background with 700 measured only 4.16, below 4.5 (_chk_setup_1026 confirms), darkening one step gives 5.96 */
 .w7 .c.l2{background:var(--primary-100);color:var(--primary-800)}
-/* 🔴 l3/l4 不能照样子稿抄「p300/p500 底 + 白字」——浅色下 #7ccac2/#3a9a93 配白字只有
-   1.9 / 3.37:1；更坑的是**深色档 p300 也是亮的**（DK-4b 把 200/300/400 维持了浅青语义），
-   配 p900 亮字 = 亮底亮字 1.42:1（_chk_setup_1026 实锤）。
-   钉法：l3 浅色 = p300 实底 + p900 深墨绿字（5.62）；l3 深色 = 半透明青底 + 亮青字
-   （与 l1/l2 的 .14/.22 组成透明度递增序列，实测 ≈5.5）；l4 = 深青底 + 白字
-   （浅色 700=5.2），深色档钉回深墨绿（与 NEW 角标同一组口径）。 */
+/* 🔴 l3/l4 must not copy the mockup's "p300/p500 background + white text" — in light mode #7ccac2/#3a9a93 with white text is only
+   1.9 / 3.37:1; worse, in dark mode **p300 is also light** (DK-4b kept 200/300/400 with a light teal meaning),
+   paired with light p900 text = light on light at 1.42:1 (_chk_setup_1026 confirms).
+   Pin it down: l3 light = solid p300 background + p900 dark green text (5.62); l3 dark = semi-transparent teal background + bright teal text
+   (forming an increasing-opacity sequence with l1/l2's .14/.22, measured ≈5.5); l4 = dark teal background + white text
+   (light mode 700=5.2), in dark mode pinned back to dark ink green (same convention as the NEW badge). */
 .w7 .c.l3{background:var(--primary-300);color:var(--primary-900)}
 .w7 .c.l4{background:var(--primary-700);color:#fff}
 .w7.today .c{outline:2px solid var(--primary-500);outline-offset:1px}
 [data-theme="dark"] .w7 .c.l3{ background:rgba(92,179,171,.30); color:#a8d7d2 }
 [data-theme="dark"] .w7 .c.l4{ background:#235e5a }
-/* 手机端：设计稿只给了桌面形态。照搬会把首屏撑长一大截（flex-wrap 后文字三行 + 进度条掉行），
-   而她手机端「少即是多」是一贯口径 → 收紧凑：进度条收掉（缺几项文字里已经说了，纯重复）。 */
+/* On mobile: the spec only gives the desktop form. Copying it as-is makes the first screen much longer (flex-wrap pushes text to three lines + progress bar drops to its own line),
+   and her consistent mobile guideline is "less is more" → keep it compact: remove the progress bar (the missing-item count is already in the text, purely redundant). */
 @media (max-width:860px){
-  /* PAGEHEAD-SLIM-1 第 3 笔：窄档这条原来比桌面还松（padding 11px > 桌面 14px 的外径感），
-     现在跟桌面同口径收紧，避免手机上补齐条反而更占高度。 */
+  /* PAGEHEAD-SLIM-1 stroke 3: in the narrow layout this bar was originally looser than desktop (padding 11px vs desktop's 14px outer feel),
+     now tightened to the same guideline as desktop, so the completion bar doesn't take even more height on mobile. */
   .setup{padding:10px 18px;gap:9px;margin-top:0;border-radius:12px}
   .setup .ic{width:24px;height:24px;border-radius:7px}
   .setup .ic svg{width:13px;height:13px}
@@ -459,26 +459,26 @@ body.hub-home .hero::before{ display:none; }
 }
 
 /* ===================================================================
-   HOME-FIT-1（10-26）· 首页 1280×800 首屏含公告条时溢出 28px
+   HOME-FIT-1 (10-26) · home page 1280×800 first screen overflows by 28px when the announcement bar is present
    -------------------------------------------------------------------
-   根因（B 已隔离到单一变量）：main 756 + 顶栏 44 + 公告条 28 = 828。
-   HOME-VISUAL-1 把旧布局余量用尽了，公告条一出现就把内容顶出视口。
+   Root cause (B isolated it to a single variable): main 756 + topbar 44 + announcement bar 28 = 828.
+   HOME-VISUAL-1 used up the old layout's slack, so as soon as the announcement bar appears it pushes content out of the viewport.
 
-   修法：**只收上方留白**，全部挂在 :has(#hubAncBar) 下 ——
-   公告条一收起，间距自动回到 HOME-VISUAL-1 定稿值，不会「没公告时页面变松」。
+   Fix: **only tighten the upper spacing**, all under :has(#hubAncBar) —
+   when the announcement bar collapses, spacing automatically returns to the HOME-VISUAL-1 final values, so the page doesn't"get loose when there's no announcement".
 
-   🔴 不许动：字号 / 卡片 14px 圆角 / 卡片左右内距 / 阴影（HOME-VISUAL-1 定稿值）。
-      本条只压缩「块与块之间的空白」与容器上下 padding。
+   🔴 Do not touch: font sizes / card 14px radius / card left-right padding / shadows (HOME-VISUAL-1 final values).
+       This rule only compresses "blank space between blocks" and the container's top/bottom padding.
    =================================================================== */
 body.hub-home:has(#hubAncBar) .container{padding-top:8px;padding-bottom:12px}
 body.hub-home:has(#hubAncBar) .hmain{gap:10px}
 body.hub-home:has(#hubAncBar) .hmods .hmod{padding-top:11px;padding-bottom:11px}
 
-/* 🔴 这条才是真正的病根：下面 @media(min-width:861px) 里 .hmain/.hrail 的 min-height
-   写的是 calc(100vh - 44px - 12px - 12px) = 732 —— 按「顶栏 44 + 上下各 12」算的，
-   **没有把公告条那 28px 算进去**。公告条一出现，可用高度只剩 800-44-28=728，
-   但 min-height 仍要求 732 → 必然溢出。
-   修法：有公告条时把 calc 里的常量换成收紧后的真实留白（上 4 + 下 8 + 公告 28 = 40）。 */
+/* 🔴 This is the real root cause: in the @media(min-width:861px) block below, .hmain/.hrail's min-height
+   is written as calc(100vh - 44px - 12px - 12px) = 732 — calculated as "topbar 44 + 12 top and bottom each",
+   **without counting the announcement bar's 28px**. When the announcement bar appears, available height is only 800-44-28=728,
+   but min-height still demands 732 → overflow is inevitable.
+   Fix: when the announcement bar is present, replace the constants in calc with the tightened real spacing (top 4 + bottom 8 + announcement 28 = 40). */
 @media (min-width:861px){
   body.hub-home:has(#hubAncBar) .hmain,
   body.hub-home:has(#hubAncBar) .hrail{
@@ -489,11 +489,11 @@ body.hub-home:has(#hubAncBar) .hmods .hmod{padding-top:11px;padding-bottom:11px}
 
 
 /* ===================================================================
-   HOME-POLISH-1（11-11 她点头「按照微调的改了吧」）：紧凑版纯外观微调。
-   🔴 12-10 被 HOME-REDESIGN-1210 整段取代（她 12-10 看过样子稿点头）：
-      卡片回到 14/16px 圆角 + 柔阴影，图标回到主色浅底，hover 恢复上浮。
-      原文原样沉 memories/ielts-study-hub/archive/home_css_HOME-POLISH-1_原文_2026-12-10.css。
-      本段只保留仍在用的「① 数字等宽对齐」。 */
+   HOME-POLISH-1 (11-11, she approved: "go with the tweaks"): compact version, pure visual polish.
+   🔴 On 12-10 the entire section was superseded by HOME-REDESIGN-1210 (she saw the mockup and approved on 12-10):
+      cards back to 14/16px radius + soft shadows, icons back to a light tint of the primary color, hover lift restored.
+      Original text archived verbatim at memories/ielts-study-hub/archive/home_css_HOME-POLISH-1_original-text_2026-12-10.css (filename means "original text").
+      This section keeps only the still-in-use "① number monospace alignment". */
 body.hub-home .countdown b,
 body.hub-home .metric .value,
 body.hub-home .ringtxt b,
@@ -501,9 +501,9 @@ body.hub-home .dash-tasks-count,
 body.hub-home .w7 .c{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1,"lnum" 1}
 
 /* ===================================================================
-   HOME-ONB-1（11-17 她点头 A+A）：新人引导从整页蒙层改成页内「开工三步」卡。
-   桌面挂在右侧轨完成度卡的位置，手机挂在问候下方；不遮罩、不模糊背景。
-   跳过 = 永久不再弹（状态在 common-pwa.js），首页原有设置补齐条仍是配置入口。
+   HOME-ONB-1 (11-17, she approved A+A): new-user onboarding changed from a full-page overlay to an in-page "three steps to get started" card.
+   On desktop it sits where the completion card is in the right rail; on mobile below the greeting; no mask, no background blur.
+   Skip = never shown again (state in common-pwa.js); the home page's original setup completion bar remains the configuration entry point.
    =================================================================== */
 #guideMobileSlot{display:none}
 .gd-card{box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px}

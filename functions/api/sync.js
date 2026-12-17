@@ -1,41 +1,41 @@
 // Cloudflare Pages Function: /api/sync
-// 按「登录账号」读写 KV（SYNC_KV）。
-//   ⭐ 10/21 起账号 = 邮箱 + 密码（/api/auth：email_register/login/change/email_reset/logout），
-//   本接口凭 session token（X-Session 头；关页 sendBeacon 兜底走 POST body.token）读写数据——
-//   「手机号即凭证」的旧通道（X-Sync-Key / ?code=）已彻底下线，那正是本次改造要还的账。
-//   相同账号 = 同一份云端数据（多设备共享）。
+// Read/write KV (SYNC_KV) keyed by "logged-in account".
+//   ⭐ Since 10/21 the account = email + password (/api/auth: email_register/login/change/email_reset/logout),
+//   this endpoint reads/writes data with a session token (X-Session header; page-close sendBeacon falls back to POST body.token) —
+//   the old "phone number as credential" channel (X-Sync-Key / ?code=) is fully retired — that was exactly the technical debt this rework paid off.
+//   Same account = same cloud data (shared across devices).
 //
-// 前端约定：
-//   GET    /api/sync  (X-Session: <token>) -> 返回 { data, ts, updatedAt } 或 404 / 401
+// Frontend contract:
+//   GET    /api/sync  (X-Session: <token>) -> returns { data, ts, updatedAt } or 404 / 401
 //   PUT    /api/sync  (X-Session: <token>) body { data, ts, deviceId } -> { ok:true, ts }
 //   DELETE /api/sync  (X-Session: <token>) -> { ok:true }
 //
-// ⭐ 9/30 v2：乐观锁 + 影子 meta（修「同步经常不同步 / 被覆盖」）
-//   1) PUT 可携带 baseTs（= 客户端最后一次看到的云端 ts）。
-//      云端现存 ts 与之不符 -> 409 { ok:false, error:'conflict', ts:<服务端当前ts> }，
-//      服务端**拒绝覆盖**。客户端收到 409 后自行拉取云端 -> 合并 -> 带新 baseTs 重试。
-//      旧客户端不带 baseTs：维持原「无条件覆盖」语义，向后兼容（不做破坏性变更）。
-//      根因回顾：此前 PUT 完全无版本校验，任何一端都能无条件整份覆盖云端，
-//      两台设备各自 push 自己的快照 = 互相抹掉对方进度（她实测到的数据回滚/丢，不是配额问题）。
-//   2) meta 影子键 meta:<ns>，只存 { ts, bytes, hash }（约 200B）。
-//      （ns = 账号命名空间：10/21 起只有邮箱 e:<email> 一种；老手机号/用户名键名只读保留）
-//      GET ?meta=1 时先读它做「云端有没有变」的轻量探测 —— 没变就完全不下载 1.7MB 全量，
-//      流量与 CPU 降两个数量级（轮询因此可以加密到 12s 而不增加负担）。
-//      meta 缺失（本次部署前写入的老数据）时按需从主键算出来并懒写回，自愈。
+// ⭐ 9/30 v2: optimistic lock + shadow meta (fixes "sync often doesn't sync / gets overwritten")
+//   1) PUT may carry baseTs (= the cloud ts the client last saw).
+//      if the current cloud ts doesn't match -> 409 { ok:false, error:'conflict', ts:<server's current ts> },
+//      the server **refuses to overwrite**. On 409 the client pulls the cloud copy -> merges -> retries with the new baseTs.
+//      Old clients that don't send baseTs: keep the original "unconditional overwrite" semantics for backward compatibility (no breaking change).
+//      Root-cause recap: previously PUT had no version check at all; any client could unconditionally overwrite the whole cloud copy,
+//      so two devices each pushing their own snapshot = wiping out each other's progress (the data rollback/loss she reproduced was not a quota issue).
+//   2) Shadow meta key meta:<ns> stores only { ts, bytes, hash } (~200B).
+//      (ns = account namespace: since 10/21 only email e:<email>; legacy phone-number/username key names are kept read-only)
+//      on GET ?meta=1, read it first for a lightweight "did the cloud change" probe — if unchanged, don't download the full 1.7MB at all,
+//      cutting traffic and CPU by two orders of magnitude (so polling can be tightened to 12s without added load).
+//      if meta is missing (old data written before this deploy), compute it on demand from the main key and lazily write it back; self-healing.
 //
-// CORS：前端用自定义请求头 X-Session，浏览器会先发 OPTIONS 预检。本函数显式处理
-//       OPTIONS 并回完整的 CORS 响应头（Allow-Methods / Allow-Headers），否则预检失败
-//       浏览器会报 "Failed to fetch"，真实请求根本不会发出。
+// CORS: the frontend uses the custom X-Session header, so the browser sends an OPTIONS preflight first. This function explicitly handles
+//       OPTIONS and returns complete CORS headers (Allow-Methods / Allow-Headers); otherwise the preflight fails
+//       and the browser reports "Failed to fetch" — the real request is never sent.
 //
-// 部署：先建 KV 命名空间 + 在 wrangler.toml 绑定 SYNC_KV，再 `wrangler pages deploy .`
+// Deploy: first create the KV namespace + bind SYNC_KV in wrangler.toml, then `wrangler pages deploy .`
 
 import { readSession } from './auth.js';
 import { corsHeaders, preflight } from './_cors.js';
 
 const CORS_OPTS = { methods: 'GET, PUT, POST, DELETE, OPTIONS' };
 
-/* 每个请求绑定一次 request/env，返回本请求专用的 json()。
-   响应头统一走 _cors.js 的 Origin 白名单（SEC-01），不再回 '*'。 */
+/* Bind request/env once per request and return a per-request json().
+   Response headers go through _cors.js's Origin whitelist uniformly (SEC-01); no longer return '*'. */
 function jsonFor(request, env) {
   const cors = corsHeaders(request, env, CORS_OPTS);
   return function json(obj, status) {
@@ -49,16 +49,16 @@ function jsonFor(request, env) {
   };
 }
 
-/* djb2 字符串哈希 —— 必须与前端 js/common.js 的 hashData() 逐位一致，
-   否则「云端内容是否变化」的探测会永远失配（退化为每次全量下载——不省钱但功能仍正确）。
-   两边都用 <<5 触发 ToInt32，溢出行为完全一致。 */
+/* djb2 string hash — must match hashData() in frontend js/common.js bit for bit,
+   otherwise the "did cloud content change" probe would always mismatch (degrading to a full download every time — no savings, but still functionally correct).
+   Both sides use <<5 to trigger ToInt32, so overflow behavior is identical. */
 function djb2(s) {
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h) + s.charCodeAt(i);
   return String(h);
 }
 
-/* 从完整 blob 字符串里抽出 { ts, bytes, hash } 做 meta 影子键的小体积内容 */
+/* Extract { ts, bytes, hash } from the full blob string as the small payload of the meta shadow key */
 function metaFromRaw(raw) {
   try {
     const obj = JSON.parse(raw);
@@ -73,10 +73,10 @@ function metaFromRaw(raw) {
   }
 }
 
-/* 🔴 10/5 17:10 修正（16:45 版误诊为 CPU）：debug 实测 err = "KV put() limit exceeded for the day."
-   —— 她截图里 `PUT /api/sync 500` 的真凶 = **KV 每日写入配额耗尽**（我当天探针写爆的，
-   与 14:46 那次「云同步挂掉」是同一个配额的第二次烧穿）。
-   配额北京时间早 8 点重置，代码无法绕过；能做的是把错误说成人话 + 保证本机数据不动。 */
+/* 🔴 10/5 17:10 correction (the 16:45 version misdiagnosed it as CPU): debug measured err = "KV put() limit exceeded for the day."
+   — the real culprit behind `PUT /api/sync 500` in her screenshot = **KV daily write quota exhausted** (burned through by my probes that day;
+   the same quota's second burnout, same as the 14:46 "cloud sync down" incident).
+   The quota resets at 8 AM Beijing time and code cannot bypass it; what we can do is put the error in plain language + make sure local data isn't touched. */
 export async function onRequest(context) {
   const json = jsonFor(context.request, context.env);
   try {
@@ -98,20 +98,20 @@ export async function onRequest(context) {
 async function handleRequest(context, json) {
   const { request, env } = context;
 
-  // 预检请求：直接回 204 + CORS 头（白名单外显式越权 → 403），不进入业务逻辑
+  // Preflight request: directly return 204 + CORS headers (origin outside whitelist explicitly denied → 403), without entering business logic
   if (request.method === 'OPTIONS') {
     return preflight(request, env, CORS_OPTS);
   }
 
   const url = new URL(request.url);
 
-  // KV 未绑定：给出明确提示而非抛错（避免浏览器收到无 CORS 头的 500 → Failed to fetch）
+  // KV not bound: return a clear message rather than throwing (avoids the browser getting a 500 without CORS headers → Failed to fetch)
   if (!env || !env.SYNC_KV) {
     return json({ ok: false, error: '云端存储未启用（请在 Cloudflare Pages 设置里绑定 SYNC_KV 命名空间）' }, 503);
   }
-  /* 关页 sendBeacon 无法带自定义头：只有「头部无 session 且本次是 POST」才需要读 body 取 token。
-     先做体积闸再解析，避免匿名超大 body 在鉴权前被完整 JSON.parse；
-     有 X-Session 的正常请求完全不预读，body 只由后面的写盘路径读一次。 */
+  /* Page-close sendBeacon can't carry custom headers: only when "no session in headers and this is a POST" do we need to read the body for a token.
+     Apply a size gate before parsing, avoiding a full JSON.parse of huge anonymous bodies before auth;
+     normal requests with X-Session don't pre-read at all — the body is read once, only by the write path below. */
   let beaconBody = null;
   let preBuf = null;
   const MAX_BODY = 5 * 1024 * 1024;
@@ -128,11 +128,11 @@ async function handleRequest(context, json) {
     try {
       const parsed = JSON.parse(new TextDecoder().decode(preBuf));
       if (parsed && typeof parsed === 'object') beaconBody = parsed;
-    } catch (e) { /* 非法 JSON 留给下面的统一校验返回 400 */ }
+    } catch (e) { /* Invalid JSON is left to the unified validation below to return 400 */ }
   }
 
-  // ⭐ 10/1 鉴权：X-Session 头优先，关页 sendBeacon 才用 body.token；统一查 session → 解出账号。
-  //    无 token / token 过期 / 非法 → 401，前端据此提示重新登录（本机数据绝不动）。
+  // ⭐ 10/1 auth: X-Session header takes priority; only page-close sendBeacon uses body.token; uniformly look up session → resolve account.
+  //    no token / token expired / invalid → 401; the frontend prompts re-login accordingly (local data is never touched).
   const sess = await readSession(env.SYNC_KV, request, beaconBody, false);
   let acct = sess ? sess.acct : '';
   if (!acct) {
@@ -144,17 +144,17 @@ async function handleRequest(context, json) {
   const metaKey = 'meta:' + ns;
 
   if (request.method === 'GET') {
-    // ⭐ 9/30：轻量探测。只回 {ts,bytes,hash}（约 200B），云端没变就不必搬运整份 1.7MB。
+    // ⭐ 9/30: lightweight probe. Returns only {ts,bytes,hash} (~200B); if the cloud hasn't changed, no need to move the full 1.7MB.
     if (url.searchParams.get('meta') === '1') {
       let mRaw = null;
       try { mRaw = await env.SYNC_KV.get(metaKey); } catch (e) {}
       if (mRaw) {
-        try { return json(JSON.parse(mRaw)); } catch (e) { /* meta 损坏：落到下面重算 */ }
+        try { return json(JSON.parse(mRaw)); } catch (e) { /* meta corrupt: fall through to recompute below */ }
       }
       const raw = await env.SYNC_KV.get(key);
       if (!raw) return json({ ok: false, error: 'no data' }, 404);
       const m = metaFromRaw(raw);
-      // 老数据（本次部署前写入的）没有 meta：顺手补写，下次起就是纯 200B 探测（自愈）
+      // Old data (written before this deploy) has no meta: write it back along the way; from next time it's a pure 200B probe (self-healing)
       try {
         const p = env.SYNC_KV.put(metaKey, JSON.stringify(m));
         if (context && typeof context.waitUntil === 'function') context.waitUntil(p);
@@ -173,7 +173,7 @@ async function handleRequest(context, json) {
   }
 
   if (request.method === 'PUT' || request.method === 'POST') {
-    // body 已由上面的体积闸校验：有 X-Session 时在这里读一次，beacon 路径复用预读的字节。
+    // The body has been size-gated above: with X-Session it's read once here; the beacon path reuses the pre-read bytes.
     let buf;
     if (preBuf) {
       buf = preBuf;
@@ -197,9 +197,9 @@ async function handleRequest(context, json) {
       return json({ ok: false, error: '缺少 data 字段' }, 400);
     }
 
-    /* ⭐ 9/30 乐观锁：带 baseTs 的请求必须建立在「客户端已知的最新云端版本」之上。
-       现存 ts 与 baseTs 不符 = 期间有别的设备/标签页写过 -> 拒绝整份覆盖，
-       让客户端先合并再重试。不带 baseTs（老客户端）维持无条件覆盖，向后兼容。 */
+    /* ⭐ 9/30 optimistic lock: a request with baseTs must be based on "the latest cloud version the client knows about".
+       Current ts != baseTs = another device/tab wrote in the meantime -> refuse the whole overwrite,
+       let the client merge first and retry. Requests without baseTs (old clients) keep unconditional overwrite for backward compatibility. */
     const hasBase = (body.baseTs != null && body.baseTs !== '' && !isNaN(Number(body.baseTs)));
     const baseTs = hasBase ? Number(body.baseTs) : 0;
     if (hasBase) {
@@ -210,16 +210,16 @@ async function handleRequest(context, json) {
         if (curTs !== baseTs) {
           return json({
             ok: false, error: 'conflict', conflict: true,
-            ts: curTs,   // 客户端拿它当新的 baseTs（也可先拉云merge）
+            ts: curTs,   // The client uses this as the new baseTs (or can pull the cloud copy and merge first)
             updatedAt: Date.now(),
           }, 409);
         }
       }
     }
 
-    // design/62 安全兜底：AI Key 严禁落云端。
-    // 即使老客户端 / 旧缓存页面仍带 relayToken 上传，服务端也在此剥离；
-    // 下一次 PUT 会整体覆盖，云端存量 Key 随之被清掉。
+    // design/62 security backstop: AI keys must never be stored in the cloud.
+    // Even if old clients / stale cached pages still upload relayToken, the server strips it here;
+    // the next PUT overwrites the whole blob, so the existing key in the cloud gets cleared along with it.
     if (body.data && body.data.settings && typeof body.data.settings === 'object') {
       delete body.data.settings.relayToken;
     }
@@ -235,7 +235,7 @@ async function handleRequest(context, json) {
         return json({ ok: false, error: '单条数据超过 Cloudflare KV 25MB 上限（当前 ' + Math.round(value.length / 1024 / 1024) + 'MB）' }, 413);
       }
       await env.SYNC_KV.put(key, value);
-      // meta 影子键：给轮询做 200B 级探测用。写入失败不影响主流程（下次按需重算）。
+      // meta shadow key: for 200B-level polling probes. Write failure doesn't affect the main flow (recomputed on demand next time).
       try {
         const m = { ts: stored.ts, bytes: value.length, hash: djb2(JSON.stringify(stored.data)) };
         const p = env.SYNC_KV.put(metaKey, JSON.stringify(m));
@@ -251,7 +251,7 @@ async function handleRequest(context, json) {
 
   if (request.method === 'DELETE') {
     await env.SYNC_KV.delete(key);
-    try { await env.SYNC_KV.delete(metaKey); } catch (e) {}   // meta 跟着删，否则残留会让客户端以为云端还有数据
+    try { await env.SYNC_KV.delete(metaKey); } catch (e) {}   // Delete meta along with it; otherwise the leftover would make clients think the cloud still has data
     return json({ ok: true });
   }
 

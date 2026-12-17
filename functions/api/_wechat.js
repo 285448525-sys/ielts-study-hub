@@ -1,5 +1,5 @@
-/* 微信支付 API v3 服务端工具：签名、验签、回调资源解密。
-   密钥只从 context.env 读；本文件不记录原始请求体 / 签名串 / 私钥。 */
+/* WeChat Pay API v3 server-side utilities: signing, signature verification, and callback resource decryption.
+   Secrets are read only from context.env; this file never logs the raw request body, signature string, or private key. */
 
 const enc = new TextEncoder();
 
@@ -39,7 +39,7 @@ function randomNonce() {
   return Array.from(b, v => v.toString(16).padStart(2, '0')).join('');
 }
 
-/* 商户 API 私钥签名：HTTP 方法 + URL 路径 + 时间戳 + 随机串 + body + '\n' */
+/* Merchant API private-key signature: HTTP method + URL path + timestamp + nonce + body + '\n' */
 export async function signRequest(env, method, urlPath, bodyText, timestamp, nonce) {
   const key = pemToDer(env.WECHAT_PRIVATE_KEY);
   const msg = [String(method).toUpperCase(), urlPath, timestamp, nonce, bodyText || '', ''].join('\n');
@@ -62,14 +62,14 @@ export function authHeader(env, serial, signed) {
     'serial_no="' + serial + '"';
 }
 
-/* 回调报文验签：微信平台证书公钥（RSA），原文 = timestamp + '\n' + nonce + '\n' + body + '\n' */
+/* Callback message signature verification: WeChat platform certificate public key (RSA), original text = timestamp + '\n' + nonce + '\n' + body + '\n' */
 export async function verifyNotify(env, headers, rawBody) {
   const ts = String(headers.get('Wechatpay-Timestamp') || '');
   const nonce = String(headers.get('Wechatpay-Nonce') || '');
   const signature = String(headers.get('Wechatpay-Signature') || '');
   const serial = String(headers.get('Wechatpay-Serial') || '');
   if (!ts || !nonce || !signature || !serial) return false;
-  /* 防重放：服务端时间与报文时间差超过 5 分钟视为无效。 */
+  /* Replay protection: if the difference between server time and message time exceeds 5 minutes, treat it as invalid. */
   const skew = Math.abs(Date.now() - (parseInt(ts, 10) * 1000));
   if (!Number.isFinite(skew) || skew > 300000) return false;
   const certPem = await platformCertPem(env, serial);
@@ -82,8 +82,8 @@ export async function verifyNotify(env, headers, rawBody) {
   } catch (e) { return false; }
 }
 
-/* 平台证书：优先读 KV 缓存（wxcert:<serial>），缺失/过期时按 API v3 下载并缓存。
-   证书接口本身也要签名；下载响应解密后写入 KV，只存公钥证书，不存任何私钥。 */
+/* Platform certificate: prefer the KV cache (wxcert:<serial>); on miss/expiry, download via API v3 and cache it.
+   The certificate endpoint itself also requires a signature; the decrypted download response is written to KV, storing only the public certificate and no private key. */
 async function platformCertPem(env, serial) {
   const kv = env.SYNC_KV;
   if (!kv) return '';
@@ -116,7 +116,7 @@ async function platformCertPem(env, serial) {
   return '';
 }
 
-/* 回调资源解密：AES-256-GCM，resource.nonce 为 IV，associated_data 为 AAD。 */
+/* Callback resource decryption: AES-256-GCM, resource.nonce as IV, associated_data as AAD. */
 export async function decryptResource(env, resource) {
   const apiKey = String(env.WECHAT_API_KEY_V3 || '');
   if (!apiKey) throw new Error('missing API key');

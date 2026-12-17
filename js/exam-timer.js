@@ -1,26 +1,26 @@
-/* ===== EXAM-TIMER-CHOICE-1（10-31）=====
-   她 10-31 23:0x 原话：「阅读模考练习页面只有一篇的计时只有20分钟…最好有这样一个框让你自己选择
-   要不要计时，阅读模考计时一小时单篇20分钟可以自己调，听力不用计时，写作也可以自己选计时不计时」。
-   11-01 0:0x 补充拍板：「听力模考可以计时，练习不计时」→ 最终口径：
+/* ===== EXAM-TIMER-CHOICE-1 (10-31) =====
+   Her exact words on 10-31 23:0x: "The reading mock practice page only has a 20-minute timer for a single passage… it would be best to have a box where I choose
+   whether to time it; the reading mock is one hour, with 20 minutes per passage adjustable; listening doesn't need timing; writing can also let me choose whether to time it".
+   Additional decision on 11-01 0:0x: "Listening mock can be timed, practice not timed" → final rule:
 
-     · 模考类（阅读完整 / 听力完整 / 写作完整 / 写作单篇 Task）→ 进场弹选择框，时长可自调
-     · 单篇练习：阅读弹框（默认 20 分钟，可调）；听力单篇不弹、不计时
+     · Mock-exam types (full Reading / full Listening / full Writing / single Writing Task) → show the choice box on entry, duration adjustable
+     · Single-passage practice: Reading shows the box (default 20 minutes, adjustable); single Listening passage shows nothing and is not timed
 
-   🔴 为什么不复用 examGuideGate：那套靠 localStorage「看过就永久跳过」，而「要不要计时」
-      是**每一次进场都要问**的东西；复用会让她第二次进场就再也看不到选择框。
-      外观沿用 .exg 那套视觉（同一张卡、同样的 ✕/Esc/点遮罩关闭），逻辑完全独立。
-   🔴 只把「上次选的分钟数」记下来当**下次的默认选中值**，绝不因此跳过弹框。
+   🔴 Why not reuse examGuideGate: that one relies on localStorage "seen once, skipped forever", whereas "whether to time it"
+      is something that must be asked **on every entry**; reusing it would make the choice box disappear forever after the second entry.
+      The look follows the .exg visual set (same card, same ✕/Esc/click-overlay close), but the logic is completely independent.
+   🔴 Only remember "the minutes chosen last time" as the **default selected value next time**; never use that to skip the box.
 
-   本文件被 bank.html 与 writing.html 共用（阅读/听力 + 写作走同一套弹框），
-   样式与节点由自己注入，不依赖任何一页的页内 CSS，也不进 common.css。
-   对外只暴露 window.ExamTimerChoice。 */
+   This file is shared by bank.html and writing.html (Reading/Listening + Writing use the same box),
+   styles and nodes are injected by itself, with no dependency on any page's inline CSS, and it does not go into common.css.
+   The only thing exposed externally is window.ExamTimerChoice. */
 (function(){
   'use strict';
 
   var KEY = 'hub_exam_timermin_';
 
-  /* 五个场景：default 是她口径里的默认值。
-     EXAM-TIMER-POP-FIX-1：presets 档位排已退役（不再渲染），字段保留只为 opts.presets 兼容不炸。 */
+  /* Five scenes: default is the default value in her rule.
+     EXAM-TIMER-POP-FIX-1: the presets row is retired (no longer rendered); the field is kept only so opts.presets stays compatible and doesn't blow up. */
   var SCENES = {
     read_part:   { title: '这篇阅读要计时吗？', desc: '单篇练习默认 20 分钟，可以自己改。',  def: 20, presets: [10, 15, 20, 30] },
     read_full:   { title: '这套阅读要计时吗？', desc: '完整模考默认 60 分钟，可以自己改。',  def: 60, presets: [40, 50, 60, 75] },
@@ -29,8 +29,8 @@
     wrt_full:    { title: '这场写作要计时吗？', desc: '完整模考默认 60 分钟，可以自己改。',  def: 60, presets: [40, 50, 60, 75] }
   };
 
-  /* 她 11-05：「这个地方加减只调一分钟不要五分钟」——± 步长由 5 改成 1。
-     上下限 1–180、各场景默认值（单篇阅读 20 / 整套 60 等）、presets 快捷档位、"不计时" 按钮，口径全不动。 */
+  /* Her 11-05 note: "the plus/minus here should change by one minute, not five" — the ± step changed from 5 to 1.
+     The bounds 1–180, per-scene defaults (single Reading 20 / full set 60, etc.), presets shortcuts, and the "no timing" button are all unchanged. */
   var MIN_MIN = 1, MAX_MIN = 180, STEP_MIN = 1;
 
   function clampMin(n){
@@ -58,7 +58,7 @@
     _cssDone = true;
     var st = document.createElement('style');
     st.id = 'tmrCss';
-    /* 视觉与 bank.html 的 .exg（考前指南卡）同一套：同一张白卡、同一个 ✕、同一颗主按钮 */
+    /* Same visual set as bank.html's .exg (pre-exam guide card): the same white card, the same ✕, the same primary button */
     st.textContent = ''
       + '.tmr{position:fixed;inset:0;z-index:9600;background:rgba(17,24,39,.45);display:flex;'
       +   'align-items:center;justify-content:center;padding:20px}'
@@ -102,17 +102,17 @@
   }
 
   /* show(scene, opts, cb)
-       scene : SCENES 的键
-       opts  : { def: 覆盖默认分钟（写作 Task2=40 / Task1=20 要按题变）, presets: 覆盖档位 }
-       cb    : function(minutes|null) —— null 表示「不计时」 */
-  /* show(scene, opts, cb) 的 cb 取值契约：Number=分钟数（>0，计时进场）/
-     null=不计时进场 / 'exit'=放弃退出（消费方退列表，不开卷）。 */
+       scene : key in SCENES
+       opts  : { def: override the default minutes (Writing Task2=40 / Task1=20 must vary by question), presets: override the presets }
+       cb    : function(minutes|null) — null means "no timing" */
+  /* Value contract for cb of show(scene, opts, cb): Number = minutes (>0, enter with timing) /
+     null = enter without timing / 'exit' = give up and exit (consumer goes back to the list, no paper opened). */
   function show(scene, opts, cb){
-    /* 🔴 自动化旁路闸（只给探针用，产品路径不受影响）：
-       tests/ 里有 12 支回归探针靠「点 Start Test / 点一条题」直接进考场做断言，
-       选择框一弹，它们全卡在进考场这一步（实测 shell5 37/46、examtools 直接超时）。
-       探针在进考场前写 localStorage['hub_exam_timer_auto'] = 分钟数（'0' = 不计时）即可直达；
-       真实用户从不写这个键 → 照旧每次弹框问。与既有的 hub_exam_guide_v2_* 同一类做法。 */
+    /* 🔴 Automation bypass gate (for probes only; the product path is unaffected):
+       There are 12 regression probes under tests/ that rely on "click Start Test / click a question" to go straight into the exam and assert;
+       once the choice box appears, they all get stuck at the entry step (measured: shell5 37/46, examtools simply times out).
+       A probe can write localStorage['hub_exam_timer_auto'] = minutes (with '0' = no timing) before entering to go straight through;
+       real users never write this key → they still get asked every time. Same approach as the existing hub_exam_guide_v2_* pattern. */
     try{
       var auto = localStorage.getItem('hub_exam_timer_auto');
       if(auto !== null && auto !== ''){
@@ -127,8 +127,8 @@
     var defMin = (opts.def > 0) ? opts.def : cfg.def;
     var remembered = lastMin(scene);
     var cur = remembered || defMin;
-    /* RV-TIMER-DESC-1（B1 11-03 模考深查 P2）：文案写死「默认 X 分钟」，但输入框预填的是上次记住的值——
-       用过一次以后文案就与实际不符。记住值命中且与本场景默认值不同时，改说「上次用了 X 分钟」。 */
+    /* RV-TIMER-DESC-1 (B1 11-03 mock-exam deep dive P2): the copy hard-codes "default X minutes", but the input is pre-filled with the remembered last value —
+       after one use the copy no longer matches reality. When a remembered value exists and differs from this scene's default, say "last time you used X minutes" instead. */
     var desc = cfg.desc;
     if(remembered && remembered !== defMin) desc = '上次用了 ' + remembered + ' 分钟，可以自己改。';
 
@@ -138,12 +138,12 @@
 
     var wrap = document.createElement('div');
     wrap.className = 'tmr'; wrap.id = 'tmrBox';
-    /* EXAM-TIMER-POP-FIX-1（11-02 她四条口径）：
-       ① 档位排整删（presets 不再渲染，data-tmrp 分支退役）；
-       ② 时长只有一行：「− 输入框 ＋」左右箭头，一次 1 分钟，钳 1–180（旧「自定义」重复行已删，EXAM-TIMER-POP-DUP-1）；
-       ③ ✕/Esc = 放弃退出回列表（cb 传 'exit'，消费方识别后不开卷）；
-       ④ 「不计时」「按这个时长开始」两按钮保留（❌ 与「不计时」语义分开：❌ 是不做这篇）。
-       ❌ 退出协议：cb('exit') —— bank.js/writing.js 消费方判 'exit' 走退列表路径。 */
+    /* EXAM-TIMER-POP-FIX-1 (her four decisions on 11-02):
+       ① Presets row removed entirely (presets no longer rendered, data-tmrp branch retired);
+       ② Duration is a single row: "− input +" with left/right arrows, 1 minute per step, clamped to 1–180 (the old duplicate "custom" row was removed, EXAM-TIMER-POP-DUP-1);
+       ③ ✕/Esc = give up and exit back to the list (cb passes 'exit'; the consumer recognizes it and doesn't open the paper);
+       ④ Keep both "no timing" and "start with this duration" buttons (❌ is semantically separate from "no timing": ❌ means don't do this passage).
+       ❌ Exit protocol: cb('exit') — bank.js/writing.js consumers treat 'exit' as the back-to-list path. */
     wrap.innerHTML = '<div class="tmr-c" role="dialog" aria-modal="true" aria-label="计时设置">'
       + '<button type="button" class="tmr-x" data-tmrclose aria-label="Close">✕</button>'
       + '<h4>' + cfg.title + '</h4>'
@@ -166,18 +166,18 @@
     var fired = false;
 
     function paint(){
-      /* 档位排已退役，paint 不再有档位点亮职责（保留空钩子，越界回写仍调用它） */
+      /* The presets row is retired; paint no longer has the job of lighting up presets (keep the empty hook; out-of-range write-backs still call it) */
     }
     function teardown(){
       var el = document.getElementById('tmrBox');
       if(el && el.parentNode) el.parentNode.removeChild(el);
       document.removeEventListener('keydown', onKey, true);
     }
-    /* finish('exit')=放弃退出；finish(null)=不计时进场。✕/Esc 走 exit。 */
+    /* finish('exit') = give up and exit; finish(null) = enter without timing. ✕/Esc go through exit. */
     function finish(min){
       if(fired) return; fired = true;
       teardown();
-      if(min === 'exit'){ cb('exit'); return; }   /* ✕/Esc = 放弃这篇，消费方退回列表 */
+      if(min === 'exit'){ cb('exit'); return; }   /* ✕/Esc = give up this passage; consumer goes back to the list */
       if(min > 0) saveMin(scene, min);
       cb(min > 0 ? min : null);
     }
@@ -191,7 +191,7 @@
       if(!t || !t.closest) return;
       if(t === wrap || t.closest('[data-tmrclose]')){ ev.preventDefault(); finish('exit'); return; }
       if(t.closest('[data-tmrno]')){ ev.preventDefault(); finish(null); return; }
-      /* ± 箭头：一次 1 分钟，1–180 钳制（减到 0 以下绕回 180，与数字输入 min/max 同口径） */
+      /* ± arrows: 1 minute per step, clamped to 1–180 (decreasing below 0 wraps to 180, same rule as the numeric input min/max) */
       var dn = t.closest('[data-tmrdn]');
       if(dn){
         ev.preventDefault();
@@ -206,14 +206,14 @@
       }
       if(t.closest('[data-tmrgo]')){
         ev.preventDefault();
-        /* 🔴 一次点击就必须开始，不许把用户挡成「点两次」。
-           第一版写成「越界时先回写输入框再 return」，实测（_ptc_edge 11 红）就是：
-           打 999 点开始 → 弹框不动、输入框变 180、人愣在那得再点一次。
-           她按「按这个时长开始」表达的就是「开始」，中途拦一道是多余的摩擦。
-           现在的钳制口径（都在这一次点击里完成，没有第二次）：
-             · 非数字 / 空 / 0 / 负数 → 回落到本场景默认分钟（她自己选的场景默认值）
-             · 超过 180               → 夹到 180
-           回写输入框只为让返回值与屏幕一致，然后立刻 finish。 */
+        /* 🔴 One click must start it; never make the user "click twice".
+           The first version was written as "on out-of-range, write back to the input then return"; in testing (_ptc_edge 11 red) that meant:
+           enter 999 and click Start → the box didn't move, the input became 180, and the user sat there having to click again.
+           When she presses "start with this duration" she means "start"; an extra stop in the middle is needless friction.
+           The clamping rule now (all done within that one click, no second one):
+             · non-numeric / empty / 0 / negative → fall back to this scene's default minutes (the scene default she picked herself)
+             · over 180                         → clamp to 180
+           Writing back to the input is only to make the return value match the screen, then finish immediately. */
         var raw = (input && input.value != null) ? String(input.value).trim() : '';
         var n = Number(raw);
         var v;

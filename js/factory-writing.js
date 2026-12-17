@@ -1,15 +1,15 @@
-/* 写作出厂内容（写作模板 + 起步语料）—— 2026-10-17 首屏减重第二步搬出 js/data.js
+/* Factory writing content (writing templates + starter corpus) — moved out of js/data.js as step 2 of first-screen slimming, 2026-10-17
    ────────────────────────────────────────────────────────────────────────────
-   为什么单独一个文件：这两块是「所有用户一致的出厂内容」（约 20KB brotli），
-   但 20 个页面每页都要下 js/data.js。搬出来之后只有真正用到它的地方才下载：
-     · 写作壳（js/bank.js 的 loadWritingScripts 会先 HUB_FACTORY.ensureWriting()）
-     · writing.html（直接 <script defer> 引本文件；bank.html 经 late-src 引）
-     · 10-23 T-015：wrongbook.html 已删，本文件不再被它引
-     · 「用云端数据覆盖本机」之后需要按官方母本补齐模板时
-   安全前提（已在 js/data.js 的 HUB_FACTORY 里实现，本文件只负责「应用 + 报就绪」）：
-     readyWriting 为 false 期间 —— 起步语料不上传、不参与云合并、写作模板迁移挂起；
-     本机 localStorage 里的用户数据照旧由 hubLoad 恢复，绝不会因为「出厂内容没到位」被清空。
-   ⚠️ 幂等：本文件可能被软导航/重试二次加载，apply 只做「赋值 + 补齐」，可重复执行。 */
+   Why a separate file: these two blocks are "identical factory content for all users" (about 20KB brotli),
+   but all 20 pages had to download js/data.js. After the move, only places that actually need it download it:
+     · Writing shell (js/bank.js's loadWritingScripts calls HUB_FACTORY.ensureWriting() first)
+     · writing.html (includes this file directly with <script defer>; bank.html includes it via late-src)
+     · 10-23 T-015: wrongbook.html was deleted, so this file is no longer included by it
+     · When templates need to be topped up from the official master after "overwrite local with cloud data"
+   Safety premise (already implemented in HUB_FACTORY in js/data.js; this file only "applies + signals ready"):
+     While readyWriting is false — starter corpus is not uploaded, not part of cloud merge, and writing-template migration is suspended;
+     local user data in localStorage is still restored by hubLoad as before and is never cleared just because "factory content isn't in place".
+   ⚠️ Idempotent: this file may be loaded a second time by soft navigation/retry; apply only does "assign + fill in" and is safe to repeat. */
 (function(){
   'use strict';
   var F = window.HUB_FACTORY;
@@ -61,70 +61,70 @@
   ];
 
   var PHRASES = [
-    // ===== 万能词组：按雅思话题领域分类，填进模板「填短语」的空（模板之外真正要补的内容搭配）=====
-    // —— 教育（5）——
+    // ===== Universal phrases: grouped by IELTS topic area, to fill the template's "fill in a phrase" blanks (real content collocations to supply beyond the template) =====
+    // —— Education (5) ——
     { id:'wp_g1',  type:'词组', en:'enhance educational fairness', cn:'促进教育公平', tag:'教育' },
     { id:'wp_g2',  type:'词组', en:'promote career development',  cn:'促进职业发展', tag:'教育' },
     { id:'wp_g3',  type:'词组', en:'cultivate independent thinking', cn:'培养独立思考', tag:'教育' },
     { id:'wp_g4',  type:'词组', en:'reduce academic pressure',    cn:'减轻学业压力', tag:'教育' },
     { id:'wp_g5',  type:'词组', en:'broaden one’s horizons',      cn:'开阔眼界',     tag:'教育' },
-    // —— 科技（5）——
+    // —— Technology (5) ——
     { id:'wp_g6',  type:'词组', en:'improve work efficiency',     cn:'提高工作效率', tag:'科技' },
     { id:'wp_g7',  type:'词组', en:'boost economic growth',       cn:'促进经济增长', tag:'科技' },
     { id:'wp_g8',  type:'词组', en:'raise privacy concerns',      cn:'引发隐私担忧', tag:'科技' },
     { id:'wp_g9',  type:'词组', en:'create job opportunities',    cn:'创造就业机会', tag:'科技' },
     { id:'wp_g10', type:'词组', en:'improve the quality of life', cn:'提高生活质量', tag:'科技' },
-    // —— 环境（5）——
+    // —— Environment (5) ——
     { id:'wp_g11', type:'词组', en:'reduce carbon emissions',     cn:'减少碳排放',   tag:'环境' },
     { id:'wp_g12', type:'词组', en:'protect the environment',     cn:'保护环境',     tag:'环境' },
     { id:'wp_g13', type:'词组', en:'promote sustainable development', cn:'促进可持续发展', tag:'环境' },
     { id:'wp_g14', type:'词组', en:'encourage the use of renewable energy', cn:'鼓励使用可再生能源', tag:'环境' },
     { id:'wp_g15', type:'词组', en:'reduce pollution and waste',  cn:'减少污染和浪费', tag:'环境' },
-    // —— 政府与社会（5）——
+    // —— Government & Society (5) ——
     { id:'wp_g16', type:'词组', en:'narrow the wealth gap',       cn:'缩小贫富差距', tag:'政府与社会' },
     { id:'wp_g17', type:'词组', en:'ensure social stability',     cn:'确保社会稳定', tag:'政府与社会' },
     { id:'wp_g18', type:'词组', en:'invest in infrastructure',    cn:'投资基础设施', tag:'政府与社会' },
     { id:'wp_g19', type:'词组', en:'support vulnerable groups',   cn:'支持弱势群体', tag:'政府与社会' },
     { id:'wp_g20', type:'词组', en:'improve the welfare system',  cn:'改善福利体系', tag:'政府与社会' },
-    // —— 健康（5）——
+    // —— Health (5) ——
     { id:'wp_g21', type:'词组', en:'improve physical health',     cn:'改善身体健康', tag:'健康' },
     { id:'wp_g22', type:'词组', en:'promote mental health',       cn:'促进心理健康', tag:'健康' },
     { id:'wp_g23', type:'词组', en:'reduce stress and anxiety',   cn:'减轻压力和焦虑', tag:'健康' },
     { id:'wp_g24', type:'词组', en:'encourage a healthy lifestyle', cn:'鼓励健康生活方式', tag:'健康' },
     { id:'wp_g25', type:'词组', en:'prevent the spread of diseases', cn:'预防疾病传播', tag:'健康' },
-    // —— 工作与经济（5）——
+    // —— Work & Economy (5) ——
     { id:'wp_g26', type:'词组', en:'achieve work-life balance',   cn:'实现工作与生活平衡', tag:'工作与经济' },
     { id:'wp_g27', type:'词组', en:'reduce unemployment rates',   cn:'降低失业率',   tag:'工作与经济' },
     { id:'wp_g28', type:'词组', en:'enhance professional skills', cn:'提升专业技能', tag:'工作与经济' },
     { id:'wp_g29', type:'词组', en:'encourage entrepreneurship',  cn:'鼓励创业',     tag:'工作与经济' },
     { id:'wp_g30', type:'词组', en:'improve living standards',    cn:'提高生活水平', tag:'工作与经济' },
-    // —— 通用（3）——
+    // —— General (3) ——
     { id:'wp_g31', type:'词组', en:'benefit society as a whole',  cn:'造福整个社会', tag:'通用' },
     { id:'wp_g32', type:'词组', en:'improve people’s well-being', cn:'改善民众福祉', tag:'通用' },
     { id:'wp_g33', type:'词组', en:'lead to a better future',     cn:'通向更美好的未来', tag:'通用' },
-    // —— 交通（来自题干词替换库，补全领域覆盖）——
+    // —— Transportation (from the question-stem word replacement library, to complete topic coverage) ——
     { id:'wp_g34', type:'词组', en:'smoother daily travel',       cn:'更顺畅的日常出行', tag:'交通' },
     { id:'wp_g35', type:'词组', en:'less commuting stress',       cn:'更少的通勤压力', tag:'交通' },
-    // —— 社区/社会（来自题干词替换库）——
+    // —— Community/Society (from the question-stem word replacement library) ——
     { id:'wp_g36', type:'词组', en:'stronger local communities',  cn:'更紧密的本地社区', tag:'社区社会' },
     { id:'wp_g37', type:'词组', en:'people’s sense of belonging', cn:'人们的归属感', tag:'社区社会' },
-    // —— 文化/媒体（来自题干词替换库）——
+    // —— Culture/Media (from the question-stem word replacement library) ——
     { id:'wp_g38', type:'词组', en:'a richer cultural life',      cn:'更丰富的文化生活', tag:'文化媒体' },
     { id:'wp_g39', type:'词组', en:'more choices for free time',  cn:'更多闲暇选择', tag:'文化媒体' },
 
-    // ===== 万能句式：现成语法正确句，只填 [ ] 里的名词/数字，零新增语法错（= 大作文预制理由库 + 原因/方案/意义/影响 补充）=====
-    // —— 支持类（"X 是好事"用）——
+    // ===== Universal sentence patterns: ready-made grammatically correct sentences; just fill the nouns/numbers in [ ], zero new grammar errors (= pre-built reason bank for Task 2 + reason/solution/significance/impact add-ons) =====
+    // —— Supporting ("X is a good thing") ——
     { id:'wp_j1',  type:'句式', en:'This saves [people’s] time and lets them focus more on [work or family].', cn:'这节省了[人们]的时间，让他们更专注于[工作或家庭]', tag:'支持类', example:'This saves people’s time and lets them focus more on work or family.' },
     { id:'wp_j2',  type:'句式', en:'It cuts the [financial] cost for [ordinary families].', cn:'它削减了[普通家庭]的[经济]成本', tag:'支持类', example:'It cuts the financial cost for ordinary families.' },
     { id:'wp_j3',  type:'句式', en:'It improves the [daily] life of [local residents].', cn:'它改善了[当地居民]的[日常]生活', tag:'支持类', example:'It improves the daily life of local residents.' },
     { id:'wp_j4',  type:'句式', en:'It creates more [job] opportunities in the [local] area.', cn:'它在[当地]创造了更多[就业]机会', tag:'支持类', example:'It creates more job opportunities in the local area.' },
     { id:'wp_j5',  type:'句式', en:'It reduces [air] pollution and protects the [natural] environment.', cn:'它减少[空气]污染，保护[自然]环境', tag:'支持类', example:'It reduces air pollution and protects the natural environment.' },
     { id:'wp_j6',  type:'句式', en:'It makes [public services] more accessible to [ordinary people].', cn:'它让[普通民众]更易获得[公共服务]', tag:'支持类', example:'It makes public services more accessible to ordinary people.' },
-    // —— 反对类（"对手理由 + 回击"用）——
+    // —— Opposing (for "opponent's reason + rebuttal") ——
     { id:'wp_j7',  type:'句式', en:'Opponents worry that this may hurt [living comfort] and increase [traffic] pressure.', cn:'反对者担心这会损害[居住舒适度]并增加[交通]压力', tag:'反对类', example:'Opponents worry that this may hurt living comfort and increase traffic pressure.' },
     { id:'wp_j8',  type:'句式', en:'However, these problems can be solved by [better design and stricter rules].', cn:'然而，这些问题可通过[更好的设计与更严的规则]解决', tag:'反对类', example:'However, these problems can be solved by better design and stricter rules.' },
     { id:'wp_j9',  type:'句式', en:'The long-term benefits are greater than the [short-term] disadvantages.', cn:'长期收益大于[短期]弊端', tag:'反对类', example:'The long-term benefits are greater than the short-term disadvantages.' },
-    // —— 补充：原因 / 方案 / 意义 / 影响（同一"只填名词空"模型）——
+    // —— Add-ons: reason / solution / significance / impact (same "just fill the noun blank" model) ——
     { id:'wp_j10', type:'句式', en:'This plays a vital role in [children’s education].', cn:'这在[儿童教育]中起着至关重要的作用', tag:'意义', example:'This plays a vital role in children’s education.' },
     { id:'wp_j11', type:'句式', en:'The main reason is a [lack of public awareness].', cn:'主要原因是[公众意识不足]', tag:'原因', example:'The main reason is a lack of public awareness.' },
     { id:'wp_j12', type:'句式', en:'A practical measure is to [invest more in public transport].', cn:'一个切实可行的措施是[加大对公共交通的投入]', tag:'方案', example:'A practical measure is to invest more in public transport.' },
@@ -132,14 +132,14 @@
   ];
 
   try{
-    /* 1) 模板母本：写作模板迁移（data.js 里那段）靠它比对「官方有哪些 / 缺哪些」 */
+    /* 1) Template master: writing-template migration (the part in data.js) relies on it to compare "what the official set has / what's missing" */
     DEFAULT_WRITING_TEMPLATES = WRITING;
-    /* 2) 起步语料：只在「本机一条都没有」时播种（本机已有内容时不覆盖，尊重用户的删除） */
+    /* 2) Starter corpus: seeded only when "there is not a single record locally" (never overwrites existing local content; respects user deletions) */
     if(typeof DATA !== 'undefined' && DATA && (!Array.isArray(DATA.writingPhrases) || !DATA.writingPhrases.length)){
       DATA.writingPhrases = PHRASES;
     }
     window.__HUB_FACTORY_WRITING_LOADED = true;
-    F.markWritingReady();   /* → 触发挂起的模板迁移：补齐缺失官方模板、刷新旧骨架（尊重墓碑） */
+    F.markWritingReady();   /* → Trigger the suspended template migration: fill in missing official templates, refresh old skeletons (respecting tombstones) */
   }catch(e){
     console.error('[factory] 应用写作出厂内容失败：', e);
   }

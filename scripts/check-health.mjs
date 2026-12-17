@@ -1,29 +1,29 @@
 #!/usr/bin/env node
 /**
- * scripts/check-health.mjs — 站点健康探针（OBS-01）
+ * scripts/check-health.mjs — site health probe (OBS-01)
  *
- * 用途
- *   定时 GET 站点 /api/health，判断「页面活 + KV 可读」。适合 Cron、GitHub Actions
- *   、UptimeRobot 之外的自建报警链路。非 2xx、请求失败、或 JSON 里 ok !== true
- *   都视为不健康，打印错误并以非零码退出，方便 CI/cron 直接判定。
+ * Purpose
+ *   Periodically GET the site's /api/health to determine "page alive + KV readable". Fits self-built alerting pipelines
+ *   alongside Cron, GitHub Actions, and UptimeRobot. Non-2xx, request failure, or ok !== true in the JSON
+ *   are all treated as unhealthy; print the error and exit with a non-zero code so CI/cron can decide directly.
  *
- * 用法
+ * Usage
  *   HEALTH_URL=https://yasihub.com/api/health node scripts/check-health.mjs
  *   HEALTH_URL=https://yasihub.com/api/health node scripts/check-health.mjs --timeout 5000 --retries 2
  *
- * 参数
- *   --url <u>       接口地址，缺省读环境变量 HEALTH_URL，默认 https://yasihub.com/api/health
- *   --timeout <ms>  单次请求超时，默认 10000
- *   --retries <n>   失败后的重试次数（额外尝试次数），默认 0
- *   --help          打印本说明
+ * Parameters
+ *   --url <u>       Endpoint URL; defaults to the HEALTH_URL environment variable, then https://yasihub.com/api/health
+ *   --timeout <ms>  Per-request timeout, default 10000
+ *   --retries <n>   Number of retries after failure (extra attempts), default 0
+ *   --help          Print this description
  *
- * 判定
- *   成功：HTTP 2xx 且 JSON.ok === true。输出一行，不含任何请求头、响应体细节。
- *   失败：网络错误 / 超时 / 非 2xx / ok !== true → stderr 打印原因，退出码 1。
- *   仅输出 status、ok、kv、ts、url，不泄露版本、错误细节、密钥等敏感信息。
+ * Verdict
+ *   Success: HTTP 2xx and JSON.ok === true. Outputs one line, without any request headers or response body details.
+ *   Failure: network error / timeout / non-2xx / ok !== true → print the reason to stderr, exit code 1.
+ *   Only outputs status, ok, kv, ts, url; never leaks version, error details, keys, or other sensitive info.
  *
- * 退出码
- *   0 健康；1 不健康；2 配置/参数错误；130 被 Ctrl-C 中断。
+ * Exit codes
+ *   0 healthy; 1 unhealthy; 2 config/argument error; 130 interrupted by Ctrl-C.
  */
 
 import process from 'node:process';
@@ -95,7 +95,7 @@ async function probeOnce(url, timeoutMs) {
   try {
     body = await res.text();
   } catch {
-    // 读不到响应体就按非 2xx 处理，不误判为健康。
+    // If the response body can't be read, treat it as non-2xx rather than falsely reporting healthy.
   }
 
   if (status < 200 || status >= 300) {
@@ -110,7 +110,7 @@ async function probeOnce(url, timeoutMs) {
   }
 
   if (!payload || payload.ok !== true) {
-    // 只回 ok 值（以及 KV 标志），不回显响应体内容，避免泄露内部错误细节。
+    // Only return the ok value (and the KV flag), not the response body content, to avoid leaking internal error details.
     throw new Error(`ok=${payload && payload.ok !== undefined ? String(payload.ok) : 'missing'}${payload && payload.kv !== undefined ? ` kv=${payload.kv}` : ''}`);
   }
 
@@ -135,7 +135,7 @@ async function main() {
     fail(`HEALTH_URL 只支持 http/https：${parsed.protocol}`);
   }
 
-  // 日志里去掉 query/hash，避免有人把密钥拼在 URL 上时被写进日志。
+  // Strip query/hash from logs, so if someone puts a key in the URL it doesn't get written to logs.
   const logUrl = parsed.origin + parsed.pathname;
   let lastError = null;
   const attempts = opts.retries + 1;
@@ -143,7 +143,7 @@ async function main() {
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
       const result = await probeOnce(url, opts.timeout);
-      // 成功：一行 stdout，供 cron/CI 与日志采集。
+      // Success: one line to stdout, for cron/CI and log collection.
       console.log(`[health] OK status=${result.status} ok=${result.ok} kv=${result.kv} ts=${result.ts} url=${logUrl}`);
       return 0;
     } catch (err) {

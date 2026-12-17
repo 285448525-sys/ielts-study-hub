@@ -1,22 +1,22 @@
-/* 回顾页（合并页）：软导航时由 common.js 的 runPageScript('review') 调用。
-   本页同时承载 scores（模考成绩）+ history（学习轨迹）+ 口语两块，没有单一业务脚本，
-   四个业务模块（scores / history / mock-history / speaking-practice）在 review.html 的
-   <head> 里都用带 ?v= 的 <script defer> 声明好了，runPageScript 会按声明顺序重新 eval 它们，
-   而它们各自末尾都有 ready() 自动渲染 —— 也就是说，本文件其实不需要再拉任何源码。
+/* Review page (merged page): called by common.js's runPageScript('review') during soft navigation.
+   This page hosts scores (mock-exam results) + history (study trajectory) + the speaking block, with no single business script;
+   the four business modules (scores / history / mock-history / speaking-practice) are all declared with ?v= in review.html's
+   <head> as <script defer> tags, and runPageScript re-evals them in declaration order,
+   and each of them auto-renders via ready() at its end — meaning this file actually doesn't need to pull any source code.
 
-   ⚠️ 2026-09-17 修复「第一次进去是旧页面、Ctrl+F5 才变新、过一会又变旧」：
-   本文件原本自己 fetch('js/scores.js', { cache:'force-cache' }) 把源码拉回来 eval。
-   那个 URL 不带 ?v= 版本号 → 命中的是浏览器 HTTP 缓存里任意年代的旧副本，eval 之后
-   把 runPageScript 刚按 review.html 声明（?v=新）装好的同名函数整体覆盖回去，
-   最后再手动调一次 render → 稳定渲染出旧 UI。
-   而整页加载路径根本不跑本文件（review.js 原本不在 review.html 的 <script> 里），
-   所以硬刷新永远是对的 —— 症状与现象完全对得上。
+   ⚠️ 2026-09-17 fix for "the first entry shows the old page, only Ctrl+F5 makes it new, then it turns old again after a while":
+   this file originally fetched('js/scores.js', { cache:'force-cache' }) itself to pull the source back and eval it.
+   That URL carried no ?v= version number → it hit an old copy of any vintage from the browser's HTTP cache, and after eval
+   it overwrote wholesale the same-named functions runPageScript had just installed per review.html's declarations (?v=new),
+   then manually called render once more → stably rendering the old UI.
+   And the full-page load path doesn't run this file at all (review.js was not originally in review.html's <script> tags),
+   so a hard refresh was always correct — the symptom matches the phenomenon exactly.
 
-   现在的职责收窄为「幂等兜底协调器」：保证两块内容最终一定被渲染出来，
-   谁先渲染的不重要，重复渲染也不会叠加事件（容器 content 是整体重建的）。
-   不再发起任何无版本号请求。 */
+   The responsibility is now narrowed to "idempotent fallback coordinator": ensure both content blocks eventually get rendered,
+   which one renders first doesn't matter, and repeated rendering won't stack events (the container content is rebuilt wholesale).
+   No more requests without a version number are made. */
 (function () {
-  // 等到校验函数为真（软导航下紧跟的 eval 循环会同步把模块装进来，通常下一拍就命中）
+  // wait until the validation function is true (under soft navigation the following eval loop installs the modules synchronously, usually hitting on the next tick)
   async function waitUntil(test, ms) {
     const end = Date.now() + (ms || 3000);
     while (Date.now() < end) {
@@ -29,17 +29,17 @@
   }
   const filled = el => !!(el && String(el.innerHTML || '').trim());
 
-  // ① 口语整卷模考历史（mock-history.js）
+  // ① full-paper speaking mock exam history (mock-history.js)
   async function ensureMockHistory() {
     const list = document.getElementById('mockHistoryList');
     if (!list) return;
     await waitUntil(() => window.MockHistory && typeof window.MockHistory.render === 'function');
     if (!window.MockHistory || typeof window.MockHistory.render !== 'function') return;
-    if (filled(list)) return;                     // ready() 已渲染过 → 不重复重建 DOM
+    if (filled(list)) return;                     // ready() has already rendered → don't rebuild the DOM again
     window.MockHistory.render(list, { countEl: document.getElementById('mockHistCount') });
   }
 
-  // ② 口语单题日常练习沉淀（speaking-practice.js）
+  // ② accumulated daily single-question speaking practice (speaking-practice.js)
   async function ensureSpeakingPractice() {
     if (typeof waitUntil !== 'function') return;
     await waitUntil(() => typeof window.renderSpeakingPractice === 'function');
@@ -49,7 +49,7 @@
     window.renderSpeakingPractice();
   }
 
-  // ③ 轨迹折叠（她 10/1 拍板：每日记录/口语练习默认折叠，展开态 sessionStorage 本会话记忆）
+  // ③ trajectory collapsing (she approved 10/1: daily records / speaking practice collapsed by default; expanded state remembered in sessionStorage for this session)
   function initRvFold() {
     const KEY = 'hub_rev_fold';
     let st = {};
@@ -73,26 +73,26 @@
   }
 
 
-  /* 🔴 11-05 死壳清理（REVIEW-DEADSHELL-1）：这里原本有一个 applySubTab()，作用是读 sessionStorage
-     交接暗号 hub_sub_review → 去 .click() 桌面已撤掉的那两个 .review-pill-tabs 药丸按钮。
-     实测（B2 核 + A1 复验）它**完全不产生任何效果**，纯空转，故整块删除：
-       ① 那两个按钮宽 0 高 0、文本为空，用户点不到；
-       ② 它触发的 common-pwa.js:70 那条 .tab-btn 全局委托，开头就是 b.closest('.tabs')，
-          而壳上是 class="review-pill-tabs"（没有 tabs 类）→ 直接 return，什么都不做；
-       ③ 真正让「顶栏二级 → 轨迹」落点的是 js/rvx-data.js:280 的 deepLink()（读 location.search 的 sub），
-          与这条死壳无关 —— 实测软导航点「轨迹」后 URL 是 /review.html?sub=record、筛选切到 all，
-          删前删后这一路径的读数逐值相同。
-     ⚠️ 交接暗号机制本身没废，别处还在用（bank / corpus / plans / practice / speaking / writing），
-     只是 review 这一路不再需要它了。 */
+  /* 🔴 11-05 dead-shell cleanup (REVIEW-DEADSHELL-1): there used to be an applySubTab() here, whose job was to read the sessionStorage
+     handshake signal hub_sub_review → then .click() the two .review-pill-tabs pill buttons the desktop had already removed.
+     Tested (B2 check + A1 re-verification): it **produced no effect at all**, pure idling, so the whole block was deleted:
+       ① those two buttons are 0 wide and 0 tall with empty text; users can't click them;
+       ② the .tab-btn global delegation at common-pwa.js:70 that it triggered starts with b.closest('.tabs'),
+          but the shell has class="review-pill-tabs" (no tabs class) → it returns immediately, doing nothing;
+       ③ what actually lands "top-bar second level → trajectory" is deepLink() at js/rvx-data.js:280 (reads the sub from location.search),
+          unrelated to this dead shell — tested: after clicking "trajectory" via soft navigation the URL is /review.html?sub=record and the filter switches to all,
+          every reading along this path is identical value by value before and after the deletion.
+     ⚠️ The handshake-signal mechanism itself is not scrapped; other places still use it (bank / corpus / plans / practice / speaking / writing),
+     only the review path no longer needs it. */
   ready(() => {
     ensureMockHistory();
     ensureSpeakingPractice();
     initRvFold();
-    /* 死壳删掉后 hub_sub_review 这个交接暗号不再有人消费 —— 顶栏二级的落点现在由
-       js/rvx-data.js:280 的 deepLink() 读 URL query 完成（软导航下 URL 已带 ?sub=，实测过）。
-       这里只把可能残留的暗号取走丢掉：暗号机制的不变式是「取用即删」，留着它的话，
-       下一次「普通进入」回顾页（无 sub 意图）会被上一次的交接劫持 —— 正是 :614 注释要防的那种。
-       只为维持不变式，不做任何落点动作。 */
+    /* After the dead shell is deleted, no one consumes the hub_sub_review handshake signal anymore — the top-bar second-level landing is now
+       handled by deepLink() at js/rvx-data.js:280 reading the URL query (under soft navigation the URL already carries ?sub=, tested).
+       Here we only take away and discard any residual signal: the mechanism's invariant is "take and delete"; if it were left,
+       the next "ordinary entry" into the review page (no sub intent) would be hijacked by the previous handoff — exactly what the :614 comment guards against.
+       Only to maintain the invariant; no landing action is performed. */
     try { if (typeof tbSubPending === 'function') tbSubPending('review'); } catch (e) {}
   });
 })();

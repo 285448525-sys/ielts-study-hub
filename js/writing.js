@@ -1,13 +1,13 @@
-/* 10-23 W-1：curCat = null 表示「不限分类」（改后筛选带默认全部）。
-   旧逻辑里「没选就回落到第一个分类」已经撤掉 —— 现在首屏要能一次看到 42 套里的前 8+ 张。 */
+/* 10-23 W-1: curCat = null means "no category restriction" (the filter strip now defaults to All).
+   The old logic of "falling back to the first category if nothing is selected" has been removed — the first screen must show 8+ of the 42 sets at once. */
 var curCat = null;
 var curId = null;
 var curTab = 'tpl';
 var tplSearch = '';
-/* ===== 10-23 W-3：筛选记忆（方案 §四.2）=====
-   只记界面偏好（档位 / 分类 / 视图 / 关键词）→ localStorage，不进 DATA.settings、不参与云同步。
-   理由与 TPL_GUIDE_KEY 同款：这是轻量 UI 偏好，别动 SYNC_SETTINGS_FIELDS 那份跨端契约。
-   存的值进页面时回填；填了非法值（比如历史分类被删）一律回落默认，不让页面卡在空列表上。 */
+/* ===== 10-23 W-3: filter memory (plan §4.2) =====
+   Only store UI preferences (band / category / view / keyword) → localStorage; do not put them in DATA.settings or include them in cloud sync.
+   Same reasoning as TPL_GUIDE_KEY: these are lightweight UI preferences; do not touch the cross-client contract in SYNC_SETTINGS_FIELDS.
+   Stored values are restored on page entry; illegal values (e.g. a historical category that was deleted) always fall back to defaults so the page never gets stuck with an empty list. */
 const WRT_FILTER_KEY = 'w_filter';
 function readFilter(){
   try{
@@ -26,41 +26,41 @@ function writeFilter(){
   }catch(e){}
 }
 var bankSearch = '';
-/* 10/10：模板分档筛选（'all' 或 '5.5' / '6.0' / '6.5' / '7.0'）。
-   一档 = 0.5 分；只在**该档有模板时**才渲染按钮（没有的档不显示 0，避免看起来站内是空的）。 */
+/* 10/10: template band filter ('all' or '5.5' / '6.0' / '6.5' / '7.0').
+   One band = 0.5 points; render the button only for bands that actually have templates (do not show 0 for empty bands, which would make the site look empty). */
 var curLevel = 'all';
-/* 10/21（她拍板 design/112）：模板列表两种视图 —— 'grid' 卡片（默认）/ 'list' 列表；她选过哪个记 localStorage。 */
+/* 10/21 (she decided design/112): two template list views — 'grid' cards (default) / 'list' list; whichever she picks is stored in localStorage. */
 var tplView = 'grid';
 try{ if(localStorage.getItem('wrtTplView') === 'list') tplView = 'list'; }catch(e){}
 
-/* 9/16 修：全文「词」的统计口径统一到这一个函数。改之前四处各算一套口水不平：
-   - AI 评分 tab 的实时词数用 /\S+/g
-   - 写作真题 tab 的实时词数用 /\b[\w'-]+\b/g（同一句/bootstrap两种数字，纯中文时前者算 1、后者算 0）
-   - scoreEssay / examStopAndScore 的门槛用 essay.length（那是**字符数**，30 词≈390 字符，直接放行）
-   雅思官方算法按「非空白字符段」计词，这里用 /\S+/g 对齐同站 AI 评分 tab 既有口径。 */
+/* 9/16 fix: unify the word-count criteria across the whole site into this one function. Before the fix, four places each counted differently and the numbers did not line up:
+   - the live word count on the AI scoring tab used /\S+/g
+   - the live word count on the past-exam tab used /\b[\w'-]+\b/g (two numbers for the same sentence/bootstrap; with pure Chinese the former counted 1 and the latter 0)
+   - the thresholds in scoreEssay / examStopAndScore used essay.length (that is a **character count**; 30 words ≈ 390 characters, so it passed straight through)
+   IELTS officially counts words by "non-whitespace character runs", so here /\S+/g is used to align with the existing criteria of the AI scoring tab on this site. */
 function wtCountWords(text){ return (String(text || '').trim().match(/\S+/g) || []).length; }
-/* ===== WRT-PENDANT-1（10-27 她：「点击提交之后最好有一个 AI 正在批改中的交互动画」）=====
-   三处提交点（模板评分 / 评分 tab 整篇 / 机考交卷）原来只有一句静态灰字，
-   文案还不统一（两处中文、一处英文），提交完十几秒里页面看着像卡死了。
-   这里做成一个共用占位：一行「正在批改」+ 三点跳动，出口统一。
-   ⚠️ 文案按事实写：只说「正在批改」不承诺秒数（10-27 规矩：不写没兑现的承诺）。
-   ⚠️ 三个入口进、三个入口出：正常出分、AI 报错、用户中途退出，都必须把它收掉，
-      否则下次进来还挂着上一次的「正在批改」。paint 前后的清理见各入口的 finally。 */
+/* ===== WRT-PENDANT-1 (10-27 she said: "ideally there'd be an AI-is-grading animation after you click submit") =====
+   The three submit points (template scoring / whole essay on the scoring tab / exam submission) previously had only a line of static gray text,
+   and the wording was inconsistent (two Chinese, one English), so for ten-plus seconds after submission the page looked frozen.
+   Here it is made into one shared placeholder: a line of "Grading in progress" plus three bouncing dots, with a single exit path.
+   ⚠️ Wording must stick to the facts: say only "Grading in progress", with no promised number of seconds (10-27 rule: no unfulfilled promises).
+   ⚠️ Three entry points in, three entry points out: normal score output, AI error, and user abort must all clear it,
+       otherwise the previous "Grading in progress" would still be hanging the next time. Cleanup before/after paint is in each entry point's finally. */
 function wtScoringHtml(label){
   return '<div class="wt-scoring" role="status" aria-live="polite">'
     + '<span class="wt-scoring-dots" aria-hidden="true"><i></i><i></i><i></i></span>'
     + '<span class="wt-scoring-t">' + escapeHtml(label || 'AI 正在批改中') + '</span>'
     + '</div>';
 }
-/* 9/17 之之拍板：评分门槛按官方要求分题型 —— Task 1 ≥150 词、Task 2 ≥250 词。
-   真题页给考生的指令一直印着 "Write at least 250/150 words"，门槛必须跟它一致。 */
+/* 9/17 decided by Zhizhi: scoring thresholds differ by task type per official requirements — Task 1 ≥150 words, Task 2 ≥250 words.
+   The instructions printed for candidates on the past-exam page have always said "Write at least 250/150 words"; the threshold must match that. */
 function wtMinWords(type){ return type === '大作文' ? 250 : 150; }
-/* 写作目标分动态画像（商业化）：prompt 里的目标分描述统一从这里出 */
+/* Dynamic profile of the writing target score (monetization): the target-score wording in prompts is generated here */
 function wtTargetText(){
   const T = (DATA.settings && DATA.settings.targets) || {};
   const w = parseFloat(T.writing), o = parseFloat(T.overall);
-  /* 10/2 修：空目标分落库值是数字 0（data.js 默认/settings 保存口径），
-     不能只判 isNaN——0 会穿透成「目标写作 0 分（总分 0）」。0 一律按未填处理（全站同口径）。 */
+  /* 10/2 fix: the stored value for an empty target score is the number 0 (data.js default / settings save criteria),
+     checking only isNaN is not enough — 0 would pass through as "writing target 0 (overall 0)". 0 is always treated as unset (site-wide same criteria). */
   if(w > 0) return '考生目标写作 ' + w + ' 分' + (o > 0 ? '（总分 ' + o + '）' : '');
   if(o > 0) return '考生目标总分 ' + o + ' 分（写作单项目标未单独填写，按与总分匹配的水平给分）';
   return '考生未填写目标分，按雅思官方评分标准正常给分，不预设水平';
@@ -69,29 +69,29 @@ function wtTargetText(){
 
 function switchWriteTab(tab){
   curTab = tab;
-  /* 10/11 第 7 项：模考页（bank.html）没有 #writeTabs / #examPanel —— 直接返回，
-     否则这里的 null 访问会抛错。真题流程本身不调本函数（exitExam 走 #examHome 分支）。 */
+  /* 10/11 item 7: the mock exam page (bank.html) has no #writeTabs / #examPanel — return directly,
+     otherwise the null access here would throw. The past-exam flow itself does not call this function (exitExam goes through the #examHome branch). */
   const _tabs = $('#writeTabs'); if(!_tabs) return;
   const btn = _tabs.querySelector('[data-tab="' + tab + '"]');
   _tabs.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('active', x === btn));
   $('#tplPanel').hidden = tab !== 'tpl';
   $('#bankPanel').hidden = tab !== 'bank';
   $('#scorePanel').hidden = tab !== 'score';
-  const _ep = $('#examPanel'); if(_ep) _ep.hidden = tab !== 'exam';   // 10/11：真题 tab 已下线，缺省容错
+  const _ep = $('#examPanel'); if(_ep) _ep.hidden = tab !== 'exam';   // 10/11: past-exam tab retired, default fallback
   $('#dictationPanel').hidden = tab !== 'dictation';
   if(tab === 'bank') renderBank();
   if(tab === 'score') renderScoreHist();
   if(tab === 'exam') renderExamList();
 }
 
-/* 10/2 模板会员闸状态：必须声明在 ready( 调用之前——common.js 的 ready 回调会同步执行（defer 场景），
-   声明放后面会 TDZ「Cannot access before initialization」（老坑，见 HANDOFF 铁律） */
-/* ===== P0 含金量：考官评分标准原话锚点（官方 band descriptor 短语，引用时一字不改） =====
-   🔴 10/8 晚 移到这里（原在 511 行，ready 调用之后）——她侧「开始练/真题全部点不开」的真根因：
-   ready 回调会同步执行（common.js 的 ready 在 defer/软导航场景立即跑），她保存过一条模板评分结果 →
-   启动渲染 essayScoreHtml→anchorHtml→anchorMatch 读 ANCHOR_PHRASES → 此时 const 还在 TDZ →
-   ReferenceError 打断整条 ready → 后面所有按钮绑定（#scoreTopicSave / bindExam）全都没执行。
-   铁律（10/3 已立）：**所有被 ready 同步调用链读取的模块级常量，一律声明在 ready 之前。** */
+/* 10/2 template membership gate state: must be declared before the ready( call — the ready callback in common.js executes synchronously (in the defer case),
+   declaring it later causes a TDZ "Cannot access before initialization" (an old trap, see the HANDOFF iron rules) */
+/* ===== P0 substance: verbatim anchors of examiner scoring criteria (official band descriptor phrases, quoted without changing a single word) =====
+   🔴 moved here late on 10/8 (originally at line 511, after the ready call) — the real root cause of "practice start / all past exams unclickable" on her side:
+   the ready callback executes synchronously (common.js's ready runs immediately in defer/soft-navigation scenarios), and she had saved a template scoring result →
+   startup rendering essayScoreHtml→anchorHtml→anchorMatch read ANCHOR_PHRASES → the const was still in TDZ →
+   ReferenceError broke the whole ready chain → all later button bindings (#scoreTopicSave / bindExam) never executed.
+   Iron rule (established 10/3): **all module-level constants read by the ready synchronous call chain must be declared before ready.** */
 const ANCHOR_TABLE_EN = [
 'TR·B7: presents a clear position throughout the response',
 'TR·B7: presents, extends and supports main ideas',
@@ -125,49 +125,49 @@ const ANCHOR_PHRASES = ANCHOR_TABLE_EN.split('\n').map(l => {
   return m ? { dim: m[1], band: +m[2], ph: m[3] } : null;
 }).filter(Boolean);
 
-/* 🔴 10/8 晚 同理上移：examTimer 原在 1558 行（var 提升后值仍是 undefined）→ ready 链里任何
-   走到 exam* 的代码都会拿到 undefined（她侧实测 "Cannot set properties of undefined (setting 'cur')"）。
-   软导航重复执行前先清旧心跳句柄（原逻辑保留）。 */
+/* 🔴 Moved up for the same reason late on 10/8: examTimer was originally at line 1558 (after var hoisting its value is still undefined) → any code in the ready chain
+   that reached exam* got undefined (reproduced on her side: "Cannot set properties of undefined (setting 'cur')").
+   Clear the old heartbeat handle before re-running on soft navigation (original logic retained). */
 if(window.examTimer && window.examTimer.tick){ clearInterval(window.examTimer.tick); }
 var examTimer = { start: 0, elapsed: 0, running: false, tick: null, cur: null,
                   mode:'up', limitMs:0, locked:false };
 
-/* 10/8 晚：评分记录列表（reverse 后）缓存一份，点击行 → 全屏记录视图取原记录用。
-   ⚠️ 必须声明在 ready 之前：renderScoreHist 在 ready 链与 switchShareTab 里都会被更早调用。 */
+/* 10/8 evening: cache a copy of the scoring history list (after reverse), so clicking a row can fetch the original record in the full-screen record view.
+   ⚠️ Must be declared before ready: renderScoreHist is called earlier both in the ready chain and in switchShareTab. */
 let _histList = [];
 
-let tplVip = null;   // null=未知/查询中（详情暂锁，scheduleVipRecheck 复查）；true/false = 已确认
+let tplVip = null;   // null=unknown/querying (details temporarily locked, rechecked by scheduleVipRecheck); true/false = confirmed
 
 ready(() => {
-  /* 🔴 10/11 第 7 项：写作真题已搬进「模考」大 tab（bank.html）。
-     writing.js 现被两页共用：writing.html（模板/语料/评分，有 #writeTabs）与
-     bank.html（只跑「写作」pane 的真题，无 #writeTabs）。
-     判据 = 有没有 #writeTabs：没有 = 模考页 → 只初始化真题列表；
-     其余写作页 DOM 绑定整块跳过（那些元素在 bank 页不存在，不跳过会 null 报错打断整条 ready）。 */
+  /* 🔴 10/11 item 7: past writing exams have been moved into the "Mock exams" main tab (bank.html).
+     writing.js is now shared by two pages: writing.html (templates/phrases/scoring, has #writeTabs) and
+     bank.html (only runs the past-exam part of the "Writing" pane, no #writeTabs).
+     Test = whether #writeTabs exists: if absent = mock exam page → initialize only the past-exam list;
+     all other writing-page DOM binding is skipped entirely (those elements do not exist on the bank page; not skipping would null-error and break the whole ready chain). */
   if(!$('#writeTabs')){
-    if($('#examList')){ bindExam(); renderExamList(); renderWritingFullEntry(); }   /* 10/14 加：完整作文模考入口卡 */
+    if($('#examList')){ bindExam(); renderExamList(); renderWritingFullEntry(); }   /* Added 10/14: full essay mock exam entry card */
     return;
   }
-  // 迁移：清洗写作模板分类名/标题里的括号后缀（如「观点型（第一优先级）」→「观点型」），就地改写并保存
+  // Migration: clean parenthesized suffixes from writing template category names/titles (e.g. "Opinion type (first priority)" → "Opinion type"), rewrite in place and save
   migrateWritingCategoryNames();
 
-  // Tab 切换
+  // Tab switching
   $('#writeTabs').querySelectorAll('[data-tab]').forEach(b => {
     b.addEventListener('click', () => switchWriteTab(b.dataset.tab));
   });
-  /* 🔴 10-23 T-001：顶栏二级菜单「写作」落地分栏（?sub=tpl|bank|score）。
-     🔺 必须写在这里、不能放到 ready 末尾 —— 下面的 renderList/renderScoreHist 会重画列表，
-     切太晚观感是「先闪一下默认分栏再跳」。这里只读参数 → 调已有 switchWriteTab。
-     优先读 sessionStorage 暗号（软导航时 location.search 还没更新，见 common.js tbSubPending）。 */
+  /* 🔴 10-23 T-001: top-bar secondary menu "Writing" lands on tabbed layout (?sub=tpl|bank|score).
+     🔺 Must be written here, not at the end of ready — renderList/renderScoreHist below will redraw the list,
+     switching too late looks like "flash the default tab first, then jump". Here it only reads the parameter → calls existing switchWriteTab.
+     Prefer reading the sessionStorage signal (during soft navigation location.search has not updated yet, see common.js tbSubPending). */
   try{
     const _tbSub = (typeof tbSubPending === 'function') ? tbSubPending('writing') : '';
     if(_tbSub === 'tpl' || _tbSub === 'bank' || _tbSub === 'score') switchWriteTab(_tbSub);
   }catch(e){}
 
-  /* ===== 10-23 W-3：先回填筛选记忆，再首次渲染 =====
-     ⚠️ 顺序硬要求：原来我把回填补丁写在 ready 后半段，而 renderCats() 在这行就已经跑过一遍，
-     于是「记忆里的分类/档位」被首次渲染覆盖成默认值（浏览器刷新后记忆失效，探针抓出来的）。
-     分类/档位的合法性仍由 renderCats 里的校验兜底（历史分类被删 → 回落不限分类）。 */
+  /* ===== 10-23 W-3: restore filter memory first, then render for the first time =====
+     ⚠️ Hard ordering requirement: I originally put the restore patch in the latter half of ready, while renderCats() had already run at this line,
+     so "remembered category/band" was overwritten by the first render with defaults (memory lost after browser refresh, caught by a probe).
+     Legality of category/band is still backstopped by validation in renderCats (historical category deleted → fall back to no category). */
   try{
     const _f = readFilter();
     if(_f.view) tplView = _f.view;
@@ -177,14 +177,14 @@ ready(() => {
     const _si = document.getElementById('tplSearch');
     if(_si && _f.q) _si.value = _f.q;
   }catch(e){}
-  // 模板库
+  // Template library
   renderCats();
-  // 会员闸：查完刷新列表（🔓/🔒 角标）与当前详情（若停在锁定视图则解锁重渲染）
+  // Membership gate: after checking, refresh the list (🔓/🔒 badge) and current detail (if still on the locked view, unlock and re-render)
   queryVipGate().then(v => { renderList(); if(curId && !$('#detailCard').hidden) openTpl(curId); scheduleVipRecheck(); });
   $('#backBtn').addEventListener('click', () => { $('#detailCard').hidden = true; $('#listCard').hidden = false; document.querySelector('.write-layout')?.classList.remove('detail-open'); });
-  /* 10-23 她要求删掉「+ 新增模板」通栏按钮与「删除模板」按钮 →
-     这两行绑定改成「元素在才绑」。#addCard 表单与 addTpl()/delTpl() 函数都保留
-     （她要的新增入口之后做在别的地方，直接复用这套；delTpl 的墓碑机制也留着兼容老数据）。 */
+  /* 10-23 she asked to delete the full-width "+ Add template" button and the "Delete template" button →
+     these two bindings are changed to "bind only if the element exists". The #addCard form and the addTpl()/delTpl() functions are all retained
+     (she wants the add entry point implemented elsewhere later, reusing this set directly; delTpl's tombstone mechanism is also kept for old-data compatibility). */
   const __addBtn = $('#addBtn');
   if(__addBtn) __addBtn.addEventListener('click', () => { $('#addCard').hidden = false; $('#listCard').hidden = true; $('#detailCard').hidden = true; });
   $('#a_cancel').addEventListener('click', () => { $('#addCard').hidden = true; $('#listCard').hidden = false; });
@@ -194,7 +194,7 @@ ready(() => {
   $('#tplRecheckBtn').addEventListener('click', async (e) => {
     const btn = e.currentTarget; btn.disabled = true; btn.textContent = '检测中…';
     queryVipGate._tries = 0;
-    await queryVipGate(true);          // 跳过缓存直查后端
+    await queryVipGate(true);          // Bypass cache and query the backend directly
     renderList();
     if(curId && !$('#detailCard').hidden) openTpl(curId);
     scheduleVipRecheck();
@@ -204,19 +204,19 @@ ready(() => {
     else toast('网络不通，没查到。稍等几秒会自动再试一次');
   });
 
-  // 模板内联默写：把模板骨架当默写源（自包含默写 UI + AI 批改）
+  // Template inline dictation: use the template skeleton as the dictation source (self-contained dictation UI + AI grading)
   $('#tplDictBtn').addEventListener('click', () => openTplDict(curId));
   $('#wtDictBack').addEventListener('click', () => switchWriteTab('tpl'));
   $('#wtDictSubmit').addEventListener('click', submitWtDict);
   $('#wtDictClear').addEventListener('click', () => { if(wtDictCurrent){ $('#wtDictInput').value = ''; clearWtDictDraft(wtDictCurrent.id); } toast('已清空，重新默写'); });
   $('#wtDictDiscardDraft').addEventListener('click', () => { if(wtDictCurrent){ clearWtDictDraft(wtDictCurrent.id); $('#wtDictInput').value = ''; $('#wtDictResult').hidden = true; $('#wtDictResult').innerHTML = ''; toast('已放弃草稿'); } });
 
-  // AI 评分
+  // AI scoring
   $('#scoreBtn').addEventListener('click', scoreEssay);
   $('#tplScoreBtn').addEventListener('click', scoreTemplate);
   $('#tplCopyBtn').addEventListener('click', copyFilled);
 
-  // P1：语病卡「定位原文」事件委托（动态渲染的卡片无需重复绑定）
+  // P1: "Locate in original" event delegation for grammar-error cards (dynamically rendered cards need no re-binding)
   document.addEventListener('click', e => {
     const locBtn = e.target.closest ? e.target.closest('.ts-loc') : null;
     if(locBtn){
@@ -226,12 +226,12 @@ ready(() => {
     }
   });
 
-  // A4 实时词数
+  // A4 live word count
   const wcEl = $('#scoreWordCount');
   const wcInput = $('#scoreEssay');
   if(wcEl && wcInput){
-    // 9/16 修：词数改走 wtCountWords，与评分门槛同一口径（原来这里是 /\S+/g、真题页是 /\b[\w'-]+\b/g）
-    // 9/17：染色阈值跟随所选题型（Task 1 150 / Task 2 250）
+    // 9/16 fix: word count goes through wtCountWords, same criteria as the scoring threshold (originally /\S+/g here, /\b[\w'-]+\b/g on the past-exam page)
+    // 9/17: highlight threshold follows the selected task type (Task 1 150 / Task 2 250)
     const updWc = () => {
       const n = wtCountWords(wcInput.value);
       const min = wtMinWords($('#scoreType') ? $('#scoreType').value : '大作文');
@@ -240,11 +240,11 @@ ready(() => {
     };
     wcInput.addEventListener('input', updWc);
     const stEl = $('#scoreType');
-    if(stEl) stEl.addEventListener('change', updWc);   // 换题型时阈值跟着换
+    if(stEl) stEl.addEventListener('change', updWc);   // When the task type changes, the threshold changes with it
     updWc();
   }
 
-  // 10/8 题目框：草稿存 localStorage（wt_score_topic_v1），不进 DATA 顶层（免登记 mergeData）
+  // 10/8 topic box: draft stored in localStorage (wt_score_topic_v1), not at the DATA top level (avoids having to register mergeData)
   const topicTa = $('#scoreTopic');
   if(topicTa){
     const TOPIC_KEY = 'wt_score_topic_v1';
@@ -256,12 +256,12 @@ ready(() => {
     };
     try{ const saved = localStorage.getItem(TOPIC_KEY); if(saved) topicTa.value = saved; }catch(e){}
     topicTa.addEventListener('input', topicChipRender);
-    topicTa.addEventListener('change', () => { try{ localStorage.setItem(TOPIC_KEY, topicTa.value.trim()); }catch(e){} });   // 失焦自动存，防忘点保存
+    topicTa.addEventListener('change', () => { try{ localStorage.setItem(TOPIC_KEY, topicTa.value.trim()); }catch(e){} });   // Auto-save on blur, in case the user forgets to click save
     $('#scoreTopicSave').addEventListener('click', () => {
       try{ localStorage.setItem(TOPIC_KEY, topicTa.value.trim()); }catch(e){}
       topicChipRender();
       if(topicTa.value.trim()){
-        /* 10/8 她拍板：点保存 = 直通真题全屏（左题右答），不再只是聚焦输入框 */
+        /* 10/8 she decided: clicking save = go straight to the full-screen past-exam view (question left, answer right), not merely focus the input box */
         openExamCustom();
       } else toast('先把题干粘进上面的框');
     });
@@ -269,14 +269,14 @@ ready(() => {
     topicChipRender();
   }
 
-  // A1 评分记录
+  // A1 scoring records
   renderScoreHist();
   const histClear = $('#scoreHistClear');
   if(histClear) histClear.addEventListener('click', () => {
     if(!confirm('确定清空全部评分记录？')) return;
-    // 修(a 播种复活)：writingScores 在 SYNC_ARRAY_FIELDS 内按 id 并集合并、靠 deletedIds 墓碑过滤。
-    // 原写法直接置空数组、不写墓碑 → 下次云同步把云端旧记录原样并回来（删了又回来）。
-    // 墓碑口径对齐 common.js mergeData 的 delKey：优先 id，老记录缺 id 用 ts 兜底。
+    // Fix (a seeding revival): writingScores is union-merged by id in SYNC_ARRAY_FIELDS and filtered by deletedIds tombstones.
+    // The original implementation simply set an empty array without writing tombstones → the next cloud sync merged the old cloud records back in as-is (deleted items came back).
+    // Tombstone criteria align with common.js mergeData's delKey: prefer id, fall back to ts for old records without id.
     (DATA.writingScores || []).forEach(r => {
       const k = (r && r.id != null) ? r.id : (r && r.ts != null) ? r.ts : null;
       if(k != null){
@@ -290,12 +290,12 @@ ready(() => {
     toast('已清空');
   });
 
-  // 语料库
+  // Phrase bank
   $('#bankFilter').addEventListener('change', renderBank);
-  /* W-3：搜索框输入绑定（回填已在 ready 最前面、首次 renderCats 之前做完） */
+  /* W-3: search-box input binding (restore was already done at the very front of ready, before the first renderCats) */
   const tplSearchEl = document.getElementById('tplSearch');
   if(tplSearchEl){
-    /* 方案 §四.1：输入即时过滤（300ms 防抖）—— 原来每个按键都重渲染整个列表，42 张卡会明显卡顿 */
+    /* Plan §4.1: instant filtering on input (300ms debounce) — originally every keystroke re-rendered the whole list, and 42 cards were visibly laggy */
     let _tq = null;
     tplSearchEl.addEventListener('input', () => {
       clearTimeout(_tq);
@@ -306,7 +306,7 @@ ready(() => {
       }, 300);
     });
   }
-  /* 10/21（她拍板 design/112）：网格 / 列表 切换。切换只重渲染列表，不动筛选状态；她选过的存 localStorage。 */
+  /* 10/21 (she decided design/112): grid / list toggle. Switching only re-renders the list and does not touch filter state; her choice is stored in localStorage. */
   const tplViewEl = document.getElementById('tplView');
   if(tplViewEl){
     tplViewEl.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
@@ -325,13 +325,13 @@ ready(() => {
   $('#ba_save').addEventListener('click', addPhrase);
   $('#ba_aiImport').addEventListener('click', aiImportPhrases);
 
-  // 写作真题
+  // Past writing exams
   bindExam();
 });
 
-/* ===== 模板库 ===== */
-// 注：cleanCatName 已上移到 common.js（共享工具，不引入 writing.js 的页面也需用到）
-// 迁移：把 DATA.writing 里所有模板的 category/title 就地清洗（去掉括号后缀），并持久化，使渲染/过滤全程一致
+/* ===== Template library ===== */
+// Note: cleanCatName has been moved up to common.js (shared utility; pages that do not load writing.js also need it)
+// Migration: clean the category/title of every template in DATA.writing in place (remove parenthesized suffixes) and persist, so rendering/filtering are consistent throughout
 function migrateWritingCategoryNames(){
   let changed = false;
   (DATA.writing || []).forEach(t => {
@@ -347,11 +347,11 @@ function migrateWritingCategoryNames(){
   });
   if(changed) hubSave();
 }
-/* ===== 10-23 W-1：横向筛选带（撤左栏后接手 15 项筛选）=====
-   方案 §二.2：三段分组 —— 目标分（全部 + 有模板的档位）/ Task 2 五类 / Task 1 四类；
-   段与段之间 1px 竖线；不换行、横向可滚（CSS 的 .wb-filters overflow-x:auto）。
-   🔴 数据只读：分类顺序、计数、档位集合全部照旧从 DATA.writing 推，42 套模板一个字没动。
-   🔴 保留旧函数名 renderCats（外部调用点不动），内部改成渲染筛选带 + 列表。 */
+/* ===== 10-23 W-1: horizontal filter strip (takes over the 15 filters after removing the left column) =====
+   Plan §2.2: three grouped sections — target band (All + bands that have templates) / Task 2 five categories / Task 1 four categories;
+   1px vertical divider between sections; no wrapping, horizontally scrollable (CSS .wb-filters overflow-x:auto).
+   🔴 Read-only data: category order, counts, and band set are all still derived from DATA.writing as before; not a single one of the 42 templates was changed.
+   🔴 Keep the old function name renderCats (external call sites unchanged); internally it now renders the filter strip + list. */
 function renderCats(){
   const CAT_TASK2 = ['观点型','讨论型','优缺点型','Report','双问题型'];
   const CAT_TASK1 = ['动态图','静态图','地图题','流程图'];
@@ -360,7 +360,7 @@ function renderCats(){
   DATA.writing.forEach(t => { const c = cleanCatName(t.category); if(!order.includes(c) && !extra.includes(c)) extra.push(c); });
   const all = order.concat(extra);
   const cntOf = c => DATA.writing.filter(t => cleanCatName(t.category) === c).length;
-  /* 目标分档位：固定表 ∪ 数据实际档位，只保留有模板的（与改前同口径，见 10/11 修正注释） */
+  /* Target bands: fixed table ∪ actual bands in data, keeping only bands with templates (same criteria as before the change, see the 10/11 fix note) */
   const LV_ORDER = ['5.5', '6.0', '6.5', '7.0'];
   const lvOf = t => t.level || '5.5';
   const lvCount = lv => DATA.writing.filter(t => lvOf(t) === lv).length;
@@ -368,14 +368,14 @@ function renderCats(){
   DATA.writing.forEach(t => { const lv = lvOf(t); if(LV_ORDER.indexOf(lv) < 0 && lvExtra.indexOf(lv) < 0) lvExtra.push(lv); });
   const lvChips = LV_ORDER.concat(lvExtra).filter(lv => lvCount(lv) > 0);
   if(curLevel !== 'all' && !lvChips.includes(curLevel)) curLevel = 'all';
-  /* W-3：记忆里的分类可能已被删/改名 → 回落「不限分类」，不让页面卡在空列表 */
+  /* W-3: a remembered category may have been deleted/renamed → fall back to "any category" so the page never gets stuck with an empty list */
   if(curCat && !all.includes(curCat)) curCat = null;
-  /* 「全部」= 当前 Task 分组下全选（不跨大小作文）；分类 chip 点一下切 curCat */
+  /* "All" = select all within the current Task group (does not cross Task 1/Task 2); click a category chip to switch curCat */
   const task2All = CAT_TASK2.filter(c => cntOf(c) > 0);
   const task1All = CAT_TASK1.filter(c => cntOf(c) > 0);
 
-  /* Q-2（10-24）：lv 来自 t.level（模板数据，能随导入/云端同步进来），
-     属性位与文本位都过 escapeHtml —— 与紧挨着的 chipCat 同口径。 */
+  /* Q-2 (10-24): lv comes from t.level (template data, which can arrive via import/cloud sync),
+     both the attribute slot and the text slot go through escapeHtml — same criteria as the adjacent chipCat. */
   const chipLv = lv => '<button type="button" class="fchip' + (curLevel === lv ? ' on' : '')
     + '" data-lv="' + escapeHtml(lv) + '">' + (lv === 'all' ? '全部' : escapeHtml(lv))
     + '<span class="lv-cnt">' + (lv === 'all' ? DATA.writing.length : lvCount(lv)) + '</span></button>';
@@ -388,13 +388,13 @@ function renderCats(){
   let html = '<span class="flb">目标分</span>' + chipLv('all') + lvChips.map(chipLv).join('');
   html += '<span class="fsep" role="separator"></span>';
   html += '<span class="flb">Task 2</span>' + task2All.map(chipCat).join('');
-  if(extra.length) html += extra.map(chipCat).join('');   /* 自定义分类归到 Task 2 段尾 */
+  if(extra.length) html += extra.map(chipCat).join('');   /* Custom categories go at the end of the Task 2 section */
   html += '<span class="fsep" role="separator"></span>';
   html += '<span class="flb">Task 1</span>' + task1All.map(chipCat).join('');
   host.innerHTML = html;
 
   host.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => {
-    /* 再点一次同一个分类 = 取消（回到不限分类）—— 撤左栏后没有「回全部」按钮，这是唯一出口 */
+    /* Clicking the same category again = deselect (back to any category) — after removing the left column there is no "back to all" button, this is the only exit */
     curCat = (curCat === b.dataset.cat) ? null : b.dataset.cat;
     writeFilter(); renderCats();
   }));
@@ -404,8 +404,8 @@ function renderCats(){
   renderList();
 }
 
-/* 10/21（她拍板 design/112 两条）：① 卡片露出「结构提示 + 骨架首句」，不点开也能判断这套要不要用；
-   ② 加列表视图，一屏能扫更多套。两条都只读展示，不碰模板数据；截断（各 2 行）交给 writing.html 的 CSS。 */
+/* 10/21 (she decided, two points in design/112): ① show "structure tip + first sentence of the skeleton" on the card, so you can judge whether to use a set without opening it;
+   ② add a list view so you can scan more sets on one screen. Both are display-only and do not touch template data; truncation (2 lines each) is handled by CSS in writing.html. */
 function skeletonFirstLine(sk){
   const para = String(sk || '').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
   const m = para.match(/^[\s\S]*?[.!?](?=\s|$)/);
@@ -421,13 +421,13 @@ function tplCardHtml(t, lockTag){
   const meta = '<div class="tpl-meta"><span class="tpl-lv">目标 ' + escapeHtml(lv) + ' 分</span>'
     + ((cat && cat !== tt) ? '<span class="tpl-cat">' + escapeHtml(cat) + '</span>' : '') + '</div>';
   const tips = String(t.tips || '').trim();
-  /* P0 装饰符号 B（11-12 定版）：含警示三角的提示条改成「注意」小标签；数据里的文案一字不动，只在此处渲染层收口。 */
+  /* P0 decorative symbol B (finalized 11-12): notice bars containing a warning triangle are changed to a small "Note" tag; the wording in data is not changed at all, only collapsed at the render layer here. */
   const tipWarn = tips.indexOf('⚠️') >= 0;
   const tipTxt = tipWarn ? tips.replace('⚠️', '').trim() : tips;
   const sk = skeletonFirstLine(t.skeleton);
   const pa = skeletonParaCount(t.skeleton);
-  /* Q-2（10-24）：t.id 直插属性位 —— 云端同步/导入的历史数据里 id 不保证是 uid() 生成的，
-     含引号就能跳出属性边界挂事件。属性位一律过 escapeHtml（它同时转义 " 与 '，见 data.js:2990）。 */
+  /* Q-2 (10-24): t.id inserted directly into an attribute slot — IDs in historical data from cloud sync/import are not guaranteed to be generated by uid(),
+     and a quote could break out of the attribute and attach an event. All attribute slots must go through escapeHtml (it escapes both " and ', see data.js:2990). */
   return '<div class="card tpl-card" data-id="' + escapeHtml(t.id) + '" style="position:relative">'
     + lockTag + '<b>' + escapeHtml(tt) + '</b>' + meta
     + (tips ? '<div class="tpl-tip' + (tipWarn ? ' p0-tip-b' : '') + '">'
@@ -441,7 +441,7 @@ function tplRowHtml(t, locked){
   const cat = t.category || '';
   const lv = t.level || '5.5';
   const tips = String(t.tips || '').trim();
-  /* P0 装饰符号 B（11-12 定版）：列表视图与网格视图是同一份 tips，警示三角同样收成「注意」标签。 */
+  /* P0 decorative symbol B (finalized 11-12): list view and grid view use the same tips; the warning triangle is likewise collapsed to a "Note" tag. */
   const tipWarn = tips.indexOf('⚠️') >= 0;
   const tipTxt = tipWarn ? tips.replace('⚠️', '').trim() : tips;
   const pa = skeletonParaCount(t.skeleton);
@@ -467,31 +467,31 @@ function markTplViewBtns(){
 }
 
 function renderList(){
-  /* 10-23 W-1：撤左栏后不再「一次只看一个分类」——筛选带按段分组，
-     分类选中 = 过滤该分类；不选（curCat 为空）= 该 Task 下全部。
-     兼容旧行为：curCat 命中具体分类时仍只看那一个分类（点击 chip 时写入）。 */
+  /* 10-23 W-1: after removing the left column, no longer "view one category at a time" — the filter strip is grouped by section,
+     selecting a category = filter to that category; none selected (curCat empty) = all under that Task.
+     Compatible with old behavior: when curCat matches a specific category, still only that category is shown (written when a chip is clicked). */
   let list = curCat ? DATA.writing.filter(t => cleanCatName(t.category) === curCat) : DATA.writing.slice();
-  // 10/10：目标分档筛选（老数据无 level → 视作 5.5，与 renderCats 同口径）
+  // 10/10: target band filter (old data with no level → treated as 5.5, same criteria as renderCats)
   if(curLevel !== 'all') list = list.filter(t => (t.level || '5.5') === curLevel);
-  /* W-3：搜索口径 = 模板名 + 分类 + 骨架首句（方案 §四.1），原来是「模板名 + 分类」 */
+  /* W-3: search criteria = template name + category + first sentence of skeleton (plan §4.1), originally "template name + category" */
   if(tplSearch){
     list = list.filter(t => {
       const hay = (cleanCatName(t.title) + ' ' + (t.category || '') + ' ' + skeletonFirstLine(t.skeleton) + ' ' + String(t.skeleton || '')).toLowerCase();
       return hay.indexOf(tplSearch) !== -1;
     });
   }
-  /* W-FREE-3（10-25）：她拍板「作文页也免费给所有人用」→ 模板库不再按会员锁。
-     原本是 (tplVip !== true)，改成恒 false 后 lockTag / tplRowHtml(t, locked) 的角标自动不出现，
-     下面那些调用点一个都不用动。
-     ⚠️ 死代码（renderTplLocked / restoreTplBlocks / queryVipGate / scheduleVipRecheck / tplVip /
-        #tplLockCard）本批**故意不删** —— 她可能改主意，只让行为放行，代码空转无害。 */
+  /* W-FREE-3 (10-25): she decided "the essay page should be free for everyone too" → the template library is no longer membership-locked.
+     Originally (tplVip !== true), changed to always false so the lockTag / tplRowHtml(t, locked) badges automatically disappear,
+     and none of the call sites below need to change.
+     ⚠️ Dead code (renderTplLocked / restoreTplBlocks / queryVipGate / scheduleVipRecheck / tplVip /
+        #tplLockCard) is deliberately **not removed** in this batch — she may change her mind; letting the behavior pass through while the code spins harmlessly. */
   const locked = false;
   const lockTag = locked ? '<span class="badge" style="position:absolute;top:10px;right:10px" title="会员专属">🔒</span>' : '';
-  /* 10/4（她 12:57 反馈「模板列表里套了一层空壳卡片」）：
-     模板标题常与分类名相同（都叫「观点型」），原实现无条件渲染两行 → 同一句话显示两遍，
-     看起来像一张空壳卡。标题与分类一致时不再重复渲染分类行。
-     10/10：该行改成「目标分徽章 +（可选的）分类」，让每张卡一眼能看出是哪个分数档的。
-     10/21：卡内容与列表行拆成上面两个渲染函数，两种视图共用同一套筛选结果。 */
+  /* 10/4 (her 12:57 feedback: "there's an empty shell card nested in the template list"):
+     template titles are often the same as the category name (both called "Opinion type"), and the original implementation unconditionally rendered two rows → the same phrase displayed twice,
+     looking like an empty shell card. When the title matches the category, the category row is no longer rendered twice.
+     10/10: that row was changed to "target band badge + (optional) category", so each card shows at a glance which band it is.
+     10/21: card content and list row were split into the two render functions above; both views share the same filter results. */
   const box = $('#tplList');
   if(tplView === 'list'){
     box.className = 'tpl-list';
@@ -503,7 +503,7 @@ function renderList(){
     box.innerHTML = list.map(t => tplCardHtml(t, lockTag)).join('');
   }
   $('#empty').hidden = list.length > 0;
-  /* W-1：标题行套数（全库 42 套 · 大作文 N / 小作文 M）—— 只读统计，不参与筛选 */
+  /* W-1: set count in the title row (42 sets across the whole library · Task 2 N / Task 1 M) — read-only statistic, not part of filtering */
   const cntEl = document.getElementById('tplCountText');
   if(cntEl){
     const T2 = ['观点型','讨论型','优缺点型','Report','双问题型'];
@@ -513,29 +513,29 @@ function renderList(){
   box.querySelectorAll('[data-id]').forEach(c => c.addEventListener('click', () => openTpl(c.dataset.id)));
 }
 
-/* 10/2（她拍板）：作文模板 = 会员专属。展示层锁：
-   免费用户能看模板列表（标题+分类+🔒 角标，留转化钩子），点开详情只显示会员引导卡，
-   模板正文/填空练习/完整句/默写/评分入口全部不渲染。
-   ⚠️ 局限（如实告知）：模板数据仍在本地 DATA（随云同步分发），前端锁防的是「页面上看不了」，
-   防不住懂 devtools 的人从本地数据里翻；要硬隔离得把模板挪服务端按鉴权下发（破坏离线可用，暂不做）。
-   会员判定：调 authApiPost({action:'vip_status'})，结果存 sessionStorage（会话级，切会话重查）。
-   自建模板暂与官方模板同锁；若要「自建的自己能看」需给模板加内置/自建标记字段。 */
+/* 10/2 (she decided): essay templates = members only. Display-layer lock:
+   free users can see the template list (title + category + 🔒 badge, leaving a conversion hook), but opening the detail shows only the membership guide card;
+   template body/fill-in exercises/complete sentences/dictation/scoring entry are all not rendered.
+   ⚠️ Limitation (stated honestly): template data is still in local DATA (distributed with cloud sync), and the front-end lock only prevents "viewing on the page";
+   it cannot stop someone who understands devtools from digging through local data; hard isolation would require moving templates server-side with authenticated delivery (breaks offline availability, not done for now).
+   Membership check: call authApiPost({action:'vip_status'}), result stored in sessionStorage (session-level, rechecked on session change).
+   Self-created templates are temporarily locked like official ones; to allow "seeing one's own", templates need a built-in/self-created marker field. */
 
 
-/* 🔴 10/6 20:55 重写（她报「我明明是 VIP 号，写作页却给我锁了」）。
-   老口径的病：catch 里 tplVip=false 且把'0' 写进 sessionStorage —— 一次网络抖动/
-   Worker 超限(1101)/401 就被永久记成非会员，而 sessionStorage 跨刷新存活，
-   锁卡上「刷新本页」那句提示因此永远无效；vip.html 又是实时查的 → 两页自相矛盾。
-   新口径：查失败 = null（未知）→ 当作「先不锁」并稍后自动复查；真非会员才锁。 */
+/* 🔴 rewritten 10/6 20:55 (she reported "I'm clearly a VIP account, but the writing page locked me out").
+   The flaw in the old approach: in catch, tplVip=false and '0' was written into sessionStorage — one network blip/
+   Worker limit (1101)/401 would permanently record the account as non-member, and since sessionStorage survives refresh,
+   the "refresh this page" hint on the lock card was effectively useless; vip.html queried live → the two pages contradicted each other.
+   New approach: query failure = null (unknown) → treat as "don't lock for now" and automatically recheck later; only a confirmed non-member is locked out. */
 async function queryVipGate(force){
   let v = null;
   try{ v = await authVipCheck(!!force); }catch(e){ v = null; }
-  tplVip = (v === null) ? null : v;   // null = 未知（不放行内容，但会复查）
+  tplVip = (v === null) ? null : v;   // null = unknown (content not unlocked, but will be rechecked)
   return tplVip;
 }
 
-/* 未知态的兜底复查：3 秒后再问一次，仍失败就一直重试（最多 3 次），避免永久锁死。
-   复查期间锁卡照常显示，但她刷新/切回页面时总能自愈，不必手动清缓存。 */
+/* Fallback recheck for the unknown state: ask again after 3 seconds, keep retrying on failure (up to 3 times), to avoid permanent lockout.
+   During recheck the lock card still shows normally, but when she refreshes or switches back to the page it self-heals; no manual cache clearing needed. */
 function scheduleVipRecheck(){
   if(tplVip !== null) return;
   if((queryVipGate._tries || 0) >= 3) return;
@@ -548,7 +548,7 @@ function scheduleVipRecheck(){
   }, 3000);
 }
 
-/* 锁定视图：隐藏全部模板内容块，显示会员引导卡 */
+/* Locked view: hide all template content blocks, show the membership guide card */
 function renderTplLocked(){
   document.querySelectorAll('#detailCard .tpl-edit, #detailCard .tpl-text').forEach(el => el.style.display = 'none');
   const hideIds = ['tips','tplDictBtn','delBtn'];
@@ -559,17 +559,17 @@ function renderTplLocked(){
   const lock = document.getElementById('tplLockCard'); if(lock) lock.hidden = false;
 }
 
-/* 解锁恢复：会员进入详情时恢复被锁区块的显示 */
+/* Unlock restore: when a member opens the detail, restore the display of locked blocks */
 function restoreTplBlocks(){
   document.querySelectorAll('#detailCard .tpl-edit, #detailCard .tpl-text').forEach(el => el.style.display = '');
   ['tips','tplDictBtn','delBtn'].forEach(id => { const el = document.getElementById(id); if(el) el.style.display = ''; });
   const lock = document.getElementById('tplLockCard'); if(lock) lock.hidden = true;
 }
 
-/* 10/10 模板用法说明：进模板先看「怎么用」，练熟了可以收起。
-   「我记住了，收起」= 永久收起该模板的用法块（localStorage 记 id 列表）。
-   ⚠️ 刻意**不进 DATA.settings、不参与云同步** —— 这是轻量 UI 偏好，避免动 SYNC_SETTINGS_FIELDS
-   那份跨端契约（少一个字段就少一处「改了不生效」的风险）。收起后标题栏留「展开看用法」随时翻回来。 */
+/* 10/10 template usage guide: when opening a template, show "How to use" first; once practiced, it can be collapsed.
+   "I got it, collapse" = permanently collapse the usage block for that template (localStorage stores a list of ids).
+   ⚠️ Deliberately **not put in DATA.settings, not included in cloud sync** — this is a lightweight UI preference, avoiding touching the cross-client contract in SYNC_SETTINGS_FIELDS
+   (one less field means one less "changed but not effective" risk). After collapsing, the title bar keeps "Expand to see how to use" so it can be opened again anytime. */
 const TPL_GUIDE_KEY = 'hub_tpl_guide_hidden_v1';
 function tplGuideHiddenList(){
   try{
@@ -587,8 +587,8 @@ function tplGuideSetHidden(id, hidden){
 function renderTplGuide(t){
   const box = $('#tips'), body = $('#tipsBody'), btn = $('#tgToggle');
   if(!box) return;
-  /* 用 style.display 而不是 hidden 属性 —— 与 renderTplLocked/restoreTplBlocks 的 hideIds 同一套机制，
-     两套混用会在「锁态→解锁」来回切时打出幽灵空框。 */
+  /* Use style.display rather than the hidden attribute — same mechanism as the hideIds in renderTplLocked/restoreTplBlocks,
+     mixing the two would produce ghost empty frames when toggling locked → unlocked back and forth. */
   if(!t || !t.tips){ box.style.display = 'none'; return; }
   box.style.display = '';
   if(body) body.innerHTML = escapeHtml(t.tips).replace(/\n/g, '<br>');
@@ -617,7 +617,7 @@ function openTpl(id){
   $('#listCard').hidden = true; $('#detailCard').hidden = false;
   document.querySelector('.write-layout')?.classList.add('detail-open');
   $('#dTitle').textContent = cleanCatName(t.title);
-  /* W-2：头部一行补齐 —— 目标分徽章 + 「大作文 · 4 段 · 约 N 词」 */
+  /* W-2: fill out the header row — target band badge + "Task 2 · 4 paragraphs · ~N words" */
   const lvEl = document.getElementById('dLv');
   if(lvEl){ const lv = t.level || '5.5'; lvEl.textContent = lv + ' 分'; lvEl.hidden = false; }
   const metaEl = document.getElementById('dMeta');
@@ -625,23 +625,23 @@ function openTpl(id){
     const T2 = ['观点型','讨论型','优缺点型','Report','双问题型'];
     const kind = T2.includes(cleanCatName(t.category)) ? '大作文' : '小作文';
     const paras = String(t.skeleton || '').split(/\n\s*\n/).filter(x => x.trim()).length;
-    /* 词数：骨架里的英文单词数（去掉【】占位后数）—— 只是「约」量级，不用精确 */
+    /* Word count: number of English words in the skeleton (counted after removing full-width-bracket placeholders) — only an "approximately" magnitude, no need to be exact */
     const plain = String(t.skeleton || '').replace(/【[^】]*】/g, 'x');
     const words = (plain.match(/[A-Za-z][A-Za-z'-]*/g) || []).length;
     metaEl.textContent = [kind, paras ? paras + ' 段' : '', words ? '约 ' + Math.round(words / 10) * 10 + ' 词' : ''].filter(Boolean).join(' · ');
   }
-  /* W-FREE-3（10-25）：会员闸摘掉 —— 作文全免费，直接走下面的 restoreTplBlocks()。
-     原来这行是 `if(tplVip !== true){ renderTplLocked(); return; }`（10/2 她拍板加的），
-     跟上面 :535 是两处独立的锁：只改列表角标不改这里，点进详情照样弹锁卡。 */
+  /* W-FREE-3 (10-25): membership gate removed — essays are free for everyone, go straight to restoreTplBlocks() below.
+     This line used to be `if(tplVip !== true){ renderTplLocked(); return; }` (added 10/2 at her decision),
+     an independent lock from :535 above: changing only the list badge would still pop the lock card when opening the detail. */
   restoreTplBlocks();
-  /* 「作文骨架」原文块已删（她 10/1：与填空练习/完整句重复）；骨架数据仍是填空/默写/评分的源，只删展示 */
-  renderTplGuide(t);   // 10/10：怎么用这个模板（含「我记住了，收起」）
+  /* The original "Essay skeleton" text block was removed (she said on 10/1: it duplicated the fill-in exercise/complete sentences); the skeleton data is still the source for fill-in/dictation/scoring, only the display was removed */
+  renderTplGuide(t);   // 10/10: how to use this template (including "I got it, collapse")
   const sb = $('#tplScoreBox');
-  if(sb){ sb.hidden = true; sb.innerHTML = ''; }   // 换模板时清掉上一份评分
+  if(sb){ sb.hidden = true; sb.innerHTML = ''; }   // Clear the previous score when switching templates
   buildPractice(t.skeleton);
 }
 
-// 填空框宽度：用隐藏 mirror <span> 按真实渲染字体精确测量，保证随文字增长且不溢出
+// Fill-in box width: measured precisely with a hidden mirror <span> using the real rendered font, so it grows with the text and never overflows
 let __phMirror = null;
 function fitInput(inp){
   if(!__phMirror){
@@ -653,10 +653,10 @@ function fitInput(inp){
     __phMirror.style.top = '0';
     document.body.appendChild(__phMirror);
   }
-  /* 10/8 晚：量宽基准从 data-ph（可能是长提示）改成「可见占位符」，否则长提示把框撑爆；
-     下限 60→34（短标签如「话题」不再被撑长）；上限 240（长句在框内滚动，不再无限变宽）。 */
+  /* 10/8 evening: changed the width-measurement basis from data-ph (which may be a long hint) to the "visible placeholder", otherwise a long hint would blow the box up;
+     lower bound 60→34 (short labels like "Topic" no longer get stretched); upper bound 240 (long text scrolls inside the box instead of widening indefinitely). */
   const t = (inp.value || inp.placeholder || ' ');
-  // 复制输入框的真实字体样式，保证测量与渲染完全一致（canvas 测字体栈会回退默认字体导致偏窄）
+  // Copy the input's real font styles so measurement and rendering match exactly (canvas font-stack measurement falls back to the default font, resulting in too-narrow widths)
   const cs = window.getComputedStyle(inp);
   __phMirror.style.font = cs.font;
   __phMirror.style.fontFamily = cs.fontFamily;
@@ -665,19 +665,19 @@ function fitInput(inp){
   __phMirror.style.fontStyle = cs.fontStyle;
   __phMirror.style.letterSpacing = cs.letterSpacing;
   __phMirror.textContent = t;
-  // 真实占用宽度 = 文字宽 + 输入框左右内边距 + 左右边框（box-sizing:border-box 下都算进 width）
+  // Actual occupied width = text width + input left/right padding + left/right border (under box-sizing:border-box all count toward width)
   const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
   const borderX = parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
-  const w = Math.min(Math.max(__phMirror.offsetWidth + padX + borderX + 6, 34), 240);   // +6px buffer；下限 34 / 上限 240
+  const w = Math.min(Math.max(__phMirror.offsetWidth + padX + borderX + 6, 34), 240);   // +6px buffer; lower bound 34 / upper bound 240
   inp.style.width = w + 'px';
 }
 
-/* ===== 10-23 W-2：填空练习按「段」切卡（方案 §三.3）=====
-   她 15:0x 原话：「我感觉不能单句单句分开，但是可以单段单段分开」。
-   切分依据 = 骨架里本来就有的空行（每套 4 段 = 3 个空行）→ 每段一张 .psec 卡。
-   段内正文仍是一整段连续英文（不按句号再拆），跟原模板读起来一样。
-   不许改 skeleton 数据本身；phIdx 仍按全文顺序递增 —— filledState()/updatePreview()
-   都靠 DOM 里 .ph-input 的顺序，按段拼进 DOM 时顺序不变，所以下标口径零变化。 */
+/* ===== 10-23 W-2: split fill-in practice into one card per "paragraph" (plan §3.3) =====
+   Her words at 15:0x: "I feel we shouldn't split it sentence by sentence, but we can split it paragraph by paragraph".
+   Split basis = blank lines already present in the skeleton (4 paragraphs per set = 3 blank lines) → one .psec card per paragraph.
+   The body inside a paragraph is still one continuous stretch of English (not further split at periods), reading the same as the original template.
+   Do not change the skeleton data itself; phIdx still increments in whole-text order — filledState()/updatePreview()
+   both rely on the order of .ph-input in the DOM, and assembling into the DOM by paragraph keeps that order unchanged, so the index criteria are completely unchanged. */
 const P_SEC_NAMES = ['开头 · 表态', '主体一 · 第一个理由', '主体二 · 让步与反驳', '结尾 · 收口'];
 function buildPractice(skeleton){
   const paras = String(skeleton || '').split(/\n\s*\n/).filter(x => x.trim());
@@ -690,8 +690,8 @@ function buildPractice(skeleton){
       const m = p.match(/^【(.+?)】$/);
       if(m){
         const esc = escapeHtml(m[1]);
-        /* 10/8 晚她反馈：占位提示里塞了整句例句 → 输入框被撑到 525px。长提示（>10 字）改成框上方小字，
-           输入框本身不带长占位符（宽度只跟输入内容走），完整提示仍存 title + data-ph（拼 prompt 用）。 */
+        /* 10/8 evening her feedback: a full example sentence crammed into the placeholder hint stretched the input box to 525px. Long hints (>10 chars) become small text above the box,
+           and the input itself carries no long placeholder (width follows only what is typed); the full hint is still kept in title + data-ph (for building the prompt). */
         const longPh = String(m[1] || '').length > 10;
         const phShown = longPh ? '' : esc;
         inner += '<span class="ph-wrap' + (longPh ? ' ph-wrap-long' : '') + '" data-idx="' + phIdx + '">'
@@ -703,7 +703,7 @@ function buildPractice(skeleton){
         phIdx++;
       } else { inner += escapeHtml(p); }
     });
-    /* 段名：前 4 段用固定名（大作文正文就是这四步），超过 4 段给通用名 —— 不改数据 */
+    /* Paragraph names: the first 4 paragraphs use fixed names (the Task 2 body follows these four steps); beyond 4 paragraphs use generic names — no data changes */
     const nm = P_SEC_NAMES[pi] || ('第 ' + (pi + 1) + ' 段');
     html += '<section class="psec" data-p="' + pi + '">'
       +   '<div class="psec-h"><span class="pnum">' + (pi + 1) + '</span>'
@@ -716,7 +716,7 @@ function buildPractice(skeleton){
   box.innerHTML = html;
   box.querySelectorAll('.ph-input').forEach(inp => {
     fitInput(inp);
-    /* W-2：填过就加 .filled（虚线→实线 + 浅绿底），空回来就摘掉 */
+    /* W-2: mark filled fields with .filled (dashed→solid + light green background), remove it when emptied again */
     const syncFilled = () => inp.classList.toggle('filled', !!inp.value.trim());
     syncFilled();
     inp.addEventListener('input', () => { fitInput(inp); syncFilled(); updatePreview(); });
@@ -731,15 +731,15 @@ async function hintBlank(btn){
   const inp = wrap.querySelector('.ph-input');
   const box = wrap.querySelector('.ph-hint-box');
   if(!box) return;
-  const ph = inp.dataset.ph;   // 占位提示文本仍用于拼 prompt
+  const ph = inp.dataset.ph;   // Placeholder hint text is still used to build the prompt
   const t = DATA.writing.find(x => x.id === curId);
   const others = [];
   document.querySelectorAll('.ph-input').forEach(el => { const v = el.value.trim(); if(v) others.push(el.dataset.ph + ' → ' + v); });
   box.hidden = false;
   box.innerHTML = '<span class="ph-load">AI 想这个空的填法…</span>';
-  /* 10/2 修：词汇难度规则随目标分走（与上方 wtTargetText() 同口径）——之前头部动态化了，
-     规则 5 还硬编码「目标分只要 5.5」，≥6 分用户会同时收到两条互斥指令。
-     写作目标没填就看总分；都没填（0）按 5.5 档。 */
+  /* 10/2 fix: vocabulary difficulty rules follow the target score (same criteria as wtTargetText() above) — previously the header was dynamic,
+     but rule 5 still hard-coded "target score only 5.5", so users at ≥6 received two mutually exclusive instructions.
+     If the writing target is unset, use the overall target; if both unset (0), use the 5.5 band. */
   const _T = (DATA.settings && DATA.settings.targets) || {};
   const _w = parseFloat(_T.writing), _o = parseFloat(_T.overall);
   const _band = _w > 0 ? _w : (_o > 0 ? _o : 0);
@@ -771,7 +771,7 @@ ${others.join('\n') || '（还没填其他空）'}
 请给适合填进【${ph}】的英文与一句中文说明。` }
   ];
   try{
-    const content = await callRelay('writing_hint', messages, 0.5);   // service 形参未被使用，纯转发 messages，无需后端改动
+    const content = await callRelay('writing_hint', messages, 0.5);   // The service parameter is unused; messages are simply forwarded, no backend change needed
     const r = aiJson(content);
     if(!r || !r.fill){ box.innerHTML = '<span class="ph-hint-err">AI 没给到建议，换个空或手填吧</span>'; return; }
     box.innerHTML = '<span class="ph-fill">' + escapeHtml(r.fill) + '</span>'
@@ -790,9 +790,9 @@ ${others.join('\n') || '（还没填其他空）'}
 function updatePreview(){
   const t = DATA.writing.find(x => x.id === curId);
   if(!t) return;
-  // 修(e 转义纪律)：骨架是用户可新增/编辑的数据（addTpl），原先未转义直插 innerHTML —— 骨架含 < > 时
-  // 会破坏结构甚至注入标签。先整体转义再做填空替换（【】与占位文本不受 escapeHtml 影响，split/join 口径不变），
-  // 填入值本身在下一步已过 escapeHtml。
+  // Fix (e escape discipline): the skeleton is user-addable/editable data (addTpl); it was previously inserted into innerHTML unescaped — if the skeleton contains < >
+  // it would break the structure or even inject tags. Escape the whole thing first, then do fill-in replacement (bracketed placeholder tokens and placeholder text are unaffected by escapeHtml, split/join criteria unchanged),
+  // and the filled-in values themselves have already gone through escapeHtml in the next step.
   let out = escapeHtml(t.skeleton);
   document.querySelectorAll('.ph-input').forEach(inp => {
     const ph = inp.dataset.ph;
@@ -805,7 +805,7 @@ function updatePreview(){
   if(hint){
     hint.textContent = st.blank > 0 ? ('还有 ' + st.blank + ' 个空没填') : (st.total ? '空都填好了，可以评分' : '');
   }
-  /* W-2：顶部总进度「已填 N/M」+ 每段「N 空 · 已填 M」 */
+  /* W-2: overall progress at the top "N/M filled" + per paragraph "N blanks · M filled" */
   const prog = $('#tplProgress');
   if(prog){
     prog.textContent = st.total ? ('已填 ' + (st.total - st.blank) + '/' + st.total) : '';
@@ -819,10 +819,10 @@ function updatePreview(){
   });
 }
 
-/* ===== 模板填空 → AI 按官方 4 维度评分 ===== */
-/* 取「填好的纯文本」（不走 #preview 的 HTML，避免转义污染）
-   容错规则：用户整框留空的填空位，从拼接文本里剥离（用 ____ 占位），
-   既不让中文占位符【话题】原样进 AI，也不把留空框算作错误。 */
+/* ===== Template fill-in → AI scores against the official 4 criteria ===== */
+/* Get the "filled-in plain text" (do not use #preview's HTML, to avoid escaping pollution)
+   Fallback rule: strip fill-in slots the user left entirely blank from the assembled text (using ____ as a placeholder),
+   so Chinese placeholders in full-width brackets (such as a topic slot) do not go verbatim to the AI, and blank boxes are not counted as errors. */
 function filledState(){
   const t = DATA.writing.find(x => x.id === curId);
   if(!t) return { text:'', total:0, blank:0, filled:[], skipped:[] };
@@ -836,21 +836,21 @@ function filledState(){
     const val = inp.value.trim();
     if(!val){ blank++; skipped.push(ph); }
     else filled.push(ph + ' → ' + val);
-    // 留空的框用 ____ 占位（明显"此处跳过"），已填的框替换成用户填的内容
+    // Blank boxes use ____ as a placeholder (clearly "skipped here"), filled boxes are replaced with what the user typed
     out = out.split('【' + ph + '】').join(val || '____');
   });
   return { text: out.trim(), total, blank, filled, skipped, tpl: t };
 }
 
-/* 10/8 晚：ANCHOR_TABLE_EN / ANCHOR_PHRASES 已上移到文件头部（ready 之前）——原因见那里的注释。
-   原处保留占位说明，防止有人以为漏了。 */
+/* 10/8 evening: ANCHOR_TABLE_EN / ANCHOR_PHRASES were moved up to the top of the file (before ready) — see the comment there for the reason.
+   The original location keeps a placeholder note to prevent anyone from thinking something was omitted. */
 
 function normEn(s){
   return (s || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 }
-// 防 AI 编造原话：quote 必须能与表内短语双向包含匹配，命中后一律用表内原话渲染；不命中返回 null（不渲染）
+// Prevent the AI from fabricating verbatim quotes: a quote must match a phrase in the table bidirectionally by containment; on a hit, always render the table's exact wording; on a miss, return null (do not render)
 function anchorMatch(a){
-  if(typeof ANCHOR_PHRASES === 'undefined' || !Array.isArray(ANCHOR_PHRASES)) return null;   // 10/8 兜底：表不可用也不许抛
+  if(typeof ANCHOR_PHRASES === 'undefined' || !Array.isArray(ANCHOR_PHRASES)) return null;   // 10/8 fallback: never throw even if the table is unavailable
   if(!a || !a.quote) return null;
   const q = normEn(a.quote);
   if(q.split(' ').length < 4) return null;
@@ -873,7 +873,7 @@ function goodHtml(good){
   return '<div class="ts-sec"><h4>考官会喜欢这句</h4>' +
          g.map(x => '<div class="ts-good">' + escapeHtml(x) + '</div>').join('') + '</div>';
 }
-// gap.target 一律前端自己算（overall 向上取到下一个 0.5），不信任 AI 给的数
+// gap.target is always computed on the front end (overall rounded up to the next 0.5); never trust the number given by the AI
 function gapHtml(gap, overall){
   if(!gap || !Array.isArray(gap.steps)) return '';
   const steps = gap.steps.filter(Boolean).slice(0, 3);
@@ -884,9 +884,9 @@ function gapHtml(gap, overall){
          '<div class="ts-gap"><ol>' + steps.map(s => '<li>' + escapeHtml(s) + '</li>').join('') + '</ol></div></div>';
 }
 
-/* ===== P1：语病卡联动（定位原文 / tag 高频统计） ===== */
+/* ===== P1: grammar-error card linkage (locate in original / tag frequency counts) ===== */
 
-// 共享语法区块：tplScoreHtml / essayScoreHtml / examStopAndScore 三处共用
+// Shared grammar block: used by tplScoreHtml / essayScoreHtml / examStopAndScore
 function gramSectionHtml(gram){
   const g = (Array.isArray(gram) ? gram : []).filter(x => x && (x.wrong || x.fix));
   let h = '<div class="ts-sec"><h4>语法 / 表达问题</h4>';
@@ -905,7 +905,7 @@ function gramSectionHtml(gram){
   });
   return h + '</div>';
 }
-// 定位原文：整篇评分 textarea（选区高亮）→ 真题模考回看原文（mark 高亮）→ 模板填空框（描边高亮）
+// Locate in original: whole-essay scoring textarea (selection highlight) → past-exam mock replay of original text (mark highlight) → template fill-in boxes (outline highlight)
 function locateInPage(needle){
   const n = (needle || '').trim();
   if(!n) return false;
@@ -940,7 +940,7 @@ function locateInPage(needle){
   }
   return false;
 }
-// 评分记录顶部摘要：近 10 次分数折线（虚线 = 目标 6.0）+ 高频错误 top3（按 tag 计数）
+// Summary at the top of scoring records: sparkline of the last 10 scores (dashed line = target 6.0) + top 3 frequent errors (counted by tag)
 function histSummaryHtml(){
   const recs = (DATA.writingScores || []).filter(r => r && r.parsed && r.result && typeof r.result === 'object' && r.result.overall != null);
   if(recs.length < 2) return '';
@@ -985,7 +985,7 @@ async function scoreTemplate(){
   const dimName = isTask1 ? 'TA（Task Achievement 任务完成）' : 'TR（Task Response 任务回应）';
 
   const btn = $('#tplScoreBtn');
-  const btnHtml = btn.innerHTML;   // B2：缓存原 SVG，评分后恢复
+  const btnHtml = btn.innerHTML;   // B2: cache the original SVG, restore it after scoring
   const box = $('#tplScoreBox');
   btn.disabled = true; btn.textContent = '评分中…';
   box.hidden = false;
@@ -1032,17 +1032,17 @@ ${s.text}` }
   ];
 
   try{
-    /* WRT-JSONTRUNC-1（10-27）：写作批改的 JSON 比别处长得多（overall+breakdown+reasons+grammar 逐条
-       +good+gap+dims 四维子项），默认 4096 输出窗口在长作文上会被截断 → 解析失败 → 页面退回「显示原文」。
-       先例 = common-ai.js:169 素材深挖同参 8192。三处 writing_score 调用一起给，口径统一。 */
-    /* 🔴 WRT-JSONLOOSE-1（10-27 她报「被你们修出 bug 来了」的深层补强）：
-       json_mode 让服务端要 response_format:{type:'json_object'}（functions/api/ai.js:332 支持，plans.js 三处早已在用），
-       从源头压住「首个字符是 ( 」「JSON 前后夹说明文字」这类畸形。 */
+    /* WRT-JSONTRUNC-1 (10-27): the JSON for writing grading is much longer than elsewhere (overall+breakdown+reasons+grammar item by item
+       +good+gap+dims four subitems); the default 4096 output window gets truncated on long essays → parse failure → the page falls back to "show original text".
+       Precedent = common-ai.js:169 uses 8192 for the same parameter in material deep-dive. Apply it to all three writing_score calls together, for consistent criteria. */
+    /* 🔴 WRT-JSONLOOSE-1 (10-27 deeper hardening after she reported "you fixed a bug into existence"):
+       json_mode makes the server require response_format:{type:'json_object'} (supported in functions/api/ai.js:332, already used in three places in plans.js),
+       suppressing malformed outputs like "first character is (" or "explanatory text around the JSON" at the source. */
     const content = await callRelay('writing_score', messages, 0.35, { max_tokens: 8192, json_mode: true });
-    /* 🔴 88659bd3 的回归修复：那笔误把 wtBandUp 换成 wtValid，+0.5 上浮整个失效（她 16:0x 复报 5/5/5/4.5 的白板分）。
-       正确链路 = 先结构校验（残缺对象不进渲染）→ 再确定性 +0.5（不靠提示词）。 */
-    /* WRT-TRUNC-1：wtValid 拦下残缺对象后先试截断兜底 —— 她那次 AI 已给出 5.5 与多数语法，
-       整份显示原文等式逼她重交，不是她要的结果。救得回就渲染，救不回才降级。 */
+    /* 🔴 Regression fix for 88659bd3: that commit accidentally replaced wtBandUp with wtValid, disabling the entire +0.5 uplift (she re-reported an empty score of 5/5/5/4.5 at 16:0x).
+       Correct chain = structural validation first (incomplete objects never reach rendering) → then deterministic +0.5 (not dependent on the prompt). */
+    /* WRT-TRUNC-1: after wtValid rejects incomplete objects, first try a truncation fallback — in her case the AI had already given 5.5 and most of the grammar points,
+       and forcing a full "show original text" made her resubmit, which was not the result she wanted. If it can be rescued, render it; only degrade if it cannot. */
     let r = wtSalvageScore(aiJson(content), content);
     if(!r){
       box.innerHTML = '<div class="ts-sec"><h4>AI 原文（没按格式回）</h4><div style="white-space:pre-wrap;font-size:13.5px;line-height:1.8">' + escapeHtml(content) + '</div></div>';
@@ -1052,13 +1052,13 @@ ${s.text}` }
     }
     box.innerHTML = tplScoreHtml(r, isTask1);
     DATA.writingScores.push({ id: uid(), date: todayKey(), mode:'template', tplId: s.tpl.id, tplTitle: s.tpl.title, tplCat: s.tpl.category, essay: s.text, result: r, parsed:true });
-    writeSyncMock(isTask1 ? '小作文' : '大作文', r);   // 方案 23：模板评分也回流看板
+    writeSyncMock(isTask1 ? '小作文' : '大作文', r);   // Plan 23: template scores also feed back into the dashboard
     hubSave();
     toast('评分完成');
   }catch(e){
     box.innerHTML = '<div class="ts-load">AI 调不通：' + escapeHtml(e.message) + '</div>';
   }finally{
-    btn.disabled = false; btn.innerHTML = btnHtml;   // B2：恢复 SVG
+    btn.disabled = false; btn.innerHTML = btnHtml;   // B2: restore SVG
     renderScoreHist();
   }
 }
@@ -1081,16 +1081,16 @@ function tplScoreHtml(r, isTask1){
             (rs[k] ? '<div class="ts-dim-r">' + escapeHtml(rs[k]) + '</div>' : '') + '</div>';
   });
   html += '</div>';
-  /* 10/2 修：语法区块只对「真做过语法检查」的新记录渲染——P1 之前的记录没有 grammar 字段，
-     无条件渲染会给旧记录凭空加一句「没挑出明显语法错误」（当时根本没检查）。
-     新记录模型返回空数组时仍正常显示该句（那是真实结论）。 */
+  /* 10/2 fix: render the grammar block only for new records that actually went through a grammar check — records from before P1 have no grammar field,
+     rendering it unconditionally would add a fabricated "no obvious grammar errors found" line to old records (no check was performed at the time).
+     For new records, when the model returns an empty array, that line still displays normally (it is a real conclusion). */
   if(Array.isArray(r.grammar)) html += gramSectionHtml(r.grammar);
   html += goodHtml(r.good);
   const gapCard = gapHtml(r.gap, r.overall);
   if(gapCard){
     html += gapCard;
   } else {
-    // 兼容回退：AI 没给 gap 或旧记录 → 维持原「最优先改这个」
+    // Compatible fallback: if the AI gives no gap or it is an old record → keep the original "fix this first"
     const fixes = Array.isArray(r.fixes) ? r.fixes.filter(Boolean) : [];
     if(fixes.length){
       html += '<div class="ts-sec"><h4>最优先改这个</h4><div class="ts-fix">' + fixes.map(escapeHtml).join('<br>') + '</div></div>';
@@ -1099,20 +1099,20 @@ function tplScoreHtml(r, isTask1){
   return html;
 }
 
-/* 整篇评分渲染（scoreEssay 与 histDetailHtml 整篇路径共用） */
-/* 10/8 晚 她要求（仿爱听写）：四个维度可点开的手风琴，分项按官方评分标准子项。
-   共享给两条渲染路径：整篇评分（essayScoreHtml）与考试交卷（examStopAndScore）。
-   旧记录无 dims → 返回空串，两处自动跳过。 */
-/* ===== 10/10 批③：评分结果统一渲染（她点头的「左作文 / 右批改」形态）=====
-   三条路径共用：整篇评分（scoreEssay→#scoreResultBody）、真题交卷（examStopAndScore→#examResult）、
-   记录回看（openRecordExamView→#examResult）。
-   ⚠️ exam 全屏本身就是左右两栏（左题目/我的作文 · 右评分），所以那两处只接：
-     ① 右栏 #examResult = srPanelHtml（纯右栏内容，不含左栏）
-     ② 左栏 #examEssayOrig = srAnnotate（原文带内联标注）
-   原有区块**一个不删**（四维手风琴 / 考官标准对照 / 好句 / 距下一档 / 长难句 / 改进建议），只调呈现与顺序。
-   业界一致做法（爱宾果左原卷右解析 / iWrite 四维星级 / CSDN DeepSeek 批改的原文定位包裹）：见 design/95。 */
+/* Whole-essay score rendering (shared by scoreEssay and the whole-essay path in histDetailHtml) */
+/* 10/8 evening she requested (modeled on Ai Tingxie): accordions for the four criteria that can be opened, with subitems per official scoring standard.
+   Shared by two rendering paths: whole-essay scoring (essayScoreHtml) and exam submission (examStopAndScore).
+   Old records without dims → return an empty string, both paths skip automatically. */
+/* ===== 10/10 batch ③: unified rendering of scoring results (the "essay left / grading right" layout she approved) =====
+   Shared by three paths: whole-essay scoring (scoreEssay→#scoreResultBody), past-exam submission (examStopAndScore→#examResult),
+   record replay (openRecordExamView→#examResult).
+   ⚠️ The exam full screen is already two columns (question/my essay left · scoring right), so those two paths only hook up:
+     ① right column #examResult = srPanelHtml (right-column content only, no left column)
+     ② left column #examEssayOrig = srAnnotate (original text with inline annotations)
+   **None of the original blocks are deleted** (four-criterion accordion / examiner standard comparison / good sentences / distance to next band / long & complex sentences / improvement suggestions); only presentation and order are adjusted.
+   Consistent industry practice (Aibingo original paper left / analysis right / iWrite four-dimensional star ratings / CSDN DeepSeek grading's inline location wrapping): see design/95. */
 
-/* 内联标注：grammar 的错处 → 红波浪；good 的原句 → 绿实线。找不到就跳过（AI 片段未必与原文逐字一致）。 */
+/* Inline annotations: grammar error spots → red wavy underline; good original sentences → green solid underline. Skip if not found (AI fragments may not match the original verbatim). */
 function srAnnotate(essay, r){
   const src = String(essay || '');
   if(!src) return '';
@@ -1125,13 +1125,13 @@ function srAnnotate(essay, r){
   });
   (Array.isArray(r.good) ? r.good : []).forEach(s => {
     const t = String(s || '').trim();
-    const sent = t.split(/\s+——\s+|\s+--\s+/)[0].trim();   // 「原句 —— 为什么好」
+    const sent = t.split(/\s+——\s+|\s+--\s+/)[0].trim();   // "Original sentence —— why it is good"
     if(sent.length >= 8) cand.push({ text: sent, cls: 'mk-good', tip: t });
   });
   if(!cand.length) return escapeHtml(src);
   const hay = src.toLowerCase();
   const taken = [], hits = [];
-  // 长串优先占位，避免短串先占掉重叠区间；同一片段的重复只取第一处
+  // Place longer strings first to avoid short strings taking overlapping ranges; for repeated occurrences of the same fragment, only the first is used
   cand.sort((a, b) => b.text.length - a.text.length).forEach(c => {
     const needle = c.text.toLowerCase();
     if(!needle) return;
@@ -1146,9 +1146,9 @@ function srAnnotate(essay, r){
   hits.sort((a, b) => a.from - b.from);
   let out = '', pos = 0;
   hits.forEach(h => {
-    /* B-1c 小步1（P0 bug③ 兜底）：手机上 ::after 提示被隐藏（≤640px），
-       补 title + aria-label —— 长按/朗读仍知道这条标记的含义。
-       （桌面 hover 仍走 ::after，两条并存不冲突。） */
+    /* B-1c small step 1 (P0 bug③ fallback): the ::after hint is hidden on mobile (≤640px),
+       add title + aria-label — long-press/screen reader still conveys what the marker means.
+       (Desktop hover still uses ::after; the two coexist without conflict.) */
     out += escapeHtml(src.slice(pos, h.from))
          + '<mark class="mk ' + h.cls + '" data-tip="' + escapeHtml(h.tip) + '"'
          + ' title="' + escapeHtml(h.tip) + '" aria-label="' + escapeHtml(h.tip) + '">'
@@ -1158,7 +1158,7 @@ function srAnnotate(essay, r){
   return out + escapeHtml(src.slice(pos));
 }
 
-/* 逐句修改：原文（划线）→ 改成 → 原因（+ 标签 + 定位原文）。数据源 = r.grammar（与旧「语法/表达问题」同源，只换呈现）。 */
+/* Sentence-by-sentence revision: original (struck through) → changed to → reason (+ tag + locate in original). Data source = r.grammar (same source as the old "Grammar/expression issues", only the presentation changed). */
 function srFixList(gram){
   const g = (Array.isArray(gram) ? gram : []).filter(x => x && (x.wrong || x.fix));
   if(!g.length) return '';
@@ -1175,7 +1175,7 @@ function srFixList(gram){
   return h + '</div>';
 }
 
-/* 四项分数方阵 */
+/* Four-score grid */
 function srDimsGrid(r, isTask1){
   const bd = (r && r.breakdown) || {};
   const N = { TR: (isTask1 ? '任务完成' : '任务回应'), CC: '连贯衔接', LR: '词汇', GRA: '语法' };
@@ -1188,7 +1188,7 @@ function srDimsGrid(r, isTask1){
   return h + '</div>';
 }
 
-/* 切题度条（有题目时才出现；旧记录无该字段自动跳过） */
+/* Relevance bar (only appears when there is a question; old records without the field skip automatically) */
 function srTopicHtml(r){
   const t = r && r.topicJudge;
   if(!t || !t.verdict) return '';
@@ -1202,7 +1202,7 @@ function srTopicHtml(r){
     + '</div>';
 }
 
-/* 长 / 复杂句分析 */
+/* Long / complex sentence analysis */
 function srLongHtml(ls){
   const a = (Array.isArray(ls) ? ls : []).filter(Boolean);
   if(!a.length) return '';
@@ -1214,14 +1214,14 @@ function srLongHtml(ls){
   return h + '</div>';
 }
 
-/* 改进建议 */
+/* Improvement suggestions */
 function srSuggestHtml(sug){
   const a = (Array.isArray(sug) ? sug : []).filter(Boolean);
   if(!a.length) return '';
   return '<div class="sr-sec"><h2>改进建议</h2><ul class="sr-ul">' + a.map(s => '<li>' + escapeHtml(s) + '</li>').join('') + '</ul></div>';
 }
 
-/* 右栏：分数 + 批改（三条路径共用）。opts.overall=false 时不输出总分条（两栏形态下总分在左栏头）。 */
+/* Right column: scores + grading (shared by three paths). When opts.overall=false, the overall-score bar is not output (in the two-column layout the overall score is in the left column header). */
 function srPanelHtml(r, isTask1, opts){
   if(!r || typeof r !== 'object') return '';
   const showOverall = !(opts && opts.overall === false);
@@ -1245,7 +1245,7 @@ function srPanelHtml(r, isTask1, opts){
   return h;
 }
 
-/* 整篇两栏：左作文（带内联标注）/ 右批改。用于没有左右结构的容器（评分面板 #scoreResultBody）。 */
+/* Two-column whole essay: essay on the left (with inline annotations) / grading on the right. For containers without a built-in left/right structure (the scoring panel #scoreResultBody). */
 function srResultHtml(essay, r, isTask1){
   const wc = wtCountWords(essay || '');
   const ov = (r && r.overall != null) ? String(r.overall) : '—';
@@ -1283,16 +1283,16 @@ function dimsAccordionHtml(r, isTask1){
   return rows ? '<div class="score-section"><h4>评分详情（点开每个维度看分项）</h4>' + rows + '</div>' : '';
 }
 
-/* 10/10 批③：整篇评分的右栏内容统一走 srPanelHtml。
-   保留本函数名（向后兼容）——histDetailHtml / scoreEssay / openRecordExamView 三处调用点自动升级。
-   旧实现（总分条 + 切题度 inline 块 + score-breakdown 四项 + 手风琴 + 锚点 + good + gap + 语法卡 + 长难句 + 建议）
-   全部内容已并入 srPanelHtml，仅呈现与顺序按她点头的样子稿重排。 */
+/* 10/10 batch ③: the content in the right column of full-essay scoring now uniformly goes through srPanelHtml.
+   Keep this function name (backward compatibility) — the three call sites histDetailHtml / scoreEssay / openRecordExamView are upgraded automatically.
+   The old implementation (overall score bar + inline task-relevance block + four score-breakdown items + accordion + anchors + good + gap + grammar card + complex sentences + suggestions)
+   has had all of its content merged into srPanelHtml; only the presentation and ordering were rearranged to match the mockup she approved. */
 function essayScoreHtml(r, isTask1){ return srPanelHtml(r, isTask1); }
 
-/* ===== 评分记录（A1） ===== */
-/* ⚠️ 10/8 晚自抓：_histList 原声明在此处，而 renderScoreHist 在 ready 链里（189 行）与
-   switchWriteTab（38 行）都会更早调用 → 又一次 TDZ（与我今晚修的那个同类）。
-   已上移到文件头部模块区（ready 之前）。 */
+/* ===== Scoring records (A1) ===== */
+/* ⚠️ Self-caught on the evening of 10/8: _histList was originally declared here, but renderScoreHist in the ready chain (line 189) and
+   switchWriteTab (line 38) both call it earlier → another TDZ (of the same kind as the one I fixed tonight).
+   It has been moved up to the module area at the top of the file (before ready). */
 function renderScoreHist(){
   const box = $('#scoreHistList');
   if(!box) return;
@@ -1300,11 +1300,11 @@ function renderScoreHist(){
   if(sumBox) sumBox.innerHTML = histSummaryHtml();
   const list = (DATA.writingScores || []).slice().reverse().slice(0, 20);
   if(!list.length){ box.innerHTML = '<div class="hist-empty">还没有评分记录，去上面评一篇吧。</div>'; return; }
-  _histList = list;   // 点击行时按下标取回原记录（已 reverse）
+  _histList = list;   // When a row is clicked, retrieve the original record by index (already reversed)
   box.innerHTML = list.map((rec, i) => {
     const modeTag = rec.mode === 'template' ? '模板评分' : (rec.mode === 'exam' ? '真题模考' : '整篇评分');
-    /* 10/8 晚 她要求：横条上用**几个字概括题目在讲什么**（AI 的 brief 字段）；
-       旧记录没有 brief → 回退：自练用题干、真题用 #编号、模板用模板名。 */
+    /* Evening of 10/8, she requested: use **a few words on the bar to summarize what the question is about** (the AI brief field);
+       old records have no brief → fallback: for self-practice use the prompt text, for real exam questions use the #ID, for templates use the template name. */
     const brief = (() => {
       const b = rec.result && rec.result.brief;
       if(b) return String(b);
@@ -1326,7 +1326,7 @@ function renderScoreHist(){
       + '</div>'
       + '</div>';
   }).join('');
-  /* 10/8 晚 她要求：不要展开/折叠，点一下直接进「左边题目+我的作文 / 右边评分」的全屏视图 */
+  /* Evening of 10/8, she requested: no expand/collapse; one click should go straight to the full-screen view of 'question + my essay on the left / scoring on the right' */
   box.querySelectorAll('.hist-row').forEach(row => {
     row.addEventListener('click', () => {
       const i = Number(row.dataset.idx);
@@ -1342,16 +1342,16 @@ function histDetailHtml(rec){
     const raw = typeof r === 'string' ? r : JSON.stringify(r, null, 2);
     return '<pre style="white-space:pre-wrap;font-size:12.5px;line-height:1.7;margin:0">' + escapeHtml(raw) + '</pre>';
   }
-  // 模板评分 → 复用 tplScoreHtml
+  // Template scoring → reuse tplScoreHtml
   if(rec.mode === 'template'){
-    // 修(d 前缀启发式)：原用 /小作文/.test(tplTitle) 判 Task1，但默认模板标题是「动态图（线/柱带年份）」
-    // 这类、不含「小作文」→ 历史记录重渲染时 Task1 模板错标成 TR 任务回应。
-    // 优先按评分时落库的 category 判定（与 scoreTemplate 同一口径），旧记录无 tplCat 时退化为前缀匹配。
+    // Fix (d prefix heuristic): originally used a regex on tplTitle matching the Chinese word for 'short essay' to detect Task1, but the default template title is 'dynamic chart (line/bar with years)'
+    // Titles like this do not contain the Chinese word for 'short essay' → when history records are re-rendered, Task1 templates are mislabeled as TR (Task Response).
+    // Prefer the category persisted at scoring time (same criterion as scoreTemplate); for old records without tplCat, fall back to prefix matching.
     const cat = rec.tplCat || rec.tplTitle || '';
     const isTask1 = /^(动态图|静态图|地图题|流程图)/.test(cat) || /小作文/.test(rec.tplTitle || '');
     return tplScoreHtml(r, isTask1);
   }
-  // 整篇评分 → 共享渲染（含考官锚点 / 正反馈 / gap 卡）
+  // Full-essay scoring → shared rendering (includes examiner anchors / positive feedback / gap cards)
   return essayScoreHtml(r, rec.type === '小作文');
 }
 
@@ -1378,8 +1378,8 @@ function addTpl(){
   if(!title || !skeleton){ toast('请填标题和骨架'); return; }
   DATA.writing.push({ id: uid(), category: cat, title, skeleton, tips: $('#a_tips').value.trim() });
   hubSave();
-  // 9/16 修：原先保存后不清空表单（addPhrase 是清的，这里是遗漏）→ 再点「新增模板」时
-  // 上一条的标题/骨架/提示还躺在输入框里，连加几条就会把旧骨架当新模板存成重复项。
+  // Fix on 9/16: the form was not cleared after saving (addPhrase does clear it; this was an omission) → when 'Add template' is clicked again
+  // The previous title/skeleton/prompt was still sitting in the input fields; adding several in a row would save the old skeleton as a new template, creating duplicates.
   $('#a_title').value = '';
   $('#a_skeleton').value = '';
   $('#a_tips').value = '';
@@ -1403,9 +1403,9 @@ function delTpl(){
   toast('已删除');
 }
 
-/* ===== 模板内联默写（自包含实现，不依赖 dictation.js） =====
-   把模板骨架当默写源，复用 common.js 的 callRelay + aiJson 做 AI 批改。
-   骨架里的【xxx】填空位先转成 ____，提交比对时整框留空不算错。 */
+/* ===== Inline template dictation (self-contained implementation, does not depend on dictation.js) =====
+   Use the template skeleton as the dictation source, reusing common.js's callRelay + aiJson for AI grading.
+   Convert full-width-bracketed fill-in placeholders in the skeleton to ____ first; on submission, leaving the whole blank empty is not counted as an error. */
 function wtSplitSentences(text){
   return (text || '').split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
 }
@@ -1418,26 +1418,26 @@ function wtComputeWeak(sourceId){
   return map;
 }
 
-// 把文本标准化为纯英文小写单词序列（只看英文单词，标点/下划线/横线/符号全忽略）
+// Normalize text into a sequence of lowercase English words only (only English words count; punctuation/underscores/hyphens/symbols are all ignored)
 function wtNormalizeWords(text){
   return (text || '').toLowerCase()
-    .replace(/[^a-z\s]/g, ' ')   // 非字母字符全部换成空格
+    .replace(/[^a-z\s]/g, ' ')   // Replace all non-letter characters with spaces
     .replace(/\s+/g, ' ').trim()
     .split(' ').filter(Boolean);
 }
 
-// 兜底过滤 AI 仍可能返回的误判：填空位差异、标准化后无差异、AI 自创 diff
+// Fallback filter for false positives the AI may still return: fill-in-blank differences, no difference after normalization, AI-invented diffs
 function wtFilterMistakes(ms, sourceText){
   return (ms || []).filter(m => {
     const w = String(m.wrong || '');
     const r = String(m.right || '');
-    // 1. 模板填空位差异：right 含 ____ 而 wrong 不含 ____，只是没写/多写了填空位
+    // 1. Template fill-in-slot difference: right contains ____ but wrong does not — just an omitted or extra fill-in slot
     if(r.includes('____') && !w.includes('____')) return false;
-    // 2. 标准化后单词序列完全一致 → 忽略（大小写/空格/标点/连字符缺失等）
+    // 2. Word sequences are identical after normalization → ignore (case/space/punctuation/missing hyphen, etc.)
     if(wtNormalizeWords(w).join(' ') === wtNormalizeWords(r).join(' ')) return false;
-    // 3. wrong 是 AI 自创 diff（含箭头）
+    // 3. wrong is an AI-invented diff (contains an arrow)
     if(w.includes('→')) return false;
-    // 4. 用户这边没有实质英文内容，且原句该位置包含可跳过片段（填空位/括号/【】），不算错
+    // 4. The user side has no substantive English content and that position in the original sentence contains a skippable fragment (fill-in slot/parentheses/bracketed placeholder), not counted as an error
     if(sourceText){
       const wWords = wtNormalizeWords(w);
       if(!wWords.length){
@@ -1453,14 +1453,14 @@ function wtFilterMistakes(ms, sourceText){
   });
 }
 
-let wtDictCurrent = null;   // 当前默写源 {id,title,text}
-let wtDictSentences = [];   // 当前源按句拆分后的句子数组（1-based 与勾选区序号一致）
-let wtDictWeak = {};        // 当前源 loc -> 历史出错次数
+let wtDictCurrent = null;   // Current dictation source {id,title,text}
+let wtDictSentences = [];   // Array of sentences after splitting the current source (1-based, matching the numbering in the checkbox area)
+let wtDictWeak = {};        // Current source loc -> historical error count
 
-// ---- 模板默写草稿（瞬态 localStorage，切走/刷新后可续；不进云同步）----
-/* 修(f/b)：writing.js 软导航重 eval 时这句 var 会把防抖句柄重置为 null，旧 setTimeout 无人清理 ——
-   旧 eval 闭包里的 saveWtDictDraft 照常触发，而此刻 #wtDictInput 可能已随页面切换销毁 → 回调崩溃。
-   重声明前先清旧句柄；collectWtDictDraft 内再做元素缺失守卫。 */
+// ---- Template dictation draft (transient localStorage, resumable after switching away/refresh; not in cloud sync)----
+/* Fix (f/b): when writing.js is re-evaluated by soft navigation, this var statement resets the debounce handle to null and the old setTimeout is left uncleaned —
+   saveWtDictDraft in the old eval closure still fires as usual, while #wtDictInput may already have been destroyed by the page switch → callback crash.
+   Clear the old handle before redeclaring; add a missing-element guard inside collectWtDictDraft. */
 if(window.wtDictDraftTimer){ clearTimeout(window.wtDictDraftTimer); }
 var wtDictDraftTimer = null;
 function wtDictDraftKey(id){ return 'ielts_wt_dict_draft_' + id; }
@@ -1475,7 +1475,7 @@ function loadWtDictDraft(id){
 }
 function collectWtDictDraft(){
   if(!wtDictCurrent) return null;
-  // 修(h 空数据降级)：防抖定时器回调可能在页面已切换后触发，#wtDictInput/#wtDictResult 可能已不存在
+  // Fix (h, empty-data degradation): the debounce timer callback may fire after the page has already switched, and #wtDictInput/#wtDictResult may no longer exist
   const inpEl = $('#wtDictInput');
   const resEl = $('#wtDictResult');
   if(!inpEl || !resEl) return null;
@@ -1484,7 +1484,7 @@ function collectWtDictDraft(){
   document.querySelectorAll('.wt-dict-sent-chk').forEach(c => { if(c.checked) checked.push(Number(c.dataset.idx)); });
   const resultHtml = resEl.hidden ? '' : resEl.innerHTML;
   const hasText = text.trim().length > 0;
-  const hasPick = checked.length > 0 && checked.length !== wtDictSentences.length; // 仅当不是"全选默认"才存勾选（全选=无信息量）
+  const hasPick = checked.length > 0 && checked.length !== wtDictSentences.length; // Only save the checkbox selection when it is not the 'select all default' (select all = no information)
   if(!hasText && !hasPick && !resultHtml) return null;
   return { text, checked: hasPick ? checked : [], result: resultHtml, ts: Date.now() };
 }
@@ -1518,7 +1518,7 @@ function showWtDictDraftNote(ts){
   const ago = $('#wtDictDraftNoteAgo'); if(ago) ago.textContent = wtAgoText(ts);
 }
 
-// 实时更新「选择要默写的句子」折叠标题里的已选句数
+// Update the selected-sentence count in the collapse header of 'Sentences to dictate' in real time
 function updateWtSentCount(){
   const el = $('#wtDictSentCount');
   if(!el) return;
@@ -1527,7 +1527,7 @@ function updateWtSentCount(){
   el.textContent = n;
 }
 
-// 偷看原文：只显示当前勾选要默写的句子（按原顺序），未勾选句不显示
+// Peek at the original text: show only the sentences currently checked for dictation (in original order); do not show unchecked sentences
 function renderWtSrcView(){
   const box = $('#wtDictSrc');
   if(!box || !wtDictSentences.length) return;
@@ -1543,26 +1543,26 @@ function renderWtSrcView(){
 function openTplDict(tplId){
   const t = DATA.writing.find(x => x.id === tplId);
   if(!t) return;
-  // 骨架 → 纯默写文本：把【占位符】替换成 ____，让用户整框留空时不算错
+  // Skeleton → plain dictation text: replace each full-width-bracketed placeholder slot with ____ so leaving the whole blank empty is not counted as an error
   const plain = (t.skeleton || '').replace(/【[^】]*】/g, '____');
   wtDictCurrent = { id: 'tpl_' + t.id, title: cleanCatName(t.title) + '（模板默写）', text: plain };
-  wtDictSentences = wtSplitSentences(plain);   // 按句拆分，供勾选区与提交过滤使用
+  wtDictSentences = wtSplitSentences(plain);   // Split by sentence for use by the checkbox area and submission filtering
 
-  switchWriteTab('dictation');   // 切到默写面板
+  switchWriteTab('dictation');   // Switch to the dictation panel
 
   $('#wtDictTitle').textContent = wtDictCurrent.title;
-  renderWtSrcView();          // 预设原文为勾选句（默认隐藏，点「偷看原文」展开）
+  renderWtSrcView();          // Preset the original text to the checked sentences (hidden by default; click 'Peek at original' to expand)
   $('#wtDictSrc').hidden = true;
   $('#wtDictPeek').setAttribute('aria-expanded', 'false');
   $('#wtDictInput').value = '';
   $('#wtDictResult').hidden = true;
   $('#wtDictResult').innerHTML = '';
 
-  // 历史常错（loc -> 次数），用于勾选区标记"常错句" + 「重默错句」开关自动优先
+  // Historically frequent errors (loc -> count), used to mark 'frequent-error sentences' in the checkbox area and to auto-prioritize the 'Redictate error sentences' toggle
   const weak = wtComputeWeak(wtDictCurrent.id);
   wtDictWeak = weak;
 
-  // 句子勾选区：默认全勾（=本次全默），常错句标注 ★
+  // Sentence checkbox area: all checked by default (= dictate all this time); frequent-error sentences are marked with ★
   const pick = $('#wtDictSentPick');
   if(pick){
     if(!wtDictSentences.length){
@@ -1579,12 +1579,12 @@ function openTplDict(tplId){
               + '</label>';
           }).join('');
     }
-    // 勾选变化实时更新折叠标题句数
+    // Checkbox changes update the collapse header count in real time
     pick.querySelectorAll('.wt-dict-sent-chk').forEach(c => { c.addEventListener('change', updateWtSentCount); });
   }
-  updateWtSentCount();   // 初始全勾 → 显示总句数
+  updateWtSentCount();   // Initially all checked → show the total sentence count
 
-  // 草稿恢复：若上次切走/刷新前有未完成的默写，还原勾选句 + 输入 + 已批改结果
+  // Draft restore: if there was an unfinished dictation before the last switch-away/refresh, restore the checked sentences + input + graded result
   const draft = loadWtDictDraft(wtDictCurrent.id);
   if(draft){
     if(draft.checked && draft.checked.length){
@@ -1602,10 +1602,10 @@ function openTplDict(tplId){
     showWtDictDraftNote(draft.ts);
   }
 
-  // 输入与勾选变化 → 防抖存草稿（切走/刷新可续）
-  // 9/16 修：#wtDictInput 是常驻 DOM，原先每进一次默写就 addEventListener 一次
-  // （实测进 3 次 = 3 个 input 监听）。这几个监听都指向同一个防抖句柄，互相 clearTimeout，
-  // 实际只落一次盘、没有可见后果，但闭包会一直累积。加一次性标记，只绑第一次。
+  // Input and checkbox changes → debounced draft save (resumable after switching away/refresh)
+  // Fix on 9/16: #wtDictInput is persistent DOM; originally addEventListener was attached once every time dictation was entered
+  // (measured: entering 3 times = 3 input listeners). All these listeners point to the same debounce handle and clearTimeout each other,
+  // only one write actually lands and there is no visible consequence, but the closures keep accumulating. Add a one-time flag and bind only on the first entry.
   const dictInp = $('#wtDictInput');
   if(dictInp && !dictInp.dataset.dictBound){
     dictInp.dataset.dictBound = '1';
@@ -1613,7 +1613,7 @@ function openTplDict(tplId){
   }
   pick.querySelectorAll('.wt-dict-sent-chk').forEach(c => { c.addEventListener('change', scheduleWtDictDraftSave); });
 
-  // 「重默错句」开关：开启时自动只勾选常错句（其余取消勾选），实现"每次做前重默错过的句子"
+  // 'Redictate error sentences' toggle: when enabled, automatically check only frequent-error sentences (uncheck the rest), implementing 're-dictate previously missed sentences before each session'
   const redo = $('#wtDictRedoWrong');
   if(redo){
     redo.onchange = () => {
@@ -1621,19 +1621,19 @@ function openTplDict(tplId){
       pick.querySelectorAll('.wt-dict-sent-chk').forEach(c => {
         const n = Number(c.dataset.idx);
         const isWeak = (wtDictWeak[n] || 0) > 0;
-        c.checked = only ? isWeak : true;   // 开=只勾常错句；关=恢复全勾
+        c.checked = only ? isWeak : true;   // On = check only frequent-error sentences; off = restore all checked
       });
-      if(!$('#wtDictSrc').hidden) renderWtSrcView();   // 若原文已展开，同步刷新为勾选句
-      updateWtSentCount();   // 勾选数变了，更新折叠标题
+      if(!$('#wtDictSrc').hidden) renderWtSrcView();   // If the original text is already expanded, refresh it in sync with the checked sentences
+      updateWtSentCount();   // The checked count changed → update the collapse header
       toast(only ? '已自动勾选常错句，本次只重默错过的句子' : '已恢复全选');
     };
   }
-  // 偷看原文：展开/收起（折叠）—— 只显示本次勾选要默的句子，不是全部
+  // Peek at original text: expand/collapse (fold) — show only the sentences checked for this dictation, not all of them
   const peek = $('#wtDictPeek');
   if(peek){
     peek.onclick = () => {
       const hidden = $('#wtDictSrc').hidden;
-      if(hidden) renderWtSrcView();          // 展开前按当前勾选刷新内容
+      if(hidden) renderWtSrcView();          // Refresh the content according to the current checkbox selection before expanding
       $('#wtDictSrc').hidden = !hidden;
       peek.setAttribute('aria-expanded', String(hidden));
       const p0Ic = peek.querySelector('svg.p0-ic');
@@ -1641,7 +1641,7 @@ function openTplDict(tplId){
     };
   }
 
-  // 历史提示
+  // Historical tips
   const logs = (DATA.dictationLogs || []).filter(l => l.sourceId === wtDictCurrent.id);
   const times = logs.length;
   const totalMistakes = logs.reduce((a, l) => a + (Array.isArray(l.mistakes) ? l.mistakes.length : 0), 0);
@@ -1661,7 +1661,7 @@ async function submitWtDict(){
   box.hidden = false;
   box.innerHTML = '<div class="ts-load">AI 正在逐句比对你的默写，十几秒…</div>';
 
-  // 仅取用户勾选要默的句子（正向勾选）；按勾选顺序连续编号 1..N，与学生默写行序一一对应，杜绝 loc 错位
+  // Take only the sentences the user checked for dictation (positive selection); number them consecutively 1..N in check order, matching the student's dictation line order one-to-one and eliminating loc misalignment
   const checked = [];
   document.querySelectorAll('.wt-dict-sent-chk').forEach(c => { if(c.checked) checked.push(Number(c.dataset.idx)); });
   if(!checked.length && wtDictSentences.length){
@@ -1669,12 +1669,12 @@ async function submitWtDict(){
     btn.disabled = false; btn.textContent = '提交核对';
     return;
   }
-  // picked: 按勾选原顺序的 [{orig:原句编号, text}]；连续编号 k=1..N 对应学生默写第 k 行
+  // picked: [{orig: original sentence number, text}] in the original check order; consecutive number k=1..N corresponds to the student's k-th dictation line
   const picked = wtDictSentences
     .map((t, i) => ({ orig: i + 1, text: t }))
     .filter(o => checked.includes(o.orig));
   const srcNumbered = picked.map((o, k) => (k + 1) + '. ' + o.text).join('\n');
-  // origByK: 连续编号 k+1 -> 原句编号，用于把 AI 返回的 loc 映射回原模板句存 weakHistory
+  // origByK: consecutive number k+1 -> original sentence number, used to map the loc returned by the AI back to the original template sentence for weakHistory
   const origByK = {};
   picked.forEach((o, k) => { origByK[k + 1] = o.orig; });
   const weakBefore = wtComputeWeak(wtDictCurrent.id);
@@ -1719,7 +1719,7 @@ ${JSON.stringify(weakBefore)}` }
       return;
     }
     const rawMistakes = Array.isArray(r.mistakes) ? r.mistakes : [];
-    // 过滤 AI 仍可能返回的豁免项：大小写/空格/标点/连字符缺失/填空位未填等都不算错
+    // Filter out exemptions the AI may still return: case/space/punctuation/missing hyphen/unfilled blank slot, etc., are not counted as errors
     const pickedSource = picked.map(o => o.text).join('\n');
     const mistakes = wtFilterMistakes(rawMistakes, pickedSource);
     const overall = mistakes.length === 0 ? '太棒了！英文单词序列与原文一致，没有实质差异。' : (r.overall || '核对完成。');
@@ -1728,7 +1728,7 @@ ${JSON.stringify(weakBefore)}` }
       html += '<div class="ts-sec"><h4>差异明细（' + mistakes.length + ' 处）</h4><div style="display:flex;flex-direction:column;gap:8px;margin-top:6px">';
       mistakes.forEach(m => {
         const loc = m.loc || '0';
-        const origLoc = origByK[Number(loc)] || Number(loc);   // 连续编号 -> 原模板句编号
+        const origLoc = origByK[Number(loc)] || Number(loc);   // Consecutive number -> original template sentence number
         const wrong = m.wrong ? escapeHtml(m.wrong) : '<span class="muted">（漏写）</span>';
         const right = m.right ? escapeHtml(m.right) : '';
         html += '<div class="ts-fix" style="padding:8px 10px;border:1px solid var(--line);border-radius:8px">'
@@ -1742,7 +1742,7 @@ ${JSON.stringify(weakBefore)}` }
     }
     box.innerHTML = html;
 
-    // 记录到 dictationLogs：把过滤后的连续 loc 映射回原模板句编号，保证常错统计准确
+    // Record to dictationLogs: map the filtered consecutive loc back to the original template sentence number to keep frequent-error stats accurate
     const mappedMistakes = mistakes.map(m => {
       const k = Number(m.loc);
       return Object.assign({}, m, { loc: String(origByK[k] != null ? origByK[k] : (m.loc || '0')) });
@@ -1750,7 +1750,7 @@ ${JSON.stringify(weakBefore)}` }
     DATA.dictationLogs = DATA.dictationLogs || [];
     DATA.dictationLogs.push({ sourceId: wtDictCurrent.id, title: wtDictCurrent.title, date: todayKey(), mistakes: mappedMistakes });
     hubSave();
-    clearWtDictDraft(wtDictCurrent.id);   // 提交成功 → 本次默写完成，清草稿
+    clearWtDictDraft(wtDictCurrent.id);   // Submission succeeded → this dictation session is complete; clear the draft
   }catch(e){
     box.innerHTML = '<div class="ts-load">AI 调不通：' + escapeHtml(e.message) + '</div>';
   }finally{
@@ -1758,7 +1758,7 @@ ${JSON.stringify(weakBefore)}` }
   }
 }
 
-/* ===== 万能语料库（表格：英文 | 中文/例句 | 操作） ===== */
+/* ===== Universal phrase bank (table: English | Chinese/example sentence | actions) ===== */
 function renderBank(){
   const filter = $('#bankFilter').value;
   let list = DATA.writingPhrases.filter(p => filter === 'all' || p.type === filter);
@@ -1800,8 +1800,8 @@ function delPhrase(id){
   renderBank();
 }
 
-/* AI 智能导入：粘贴任意英文材料 → AI 拆成可套用词组/句式 + 补中文 + 按领域分类 → 落库 DATA.writingPhrases
-   领域(type)是主分类维度（= bankFilter 的 12 个枚举），不做「词组/句式」二元分桶；功能区分用 tag 表达。 */
+/* AI smart import: paste any English material → AI splits it into reusable phrases/sentence patterns + adds Chinese + classifies by domain → persists to DATA.writingPhrases
+   Domain (type) is the primary classification dimension (= the 12 enum values of bankFilter); do not use a binary 'phrase/sentence pattern' bucket; express functional distinctions with tag. */
 async function aiImportPhrases(){
   const box = $('#ba_bulkInput');
   const raw = (box && box.value || '').trim();
@@ -1855,7 +1855,7 @@ async function aiImportPhrases(){
     if(box) box.value = '';
     $('#bankAddCard').hidden = true;
   }catch(e){
-    /* AI-ERR-RELAY-1（11-01）：同上，原始报错串不再上界面，统一走共享层 aiErrMsg()。 */
+    /* AI-ERR-RELAY-1 (11-01): same as above; the raw error string is no longer shown in the UI and uniformly goes through the shared layer aiErrMsg(). */
     console.error('[writing] AI 导入失败', e);
     const why = (typeof aiErrMsg === 'function') ? aiErrMsg(e) : '过一分钟可重试';
     toast('AI 导入失败：' + why);
@@ -1865,8 +1865,8 @@ async function aiImportPhrases(){
   }
 }
 
-/* ===== AI 作文评分 ===== */
-/* 雅思官方评分细则（压缩版，LR/GRA 两卷共用；对照逐档给分） */
+/* ===== AI essay scoring ===== */
+/* Official IELTS scoring criteria (condensed version, shared by the LR/GRA prompts; assign band scores against each level) */
 const RULES_LR = [
 '【LR 词汇】',
 '9 词汇丰富，能自然使用并掌握复杂的词汇特征；极少轻微错误，仅属笔误。',
@@ -1942,9 +1942,9 @@ const RULES_TASK2 = [
 async function scoreEssay(){
   const essay = $('#scoreEssay').value.trim();
   const type = $('#scoreType').value;
-  const topic = $('#scoreTopic') ? $('#scoreTopic').value.trim() : '';   // 10/8 题目框（可选）
-  // 9/16/9/17 的门槛拦截于 10/8 她拍板退役（与真题交卷同规则）：不写够也能评，AI 提醒最好写够；
-  // 缺 ≤10 词不扣分、缺 >10 词才扣（写进 prompt【词数规则】）。只拦空白。
+  const topic = $('#scoreTopic') ? $('#scoreTopic').value.trim() : '';   // 10/8 question field (optional)
+  // The 9/16/9/17 word-count gate was retired by her decision on 10/8 (same rule as real-exam submission): scoring is allowed even if the word count is not met; the AI advises writing enough;
+  // Missing ≤10 words incurs no penalty; only missing >10 words incurs a penalty (written into the prompt's 'Word Count Rule' section). Only blank submissions are blocked.
   const min = wtMinWords(type);
   const wc = wtCountWords(essay);
   if(!wc){ toast('先粘贴或写下你的作文，再开始评分'); return; }
@@ -1953,14 +1953,14 @@ async function scoreEssay(){
   const dim = isTask1 ? 'TA（Task Achievement 任务完成）' : 'TR（Task Response 任务回应）';
 
   const btn = $('#scoreBtn');
-  const btnHtml = btn.innerHTML;   // 缓存原文，评分后恢复
+  const btnHtml = btn.innerHTML;   // Cache the original text and restore it after scoring
   btn.disabled = true; btn.textContent = '评分中…';
   const resultEl = $('#scoreResult');
   const bodyEl = $('#scoreResultBody');
   resultEl.style.display = 'block';
   bodyEl.innerHTML = wtScoringHtml('AI 正在批改中');   /* WRT-PENDANT-1 */
 
-  /* 10/8 有题目时追加切题度判定要求（无题目 = 与旧版 prompt 完全一致） */
+  /* 10/8 when a question is present, append a task-relevance assessment requirement (no question = exactly the same as the old AI prompt) */
   const topicBlock = topic ? `
 8. 用户消息里提供了「题目」。额外输出 topicJudge：
    a. verdict：只能选「切题」「部分偏题」「偏题」——判全文是否真正回答了题目问的问题（立场有没有答、论点有没有跑出题目范围）。
@@ -2009,26 +2009,26 @@ ${ANCHOR_TABLE_EN}
 
   try{
     const content = await callRelay('writing_score', messages, 0.4, { max_tokens: 8192, json_mode: true });   /* WRT-JSONTRUNC-1 + WRT-JSONLOOSE-1 */
-    // Bug18：复用 aiJson 解析（已处理 ```json 围栏与前后废话），避免重复解析逻辑
-    /* 同 1114：先 wtValid 拦残缺，再 wtBandUp 做 +0.5（88659bd3 曾把上浮弄丢） */
-    /* WRT-TRUNC-1：wtValid 拦下残缺对象后先试截断兜底 —— 她那次 AI 已给出 5.5 与多数语法，
-       整份显示原文等式逼她重交，不是她要的结果。救得回就渲染，救不回才降级。 */
+    // Bug18: reuse aiJson parsing (it already handles ```json fences and surrounding chatter) to avoid duplicate parsing logic
+    /* Same as 1114: first use wtValid to block incomplete results, then wtBandUp to apply +0.5 (88659bd3 once lost the upward adjustment) */
+    /* WRT-TRUNC-1: after wtValid blocks an incomplete object, try truncated-output salvage first — in her case the AI had already given 5.5 and most of the grammar,
+       displaying the whole raw response was equivalent to forcing her to resubmit, which was not what she wanted. Render it if it can be salvaged; degrade only if it cannot. */
     let result = wtSalvageScore(aiJson(content), content);
     if(!result){
-      // JSON 解析失败，降级显示原始文本
+      // JSON parsing failed → fall back to displaying the raw text
       bodyEl.innerHTML = '<div class="score-section"><h4>AI 原文（没按格式回）</h4><div style="white-space:pre-wrap;font-size:14px;line-height:1.8">' + escapeHtml(content) + '</div></div>';
       DATA.writingScores.push({ id: uid(), date: todayKey(), type, topic, essay, result: content, parsed: false });
       hubSave();
       return;
     }
 
-    // 渲染结果（共享 essayScoreHtml：含考官锚点 / 正反馈 / gap 卡）
-    // 10/10 批③：整篇评分 → 左作文（带内联标注）/ 右批改 两栏
+    // Render the result (shared essayScoreHtml: includes examiner anchors / positive feedback / gap cards)
+    // 10/10 batch ③: full-essay scoring → two columns, essay with inline annotations on the left / feedback on the right
     bodyEl.innerHTML = srResultHtml(essay, result, isTask1);
 
-    // 保存记录
+    // Save the record
     DATA.writingScores.push({ id: uid(), date: todayKey(), type, topic, essay, result, parsed: true });
-    writeSyncMock(type, result);   // 方案 23：回流到分项模考看板
+    writeSyncMock(type, result);   // Plan 23: feed back into the section mock-exam dashboard
     hubSave();
     toast('评分完成');
   }catch(e){
@@ -2039,59 +2039,59 @@ ${ANCHOR_TABLE_EN}
   }
 }
 
-/* ===== WRT-BAND-UP-1（10-27 她两次报：「这个打分的Prompt你们改了吗，跟你们说了总体偏低太多了，
-   整体上调0.5分」）=====
-   上一次 WRT-SCORE-SOFT-1 的处理方式是**在提示词里请模型自己上调半档**，实际不管用：
-   模型两次给同类型作文分别打了 5.5 和 5.0（她的两张截图），说明它并没有稳定执行这句话。
-   口径改成 **代码侧确定性上调**，不再依赖模型配合：
-   解析结果到手后，把 overall 与四项 breakdown 一起 +0.5，封顶 9.0。
-   为什么这么做：
-   ① 她连着报两次，说明「靠 prompt 软调」这条路在真机上没兑现；
-   ② 代码加是**恒定、可验证**的——同一份 AI 输出永远得到同一个调整后分数，不会这次调下次不调；
-   ③ 只动分数，不动判错（语法错误照列、复杂句照指），note 与 anchors 原样保留。
-   ⚠️ 只在「正向加点」的材料上做，不做四舍五入到不存在的档；AI 给的 4.5 加上去是 5.0（合法档位）。
-   ⚠️ 幂等：加了 `_bandup` 标记，同一结果对象不会被重复加（防重渲染/重存时叠两次）。 */
-/* 🔴 WRT-JSONLOOSE-1（10-27 她 16:0x 截图「AI 原文（没按格式回）」的深层根因补强）：
-   三处批改原来只判 `if(!result)` —— aiJson 对**被截断/畸形**的输出会从里面剥出一个残缺对象返回
-   （实测：截图那段被切断的 JSON，aiJson 返回 {"TR":5.5,"CC":5.5,"LR":5.5,"GRA":5}，非 null），
-   于是 !result 判为「成功」，残缺对象直接进 srPanelHtml 渲染 → 页面上就是一堆格式全乱的原始 JSON。
-   修法：判分结果必须**结构齐全**才算成功，缺一个关键键就当解析失败 → 走「显示原文 + 请重试」降级，
-   绝不让半截对象进渲染。要求：overall 有数、breakdown 四项齐全、grammar 是数组、good 是数组。
-   ⚠️ 只做校验、不改任何字段与渲染形态；校验不过时页面上显示的是原始回复（她现在看到的那种），
-      但会带上「请重试」的 toast，语义明确。 */
-/* ===== WRT-TRUNC-1（10-27 她报：「这被你们修出bug来了」） =====
-   现象：写作评分结果显示的是「AI 原文（没按格式回）」加一大段原始 JSON。
-   病根不是 AI 没按格式回，是**输出被 max_tokens 截断** —— 她的截图里 JSON 停在
-   `gap.grammar` 第 5 条的 `"why":"means 后误接动词原形，old 不能作名`，后面的
-   longSentences / suggestions / brief / dims 全没了。截断串经 aiJson() 必然返回 null，
-   于是走降级分支把原文贴出来。
-   直接原因：10-27 的 WRT-SCORE-SOFT-1 给 prompt 加了一整段「评分心态校准」，
-   输出也一并变长（dims 要求四维各 ≥2 项），把 4096 的默认上限撑破了。
-   本笔做两件事：① 三处 writing_score 调用显式要 8192（服务端上限 MAX_MAX_TOKENS=8192）；
-                ② 万一还是截断，尽量把已生成的部分捞回来（只补到此为止的完整字段），
-                   而不是整份扔掉显示原文 —— 有分数总比一堆 JSON 强。
-   ⚠️ aiJson 本体在 js/common-ai.js（共享层，A1 领地），这里只做页面层兜底，不动它。 */
+/* ===== WRT-BAND-UP-1 (10-27, she reported twice: 'Did you change the scoring Prompt? I told you the overall is far too low;
+   raise the overall by 0.5') =====
+   The previous WRT-SCORE-SOFT-1 approach was **asking the model in the prompt to raise the band by half a band itself**, which did not work in practice:
+   the model scored two essays of the same type 5.5 and 5.0 respectively (her two screenshots), showing it did not reliably follow that instruction.
+   The approach is now **deterministic upward adjustment on the code side**, no longer relying on model cooperation:
+   once the parsed result is available, add +0.5 to overall and all four breakdown items together, capped at 9.0.
+   Why:
+   ① She reported it twice in a row, showing that 'soft adjustment via prompt' did not deliver in production;
+   ② Code-side addition is **constant and verifiable** — the same AI output always yields the same adjusted score, no adjusting this time and not next time;
+   ③ Only scores change, error detection does not (grammar errors are still listed, complex sentences still pointed out), and note and anchors are preserved verbatim.
+   ⚠️ Only apply this to material with 'positive points added'; do not round to a band that does not exist; AI's 4.5 plus the adjustment is 5.0 (a valid band).
+   ⚠️ Idempotent: a `_bandup` marker is added so the same result object is not adjusted twice (prevents double-add on re-render/re-save). */
+/* 🔴 WRT-JSONLOOSE-1 (10-27, deeper root-cause reinforcement from her 16:0x screenshot of 'AI raw response (did not follow the format)'):
+   the three feedback paths originally checked only `if(!result)` — for **truncated/malformed** output, aiJson strips out an incomplete object from inside and returns it
+   (verified: for the cut-off JSON in the screenshot, aiJson returned {"TR":5.5,"CC":5.5,"LR":5.5,"GRA":5}, not null),
+   so !result evaluated as 'success' and the incomplete object went straight into srPanelHtml rendering → the page showed a mess of raw JSON with broken formatting.
+   Fix: a scoring result counts as successful only if it is **structurally complete**; a single missing key is treated as a parse failure → take the 'show raw response + please retry' degradation path,
+   never let a half object into rendering. Requirements: overall is a number, all four breakdown items present, grammar is an array, good is an array.
+   ⚠️ Validation only — do not change any field or rendering form; when validation fails, the page shows the raw response (the kind she is seeing now),
+      but with a clear 'Please retry' toast. */
+/* ===== WRT-TRUNC-1 (10-27, she reported: 'You've fixed this into a bug') =====
+   Symptom: the writing scoring result showed 'AI raw response (did not follow the format)' plus a large block of raw JSON.
+   The root cause was not that the AI failed to follow the format, but that **the output was truncated by max_tokens** — in her screenshot the JSON stopped at
+   item 5 of `gap.grammar`, at `"why":"after 'means' a base verb is wrongly attached, 'old' cannot serve as a noun`, and everything after it —
+   longSentences / suggestions / brief / dims — was gone. A truncated string passed through aiJson() necessarily returns null,
+   so the degradation branch pasted the raw response.
+   Immediate cause: on 10-27, WRT-SCORE-SOFT-1 added a whole 'scoring mindset calibration' section to the prompt,
+   which also lengthened the output (dims requires ≥2 items for each of the four dimensions) and broke through the default 4096 limit.
+   This change does two things: ① explicitly request 8192 in all three writing_score calls (server cap MAX_MAX_TOKENS=8192);
+                ② if it is still truncated, salvage as much generated content as possible (only up to the last complete field),
+                   instead of throwing the whole thing away and showing the raw response — having a score is better than a pile of JSON.
+   ⚠️ aiJson itself lives in js/common-ai.js (shared layer, A1 territory); here we only add a page-level fallback and do not touch it. */
 function wtSalvageScoreJson(content){
   if(!content) return null;
   let s = String(content).trim();
   s = s.replace(/^```(?:json)?\s*/i, '');
   const i0 = s.indexOf('{');
   if(i0 === -1) return null;
-  /* 算法：**扫描式截断修复**。截断点通常落在字符串字面量中间（如 `"why":"means 后误接...`），
-     任何「从尾巴砍一刀再补括号」的取巧都不可靠 —— 因为尾巴本身可能就在一个还没闭合的引号里，
-     砍到哪个逗号都可能把 key 砍掉。正解 = 走一遍字符流，记下**每一层容器最后一个「安全的逗号」**
-     （即该逗号之后紧跟的是一个完整值，而不是半截字符串），然后从最内层开始，
-     把「未闭合的字符串先闭合、再按栈补齐右括号」逐个候选试解析，取第一个能用的。
-     这样救回来的对象是**语义完整的前缀**，不会掺进半截句子。 */
+  /* Algorithm: **scan-based truncation repair**. The cut point usually lands inside a string literal (e.g. `"why":"after 'means'...`),
+     any trick of 'chop a piece off the tail and add closing brackets' is unreliable — because the tail itself may be inside an unclosed quote,
+     and whichever comma you cut back to may cut off a key. The correct approach = walk the character stream once and record **the last 'safe comma' at each container level**
+     (i.e. the comma is immediately followed by a complete value, not a half string), then start from the innermost level,
+     close any unclosed string first and fill in the closing brackets according to the stack, trying candidates one by one and taking the first that parses.
+     The object salvaged this way is a **semantically complete prefix** and never contains half a sentence. */
   const cut = s.slice(i0);
-  /* 一遍扫描：栈 + 每层最后一个「已验证完整」的逗号位置
-     🔴 返工修正（探针揪出来的）：原版把「见过的最后一个逗号」直接当安全逗号，但**逗号本身
-     不代表它后面那个值已经完整** —— 她那串 `…,{"score":5,"why":"means 后误接动词原形，old 不能作名`
-     的最后一个逗号就在半截字符串之前，退到那里照样半句。
-     正解 = **延迟确认**：逗号先只记「候选位置 pending」，等扫描到下一个**值真正结束**的证据
-     （下一个逗号 / 收尾的 } ]）时，才把上一处 pending 提拔成 safe。这样 safe 位置上
-     「逗号前一定是一个完整字段」。 */
-  const stack = [];           /* 元素 = { ch: '{'|'[' , safe: -1 } */
+  /* Single-pass scan: stack + the last 'verified complete' comma position at each level
+     🔴 Rework fix (caught by a probe): the original version treated the last comma seen as a safe comma, but **a comma itself
+     does not mean the value after it is complete** — in her string `…,{"score":5,"why":"means then wrongly followed by a base verb, old cannot be a noun`
+     the last comma was right before the half string, so backing off to it still left half a sentence.
+     Correct approach = **deferred confirmation**: record a comma only as a candidate position 'pending', and wait for evidence that the next **value has truly ended**
+     (the next comma / a closing } ]) before promoting the previous pending position to safe. This way, at a safe position
+     'what comes before the comma is guaranteed to be one complete field'. */
+  const stack = [];           /* Element = { ch: '{'|'[' , safe: -1 } */
   let inStr = false, esc = false, pending = -1;
   const promote = () => {
     if(pending >= 0 && stack.length) stack[stack.length - 1].safe = pending;
@@ -2108,33 +2108,33 @@ function wtSalvageScoreJson(content){
     if(ch === '"'){ inStr = true; continue; }
     if(ch === '{' || ch === '['){ stack.push({ ch, safe: -1 }); pending = -1; continue; }
     if(ch === ','){
-      /* 遇到新逗号 = 上一个值已经结束 → 上一处 pending 才能提拔为 safe */
+      /* Encountering a new comma = the previous value has ended → only then can the previous pending position be promoted to safe */
       promote();
       pending = i;
       continue;
     }
     if(ch === '}' || ch === ']'){
-      /* 容器收尾 = 里面最后一个值也结束了 */
+      /* Container closing = the last value inside it has also ended */
       promote();
       if(stack.length) stack.pop();
       continue;
     }
   }
-  /* 候选 1：退到「最后一个完整值」再补齐（推荐路径）
-     ⚠️ 这一版是返工后的修正。原来把「把未闭合字符串直接补个引号」排在第一位，
-     结果她那种截断（`"why":"means 后误接动词原形，old 不能作名`）会**原样保留半句话**当成
-     一条完整诊断 → 用户看到被砍断的中文。验收探针把这条揪了出来。
-     正确顺序：**先退到最后一个安全逗号之前**（那里一定是「上一个完整字段结束」的位置），
-     实在退不出可用结果时，才退而求其次接受「补引号」的版本。 */
+  /* Candidate 1: back off to the 'last complete value' and then close things out (recommended path)
+     ⚠️ This version is the post-rework correction. Originally, 'just add a quote to the unclosed string' was first in line,
+     but with her kind of truncation (`"why":"means then wrongly followed by a base verb, old cannot be a noun`) it would **keep the half sentence verbatim** as
+     a complete diagnostic → the user saw cut-off Chinese. The acceptance probe caught this.
+     Correct order: **first back off to just before the last safe comma** (that is guaranteed to be the position where the previous complete field ended),
+     and only if nothing usable can be salvaged, fall back to accepting the 'add a quote' version. */
   const closers = () => stack.map(o => (o.ch === '{' ? '}' : ']')).reverse().join('');
   const cands = [];
-  /* ① 逐层退到最后一个**已验证完整**的逗号（最内层优先，能保住最多已生成内容）
-     ⚠️ 二次返工（探针第二次揪出来的）：只取 `safe` 不够。截断落在字符串中间时，
-     最后一次 pending 永远等不到「下一个逗号/收尾」来提拔 —— 于是 safe 停在更早的位置，
-     退出来会把「刚好那一项（含半句 why）」整套保留。
-     所以**同时也要试 pending**：退到 pending（那个逗号的**前一位**、即逗号之前）就等于
-     「把正在写的那一项整个砍掉」，比留着半句更诚实（用户宁可少一条建议，不要看到砍断的中文）。
-     两层候选都进列表，交给 JSON.parse 逐个试：能解析且字段完整的先命中。 */
+  /* ① Back off level by level to the last **verified complete** comma (innermost first, preserving the most generated content)
+     ⚠️ Second rework (caught by the probe a second time): using only `safe` is not enough. When the cut lands inside a string,
+     the last pending position never gets promoted by a 'next comma/closing bracket' — so `safe` stays at an earlier position,
+     and backing off to it keeps the entire offending item (including the half why sentence).
+     Therefore **also try `pending`**: backing off to `pending` (the position **before** that comma, i.e. just ahead of the comma) is equivalent to
+     'dropping the whole item currently being written', which is more honest than keeping half a sentence (users would rather miss one suggestion than see cut-off Chinese).
+     Both levels of candidates go into the list and are handed to `JSON.parse` one by one: the first one that parses and has complete fields wins. */
   const trail = stack.slice();
   for(let k = trail.length - 1; k >= 0; k--){
     const cutAt = (i) => {
@@ -2143,27 +2143,27 @@ function wtSalvageScoreJson(content){
       const cl = trail.slice(0, k).map(o => (o.ch === '{' ? '}' : ']')).reverse().join('');
       cands.push(head + cl);
     };
-    /* pending 版本优先（砍掉正在写的半截项）——它才是「不含半句」的那个候选 */
+    /* Prefer the `pending` version (drop the half-written item) — it is the candidate that contains no half sentence */
     if(k === trail.length - 1 && typeof pending === 'number' && pending > 0) cutAt(pending);
     cutAt(trail[k].safe);
   }
-  /* ② 兜底：字符串没闭合时补引号 + 补齐（可能带半句，但聊胜于无，排在最后）
-        字符串已闭合时，直接补右括号等价于「值完整、只是容器没收尾」。 */
+  /* ② Fallback: if the string is unclosed, add a quote + close things out (may contain half a sentence, but better than nothing, so it goes last)
+        If the string is already closed, simply adding the closing brackets is equivalent to 'value complete, only the container was left open'. */
   if(inStr) cands.push(cut + '"' + closers());
   cands.push(cut + closers());
   for(const patched of cands){
     try {
       const obj = JSON.parse(patched);
-      /* 只认带了评分的对象 —— 免得捞回一个只有 {"overall":5.5} 的空壳当结果 */
+      /* Only accept objects that carry a score — so we do not salvage an empty shell like {"overall":5.5} as the result */
       if(obj && obj.overall != null && obj.breakdown) return { obj, truncated: true };
     } catch(e){}
   }
   return null;
 }
 
-/* WRT-TRUNC-1：统一评分入口 —— 先按结构校验，不通过再试截断兜底，最后确定性 +0.5。
-   顺序不可颠倒：wtValid 先拦畸形对象（残缺的不进渲染），salvage 再把「截断但可救」的接住，
-   wtBandUp 只做上浮（幂等）。任何一步拿不到合格结果就返回 null → 上层走降级显示原文。 */
+/* WRT-TRUNC-1: unified scoring entry point — first validate structure, if that fails try truncated-output salvage, then apply the deterministic +0.5 last.
+   The order cannot be changed: wtValid first blocks malformed objects (incomplete ones never reach rendering), salvage then catches 'truncated but salvageable' ones,
+   and wtBandUp only performs the upward adjustment (idempotent). If any step fails to produce a valid result, return null → the upper layer degrades to showing the raw response. */
 function wtSalvageScore(parsed, rawContent){
   const v = wtValid(parsed);
   if(v) return wtBandUp(v);
@@ -2183,12 +2183,12 @@ function wtValid(r){
 }
 function wtBandUp(result){
   if(!result || typeof result !== 'object') return result;
-  if(result._bandup) return result;                       /* 幂等：已调过就不再动 */
+  if(result._bandup) return result;                       /* Idempotent: do nothing if already adjusted */
   const UP = 0.5, CAP = 9.0;
   const bump = v => {
     const n = Number(v);
     if(!isFinite(n)) return v;
-    return Math.min(CAP, Math.round((n + UP) * 2) / 2);   /* 保持 0.5 档位，封顶 9.0 */
+    return Math.min(CAP, Math.round((n + UP) * 2) / 2);   /* Keep the 0.5 band step, capped at 9.0 */
   };
   if(result.overall != null) result.overall = bump(result.overall);
   if(result.breakdown && typeof result.breakdown === 'object'){
@@ -2196,7 +2196,7 @@ function wtBandUp(result){
       if(result.breakdown[k] != null) result.breakdown[k] = bump(result.breakdown[k]);
     });
   }
-  /* dims 里的分项 band 只做展示用，跟着一起抬，避免「总分 5.5 但四项全是 5」的对不上 */
+  /* The per-item band values in dims are display-only; raise them along with the rest to avoid an inconsistency like 'overall 5.5 but all four items are 5' */
   if(result.dims && typeof result.dims === 'object'){
     Object.keys(result.dims).forEach(d => {
       const items = result.dims[d] && result.dims[d].items;
@@ -2205,14 +2205,14 @@ function wtBandUp(result){
       }
     });
   }
-  /* 🔴 WRT-BAND-UP-1 追补（B 10-27 第四条约束）：anchors 里印的是「考官原话 · Band N」，
-     那是**模型评的原始档**。分数全上调 0.5 而这里不动，页面上就会出现
-     「总分 6.0，但考官评分标准对照写着 Band 5」的自相矛盾。逐条同样 +0.5，封顶 9.0。
-     ⚠️ 只抬数字，quote 原话一字不动（那是官方原文，改了就不是原文了）。 */
+  /* 🔴 WRT-BAND-UP-1 follow-up (B's fourth constraint on 10-27): what is printed in anchors is 'examiner's original wording · Band N',
+     which is the **original band assigned by the model**. If all scores are raised by 0.5 but this is left alone, the page shows a contradiction like
+     'overall 6.0, but the examiner band descriptor reference says Band 5'. Apply the same +0.5 to each entry, capped at 9.0.
+     ⚠️ Only raise the number; leave the quote's original wording byte-for-byte unchanged (it is official source text — changing it would make it no longer the original). */
   if(Array.isArray(result.anchors)){
     result.anchors.forEach(a => { if(a && a.band != null) a.band = bump(a.band); });
   }
-  /* grammar[].anchor 是另一种内嵌形态（部分 prompt 让它挂在错处上），同口径处理 */
+  /* grammar[].anchor is another embedded form (some prompts attach it to the error location); treat it the same way */
   if(Array.isArray(result.grammar)){
     result.grammar.forEach(g => { if(g && g.anchor && g.anchor.band != null) g.anchor.band = bump(g.anchor.band); });
   }
@@ -2221,14 +2221,14 @@ function wtBandUp(result){
   return result;
 }
 
-/* 方案 23：写作 AI 评分结果回流到回顾页「分项模考」看板（DATA.mockRecords, type:'writing'）。
-   加权：Task 1 ×1，Task 2 ×2（与 MOCK_TYPES.writing 一致）。同日期同题型不重复叠加——覆盖式更新。 */
+/* Plan 23: feed writing AI scoring results back into the review page's 'Section mock exams' dashboard (DATA.mockRecords, type:'writing').
+   Weighting: Task 1 ×1, Task 2 ×2 (consistent with MOCK_TYPES.writing). Do not stack multiple entries for the same date and question type — use overwrite-style updates. */
 function writeSyncMock(type, result){
   if(!result || typeof result.overall === 'undefined') return;
   const isTask1 = type === '小作文';
   const t1 = isTask1 ? Number(result.overall) : (result.breakdown && result.breakdown.TA != null ? Number(result.breakdown.TA) : null);
   const t2 = !isTask1 ? Number(result.overall) : (result.breakdown && result.breakdown.TR != null ? Number(result.breakdown.TR) : null);
-  // 用 breakdown 四维均值作为缺失项的兜底
+  // Use the four-dimension mean from breakdown as the fallback for missing items
   const dims = result.breakdown ? ['TR','CC','LR','GRA'].map(k => result.breakdown[k]).filter(v => v != null).map(Number) : [];
   const fallback = dims.length ? Math.round(dims.reduce((a,b)=>a+b,0)/dims.length*2)/2 : Number(result.overall);
   const parts = [];
@@ -2241,21 +2241,21 @@ function writeSyncMock(type, result){
   }
   const wsum = parts.reduce((s,x)=>s+x.weight,0);
   const overall = Math.round(parts.reduce((s,x)=>s+x.score*x.weight,0)/wsum*2)/2;
-  // 覆盖式：同日期同题型只留一条
+  // Overwrite-style: keep only one entry per date and question type
   const date = todayKey();
   const existing = DATA.mockRecords.find(r => r.type === 'writing' && r.date === date && r.ai === true);
   if(existing){ existing.parts = parts; existing.overall = overall; existing.note = 'AI 评分自动同步'; }
   else { DATA.mockRecords.unshift({ id:uid(), date, granularity:'whole', type:'writing',  parts, overall, note:'AI 评分自动同步', ai:true }); }
 }
 
-/* ===================== 写作真题模块 ===================== */
-/* 修(f 场景状态隔离)：writing.js 会被软导航 window.eval 重跑，这句 var 会把 examTimer 重置成新对象，
-   旧 setInterval 句柄随之丢失且无人清理 —— 离开写作页后旧心跳每秒照跑，而 #examTimerText 已不在 DOM，
-   examTick 里 null.textContent 每秒抛一次 TypeError。重声明前先清旧句柄；examTick 内再做元素缺失自停兜底。 */
-/* 10/8 晚：examTimer 声明与旧心跳清理已上移到文件头部（ready 之前）——原因见那里的注释。 */
+/* ===================== Writing real-exam questions module ===================== */
+/* Fix (f, scenario state isolation): writing.js gets re-run by soft navigation via window.eval, and this var statement resets examTimer to a new object,
+   losing the old setInterval handle with nobody to clean it up — after leaving the writing page the old heartbeat keeps ticking every second while #examTimerText is no longer in the DOM,
+   so examTick throws a TypeError on null.textContent every second. Clear the old handle before redeclaring; add a self-stop fallback in examTick when the element is missing. */
+/* Evening of 10/8: the examTimer declaration and old-heartbeat cleanup have been moved up to the top of the file (before ready) — see the comment there for the reason. */
 
-/* Task 2 = 40 分钟 / Task 1 = 20 分钟：与真题页印刷指令（wtMinWords 同份口径）一致。
-   10/8 她拍板：考场模式/强制停笔整块退役 —— 恒倒计时，到点弹框让她自己选（提交/继续写）。 */
+/* Task 2 = 40 minutes / Task 1 = 20 minutes: consistent with the printed instructions on the real-exam page (same source of truth as wtMinWords).
+   On 10/8 she decided: retire the whole exam-mode/forced-stop feature — keep a constant countdown, and when time is up show a dialog letting her choose (submit / keep writing). */
 var EXAM_LIMIT_MIN = { big: 40, small: 20 };
 function examLimitMs(isBig){ return (EXAM_LIMIT_MIN[isBig ? 'big' : 'small'] || 40) * 60000; }
 
@@ -2268,7 +2268,7 @@ function fmtExamTime(ms){
 function examUsedMs(){ return examTimer.elapsed + (examTimer.running ? Date.now()-examTimer.start : 0); }
 function examTick(){
   const el = $('#examTimerText');
-  if(!el){   // 修(f)：元素已随页面切换销毁 → 自停心跳，避免每秒 TypeError、也堵住跨页残留
+  if(!el){   // Fix (f): the element was destroyed with the page switch → self-stop the heartbeat, avoiding a TypeError every second and blocking cross-page residue
     if(examTimer.tick){ clearInterval(examTimer.tick); examTimer.tick = null; }
     return;
   }
@@ -2283,8 +2283,8 @@ function examTick(){
   }
   if(isDown && remain <= 0 && examTimer.running) examTimeUp();
 }
-/* 10/8 她拍板重做到点行为：不再强制停笔（旧版锁输入框+红条+解锁打勾全部退役）——
-   暂停计时、存草稿，弹英文框让她自己选 Submit now / Keep writing。 */
+/* On 10/8 she approved redoing the time-up behavior: no more forced stop (the old locked textarea + red bar + unlock checkbox are all retired) —
+   pause the timer, save the draft, and show an English dialog letting her choose Submit now / Keep writing. */
 function examTimeUp(){
   examPauseTimer();
   if(examTimer.tick){ clearInterval(examTimer.tick); examTimer.tick = null; }
@@ -2297,7 +2297,7 @@ function examTimeUp(){
   const tb = $('#examTimerBtn'); if(tb) tb.textContent = '继续';
   const m = $('#examTimeUpModal'); if(m) m.hidden = false;
 }
-/* 弹框两选：提交评分 / 继续写（切正计时，随时可 Finish，永不再锁） */
+/* Dialog with two choices: submit for scoring / keep writing (switch to count-up timing, Finish always available, never locked again) */
 function examTimeUpSubmit(){
   const m = $('#examTimeUpModal'); if(m) m.hidden = true;
   examStopAndScore();
@@ -2320,32 +2320,32 @@ function examSaveDraft(){
     if(!cur.kind || cur.no == null || !ta) return;
     const txt = ta.value || '';
     const key = 'ielts_wt_draft_' + cur.kind + '_' + cur.no;
-    /* 10/8 自练题已交卷 → 草稿必须清掉并不再回存（否则 Exit 再存一份已交卷的作文，
-       下一场弹「发现草稿」让她恢复一篇交过的——探针实抓的流程 bug） */
+    /* 10/8 once a self-practice question is submitted → the draft must be cleared and must not be saved again (otherwise Exit saves another copy of the already-submitted essay,
+       and the next session pops 'Draft found' and lets her restore an essay she already handed in — a flow bug caught by the probe) */
     if(cur.custom && cur.submitted){ localStorage.removeItem(key); return; }
-    /* ═══ AUDIT-D2-1-PROTECT（10/28）· 旧盖新防护 ═══
-       实测复现的丢数据场景（探针真跑过）：标签A 写 102 字 → 标签B 打开同题选「继续写」、
-       改写成 132 字 → 回标签A 点退出 → A 触发本函数，**无条件**把 B 的 132 字覆盖成 A 的旧内容。
-       全程零报错零提示，B 的作文凭空消失。
-       🔴 判据（三条同时成立才跳过写入，防误伤她正在写的内容）：
-         ① 存储里那份的 date **比我这次写入的旧**（说明是别人后来写的）；
-         ② 存储里的正文 **与我进场时读到的不一样**（说明不是我自己的稿，是别人改的）；
-         ③ 存储里的正文 **与我此刻要写的不一样**（不是同一份，跳过才有意义）。
-       反过来说：只要我此刻的内容变了（她还在打字的场景），或者存储的还是我进场读到的那份，
-       就照旧覆盖 —— **单个标签页的正常保存行为一个字没变**，「后写赢」规则也没变。
-       ⚠️ 不弹询问框（她讨厌被问）：只 toast 轻提示一句，并让出去的那份仍然留在存储里不丢。 */
+    /* ═══ AUDIT-D2-1-PROTECT (10/28) · protection against old overwriting new ═══
+       Reproduced data-loss scenario (the probe actually ran it): Tab A writes 102 words → Tab B opens the same question and chooses 'Keep writing',
+       rewrites it to 132 words → back in Tab A, click exit → A triggers this function and **unconditionally** overwrites B's 132 words with A's older content.
+       Zero errors and zero prompts throughout; B's essay vanished into thin air.
+       🔴 Criteria (only skip the write when all three hold, to avoid harming content she is actively writing):
+         ① The stored copy's date is **older than the date of my current write** (meaning someone else wrote it later);
+         ② The stored body text is **different from what I read on entry** (meaning it is not my own draft but was changed by someone else);
+         ③ The stored body text is **different from what I am about to write** (not the same copy, so skipping actually matters).
+       Conversely: as long as my current content has changed (she is still typing), or the stored copy is still the one I read on entry,
+       overwrite as before — **normal single-tab save behavior has not changed by a single character**, nor has the 'last write wins' rule.
+       ⚠️ No confirmation dialog (she dislikes being asked): just a brief toast, and leave the newer copy in storage rather than losing it. */
     try{
       const _raw = localStorage.getItem(key);
       if(_raw && txt.trim()){
         const _old = JSON.parse(_raw);
         if(_old && typeof _old.essay === 'string' && _old.essay !== txt){
           const _oldDate = Number(_old.date) || 0;
-          const _mineDate = Number(cur._draftDate) || 0;      /* 我进场/上次写入时那份的 date */
+          const _mineDate = Number(cur._draftDate) || 0;      /* The date of the copy I had on entry / from my last write */
           const _baseTxt = (typeof cur._draftBase === 'string') ? cur._draftBase : null;
           const _otherNewer = _oldDate > _mineDate;
           const _notMyBase = (_baseTxt === null) ? false : (_old.essay !== _baseTxt);
           if(_otherNewer && _notMyBase){
-            /* 别人后来写过、且不是我手里这份 → 让出去，别覆盖 */
+            /* Someone else wrote later and it is not the copy I hold → yield to it, do not overwrite */
             console.warn('[writing] 草稿已被另一处更新，本次不覆盖（AUDIT-D2-1-PROTECT）',
               { key: key, mine: _mineDate, theirs: _oldDate });
             try{ if(typeof toast === 'function') toast('这份草稿已在别处更新，本次保留较新的那份'); }catch(e){}
@@ -2353,17 +2353,17 @@ function examSaveDraft(){
           }
         }
       }
-    }catch(e){ /* 防护本身不许打断正常保存 */ }
+    }catch(e){ /* The protection itself must not interrupt normal saves */ }
     if(txt.trim()){
       const _d = Date.now();
       localStorage.setItem(key, JSON.stringify({ essay: txt, date: _d }));
-      cur._draftDate = _d;        /* 记下「我最后写入的那份的 date」 */
-      cur._draftBase = txt;       /* 记下「我最后写入的正文」，供下次比对 */
+      cur._draftDate = _d;        /* Record 'the date of the copy I last wrote' */
+      cur._draftBase = txt;       /* Record 'the body text I last wrote' for the next comparison */
     } else localStorage.removeItem(key);
-    wtSavedFlash();   /* 10/15 对标爱听写：顶栏右侧亮一下「Saved」（只在真的写成功时亮） */
+    wtSavedFlash();   /* 10/15 benchmarking against AiTingXie: flash 'Saved' on the right side of the top bar (only when the write actually succeeds) */
   }catch(e){ console.warn('draft save failed', e); }
 }
-/* 10/15 自动保存指示（写作壳） */
+/* 10/15 autosave indicator (writing shell) */
 var _wtSavedT = null;
 function wtSavedFlash(){
   var el = document.getElementById('wtSaved'); if(!el) return;
@@ -2378,7 +2378,7 @@ function examStartTimer(mode, limitMs){
   examResetLock();
   if(examTimer.tick) clearInterval(examTimer.tick);
   examTimer.tick = setInterval(examTick, 1000); examTick();
-  /* 空白卷早退不会再停表/禁用按钮；这里兜底把上一场「Submitted」的禁用态解开。 */
+  /* Early exit with a blank sheet no longer stops the timer/disables buttons; here we add a fallback to clear the 'Submitted' disabled state left over from the previous session. */
   const tb = $('#examTimerBtn'); if(tb){ tb.textContent = '暂停'; tb.disabled = false; }
 }
 function examPauseTimer(){
@@ -2394,30 +2394,30 @@ function examStopTimer(){
   if(examTimer.tick){ clearInterval(examTimer.tick); examTimer.tick = null; }
 }
 
-// 10 字内题目总结（替换卡片原标题 / 折叠条标题）
+// Summary of the question within 10 characters (replaces the card's original title / the collapse-bar title)
 function summarizeExamTitle(kind, it){
-  // 优先用各题自带的中文 summary（若有），否则从英文/中文题面截取核心短语
-  if(it.summary && it.summary.trim()) return it.summary.trim();   // 不限字数：一句通顺的话概括题面
+  // Prefer each question's built-in Chinese summary if present; otherwise extract the core phrase from the English/Chinese question text
+  if(it.summary && it.summary.trim()) return it.summary.trim();   // No word limit: summarize the question in one fluent sentence
   const src = kind === 'big'
     ? (it.zh || it.en || '')
     : (it.title || '');
   const s = (src || '').replace(/\s+/g, ' ').trim();
   if(!s) return (kind === 'big' ? '大作文' : '小作文');
-  // 去掉常见引导词
+  // Remove common lead-in words
   const cleaned = s.replace(/^(some people think|some people believe|in some countries|it is sometimes argued|many people believe)\s*,?\s*/i, '');
-  return cleaned.slice(0, 30);   // 无 summary 时退化截取，30 字保证一句完整话
+  return cleaned.slice(0, 30);   // When there is no summary, fall back to truncation; 30 characters is enough to keep one complete sentence
 }
 
-/* ===== 10/14 完整作文模考（她要求：写作也能组卷，Task 1 小作文 + Task 2 大作文两篇连考 60 分钟）=====
-   与阅读/听力的「完整模考」同构：入口卡 → 随机组卷 → 全屏机考 → 交卷。
-   差异点：两篇连考 —— Task 1 写完 (Finish section) 自动切 Task 2，共用 60 分钟总倒计时。
-   ⚠️ 复用 openExam 的既有渲染（题面/作答/字号/评分），只在它外面加一层「连考编排」。 */
-const WRT_FULL = { active: false, items: null, idx: 0, deadline: 0, drafts: {} };   /* 10/15 drafts[0/1] = Task1/Task2 草稿 */
+/* ===== 10/14 full writing mock exam (she requested: writing should also support assembled papers, Task 1 short essay + Task 2 long essay back-to-back for 60 minutes) =====
+   Structurally identical to the reading/listening 'full mock exam': entry card → random paper assembly → full-screen computer-based test → submission.
+   Difference: two essays in one session — finishing Task 1 (Finish section) automatically switches to Task 2, sharing a single 60-minute total countdown.
+   ⚠️ Reuse openExam's existing rendering (question text/answer area/font size/scoring) and only add a layer of 'back-to-back orchestration' around it. */
+const WRT_FULL = { active: false, items: null, idx: 0, deadline: 0, drafts: {} };   /* 10/15 drafts[0/1] = Task1/Task2 drafts */
 
-/* 10/15 Task 1/2 切换器（底栏，与阅读的篇切换器同款）。
-   她：「作文模考是可以两个作文切来切去写的」——之前只能单向，且草稿丢失。 */
-/* 10/15 元素级绑定（document 委托在 bank.html 软导航/eval 环境实测不触发 —— 点击后
-   WRT_FULL.idx 不变、Part 不变。改直接绑按钮，100% 可达。）*/
+/* 10/15 Task 1/2 switcher (bottom bar, same style as the reading passage switcher).
+   She said: 'in the writing mock exam you should be able to switch back and forth between the two essays' — previously it was one-way only, and drafts were lost. */
+/* 10/15 element-level binding (document delegation was measured not to fire in the bank.html soft-navigation/eval environment — after a click
+   WRT_FULL.idx did not change and Part did not change. Switched to binding the buttons directly, 100% reachable.) */
 function wrtBindSwitch(){
   document.querySelectorAll('[data-wrt-switch]').forEach(function(btn){
     if(btn.__wrtBound) return; btn.__wrtBound = true;
@@ -2435,20 +2435,20 @@ function wrtBindSwitch(){
 function wrtSwitchHtml(){
   if(!(WRT_FULL.active)) return "";
   var cur = WRT_FULL.idx;
-  /* 🔴 10/20 18:2x 她拍板 Q1「都不用（A 分段控件 / B 下划线 Tab / C 步骤条），
-     你去看看真实考试是怎么设计的就怎么做，我记得真实考试应该是接近 2 但也不一样」
-     → 按**真实机考**做（三个独立来源核实，2026-10 现行口径）：
-       · englishups.com/?p=5145（复刻官方 familiarisation test）：
+  /* 🔴 On 10/20 at 18:2x she decided on Q1: 'Use none of them (A segmented control / B underlined Tab / C step bar),
+     go look at how the real exam is designed and just build that; I think the real exam is close to 2 but not the same either'
+     → build it to match the **real computer-based exam** (verified against three independent sources, current as of 2026-10):
+       · englishups.com/?p=5145 (replica of the official familiarisation test):
          "Use the tabs at the bottom of the screen to switch between tasks"
-       · 新航道实地体验帖：「只需要点击屏幕下方的 task1 或 task2 按钮进行转换即可」
-       · 小站名师亲测：「左下角任务栏显示 task 1 和 task 2 的标签，学生可以任意选择」
-     真实形态 = **底栏左侧两个相邻的任务标签**（选中的是白底深字块、未选中透明灰字），
-     不是分段控件的「胶囊外壳 + 内嵌滑块」（A）、不是「文字 + 下划线」（B）、
-     完全没有 ‹ › 箭头（两个 Task 已并排可见，箭头纯冗余）和「Task 1 / 2」重复文字。
-     样式在 bank.html 的 `.exam-bar` 段（这一批把原来挂错选择器的死代码全部重写）。
-     ⚠️ #examStepBadge / #examStepLabel 已移到 footer 静态 HTML 里（#examBarLeft 之外）——
-        因为本函数返回值直接 innerHTML 覆盖 #examBarLeft，节点留在这里会被删掉，
-        而 openExam() 里对它们的赋值是**无守卫**的（$('#examStepLabel').textContent）→ TypeError。 */
+       · New Channel hands-on experience post: 'you only need to click the task1 or task2 button at the bottom of the screen to switch'
+       · Xiaozhan senior teacher's personal test: 'the task bar at the lower left shows labels for task 1 and task 2, and students can choose either freely'
+     Real form = **two adjacent task tabs on the left of the bottom bar** (selected one is a white block with dark text, unselected is transparent with gray text),
+     not a segmented control's 'pill shell + inner sliding thumb' (A), not 'text + underline' (B),
+     with no ‹ › arrows at all (both Tasks are already visible side by side, so the arrows are pure redundancy) and no duplicated 'Task 1 / 2' text.
+     Styles live in the `.exam-bar` section of bank.html (this batch rewrote all the dead code that was hung on the wrong selector).
+     ⚠️ #examStepBadge / #examStepLabel have been moved into the static footer HTML (outside #examBarLeft) —
+        because this function's return value directly overwrites #examBarLeft via innerHTML, nodes left here would be deleted,
+        and openExam() assigns to them **without a guard** ($('#examStepLabel').textContent) → TypeError. */
   return '<button class="ex-pg' + (cur === 0 ? ' on' : '') + '" type="button" data-wrt-switch="0"'
       + (cur === 0 ? ' aria-current="true"' : '') + '>Task 1</button>'
     + '<button class="ex-pg' + (cur === 1 ? ' on' : '') + '" type="button" data-wrt-switch="1"'
@@ -2476,10 +2476,10 @@ function renderWritingFullEntry(){
   if(btn) btn.addEventListener('click', startWritingFull);
 }
 
-/* 🔧 11-18 修（回归探针发现的产品问题）：11-16 写作四格改版后，「完整写作模考」入口卡整块不见。
-   实测 #writingFullEntry 里有 0 字内容，而 WRITING_PROMPTS 数据齐（big 70 / small 25）——
-   说明 boot 时那一次 renderWritingFullEntry() 画的时候数据还没到位（画出来立刻被 !nBig||!nSmall 清空）。
-   这里补一条兜底：脚本就绪后、load 后各重画一次；exam pane 打开时由 wr-tabs 侧再兜（见 wr-tabs.js）。 */
+/* 🔧 Fix on 11-18 (product issue found by the regression probe): after the 11-16 four-tile writing redesign, the entire 'Full writing mock exam' entry card disappeared.
+   Measurement showed #writingFullEntry had 0 characters of content while WRITING_PROMPTS data was complete (big 70 / small 25) —
+   meaning the one renderWritingFullEntry() call at boot ran before the data was ready (what it drew was immediately cleared by !nBig||!nSmall).
+   Add a fallback here: redraw once after scripts are ready and once after load; when the exam pane opens, wr-tabs provides another fallback (see wr-tabs.js). */
 function ensureWritingFullEntry(){
   try{ if(typeof renderWritingFullEntry === 'function') renderWritingFullEntry(); }catch(e){}
 }
@@ -2490,20 +2490,20 @@ window.addEventListener('load', ensureWritingFullEntry);
 window.addEventListener('pageshow', ensureWritingFullEntry);
 document.addEventListener('hub:data-merged', ensureWritingFullEntry);
 
-/* ===== EXAM-TIMER-CHOICE-1（10-31）写作侧的「要不要计时」=====
-   她 11-01 0:0x 最终口径：写作模考可以计时、练习不计时 → 实际执行口径（B 定）：
-   写作完整模考与写作单篇（Task 1 / Task 2）都弹选择框，时长可自调。
-   🔴 完整模考只在「点开始」那一刻问一次 —— Task1↔Task2 切换会反复走 openFullTask，
-      在那里问会变成每切一次问一次。所以答案存 WRT_FULL.timerMin，切换沿用。 */
+/* ===== EXAM-TIMER-CHOICE-1 (10-31) whether to time the writing side =====
+   Her final call on 11-01 at 0:0x: writing mock exams may be timed, practice is untimed → actual implemented rule (decided by B):
+   both the full writing mock exam and individual writing tasks (Task 1 / Task 2) show a choice dialog, with an adjustable duration.
+   🔴 The full mock exam asks only once, at the moment 'Start' is clicked — Task1↔Task2 switching repeatedly goes through openFullTask,
+      and asking there would mean asking on every switch. So the answer is stored in WRT_FULL.timerMin and reused on switches. */
 function wrtTimerGate(scene, defMin, cb){
-  if(!window.ExamTimerChoice){ cb(defMin); return; }   /* 脚本没加载 → 用官方默认时长，不挡路 */
+  if(!window.ExamTimerChoice){ cb(defMin); return; }   /* If the script did not load → use the official default duration and do not block the flow */
   window.ExamTimerChoice.show(scene, defMin ? { def: defMin } : null, function(min){
-    /* EXAM-TIMER-POP-FIX-1：✕/Esc = 放弃这篇 → 回写作首页（列表在 DOM 里，show 一下即可） */
+    /* EXAM-TIMER-POP-FIX-1: ✕/Esc = abandon this task → return to the writing home page (the list is already in the DOM; just show it) */
     if(min === 'exit'){ const home = document.getElementById('examHome'); if(home) home.hidden = false; return; }
     cb(min);
   });
 }
-/* 把「分钟数」翻成 examStartTimer 的两个参数：0/null = 不计时（正计时向上跑） */
+/* Translate the 'minute count' into the two arguments of examStartTimer: 0/null = untimed (count up) */
 function wrtTimerArgs(min){
   return (min > 0) ? ['down', min * 60000] : ['up', 0];
 }
@@ -2518,19 +2518,19 @@ function startWritingFull(){
     WRT_FULL.active = true;
     WRT_FULL.items = { small, big };
     WRT_FULL.idx = 0;
-    /* 新一场完整模考必须清掉上一场的双篇草稿：idx 0/1 会复用同一组键，
-       不清就会让上一场的 Task1/Task2 文本覆盖新题目下的作答框。 */
+    /* A new full mock exam must clear the previous session's two-task drafts: idx 0/1 reuse the same set of keys,
+       and without clearing, the previous session's Task1/Task2 text would overwrite the answer boxes for the new questions. */
     WRT_FULL.drafts = {};
     WRT_FULL.timerMin = (min > 0) ? Math.round(min) : 0;
-    /* 总时长：选了计时就按选的（默认 60 分钟 = 官方 Task1 20 + Task2 40）；不计时给 0 */
+    /* Total duration: if timing was chosen, use the chosen value (default 60 minutes = official Task1 20 + Task2 40); if untimed, use 0 */
     WRT_FULL.deadline = Date.now() + WRT_FULL.timerMin * 60 * 1000;
     openFullTask();
   });
 }
 
-/* 打开当前这一篇（Task 1 → Task 2 顺序） */
-/* 10/15 双草稿：切走前存、切回后还原。
-   之前 applyAnswer/renderExam 会把 textarea 清掉，切回来 Task1 就白了。 */
+/* Open the current task (Task 1 → Task 2 order) */
+/* 10/15 dual drafts: save before switching away, restore after switching back.
+   Previously applyAnswer/renderExam would clear the textarea, so Task1 was blank when you switched back. */
 function wrtSaveDraft(){
   var ta = document.querySelector('#examPractice textarea');
   if(ta && WRT_FULL.active) WRT_FULL.drafts[WRT_FULL.idx] = ta.value;
@@ -2539,8 +2539,8 @@ function wrtRestoreDraft(){
   var ta = document.querySelector('#examPractice textarea');
   if(ta){
     var v = WRT_FULL.drafts[WRT_FULL.idx];
-    /* 只有本场内存里确实存过草稿才恢复。没有草稿时保留 textarea 已经由
-       localStorage/「继续写」恢复出来的内容，不能用空串反手覆盖。 */
+    /* Restore only if a draft was actually stored in memory this session. When there is no draft, keep whatever the textarea already has restored from
+       localStorage/'Keep writing'; do not overwrite it with an empty string. */
     if(typeof v === 'string'){
       ta.value = v;
       ta.dispatchEvent(new Event('input', { bubbles: true }));
@@ -2548,9 +2548,9 @@ function wrtRestoreDraft(){
   }
 }
 
-/* 10/15 写作模考配色 + 字号（Option 面板 → Colour / Size）
-   字号复用 10/8 既有的 EXAM_FONT_KEY（examFontApply 三档 Regular20/Large23/XL27），不另起一套；
-   配色是本页新增（阅读/听力的三主题在 bank.html，写作页此前没有）。都走本机记忆，不进 DATA。 */
+/* 10/15 writing mock exam colour scheme + font size (Option panel → Colour / Size)
+   Font size reuses the existing 10/8 EXAM_FONT_KEY (examFontApply's three steps Regular20/Large23/XL27); do not introduce a second system;
+   the colour scheme is new to this page (the reading/listening three themes live in bank.html; the writing page had none before). Both are stored locally and are not put into DATA. */
 const WRT_THEME_KEY = 'ielts_wt_theme_v1';
 function wrtThemeLevel(){ try{ const v = localStorage.getItem(WRT_THEME_KEY); return (v === 'dark' || v === 'yellow') ? v : 'light'; }catch(e){ return 'light'; } }
 function wrtThemeApply(){
@@ -2567,7 +2567,7 @@ function wrtThemeApply(){
 }
 function wrtThemeSet(v){ try{ localStorage.setItem(WRT_THEME_KEY, v); }catch(e){} wrtThemeApply(); }
 function wrtSizeSet(v){ try{ localStorage.setItem(EXAM_FONT_KEY, String(v === 'large' ? 1 : v === 'xl' ? 2 : 0)); }catch(e){} examFontApply(); }
-/* 打开面板时把当前档位勾上（否则永远显示默认值） */
+/* Check the current step when opening the panel (otherwise it always shows the default value) */
 function wrtOptionSync(){
   const t = wrtThemeLevel(), f = examFontLevel();
   const ct = document.querySelector('#exOptionPanel input[name="exCt"][value="' + t + '"]'); if(ct) ct.checked = true;
@@ -2578,61 +2578,61 @@ function wrtOptionSync(){
 function openFullTask(){
   const it = WRT_FULL.idx === 0 ? WRT_FULL.items.small : WRT_FULL.items.big;
   const kind = WRT_FULL.idx === 0 ? 'small' : 'big';
-  /* 🔴 这里必须走 Direct（不弹框）：完整模考已经在「点开始」时问过一次，
-     Task1↔Task2 切换会反复进这个函数，走 openExam 会变成每切一次弹一次。 */
+  /* 🔴 This must go through Direct (no dialog): the full mock exam already asked once at 'Start',
+     and Task1↔Task2 switching enters this function repeatedly; going through openExam would pop the dialog on every switch. */
   openExamDirect(it, kind, WRT_FULL.timerMin);
-  /* openExamDirect 内部按单篇 20/40 起表 —— 连考要的是「整场剩余」。
-     🔴 EXAM-TIMER-CHOICE-1：整场选了不计时（timerMin===0）就**不能**再套 60 分钟倒计时，
-        改成正计时并留着已用时间；选了计时则按剩余总时长起表。 */
+  /* openExamDirect starts the timer at 20/40 for a single task internally — back-to-back needs 'remaining time for the whole session'.
+     🔴 EXAM-TIMER-CHOICE-1: if the whole session was set to untimed (timerMin===0), we must **not** impose a 60-minute countdown;
+        switch to count-up and keep the elapsed time; if timed, start from the remaining total duration. */
   if(WRT_FULL.timerMin === 0){
     examStartTimer('up', 0);
   } else {
     const left = Math.max(1, Math.round((WRT_FULL.deadline - Date.now()) / 1000));
     examStartTimer('down', left * 1000);
   }
-  /* 顶栏标注进的是完整模考第几篇 */
+  /* Label in the top bar indicating which task of the full mock exam is active */
   const pl = $('#examPartLabel'); if(pl) pl.textContent = 'Task ' + (WRT_FULL.idx + 1);
   const sb = $('#examStepBadge'); if(sb) sb.textContent = String(WRT_FULL.idx + 1);
   const sl = $('#examStepLabel'); if(sl) sl.textContent = 'Task ' + (WRT_FULL.idx + 1);
     const fin = $('#examFinish'); if(fin) fin.textContent = WRT_FULL.idx === 0 ? 'Finish section → Task 2' : 'Finish section';
   wrtRestoreDraft();
   const bar = document.getElementById('examBarLeft'); if(bar) bar.innerHTML = wrtSwitchHtml();
-  wrtBindSwitch();   /* 10/15 元素级绑定（document 委托在软导航下不触发） */
-  /* 10/15 补 Option 面板入口（写作页原本没有 ☰）*/
+  wrtBindSwitch();   /* 10/15 element-level binding (document delegation does not fire under soft navigation) */
+  /* 10/15 add the Option panel entry (the writing page originally had no ☰) */
   if(!document.getElementById('exOptionPanel')) wrtInjectOption();
-  /* 10/15 每次切篇都把配色/字号重新应用到当前壳（否则换篇后丢档位） */
+  /* 10/15 reapply the colour scheme/font size to the current shell on every task switch (otherwise the settings are lost after switching) */
   wrtThemeApply(); examFontApply(); wrtOptionSync();
 }
 
-/* Task 1 交卷 → 直接切 Task 2（不退出全屏）；Task 2 交卷 → 走原有评分流程 */
+/* Submitting Task 1 → switch directly to Task 2 (do not exit full screen); submitting Task 2 → follow the original scoring flow */
 function writingFullAdvance(){
   wrtSaveDraft();
   if(!WRT_FULL.active) return false;
   if(WRT_FULL.idx === 0){
     WRT_FULL.idx = 1;
     setTimeout(openFullTask, 60);
-    return true;   /* 已接管，不退出 */
+    return true;   /* Taken over; do not exit */
   }
   WRT_FULL.active = false;
-  return false;    /* 最后一篇：交回原有流程 */
+  return false;    /* Last task: hand back to the original flow */
 }
 
 function renderExamList(){
   const data = window.WRITING_PROMPTS || { big:[], small:[] };
-  const _fel = $('#examFilter'), _sel = $('#examSubFilter');   // 10/11 第 7 项：两页公用，缺省容错
+  const _fel = $('#examFilter'), _sel = $('#examSubFilter');   // 10/11 item 7: shared by both pages, tolerant of missing values
   const filter = (_fel ? _fel.value : '') || 'all';
   const subFilter = (_sel ? _sel.value : '') || 'all';
   const box = $('#examList');
   if(!box) return;
 
-  // 题型自动判定（10/2：大作文扩到 5 类——优缺点型/双问题型从 Report/观点型 里分出来）
+  // Automatic question-type detection (10/2: Task 2 expanded to 5 types — advantages/disadvantages type and double-question type split out from Report/opinion type)
   function detectBigSubType(en, meta){
     const t = (en || '').toLowerCase(), m = (meta || '').toLowerCase();
     if(/discuss both (views|sides)|discuss these two points/.test(t)) return '讨论型';
     if(/advantages? and disadvantages|advantages? outweigh|benefits? and drawbacks?|positive or negative/.test(t)) return '优缺点型';
     if(/to what extent do you agree or disagree|do you agree or disagree|what is your opinion/.test(t)) return '观点型';
     if(/what are the (main )?(causes|reasons|problems|solutions|effects|impacts)/.test(t) || m.indexOf('report') >= 0) return 'Report';
-    /* 双问题型：一段题干里出现两个及以上问号（如 Why is this the case? Do you think…），且没落进上面任何一类 */
+    /* Double-question type: two or more question marks appear in a single prompt (e.g. Why is this the case? Do you think…), and it did not fall into any category above */
     if(((en || '').match(/\?/g) || []).length >= 2) return '双问题型';
     return '观点型';
   }
@@ -2645,13 +2645,13 @@ function renderExamList(){
     return '静态图';
   }
 
-  // 建立 examNo → 最新评分记录 索引（用于卡片打勾 + 总分）
+  // Build an examNo → latest scoring record index (used for card checkmarks + overall score)
   const scoreMap = {};
   (DATA.writingScores || []).forEach(rec => {
-    // 修(g 键口径)：小作文真题记录存 examNo 时带 'T' 前缀（'T3'，见 examStopAndScore 的写入），
-    // 而下方 recKey 用裸题号（3）→ 键对不上，小作文真题练完后 ✓ 与预估分永不显示。剥前缀归一化，兼容旧记录。
+    // Fix (g key convention): Task 1 real-exam records store examNo with a 'T' prefix ('T3', see the write in examStopAndScore),
+    // while recKey below uses the bare question number (3) → keys do not match, so after practising a Task 1 real-exam question the ✓ and estimated score never show. Strip the prefix to normalize, keeping old records compatible.
     const key = (rec.type === '大作文' ? 'big:' : 'small:') + String(rec.examNo != null ? rec.examNo : '').replace(/^T/, '');
-    // 仅取第一条（最新写入的为最后一条，这里覆盖为最新）
+    // Take only the first entry (the most recently written is the last one; here it is overwritten to the latest)
     scoreMap[key] = rec;
   });
 
@@ -2662,14 +2662,14 @@ function renderExamList(){
     const zh = kind === 'big' ? it.zh : '';
     const en = kind === 'big' ? it.en : (it.title || '');
     const summary = summarizeExamTitle(kind, it);
-    // 评分记录匹配
+    // Match scoring records
     const recKey = (kind === 'big' ? 'big:' : 'small:') + it.no;
     const rec = scoreMap[recKey];
     const doneMark = rec ? '<span class="ei-done" title="已练过">✓</span>' : '';
     const scoreMark = rec && rec.result && rec.result.overall != null
       ? '<span class="ei-score" title="预估总分">'+escapeHtml(rec.result.overall)+'<i>/9</i></span>'
       : '';
-    // 原文预览（取作文前 40 字）
+    // Original-text preview (take the first 40 characters of the essay)
     const preview = rec && rec.essay
       ? '<div class="ei-prev">'+escapeHtml(rec.essay.replace(/\s+/g,' ').slice(0, 40))+(rec.essay.length > 40 ? '…' : '')+'</div>'
       : '<div class="ei-prev ei-prev-empty">尚未练习</div>';
@@ -2699,8 +2699,8 @@ function renderExamList(){
     items.forEach(it => { it.subType = kind === 'big' ? detectBigSubType(it.en, it.meta) : detectSmallSubType(it.title); });
     const groups = {};
     items.forEach(it => { (groups[it.subType] = groups[it.subType] || []).push(it); });
-    /* 10/2 修：顺序表必须与 detectBigSubType 的全部分组一致——之前漏了新分出来的
-       「优缺点型/双问题型」，归进这两组的题（如大作文 #56）建了组却永不渲染。 */
+    /* Fix on 10/2: the ordering table must match all groups in detectBigSubType — previously the newly split-out
+       'advantages/disadvantages type / double-question type' were missing, so questions assigned to those groups (e.g. Task 2 #56) created a group but were never rendered. */
     const order = kind === 'big' ? ['观点型','讨论型','优缺点型','双问题型','Report','未分类'] : ['动态图','静态图','地图题','流程图','未分类'];
     order.filter(st => groups[st] && groups[st].length).forEach(st => {
       if(subFilter !== 'all' && st !== subFilter) return;
@@ -2720,9 +2720,9 @@ function renderExamList(){
   });
 }
 
-/* 10/8 字号三档（对齐官方机考 Text Size：Regular 20 / Large 23 / Extra large 27 —— 官方依据
-   IDP 官网「How IELTS on Computer works」+ 官方 Quick Guide，两个独立来源一致）。
-   0=Regular 1=Large 2=Extra large，本机记忆（不进 DATA，免登记 mergeData）；作用范围 = 题面 + 作答区。 */
+/* 10/8 three font-size steps (aligned with official computer-based Test Text Size: Regular 20 / Large 23 / Extra large 27 — official basis:
+   IDP website 'How IELTS on Computer works' + official Quick Guide, two independent sources agree).
+   0=Regular 1=Large 2=Extra large, stored locally (not in DATA, so no mergeData registration needed); scope = question text + answer area. */
 const EXAM_FONT_KEY = 'ielts_wt_font_v1';
 function examFontLevel(){
   try{ const v = Number(localStorage.getItem(EXAM_FONT_KEY)); return (v === 1 || v === 2) ? v : 0; }catch(e){ return 0; }
@@ -2732,14 +2732,14 @@ function examFontApply(){
   const lv = examFontLevel();
   pr.classList.remove('exam-fs-0','exam-fs-1','exam-fs-2');
   pr.classList.add('exam-fs-' + lv);
-  /* 10/16：Aa 字号钮已删，字号走 ☰ 的 Size（wrtSizeSet） */
+  /* 10/16: the Aa font-size button has been removed; font size now goes through ☰ Size (wrtSizeSet) */
 }
-/* 🔴 10/20 模考锁（写作机考）：三处进入点（openRecordExamView / openExam / 评分面板直通）
-   都会加 body.exam-fullscreen，退出统一走 exitExam()。这里封两个函数，
-   避免「加了 class 但忘了加锁」——10/15 的教训就是 bank.js 加了 EXAM_STATE 上报，
-   writing/speaking 全漏，SW 一更新就把人刷出去。
-   ① examEnterLock：开锁 + 上报 SW「正在考试中」
-   ② examExitLock：解锁 + 取消 SW 保护（flushHeal=true = 真正离开考场才执行待刷新） */
+/* 🔴 10/20 mock-exam lock (writing computer-based test): all three entry points (openRecordExamView / openExam / direct from the scoring panel)
+   add body.exam-fullscreen, and exit uniformly goes through exitExam(). Two functions are wrapped here
+   to avoid 'class added but lock forgotten' — the 10/15 lesson was that bank.js added EXAM_STATE reporting,
+   writing/speaking both missed it, and a SW update logged the user out.
+   ① examEnterLock: acquire the lock + report to SW 'exam in progress'
+   ② examExitLock: release the lock + cancel SW protection (flushHeal=true = perform the pending refresh only when truly leaving the exam) */
 function examEnterLock(){
   try{
     if(typeof hubExamLock === 'function') hubExamLock(true, '写作进行中，先交卷或退出再切换页面');
@@ -2757,8 +2757,8 @@ function examExitLock(flushHeal){
   }catch(e){}
 }
 
-/* 10/8 晚 她要求：点评分记录 → 直接进「左题目 + 我的作文 / 右评分结果」全屏视图
-   （替代旧的展开折叠）。复用 #examPractice 布局；不启动计时、隐藏 Finish；退出回评分面板。 */
+/* Evening of 10/8, she requested: clicking a scoring record → go straight to the full-screen view of 'question + my essay on the left / scoring result on the right'
+   (replacing the old expand/collapse). Reuse the #examPractice layout; do not start the timer, hide Finish; exiting returns to the scoring panel. */
 function openRecordExamView(rec){
   if(!rec || !rec.result) return;
   const isBig = rec.type !== '小作文';
@@ -2776,7 +2776,7 @@ function openRecordExamView(rec){
   wrtSyncStaticTask(partNo);
   $('#examInstr').textContent = isBig ? 'You should spend about 40 minutes on this task. Write at least 250 words.'
                                       : 'You should spend about 20 minutes on this task. Write at least 150 words.';
-  /* 题目来源三级回退：自练记录存了题干 → 真题按编号从题库取（含图表）→ 模板记录用模板名 */
+  /* Three-level fallback for question source: self-practice record has the prompt text stored → real-exam question looked up by number in the bank (including charts) → template record uses the template name */
   let qHtml = '';
   if(rec.topic){
     qHtml = '<div class="ei-en">' + escapeHtml(rec.topic) + '</div>';
@@ -2800,18 +2800,18 @@ function openRecordExamView(rec){
   const ft = $('#examAFoot'); if(ft) ft.hidden = true;
   const rbox = $('#examResult');
   if(rbox){ rbox.hidden = false; rbox.innerHTML = srPanelHtml(rec.result, rec.type === '小作文'); }
-  const tw = $('#examTimerWrap'); if(tw) tw.style.display = 'none';   // 回看记录不该显示计时器
-  const fin = $('#examFinish'); if(fin) fin.hidden = true;            // 也不该有 Finish
+  const tw = $('#examTimerWrap'); if(tw) tw.style.display = 'none';   // Review records should not show the timer
+  const fin = $('#examFinish'); if(fin) fin.hidden = true;            // Nor should they have Finish
   examFontApply();
 }
 
-/* 10/14 字数提示：不足目标字数时醒目提示（暖色 + 差多少词），达标恢复中性色。
-   分档：大作文 Task2 250 / 小作文 Task1 150（官方机考要求，IDP 官网口径）。
-   三处原本各写一遍 textContent，统一走它，避免漏改。
+/* 10/14 word-count hint: when below the target, show a prominent hint (warm color + how many words short); restore the neutral color once met.
+   Tiers: Task 2 essay 250 / Task 1 150 (official computer-based test requirement, per IDP's official site).
+   Three places originally each wrote textContent; all now go through this one helper so none are missed.
 
-   🔴 MOCK-WRT-BAR-1（10-28 she 报、10-30 执行）：「Task 1 还需 150 词」这段文案她要求
-   **整段不显示**。她只反对文案，没反对颜色提示 —— 所以 `low` class 照旧按达标与否切换
-   （数字仍是暖色，一眼能看出还没够），只是不再写「还需 N 词」那几个字。 */
+   🔴 MOCK-WRT-BAR-1 (reported by her 10-28, implemented 10-30): she requires the "Task 1 needs another 150 words" copy
+   **not to be displayed at all**. She only objected to the copy, not the color hint — so the `low` class still toggles on meeting the target
+   (the numbers stay warm-colored, so it's obvious at a glance when short), just without the "needs another N words" text. */
 function examShowCount(n, kind){
   const el = document.getElementById('examWordCount');
   if(!el) return;
@@ -2821,8 +2821,8 @@ function examShowCount(n, kind){
   else el.classList.add('low');
 }
 
-/* EXAM-TIMER-CHOICE-1：单篇写作（Task 1 / Task 2）进场先问要不要计时。
-   默认按官方时长（Task2 40 / Task1 20），档位随题型给。 */
+/* EXAM-TIMER-CHOICE-1: single-piece writing (Task 1 / Task 2) asks on entry whether to time it.
+   Defaults to the official durations (Task2 40 / Task1 20); the options follow the task type. */
 function openExam(item, kind){
   if(!examTimer) return;
   var defMin = (kind === 'big') ? 40 : 20;
@@ -2830,7 +2830,7 @@ function openExam(item, kind){
     openExamDirect(item, kind, (min > 0) ? Math.round(min) : 0);
   });
 }
-/* 自练题（评分 tab「保存题目，开始练」）同样先问一次，默认 40 分钟 */
+/* Self-practice questions (scoring tab "Save question, start practice") also ask once first; default 40 minutes */
 function openExamCustom(){
   if(!examTimer) return;
   wrtTimerGate('wrt', 40, function(min){
@@ -2839,24 +2839,24 @@ function openExamCustom(){
 }
 
 function openExamDirect(item, kind, timerMin){
-  if(!examTimer) return;   // 10/8 兜底：初始化异常时不许抛 TypeError 打断（她侧实抓过）
+  if(!examTimer) return;   // 10/8 fallback: initialization errors must not throw a TypeError and interrupt the flow (she actually hit this on her side)
   examTimer.cur = { kind, no: item.no };
-  /* 🔴 WRT-SPACE-1（10-27 她：「这个写作的练习页面不够精致，尺寸方面有问题，间距之类的都很奇怪」）：
-     根因之一在这里 —— #examPractice 住在 #examPanel 里，但这个入口只打开了 #examPractice，
-     **忘了打开父级 #examPanel**，于是整条考试视图的 display 是 none、所有元素 0x0。
-     另外两个入口（openRecordExamView / 评分 tab 自练）都写了 `$('#examPanel').hidden = false`，
-     只有真题列表这个入口漏了 —— 三种进考试的方式里，偏偏最常用的那条是坏的。
-     （她截图里那种「挤在一起、间距很奇怪」就是父级 none 下布局算不准造成的。） */
+  /* 🔴 WRT-SPACE-1 (10-27 she: "this writing practice page isn't polished enough, the sizing is off, spacing and such all look weird"):
+     one of the root causes is here — #examPractice lives inside #examPanel, but this entry point only opened #examPractice
+     and **forgot to open the parent #examPanel**, so the entire exam view had display: none and every element was 0x0.
+     The other two entry points (openRecordExamView / self-practice in the scoring tab) both set `$('#examPanel').hidden = false`;
+     only this real-question list entry point missed it — of the three ways into the exam, the most commonly used one was broken.
+     (The "cramped together, weird spacing" look in her screenshot was caused by layout miscalculating under a parent with display: none.) */
   const _panel = $('#examPanel'); if(_panel) _panel.hidden = false;
   $('#examHome').hidden = true;
   $('#examPractice').hidden = false;
   if(!document.getElementById('exOptionPanel')) wrtInjectOption();
-  document.body.classList.add('exam-fullscreen');   // 进入全屏沉浸式
+  document.body.classList.add('exam-fullscreen');   // Enter full-screen immersive mode
   examEnterLock();
   const isBig = kind === 'big';
   const partNo = isBig ? 2 : 1;
   const typeLabel = isBig ? '大作文 Task 2' : '小作文 Task 1';
-  /* 10/15 加空守卫：这三个节点在组卷模考里由切换器一并输出，任何一处缺失都不该让整段中断 */
+  /* 10/15 added null guards: these three nodes are all emitted by the switcher in assembled mock exams; a missing one must not break the whole block */
   const pl = $('#examPartLabel'); if(pl) pl.textContent = 'Task ' + partNo;
   const sb = $('#examStepBadge'); if(sb) sb.textContent = String(partNo);
   const sl = $('#examStepLabel'); if(sl) sl.textContent = 'Task ' + partNo;
@@ -2876,10 +2876,10 @@ function openExamDirect(item, kind, timerMin){
   }
   $('#examEssay').value = '';
 
-  // 草稿恢复：若该题已有未提交草稿，弹框询问「重新写 / 继续写」
+  // Draft recovery: if this question already has an unsubmitted draft, show a dialog asking "Start over / Continue writing"
   let draftEssay = '';
-  /* AUDIT-D2-1-PROTECT：记下「我进场时读到的这份」的 date 与正文。
-     examSaveDraft() 靠这两个值判断「存储里的是不是我手里这份」，不是就说明别人后来改过。 */
+  /* AUDIT-D2-1-PROTECT: record the date and body of "the copy I read when I entered".
+     examSaveDraft() uses these two values to tell whether the stored copy is the one in hand; if not, someone else changed it later. */
   let draftDate0 = 0, draftBase0 = null;
   try{
     const dk = 'ielts_wt_draft_' + kind + '_' + item.no;
@@ -2893,8 +2893,8 @@ function openExamDirect(item, kind, timerMin){
       }
     }
   }catch(e){ console.warn('draft read failed', e); }
-  /* AUDIT-D2-1-PROTECT（10/28）：把「我进场时读到的那份」的 date 与正文挂到 cur 上，
-     examSaveDraft() 写前用它判断存储里的是不是我手里这份（不是 = 别人后来改过，不覆盖）。 */
+  /* AUDIT-D2-1-PROTECT (10/28): attach the date and body of "the copy I read when I entered" to cur;
+     examSaveDraft() uses them before writing to decide whether the stored copy is the one in hand (not = someone else changed it later, so don't overwrite). */
   if(examTimer.cur){
     examTimer.cur._draftDate = draftDate0;
     examTimer.cur._draftBase = draftBase0;
@@ -2906,43 +2906,43 @@ function openExamDirect(item, kind, timerMin){
     } else {
       try{ localStorage.removeItem('ielts_wt_draft_' + kind + '_' + item.no); }catch(e){}
       $('#examEssay').value = '';
-      /* AUDIT-D2-1-PROTECT：「重新写」= 她主动丢弃旧稿，基线一并归零，
-         否则之后正常保存会被误判成「别人更新过」而跳过。 */
+      /* AUDIT-D2-1-PROTECT: "Start over" = she actively discards the old draft, so the baseline is reset to zero as well,
+          otherwise later normal saves would be misjudged as "someone else updated it" and skipped. */
       if(examTimer.cur){ examTimer.cur._draftDate = 0; examTimer.cur._draftBase = null; }
     }
-    // 9/16 修：同样改走 wtCountWords（原 /\b[\w'-]+\b/g 遇到中文算 0 词，与 AI 评分 tab 口径不一致）
+    // 9/16 fix: likewise route through wtCountWords (the original /\b[\w'-]+\b/g counted 0 words for Chinese, inconsistent with the AI scoring tab)
     const n = wtCountWords($('#examEssay').value);
     examShowCount(n, examTimer.cur ? examTimer.cur.kind : 'big');
   } else {
-    // 修：原写法在 if 块之后无条件把词数清零，刚恢复的草稿词数立刻被盖成 0
+    // Fix: the original code unconditionally zeroed the word count after the if block, so a just-restored draft's word count was immediately overwritten to 0
     examShowCount(0, examTimer.cur ? examTimer.cur.kind : 'big');
   }
   $('#examResult').hidden = true;
-  const fold = $('#examEssayFold'); if(fold){ fold.hidden = true; fold.open = false; }   // 我的作文收起栏：提交后才显示，练习中隐藏（9/10 之之）
+  const fold = $('#examEssayFold'); if(fold){ fold.hidden = true; fold.open = false; }   // My essay collapsible section: shown only after submission, hidden during practice (9/10 Zhizhi)
   const eo = $('#examEssayOrig'); if(eo) eo.textContent = '';
-  $('#examEssay').hidden = false;   // 恢复输入区（上一题提交时被隐藏）
+  $('#examEssay').hidden = false;   // Restore the input area (hidden when the previous question was submitted)
   const ft = $('#examAFoot'); if(ft) ft.hidden = false;
-  // 10/8 她拍板：考场模式 checkbox 退役 —— 恒倒计时（Task 2 40min / Task 1 20min），到点弹框自选
-  const _tw = $('#examTimerWrap'); if(_tw) _tw.style.display = '';   // 从「记录回看」视图回来时还原
+  // 10/8 she approved: the exam-mode checkbox is retired — always countdown (Task 2 40min / Task 1 20min); when time is up, a dialog lets you choose
+  const _tw = $('#examTimerWrap'); if(_tw) _tw.style.display = '';   // Restore when coming back from the "record review" view
   const _fin = $('#examFinish'); if(_fin) _fin.hidden = false;
-  wrtThemeApply();   // 配色档位与字号一样跨题保留；面板与卷面同时恢复
-  examFontApply();   // 10/8 官方字号三档：进场应用本机档位
-  /* EXAM-TIMER-CHOICE-1：按选择框结果起表。null/0 = 不计时 → 正计时向上跑（examLimitMs 不再套用） */
+  wrtThemeApply();   // The color tier persists across questions like font size; panel and paper are restored together
+  examFontApply();   // 10/8 three official font sizes: apply the local setting on entry
+  /* EXAM-TIMER-CHOICE-1: start the timer according to the selection box result. null/0 = no timing → count up instead (examLimitMs no longer applies) */
   var _wa = wrtTimerArgs(timerMin);
   examStartTimer(_wa[0], _wa[1]);
 }
 
-/* 10/8 她拍板：评分面板「保存题目，开始练」→ 直通真题全屏（左题右答，复用 #examPractice）。
-   cur.custom 标记自练题：评分走 examStopAndScore 同一条链（prompt 带题目 → 切题度判定），
-   落库 examNo 为空、topic 带题干。 */
+/* 10/8 she approved: scoring panel "Save question, start practice" → straight into the full-screen real-question view (question left, answer right, reusing #examPractice).
+   cur.custom marks a self-practice question: scoring goes through the same examStopAndScore chain (prompt includes the question → on-topic judgment),
+   stored with examNo empty and topic carrying the question stem. */
 function openExamCustomDirect(timerMin){
-  if(!examTimer) return;   // 10/8 兜底：初始化异常时不许抛 TypeError 打断（她侧实抓过）
+  if(!examTimer) return;   // 10/8 fallback: initialization errors must not throw a TypeError and interrupt the flow (she actually hit this on her side)
   const isBig = $('#scoreType').value !== '小作文';
   const topic = ($('#scoreTopic') ? $('#scoreTopic').value.trim() : '') || (function(){ try{ return localStorage.getItem('wt_score_topic_v1') || ''; }catch(e){ return ''; } })();
   examTimer.cur = { kind: isBig ? 'big' : 'small', no: 'custom', custom: true };
-  /* ⚠️ #examPractice 住在 #examPanel 里，而入口在评分 tab —— examPanel 必须跟着打开，
-     同时把其他 tab 面板（含评分面板自己）全部藏掉，否则全屏考试上面叠着一截评分页
-     （她 16:16 截图实抓；与模考 showOnlyMockView 同一族教训：视图互斥别指望 tab 切换器）。 */
+  /* ⚠️ #examPractice lives inside #examPanel, while the entry point is in the scoring tab — examPanel must be opened along with it,
+     and all other tab panels (including the scoring panel itself) must be hidden at the same time, otherwise a strip of the scoring page sits on top of the full-screen exam
+     (she caught this in a 16:16 screenshot; same family of lessons as showOnlyMockView in mock exams: don't expect the tab switcher to handle view mutual exclusion). */
   $('#examPanel').hidden = false;
   $('#tplPanel').hidden = true;
   $('#bankPanel').hidden = true;
@@ -2964,7 +2964,7 @@ function openExamCustomDirect(timerMin){
   $('#examQNote').textContent = isBig
     ? 'Give reasons for your answer and include any relevant examples from your own knowledge or experience.'
     : 'Summarise the information by selecting and reporting the main features, and make comparisons where relevant.';
-  // 草稿恢复（同 openExam 的英文弹框口径）
+  // Draft recovery (same English dialog wording as openExam)
   let draftEssay = '';
   let draftDate0 = 0, draftBase0 = null;
   try{
@@ -2978,7 +2978,7 @@ function openExamCustomDirect(timerMin){
       }
     }
   }catch(e){ console.warn('draft read failed', e); }
-  /* AUDIT-D2-1-PROTECT：自练题同口径挂基线 */
+  /* AUDIT-D2-1-PROTECT: self-practice questions attach the baseline the same way */
   if(examTimer.cur){
     examTimer.cur._draftDate = draftDate0;
     examTimer.cur._draftBase = draftBase0;
@@ -2988,7 +2988,7 @@ function openExamCustomDirect(timerMin){
     $('#examEssay').value = ok ? draftEssay : '';
     if(!ok){
       try{ localStorage.removeItem('ielts_wt_draft_' + examTimer.cur.kind + '_custom'); }catch(e){}
-      /* AUDIT-D2-1-PROTECT：同上，主动丢弃后基线归零 */
+      /* AUDIT-D2-1-PROTECT: same as above, baseline reset to zero after actively discarding */
       if(examTimer.cur){ examTimer.cur._draftDate = 0; examTimer.cur._draftBase = null; }
     }
   } else $('#examEssay').value = '';
@@ -2999,48 +2999,48 @@ function openExamCustomDirect(timerMin){
   const eo = $('#examEssayOrig'); if(eo) eo.textContent = '';
   $('#examEssay').hidden = false;
   const ft = $('#examAFoot'); if(ft) ft.hidden = false;
-  const _tw = $('#examTimerWrap'); if(_tw) _tw.style.display = '';   // 从「记录回看」视图回来时还原
+  const _tw = $('#examTimerWrap'); if(_tw) _tw.style.display = '';   // Restore when coming back from the "record review" view
   const _fin = $('#examFinish'); if(_fin) _fin.hidden = false;
-  examFontApply();   // 10/8 官方字号三档：进场应用本机档位
-  /* EXAM-TIMER-CHOICE-1：按选择框结果起表。null/0 = 不计时 → 正计时向上跑（examLimitMs 不再套用） */
+  examFontApply();   // 10/8 three official font sizes: apply the local setting on entry
+  /* EXAM-TIMER-CHOICE-1: start the timer according to the selection box result. null/0 = no timing → count up instead (examLimitMs no longer applies) */
   var _wa = wrtTimerArgs(timerMin);
   examStartTimer(_wa[0], _wa[1]);
 }
 
 function examStopAndScore(){
-  // 自动评分（复用官方 4 维度 prompt）。此处独立实现，避免依赖 scoreEssay 的 DOM。
+  // Auto-scoring (reuses the official 4-dimension prompt). Implemented independently here to avoid depending on scoreEssay's DOM.
   const essay = $('#examEssay').value.trim();
   const cur = examTimer.cur || {};
   const type = cur.kind === 'big' ? '大作文' : '小作文';
-  /* 10/8 自练题（cur.custom）带题目评分：prompt 追加切题度判定（与评分面板 10/8 同款）；
-     真题流程无题目 → 与旧版 prompt 完全一致。 */
+  /* 10/8 self-practice question (cur.custom) scoring with a question: the prompt appends an on-topic judgment (same as the scoring panel 10/8 version);
+     the real-question flow has no question → identical to the old prompt. */
   const customTopic = cur.custom ? (function(){ try{ return localStorage.getItem('wt_score_topic_v1') || ''; }catch(e){ return ''; } })() : '';
-  // 9/16/9/17 的「字数不足拦截」于 10/8 她拍板退役：不写够也能交，AI 在反馈里提醒最好写够。
-  // 真实规则：缺 ≤10 词不扣分，缺 >10 词才扣（写进 prompt，见【词数规则】）。只拦空白卷。
+  // The "insufficient word count block" from 9/16/9/17 was retired by her decision on 10/8: you can submit without writing enough; the AI reminds you in its feedback that you should write enough.
+  // Actual rule: up to 10 words short is not penalized; only more than 10 words short is penalized (written into the prompt, see [Word-count rules]). Only blank papers are blocked.
   const min = wtMinWords(type);
   const wc2 = wtCountWords(essay);
   if(!wc2){ toast('Nothing to score yet — write your response first.'); return; }
   const isTask1 = type === '小作文';
   const dim = isTask1 ? 'TA（Task Achievement 任务完成）' : 'TR（Task Response 任务回应）';
-  const btn = $('#examScoreBtn');   // 手动评分按钮可能不存在（HTML 未提供），空值安全
-  // 修：finally 里原本引用了未声明的 btnHtml（作用域内只有 scoreEssay/scoreTemplate 各自的局部
-  // btnHtml）→ ReferenceError；且 btn 为 null 时 btn.disabled 也直接 TypeError。声明处缓存 + finally 统一守卫。
+  const btn = $('#examScoreBtn');   // The manual scoring button may not exist (HTML doesn't provide it); null-safe
+  // Fix: the finally block originally referenced an undeclared btnHtml (the scope only has scoreEssay/scoreTemplate's own local
+  // btnHtml) → ReferenceError; and when btn is null, btn.disabled also throws a TypeError. Cache it where declared + unified guard in finally.
   const btnHtml = btn ? btn.innerHTML : '';
   if(btn){ btn.disabled = true; btn.textContent = '评分中…'; }
-  /* WRT-TIMER-1（10-27 她：「提交之后还会继续计时，逻辑不对」）：
-     提交＝这一篇写完了，计时必须当场停。原来只有 exitExam() 里调 examStopTimer()，
-     她提交出分后不退场 → setInterval 继续每秒跑，屏幕上计时读数一直在涨。
-     放在「校验通过、真要发请求」这个点之后（空白卷 return 之前不能停表：
-     那时她还留在练习态，表得继续走）。 */
+  /* WRT-TIMER-1 (10-27 she: "it keeps timing after submission — that logic is wrong"):
+     submitting = this essay is done, so the timer must stop on the spot. Originally only exitExam() called examStopTimer(),
+     and she doesn't leave after submitting and getting a score → setInterval keeps running every second and the on-screen timer reading keeps climbing.
+     Placed after the "validation passed, really about to send the request" point (the timer must not stop before the blank-paper return:
+     at that moment she is still in practice state, so the timer should keep running). */
   examStopTimer();
-  /* WRT-TIMER-2 配套：按钮也得一起收起来。否则「Pause/Resume」还挂着，
-     用户点一下 examResumeTimer() 就又把表跑起来了 —— 停表停了个寂寞。 */
+  /* WRT-TIMER-2 companion: the buttons must be put away too. Otherwise "Pause/Resume" is still there,
+     and a single click on examResumeTimer() restarts the timer — stopping the timer achieves nothing. */
   const _tb0 = $('#examTimerBtn');
   if(_tb0){ _tb0.textContent = 'Submitted'; _tb0.disabled = true; }
   const box = $('#examResult');
   box.hidden = false;
   box.innerHTML = wtScoringHtml('AI 正在批改中');   /* WRT-PENDANT-1 */
-  /* 10/8 有题目（自练题）时追加切题度判定要求 */
+  /* 10/8 when there is a question (self-practice), append the on-topic judgment requirement */
   const topicBlock = customTopic ? `
 8. 用户消息里提供了「题目」。额外输出 topicJudge：
    a. verdict：只能选「切题」「部分偏题」「偏题」——判全文是否真正回答了题目问的问题（立场有没有答、论点有没有跑出题目范围）。
@@ -3084,43 +3084,43 @@ ${ANCHOR_TABLE_EN}
   (async () => {
     try{
       const content = await callRelay('writing_score', messages, 0.4, { max_tokens: 8192, json_mode: true });   /* WRT-JSONTRUNC-1 + WRT-JSONLOOSE-1 */
-      /* 评分请求已经成功返回 = 本场已交卷，立刻释放全站考试锁；即使下面 AI 格式异常
-         走了早退，也不该把用户继续锁在“考试进行中”。
-         但完整模考里 Task1 到点走 examTimeUpSubmit 也会进这里，此时 WRT_FULL.active 仍为 true、
-         Task2 未做，不能在交 Task1 时就解锁导航 —— 只在非模考（或模考最后一篇 active 已置 false）时解锁。 */
+      /* The scoring request has returned successfully = this exam has been submitted, so release the site-wide exam lock immediately; even if the AI format is malformed below
+         and we take the early exit, the user should not stay locked in "exam in progress".
+         But in a full mock exam, Task1 reaching time-up via examTimeUpSubmit also lands here; at that point WRT_FULL.active is still true and
+         Task2 is not done, so navigation must not be unlocked when Task1 is submitted — only unlock for non-mock exams (or when the last piece of a mock exam has active set to false). */
       if(!(typeof WRT_FULL !== 'undefined' && WRT_FULL && WRT_FULL.active)) examExitLock(false);
-      /* 同 1114：先 wtValid 拦残缺，再 wtBandUp 做 +0.5（88659bd3 曾把上浮弄丢） */
-      /* WRT-TRUNC-1：wtValid 拦下残缺对象后先试截断兜底 —— 她那次 AI 已给出 5.5 与多数语法，
-         整份显示原文等式逼她重交，不是她要的结果。救得回就渲染，救不回才降级。 */
+      /* Same as 1114: wtValid first to reject malformed results, then wtBandUp applies +0.5 (88659bd3 once lost the upward adjustment) */
+      /* WRT-TRUNC-1: after wtValid rejects a malformed object, try the truncation fallback first — that time the AI had already given 5.5 and most of the grammar,
+         but showing the whole thing as raw text would force her to resubmit, which is not the result she wanted. If it can be salvaged, render it; only degrade if it can't. */
       let result = wtSalvageScore(aiJson(content), content);
       if(!result){
         box.innerHTML = '<div class="ts-sec"><h4>AI 原文（没按格式回）</h4><div style="white-space:pre-wrap;font-size:14px;line-height:1.8">'+escapeHtml(content)+'</div></div>';
         toast('AI 返回格式异常，已显示原文');
         return;
       }
-      // 10/10 批③：右栏 = 统一批改面板（srPanelHtml，与整篇评分/记录回看同源）；
-      // 左栏「My response」= 原文带内联标注（grammar 错处红波浪 / good 好句绿线）
+      // 10/10 batch ③: right column = unified correction panel (srPanelHtml, same source as full-essay scoring / record review);
+      // Left column "My response" = original text with inline annotations (red wavy underline for grammar errors / green line for good sentences)
       box.innerHTML = srPanelHtml(result, isTask1);
-      // 提交后：右栏=AI 评分（隐藏输入区）；左栏题目保持展开，我的作文默认收起、可展开回看
+      // After submission: right column = AI scoring (input area hidden); left column question stays expanded, my essay collapsed by default and expandable for review
       $('#examEssay').hidden = true;
       const ft2 = $('#examAFoot'); if(ft2) ft2.hidden = true;
       const eo2 = $('#examEssayOrig'); if(eo2) eo2.innerHTML = srAnnotate(essay, result);
-      const fo2 = $('#examEssayFold'); if(fo2) fo2.hidden = false;   // 提交后左栏显示「我的作文」回看（9/10 之之）
-      // 存盘：真题模考评分记录持久化（刷新不丢），并回流到回顾页「分项模考」看板
+      const fo2 = $('#examEssayFold'); if(fo2) fo2.hidden = false;   // After submission the left column shows "My essay" for review (9/10 Zhizhi)
+      // Persist: real-question mock exam scoring records are saved (survive refresh) and flow back to the "section mock exams" dashboard on the review page
       try{
         const cur = examTimer.cur || {};
-        const examType = type; // '大作文' / '小作文'
+        const examType = type; // 'big essay' / 'small essay'
         DATA.writingScores = DATA.writingScores || [];
         DATA.writingScores.push({
           id: uid(), date: todayKey(), mode:'exam',
-          examNo: cur.custom ? '' : (cur.no != null ? (cur.kind==='big' ? cur.no : 'T'+cur.no) : ''),   // 10/8 修：自练题不再算出 'Tcustom'
+          examNo: cur.custom ? '' : (cur.no != null ? (cur.kind==='big' ? cur.no : 'T'+cur.no) : ''),   // 10/8 fix: self-practice questions no longer compute 'Tcustom'
           topic: cur.custom ? customTopic : undefined,
           type: examType, essay: essay, result: result, parsed: true
         });
         hubSave();
-        /* 10/8 晚加固（她报「交卷→硬刷新→评分记录消失」，本地/线上按同路径复现不出=环境态劈叉嫌疑；
-           但 localStorage 写入可能被并发写/配额/私婉模式静默吃掉）→ 落库后立即回读校验：
-           记录不在就原样补存一次（hubSave 幂等），再不在就留告警供诊断，绝不静默丢。 */
+        /* 10/8 evening hardening (she reported "submit → hard refresh → scoring record gone"; couldn't reproduce locally or online via the same path = suspicion of environment-state divergence;
+           but localStorage writes can be silently swallowed by concurrent writes/quota/private browsing mode) → read back and verify immediately after saving:
+           if the record isn't there, re-save it as-is once (hubSave is idempotent); if it's still missing, leave a warning for diagnosis — never lose it silently. */
         try{
           const _last = DATA.writingScores[DATA.writingScores.length - 1];
           const _chk = JSON.parse(localStorage.getItem(HUB_KEY) || '{}');
@@ -3129,34 +3129,34 @@ ${ANCHOR_TABLE_EN}
             console.warn('exam score: localStorage 回读缺失，已补写一次', _last.id);
           }
         }catch(_e){ console.warn('exam score: 回读校验失败', _e); }
-        writeSyncMock(examType, result); // 与整篇评分一致，回流分项模考看板
-        /* 10/8 自练题交卷成功 → 标记已交卷（Exit 存草稿时据此跳过）+ 清掉本场草稿：
-           不然下一场弹「发现草稿」让她恢复一篇已经交过卷的作文 */
+        writeSyncMock(examType, result); // Consistent with full-essay scoring, flow back to the section mock exam dashboard
+        /* 10/8 self-practice submission succeeded → mark as submitted (Exit uses this to skip saving a draft) + clear this session's draft:
+           otherwise the next session pops "found a draft", making her restore an essay she already submitted */
         if(cur.custom){
           examTimer.cur.submitted = true;
           try{ localStorage.removeItem('ielts_wt_draft_' + cur.kind + '_custom'); }catch(e){}
         }
-        renderScoreHist(); // 同步刷新「AI 评分」tab 的记录列表
+        renderScoreHist(); // Refresh the record list of the "AI scoring" tab in sync
       }catch(e){ console.warn('exam score save failed', e); }
       toast('评分完成');
     }catch(e){
       box.innerHTML = '<p class="muted">AI 服务暂不可用：'+escapeHtml(e.message)+'</p><p class="muted" style="font-size:13px">过一会儿再试；一直这样就去「意见反馈」告诉我。</p>';
     }finally{
-      // 修：原 finally 无空值守卫（btn 可能为 null）且引用未声明的 btnHtml → 该块每次执行必抛
+      // Fix: the original finally had no null guard (btn may be null) and referenced an undeclared btnHtml → that block threw every time it ran
       if(btn){ btn.disabled = false; btn.innerHTML = btnHtml; }
     }
   })();
 }
 
-/* ===== 写作机考外壳（#examPractice 的 DOM）=====
-   🔴 10/11 第 7 项：写作真题搬进「模考」大 tab 后，机考界面被**两个入口**用到 ——
-     ① writing.html：评分 tab「保存题目，开始练」→ openExamCustom()（自练题）
-     ② bank.html：写作 pane 点一道真题 → openExam()
-   同一段 DOM（顶栏 / 左题目 / 右作答 / 底栏 / 到点弹框）不再在两个 HTML 里各抄一份，
-   改由这里统一注入 —— 改一处即两页同步，不会漂移。
-   两页各放一个空的 <section id="examPractice" hidden></section>，ensureExamShell() 幂等填充。 */
-/* 🔴 10/16 三科上下栏统一：写作壳注入阅读同款 .ex-top/.ex-bar/.ex-option 样式
-   （逐值从 bank.html 内联提取，两处不会漂移；writing.html 没有内联 CSS，靠这里生效） */
+/* ===== Writing computer-based exam shell (the DOM of #examPractice) =====
+   🔴 10/11 item 7: after writing real questions moved into the "mock exam" big tab, the computer-based exam UI is used by **two entry points** —
+     ① writing.html: scoring tab "Save question, start practice" → openExamCustom() (self-practice)
+     ② bank.html: click a real question in the writing pane → openExam()
+   The same DOM (top bar / question left / answer right / bottom bar / time-up dialog) is no longer copied into both HTML files;
+   it is injected from here instead — change one place and both pages stay in sync, no drift.
+   Each page has an empty <section id="examPractice" hidden></section>; ensureExamShell() fills it idempotently. */
+/* 🔴 10/16 unify top/bottom bars across the three subjects: the writing shell injects the same .ex-top/.ex-bar/.ex-option styles as reading
+   (extracted value by value from bank.html's inline styles so the two can't drift; writing.html has no inline CSS, so it takes effect from here) */
 function wrtShellStyle(){
   if(document.getElementById("wrtShellStyle")) return;
   var st = document.createElement("style"); st.id = "wrtShellStyle";
@@ -3164,16 +3164,16 @@ function wrtShellStyle(){
   document.head.appendChild(st);
 }
 
-/* ===== 10/20 写作壳全屏按钮（她拍板 Q2：放顶栏 ☰ 左边）=====
-   为什么写作要单独一份：阅读/听力的全屏实现在 js/bank.js（#exFsBtn + paintFsIcon），
-   写作走 js/writing.js 的 examShellHtml() 那一套壳，两套壳互不引用 —— 10/20 实测
-   写作顶栏 hasFs:false（根本没有全屏入口）。图标与 bank.js 的 ICO_FULL/ICO_FULL_X
-   **逐字节相同**（四角朝外 / 四角朝内），保证三个 channel 点下去长得一样。 */
-/* ⚠️ 必须写成**函数**而不是 var 常量：ensureExamShell() 会在 ready() 里同步触发
-   （document.readyState 已是 complete 时 ready 是同步回调），那时本文件顶层的 var 赋值还没执行到
-   → var 提升成 undefined → 顶栏按钮 innerHTML 变成字符串 "undefined"（实测踩过）。
-   函数声明整体提升，函数体内是字面量，任何时候调用都有值。 */
-/* UNIFIED-EXAM-UI-3 笔1（10-31）：全屏钮换纯四角箭头，与 bank.js 的 ICO_FULL 逐字节同源 */
+/* ===== 10/20 writing shell fullscreen button (she approved Q2: put it left of ☰ in the top bar) =====
+   Why writing needs its own copy: reading/listening fullscreen lives in js/bank.js (#exFsBtn + paintFsIcon),
+   while writing uses the examShellHtml() shell in js/writing.js; the two shells don't reference each other — tested on 10/20,
+   the writing top bar had hasFs:false (no fullscreen entry at all). The icon is **byte-for-byte identical** to bank.js's ICO_FULL/ICO_FULL_X
+   (four corners pointing out / four corners pointing in), so all three channels look the same when clicked. */
+/* ⚠️ Must be written as a **function**, not a var constant: ensureExamShell() is triggered synchronously in ready()
+   (when document.readyState is already complete, ready is a synchronous callback), and at that point this file's top-level var assignments haven't run yet
+   → var hoists to undefined → the top-bar button's innerHTML becomes the string "undefined" (actually hit this in testing).
+   Function declarations are hoisted whole and their bodies are literals, so they have a value whenever called. */
+/* UNIFIED-EXAM-UI-3 change 1 (10-31): fullscreen button switched to pure four-corner arrows, byte-identical to bank.js's ICO_FULL */
 function wrtIcoFull(){ return '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M21 16v5h-5"/><path d="M3 16v5h5"/></svg>'; }
 function wrtIcoFullX(){ return '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h5V3"/><path d="M21 8h-5V3"/><path d="M16 21v-5h5"/><path d="M8 21v-5H3"/></svg>'; }
 function wrtFsOn(){ return !!(document.fullscreenElement || document.webkitFullscreenElement); }
@@ -3205,8 +3205,8 @@ function wireWrtFs(){
     ['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){ document.addEventListener(ev, paintWrtFsIcon); });
   }
 }
-/* 10/20：单篇练习（非连考）底栏左侧放一个**不可点**的当前任务标签 ——
-   与连考的 tab 同款外观，否则底栏只剩右边三个按钮、左边全空、视觉失衡。 */
+/* 10/20: single-piece practice (non-sequential exam) puts a **non-clickable** current-task label on the left of the bottom bar —
+   same look as the sequential exam's tabs; otherwise the bottom bar has only the three buttons on the right and nothing on the left, visually unbalanced. */
 function wrtSyncStaticTask(partNo){
   if(WRT_FULL && WRT_FULL.active) return;
   var el = document.getElementById('examBarLeft');
@@ -3214,12 +3214,12 @@ function wrtSyncStaticTask(partNo){
 }
 
 function examShellHtml(){
-  /* 🔴 10/16 她：「上下栏全部同步成阅读这个界面一样，右上角一个键可以调节字体和主题，第三个调节音频的删掉」
-     → 顶栏/底栏改成与阅读壳（bank.js shellHtml/barHtml）**同构**：.ex-top（左篇名|中计时|右 ☰）
-       + .ex-bar（左 Task 切换器位 | 右 Pause/Exit/Finish，Exit 红描边、Finish teal 实心——与 .ex-actions 同款）。
-     样式由 wrtShellStyle() 注入（与 bank.html 内联的 .ex-top/.ex-bar 逐值同步；writing.html 无内联 CSS 也生效）。
-     删除：Aa·Regular 字号钮（收进 ☰ 的 Size）、Exit full screen（顶栏只留 ☰ 一个键）、顶栏 ⏸ 图标（挪底栏 Pause）。
-     原 id 全部保留（examTimerText/examFinish/examExit/examStepLabel…）→ 逻辑零迁移。 */
+  /* 🔴 10/16 she: "sync the top and bottom bars to the reading interface — one button in the top-right for font and theme, and delete the third one for audio"
+     → top/bottom bars changed to be **isomorphic** with the reading shell (bank.js shellHtml/barHtml): .ex-top (article name left | timer center | ☰ right)
+       + .ex-bar (Task switcher slot left | Pause/Exit/Finish right, Exit with red outline, Finish solid teal — same as .ex-actions).
+     Styles injected by wrtShellStyle() (synced value by value with bank.html's inline .ex-top/.ex-bar; also takes effect when writing.html has no inline CSS).
+     Removed: Aa·Regular font-size button (moved into ☰ → Size), Exit full screen (top bar keeps only ☰), top-bar ⏸ icon (moved to bottom-bar Pause).
+     All original ids retained (examTimerText/examFinish/examExit/examStepLabel…) → zero logic migration. */
   return `
     <header class="ex-top">
       <a class="ex-brand" href="home.html" title="yasihub.com" aria-label="yasihub.com">
@@ -3295,13 +3295,13 @@ function examShellHtml(){
     </div>`;
 }
 function ensureExamShell(){
-  /* WL-1（10-25）：先把机考壳的样式注入进来，顺序必须在填 DOM 之前。
-     不注入的实测基线：.ex-bar-main 高 54（bank 是 44）· .ex-top 是裸 block 77px ·
-     三个底栏按钮 21px 高 / 2px 默认边框 / 0 圆角 · #wrtShellStyle 不存在。
-     只在「本页没有 bank 那套内联基准样式」时注入：bank.html 自带 :792 的 .ex-bar-main{height:44px}
-     与 :1101 的 .wt-bar，注入的 .wt-bar{padding:0} 会盖掉它的 0 22px 内边距（视觉回归）。
-     判据用「样式表里有没有那条基准规则」：此刻 DOM 还没填（不能用实测高度），
-     也不能用当前文件名（软导航只换 main，location 会滞后）。 */
+  /* WL-1 (10-25): inject the computer-based exam shell styles first; the order must be before filling the DOM.
+     Measured baseline without injection: .ex-bar-main height 54 (bank is 44) · .ex-top is a bare block at 77px ·
+     three bottom-bar buttons 21px tall / 2px default border / 0 radius · #wrtShellStyle doesn't exist.
+     Inject only when "this page lacks bank's inline baseline styles": bank.html already has .ex-bar-main{height:44px} at :792
+     and .wt-bar at :1101; the injected .wt-bar{padding:0} would override its 0 22px padding (visual regression).
+     Criterion is "does the stylesheet contain that baseline rule": the DOM isn't filled yet (can't use measured heights),
+     and the current filename can't be used either (soft navigation only swaps main; location lags behind). */
   var hasBankBase = false;
   try{
     for(var si = 0; si < document.styleSheets.length; si++){
@@ -3323,49 +3323,49 @@ function ensureExamShell(){
 
   const host = document.getElementById('examPractice');
   if(!host || host.getAttribute('data-shell') === '1'){
-    /* 10/20：壳已存在时也要刷新全屏图标（进/出全屏后回到考场，图标要反映当前态） */
+    /* 10/20: when the shell already exists, still refresh the fullscreen icon (after entering/exiting fullscreen and returning to the exam, the icon must reflect the current state) */
     if(host) wireWrtFs();
-    return false;             /* 没新建：调用方据此判断要不要重绑监听 */
+    return false;             /* Nothing newly created: the caller uses this to decide whether to rebind listeners */
   }
   host.innerHTML = examShellHtml();
   host.setAttribute('data-shell', '1');
-  wireWrtFs();          /* 10/20 她 Q2：顶栏 ☰ 左边的全屏键（绑点击 + 刷当前图标态） */
-  return true;              /* 本次新建了壳 → 节点全是新的，旧监听已随旧节点消失 */
+  wireWrtFs();          /* 10/20 she Q2: the fullscreen button left of ☰ in the top bar (bind click + refresh current icon state) */
+  return true;              /* A new shell was created this time → all nodes are new; old listeners are gone with the old nodes */
 }
 
-/* ===== WRT-PANE-SHELL-GAP-1（11-01）软导航后写作 pane 壳丢失 =====
-   现象（验收探针B1 真机挖出）：软导航回机经页再回题库、切到写作 tab，
-   点「完整写作模考 / 写作单篇」→ 计时选择框正常弹出，选完什么都不发生。
+/* ===== WRT-PANE-SHELL-GAP-1 (11-01) writing pane shell lost after soft navigation =====
+   Symptom (dug out on a real machine by acceptance probe B1): soft-navigate back to the mechanics page then back to the question bank, switch to the writing tab,
+   click "Full writing mock exam / Writing single piece" → the timer-choice dialog pops up normally, and nothing happens after choosing.
 
-   🔴 根因（实测，不是猜）：bank.js 的 _wrtLoadOnce 有一道「已加载就不再 append」的闸
-   （`if(typeof window.renderExamList === 'function') return Promise.resolve();`，
-   存在理由见那里的注释：writing.js 顶层有 const，重复执行会抛 already declared）。
-   于是软导航把 <main> 整个换掉之后：
-     · #examPractice 变成 bank.html 里的**空容器**（data-shell 没了、#examInstr 全没了）
-     · writing.js 不会重跑 → ready() 里那次 bindExam() 也不会重跑
-     · 结果：壳永远补不回来，openExamDirect 里 `$('#examInstr').textContent = …` 抛 TypeError，
-       #examHome 已被藏、#examPractice 又空白 → pane 卡死，Exit 也没人绑（实测点不动）。
-   实测证据（往返一次后）：data-shell=null、#examInstr=false、childCount=0，
-   而 window.renderExamList 仍是 function、data-late 脚本仍是 3 个 —— 脚本在、产物在，壳没了。
+   🔴 Root cause (measured, not guessed): bank.js's _wrtLoadOnce has a gate that "already loaded, so don't append again"
+   (`if(typeof window.renderExamList === 'function') return Promise.resolve();`,
+   rationale in the comment there: writing.js has top-level consts, and re-executing throws already declared).
+   So after soft navigation replaces the entire <main>:
+     · #examPractice becomes the **empty container** in bank.html (data-shell gone, #examInstr all gone)
+     · writing.js doesn't re-run → the bindExam() call in ready() doesn't re-run either
+     · Result: the shell can never be restored; `$('#examInstr').textContent = …` in openExamDirect throws TypeError,
+       #examHome is already hidden and #examPractice is blank → the pane is stuck, and Exit has no listener either (clicking does nothing in testing).
+   Measured evidence (after one round trip): data-shell=null, #examInstr=false, childCount=0,
+   while window.renderExamList is still a function and there are still 3 data-late scripts — the scripts are there, the artifacts are there, the shell is gone.
 
-   修法 = 幂等重入：新壳 = 新节点 → 必须整套重绑；老壳 = 已绑 → 一个字都不动。
-   这里用元素状态判断而不是全局标记，正合适：壳只在软导航换 main 时才会消失，
-   而「消失过」正是应该重绑的唯一时机（顶栏那种每轮 innerHTML 重建的场景才不能用元素标记）。 */
+   Fix = idempotent re-entry: new shell = new nodes → must rebind the whole set; old shell = already bound → don't touch a single character.
+   Using element state here instead of a global flag is exactly right: the shell only disappears when soft navigation swaps main,
+   and "it disappeared" is precisely the only moment rebinding is needed (only scenarios like the top bar that rebuild innerHTML every round can't use element markers). */
 function ensureExamPane(){
   var host = document.getElementById('examPractice');
   if(!host) return false;
   var hadShell = host.getAttribute('data-shell') === '1';
   if(hadShell){
-    ensureExamShell();       /* 壳在：只顺手刷一下全屏图标，不重绑 */
+    ensureExamShell();       /* Shell present: just refresh the fullscreen icon in passing; don't rebind */
     return false;
   }
-  bindExam();                /* 壳不在（首次进页或软导航刚清空）→ 注入 + 整套重绑 */
+  bindExam();                /* Shell absent (first page entry or just cleared by soft navigation) → inject + rebind the whole set */
   return true;
 }
 window.wrtEnsurePane = ensureExamPane;
 
 function bindExam(){
-  ensureExamShell();   // 先把机考外壳注进去（两页共用，见上）——必须在任何取 #examPractice 子元素之前
+  ensureExamShell();   // Inject the computer-based exam shell first (shared by both pages, see above) — must be before any access to #examPractice's children
   const f = $('#examFilter');
   const sf = $('#examSubFilter');
   const updateSubOptions = () => {
@@ -3387,10 +3387,10 @@ function bindExam(){
     sf.innerHTML = opts;
     sf.value = 'all';
   };
-  /* M-3（10-24）：把两个 select 的选项同步成文字 chip。
-     🔴 筛选逻辑一行没动 —— select 还在 DOM 里（只是 hidden），chip 点击 = 写值 + 派 change，
-        下面那两行现有监听器原样跑（renderExamList / updateSubOptions 读的都是 select.value）。
-     每次 updateSubOptions 之后都要调一次（细分题型那排是动态的，大/小作文选项不同）。 */
+  /* M-3 (10-24): sync the two selects' options into text chips.
+     🔴 Not one line of filtering logic changed — the select stays in the DOM (just hidden); clicking a chip = write value + dispatch change,
+        the existing listeners in the next two lines run as-is (renderExamList / updateSubOptions both read select.value).
+     Must be called after every updateSubOptions (the sub-type row is dynamic; essay vs. letter options differ). */
   const syncFilterChips = () => {
     [['#examFilter', '#examFilterChips'], ['#examSubFilter', '#examSubFilterChips']].forEach(([selSel, chipSel]) => {
       const sel = $(selSel), wrap = $(chipSel);
@@ -3398,7 +3398,7 @@ function bindExam(){
       wrap.innerHTML = Array.from(sel.options).map(o =>
         `<button type="button" class="wrt-chip${o.value === sel.value ? ' active' : ''}" data-v="${escapeHtml(o.value)}">${escapeHtml(o.textContent)}</button>`
       ).join('');
-      /* 绑定：只绑一次（用 __m3Bound 标记，软导航重跑不叠加） */
+      /* Binding: bind only once (marked with __m3Bound so soft-navigation re-runs don't stack) */
       if(!wrap.__m3Bound){
         wrap.__m3Bound = true;
         wrap.addEventListener('click', (e) => {
@@ -3418,37 +3418,37 @@ function bindExam(){
   syncFilterChips();
 
   const exitExam = () => {
-    // 退出前自动保存草稿（仅当有内容）——9/30 抽成 examSaveDraft，停笔时也要存一份
+    // Auto-save the draft before exit (only when there is content) — extracted into examSaveDraft on 9/30; also save when stopping writing
     examSaveDraft();
     examResetLock();
     examStopTimer();
     document.body.classList.remove('exam-fullscreen');
-    examExitLock(true);   /* 🔴 10/20：真正离开写作考场 → 解锁导航 + 取消 SW 保护 + 执行待刷新 */
+    examExitLock(true);   /* 🔴 10/20: actually leaving the writing exam → unlock navigation + cancel SW protection + execute pending refresh */
     $('#examPractice').hidden = true;
-    /* 🔴 WRT-PANEL-FIX（10-27 她：「你们干了什么我写作整个功能用不了了，不要乱修啊」）：
-       这条是给 WRT-SPACE-1 收尾的 —— 那笔让 openExam 打开了外层 #examPanel（原来漏了），
-       但**没有对应地在退出时关回去**。于是退出考场后 #examPanel 还是「展开」状态躺在
-       模板页上面，用户再点「评分」tab 时，评分面板被它盖住 → 页面看着一片空白，
-       她的感受就是「写作整个功能用不了」。
-       这里补上关回去，与 openExam 的打开严格成对。 */
-    /* 🔴 MOCK-WRT-EXIT-BLANK-1（10-29 她：「从写作模考中退出就变成空白页面了」）：
-       上面那条修复的前提只对 **writing.html** 成立 —— 那边 #examPanel 是 main 直下的
-       覆盖层容器（`<div id="examPanel" hidden>` 里装 #examHome/#examPractice），
-       平铺页正文在它外面，关掉它天经地义。
-       但 **bank.html 的 #examPanel 就是写作 pane 的内容容器**
-       （`#pane-writing > #examPanel`，里面装着真题列表 #examHome）——
-       关掉它 = 整个写作 tab 只剩一个空 pane，页面正文高度塌到 158px，
-       正是她截图里「只剩顶栏 + 统计条」的空白页。
-       判据用 closest('.mock-pane')：#examPanel 住在某个 mock-pane 里 → 它是内容容器、不能关。
-       （writing.html 没有 .mock-pane，行为与此前一字不变。） */
+    /* 🔴 WRT-PANEL-FIX (10-27 she: "what did you people do, the whole writing feature is unusable, don't fix things blindly"):
+       This closes out WRT-SPACE-1 — that change made openExam open the outer #examPanel (which had been missed),
+       but **didn't correspondingly close it on exit**. So after leaving the exam room #examPanel still sat in the "expanded" state on top of
+       the template page; when the user clicks the "scoring" tab again, the scoring panel is covered by it → the page looks completely blank,
+       which she experienced as "the whole writing feature is unusable".
+       Add the closing here, strictly paired with openExam's opening. */
+    /* 🔴 MOCK-WRT-EXIT-BLANK-1 (10-29 she: "exiting the writing mock exam turns into a blank page"):
+       The premise of the fix above only holds for **writing.html** — there #examPanel is an overlay container directly under main
+       (`<div id="examPanel" hidden>` containing #examHome/#examPractice),
+       and the flat page body is outside it, so closing it is only natural.
+       But **bank.html's #examPanel is the content container of the writing pane**
+       (`#pane-writing > #examPanel`, containing the real-question list #examHome) —
+       closing it = the entire writing tab is left with an empty pane, and the page body height collapses to 158px,
+       exactly the blank page she captured in her screenshot, "only the top bar + stats bar left".
+       Criterion: closest('.mock-pane') — if #examPanel lives inside a mock-pane, it's a content container and must not be closed.
+       (writing.html has no .mock-pane, so behavior is unchanged from before.) */
     const _panel = $('#examPanel');
     if(_panel && !_panel.closest('.mock-pane')) _panel.hidden = true;
-    /* WRT-PENDANT-1：退出时把结果区收掉。否则「正在批改」的占位会留在这里，
-       下次进考场先看到上一次还在跳的三点，像卡住了。 */
+    /* WRT-PENDANT-1: put the result area away on exit. Otherwise the "grading in progress" placeholder stays here,
+       and the next time you enter the exam room you first see last session's still-animating three dots, as if it's stuck. */
     const _er = $('#examResult'); if(_er){ _er.innerHTML = ''; _er.hidden = true; }
-    /* 10/8：自练题退回评分面板（题目框还留着）；真题流程照旧回列表。
-       10/8 她要求：退出全屏后作文同步回评分面板的输入框——
-       只在有内容且内容确实不同才覆盖（避免把她已粘的外层内容清掉），派发 input 让词数徽标一起刷新。 */
+    /* 10/8: self-practice questions return to the scoring panel (the question box stays); the real-question flow goes back to the list as before.
+       10/8 she requested: after exiting fullscreen, the essay syncs back to the scoring panel's input box —
+       only overwrite when there is content and it's genuinely different (to avoid wiping out the outer content she already pasted); dispatch input so the word-count badge refreshes too. */
     if(examTimer.cur && examTimer.cur.viewRec){ switchWriteTab('score'); }
     else if(examTimer.cur && examTimer.cur.custom){
       const ee = $('#examEssay'), se = $('#scoreEssay');
@@ -3464,11 +3464,11 @@ function bindExam(){
   if(back) back.addEventListener('click', exitExam);
   const exitBtn = $('#examExit');
   if(exitBtn) exitBtn.addEventListener('click', exitExam);
-  /* 10/16：Exit full screen / Aa 字号钮已删（顶栏只留 ☰ 一个键，字号/主题在 ☰ 面板里） */
+  /* 10/16: Exit full screen / Aa font-size buttons removed (top bar keeps only ☰; font size/theme are in the ☰ panel) */
 
   const finish = $('#examFinish');
   if(finish) finish.addEventListener('click', () => {
-    /* 10/14 完整作文模考：Task 1 交卷不退出，直接切 Task 2（总 60 分钟共用） */
+    /* 10/14 full essay mock exam: submitting Task 1 doesn't exit, it switches straight to Task 2 (60 minutes total shared) */
     if(writingFullAdvance()) return;
     examStopAndScore();
   });
@@ -3478,7 +3478,7 @@ function bindExam(){
     if(examTimer.running){ examPauseTimer(); tb.textContent = '继续'; }
     else { examResumeTimer(); tb.textContent = '暂停'; }
   });
-  /* 10/8：到点弹框两选（考场模式 checkbox 与解锁按钮已随强制停笔机制退役） */
+  /* 10/8: time-up dialog with two choices (the exam-mode checkbox and unlock button retired with the forced-stop mechanism) */
   const tuSubmit = $('#examTuSubmit');
   if(tuSubmit) tuSubmit.addEventListener('click', examTimeUpSubmit);
   const tuKeep = $('#examTuKeep');
@@ -3493,10 +3493,10 @@ function bindExam(){
 
 }
 
-/* ===== 10/15 写作模考补 Option 面板（☰ → Colour / Size）=====
-   她：「那个框架不是有一个 option 吗你也没弄啊」—— 阅读/听力顶栏有 ☰（Colour/Size/Audio），
-   写作原本没有。这里补同款（写作无音频，只有 Colour + Size 两项）。
-   样式复用 bank.html 的 .ex-option/.ex-oprow（bank 页内写作 pane 用的就是 bank.html 的 CSS）。 */
+/* ===== 10/15 add Option panel to writing mock exam (☰ → Colour / Size) =====
+   She: "doesn't that framework have an option thing? you didn't do that either" — reading/listening top bars have ☰ (Colour/Size/Audio),
+   writing didn't. Add the same here (writing has no audio, so only Colour + Size).
+   Styles reuse bank.html's .ex-option/.ex-oprow (the writing pane inside bank uses bank.html's CSS). */
 function wrtInjectOption(){
   if(document.getElementById('exOptionPanel')) return;
   var panel = document.createElement('div');
@@ -3504,7 +3504,7 @@ function wrtInjectOption(){
   panel.id = 'exOptionPanel';
   panel.innerHTML =
       '<button type="button" class="ex-opx" data-opclose>\u2715</button>'
-    + '<h3>Options</h3>'   /* 10/22 官方对照：标题是复数 Options */
+    + '<h3>Options</h3>'   /* 10/22 official cross-check: the heading is the plural Options */
     + '<div class="ex-oplist" id="exOptMain">'
     +   '<div class="ex-oprow" data-sub="colour">Colour<span class="ar">\u203A</span></div>'
     +   '<div class="ex-oprow" data-sub="size">Size<span class="ar">\u203A</span></div>'
@@ -3522,10 +3522,10 @@ function wrtInjectOption(){
     + '<div class="ex-opback"><button type="button" data-opback>\u2039 Back</button></div>';
   var root = document.getElementById('examPanel') || document.getElementById('examPractice') || document.body;
   root.appendChild(panel);
-  /* 顶栏加 ☰ 按钮（写作顶栏左边原本是空的） */
+  /* Add ☰ button to the top bar (the left side of the writing top bar was originally empty) */
   var head = document.querySelector('#examPractice .ex-top .ex-icons');
   if(head && !head.querySelector('.ex-menubtn')){
-    head.removeAttribute('aria-hidden');   /* 10/15 原本 aria-hidden=true，里面放按钮会让它对读屏不可见 */
+    head.removeAttribute('aria-hidden');   /* 10/15 originally aria-hidden=true; putting buttons inside would make them invisible to screen readers */
     var btn = document.createElement('button');
     btn.className = 'ex-ico ex-menubtn';
     btn.type = 'button';
@@ -3534,11 +3534,11 @@ function wrtInjectOption(){
     btn.innerHTML = '<svg class="p0-ic" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
     head.appendChild(btn);
   }
-  /* 10/15 改元素级绑定（panel 级委托在软导航/eval 环境实测不生效，已删）*/
+  /* 10/15 switched to element-level binding (panel-level delegation tested as ineffective in soft-navigation/eval environments; removed) */
   wrtBindOption();
 }
 
-/* 10/15 Option 面板元素级绑定 */
+/* 10/15 Option panel element-level binding */
 function wrtBindOption(){
   var panel = document.getElementById('exOptionPanel');
   if(!panel || panel.__bound) return;
@@ -3565,7 +3565,7 @@ function wrtBindOption(){
   });
   var oc = panel.querySelector('[data-opclose]');
   if(oc) oc.addEventListener('click', function(ev){ ev.stopPropagation(); panel.classList.remove('on'); });
-  /* 10/15 ☰ 在顶栏里、不在面板内 —— 原写法在 panel 内部查恒 null（☰ 永远打不开面板），改成去顶栏找 */
+  /* 10/15 ☰ is in the top bar, not inside the panel — the original lookup inside the panel was always null (☰ could never open the panel); changed to look in the top bar */
   var mb = document.querySelector('#examPractice .ex-top .ex-menubtn');
   if(mb && !mb.__wrtBound){
     mb.__wrtBound = true;
@@ -3573,7 +3573,7 @@ function wrtBindOption(){
       ev.stopPropagation();
       panel.classList.toggle('on');
       if(panel.classList.contains('on')){
-        /* 从子菜单再次打开时回到根层；根层没有可返回的上一级，Back 必须收起。 */
+        /* Reopening from a submenu returns to the root level; the root level has no previous level to go back to, so Back must be hidden. */
         var m = document.getElementById('exOptMain'); if(m) m.style.display = '';
         panel.querySelectorAll('.ex-opsub').forEach(function(x){ x.style.display = 'none'; });
         var back = panel.querySelector('[data-opback]'); if(back) back.style.display = 'none';
@@ -3589,16 +3589,16 @@ function wrtBindOption(){
   });
 }
 
-/* WRT-TIP-1b（10-27 返工）：.mk 绿块 hover 气泡翻转防裁切
-   默认 ::after 左上锚（left:0 / bottom: calc(100% + 8px)）。
-   两个判定叠加：
-   ① 垂直（保留）：mark 顶距视口 < 80px → data-flip=1（翻下方）
-   ② 横向（新增）：mark 右缘 + 气泡宽 280 + padding 8 > 最近容器右缘
-     → data-flipx=1（锚右，不向左铺进右栏）
-   最近容器判定 = 从 mark 向上找第一个「有 position:relative/absolute/fixed
-   或 overflow 非 visible」的祖先——复盘视图 .sr-left / 模考视图 .exam-q
-   都是独立面板，右栏在旁边，不能拿 viewport 宽。
-   委托绑 document，两页（writing.html + bank.html 写作弹窗）全吃到。 */
+/* WRT-TIP-1b (10-27 rework): .mk green block hover tooltip flip to prevent clipping
+   Default ::after anchors top-left (left:0 / bottom: calc(100% + 8px)).
+   Two checks combined:
+   ① Vertical (kept): mark's top distance to viewport < 80px → data-flip=1 (flip below)
+   ② Horizontal (new): mark's right edge + tooltip width 280 + padding 8 > nearest container's right edge
+     → data-flipx=1 (anchor right, don't extend left into the right column)
+   Nearest container = walk up from the mark to the first ancestor with "position:relative/absolute/fixed
+   or overflow not visible" — review view .sr-left / mock exam view .exam-q
+   are both independent panels with the right column beside them, so viewport width can't be used.
+   Delegated on document, so both pages (writing.html + bank.html writing modal) get it. */
 function _findTipContainer(el){
   var cur = el;
   while(cur && cur !== document.body && cur !== document.documentElement){
@@ -3620,10 +3620,10 @@ document.addEventListener('mouseover', function(ev){
   var rect = m.getBoundingClientRect();
   var spaceAbove = rect.top;
   m.setAttribute('data-flip', spaceAbove < 80 ? '1' : '0');
-  // 横向：找最近容器，算右缘
+  // Horizontal: find the nearest container, compute the right edge
   var container = _findTipContainer(m);
   var cRect = container.getBoundingClientRect();
-  var rightEdge = rect.right + 288;   // 气泡宽 280 + padding 8
+  var rightEdge = rect.right + 288;   // Tooltip width 280 + padding 8
   var cRight = cRect.right;
   if(rightEdge > cRight){ m.setAttribute('data-flipx', '1'); }
   else{ m.removeAttribute('data-flipx'); }

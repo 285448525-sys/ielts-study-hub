@@ -1,30 +1,30 @@
-/* === 万能口语素材生成器（design/86：题库对症的动态漏斗问卷 + 故事骨架层 + 现成英文素材复用） ===
-   输入：人设 A → AI 分析当季 P2 题库生成 10~14 张漏斗式动态问题卡（可跳过）→ 现成英文素材/自由经历
-   处理：DeepSeek 整合为连贯故事卡（含 spineEn 最小骨架），逐卡对照当季题库产出 coverage
-   输出：人设锚点卡 + 素材卡（骨架/完整故事/万能句/中文逻辑，可编辑/重生成/删除）
-   红线：不动 mock 系列 / speaking 系列 / data.js / callRelay；纯前端 + 现有 DeepSeek relay。
-   🚨 10/4 13:43 P0（她报「出的题跟题库无关、跟上个赛季我自己弄的素材库相关、问的根本不是题目」）：
-       ① 旧答案 prefill 已整段删除 → 新卡一律从零出（旧答案全量进 _legacy，页面有常驻入口可查）
-       ② SYS_PLAN 加「title 必须是能直接开口的疑问句」硬规则 + 前端 ensureQuestionTitle 兜底
-       ③ 卡片数 4~8 → 10~14（覆盖 55 道 P2 要够密）
-       ④ P1 只给人设卡用，出题纯 P2 —— getBankP2List 保持只筛 P2，这是她的原话口径 */
+/* === Universal Speaking Materials Generator (design/86: dynamic funnel questionnaire targeted at the question bank + story skeleton layer + reuse of ready-made English materials) ===
+   Input: persona A → AI analyzes the current-season P2 question bank to generate 10~14 funnel-style dynamic question cards (skippable) → ready-made English materials / free-form experience
+   Process: DeepSeek merges them into coherent story cards (with the minimal spineEn skeleton), producing coverage per card against the current-season question bank
+   Output: persona anchor card + material cards (skeleton / full story / universal sentences / Chinese logic, editable / regenerate / delete)
+   Red lines: do not touch the mock series / speaking series / data.js / callRelay; pure frontend + the existing DeepSeek relay.
+   🚨 10/4 13:43 P0 (she reported "the generated questions are unrelated to the question bank, related to the material library I built myself last season, and aren't even questions"):
+       ① Old-answer prefill has been removed entirely → new cards always start from scratch (all old answers go into _legacy, with a permanent entry on the page for viewing)
+       ② SYS_PLAN gets a hard rule "title must be an interrogative that can be answered directly" + frontend ensureQuestionTitle fallback
+       ③ Card count 4~8 → 10~14 (must be dense enough to cover the 55 P2 questions)
+       ④ P1 is only for the persona card; question generation is purely P2 — getBankP2List keeps filtering P2 only, per her stated stance */
 (function(){
   const STORE_KEY = 'ielts_materials_v1';
-  /* 🚨 10/4 14:45 P0 第二次：出题算法改版后，**旧 plan 会一直赖着不走**。
-     原判断只有 `plan.bankVersion !== DATA.speakingVersion`（换季才提示）—— 但 14:00 这次改的是
-     **出题算法**（删旧答案 prefill / 卡片数 4~8→10~14 / title 必须是问句），题库版本没变（都 v15），
-     于是 `store.plan` 里那 8 张旧卡永远被当成有效结果渲染，她点了新按钮也一样看到旧内容
-     （截图实证：标题「和同桌男友从认识到一起」、正文「同桌变成男友」全是上赛季素材）。
-     修法：plan 里写 **独立的算法版本号 PLAN_ALGO**，与题库版本**独立判断**——
-     algo 变了就弹强制重出提示，且旧 plan 直接判定为不可用。 */
-  const PLAN_ALGO = 2;   // 1 = 旧算法（含 prefill 污染）；2 = 14:45 修复后的算法
+  /* 🚨 10/4 14:45 P0 second time: after the question-generation algorithm was reworked, **the old plan keeps lingering**.
+     Original check was only `plan.bankVersion !== DATA.speakingVersion` (prompts only on season change) — but at 14:00 what changed was
+     the **question-generation algorithm** (removing old-answer prefill / card count 4~8→10~14 / title must be an interrogative); the question-bank version did not change (both v15),
+     so those 8 old cards in `store.plan` were forever rendered as valid results, and even when she clicked the new button she still saw the old content
+     (screenshot evidence: title "Getting to know and getting together with my desk-mate boyfriend", body "the desk-mate became the boyfriend" — all last season's materials).
+     Fix: write an **independent algorithm version number PLAN_ALGO** into the plan, judged **independently** from the question-bank version —
+     when the algo changes, force a re-generation prompt, and the old plan is judged unusable outright. */
+  const PLAN_ALGO = 2;   // 1 = old algorithm (contains prefill contamination); 2 = the algorithm after the 14:45 fix
   const CANON = ['喜欢的城市','水边的地方','难忘的旅行','常在一起的人','户外活动','你拍的照片','让你放松的事','家人','朋友','敬佩的人','帮助者','让我骄傲的人','学会的技能','克服的困难','目标','压力','习惯改变','搬家','电子设备','工具','礼物','离不开的东西','爱好','视频','网上学的','改观的事','喜欢的节目','书','电影','歌','诗','故事','网站','衣服','贵的东西','珍藏','法律','规则','传统','习俗','改变','分歧','犯错','投诉','道歉','尴尬','挑战'];
 
-  /* ===== 平台自带万用人设（10/2 她拍板：想不出自己的人设就用这些）=====
-     设计口径：全部写成「任何 P1/P2/P3 题都能往上套」的通用底子，不含任何真实个人信息。
-     每条的 text 内含三个角度（性格 / 成长背景 / 身份标签）——正是 P1 答题骨架 DPF 里的 P 环要用的三样，
-     考生点一下填进人设卡后，AI 辅助取素材时能直接拆出这三样来铺回答。
-     她后续会喂一批好用的万用人设 —— 往这个数组里加一条即可，UI 与按钮零改动。 */
+  /* ===== Built-in platform universal personas (approved by her on 10/2: if you can't come up with your own persona, use these) =====
+     Design stance: all of them are written as generic bases that "any P1/P2/P3 question can be mapped onto", containing no real personal information.
+     Each item's text contains three angles (personality / growth background / identity tags) — exactly the three things the P ring of the P1 answer skeleton DPF needs,
+     and once the test-taker clicks to fill it into the persona card, AI can directly extract these three when assisting material collection to build the answer.
+     She will feed in a batch of good universal personas later — just add one entry to this array; zero changes to UI or buttons. */
   const PERSONA_PRESETS = [
     { name:'大学生', text:'在校大学生，城市里读书，成绩中等偏上。性格偏慢热但熟人面前话很多，属于好奇、愿意尝试新事的类型。成长中家里给的空间比较大，习惯自己安排时间。身份是一个普通在校大学生。', fit:'校园日常、朋友、学习安排、便宜好用的东西、年轻人爱好' },
     { name:'考研/留学党', text:'正在集中备考的学生，每天大部分时间在自习室和图书馆。性格安静、自律，靠反复练习积累信心，不太擅长主动跟陌生人搭话。成长中习惯了靠成绩衡量自己，家里也支持但期望较高。身份是一个备考中的学生。', fit:'学习习惯、时间安排、压力、独自坚持、图书馆与住处' },
@@ -36,12 +36,12 @@
     { name:'养宠物的人', text:'养了一只猫（狗），每天固定时间照顾它。性格耐心、喜欢安静，比较在意家里的整洁。成长中一个人住久了觉得需要伴，最近几年一直在养。身份是一个宠物主人。', fit:'养宠、花钱、照顾、出行安排、邻里与独处' }
   ];
 
-  /* 已降级（design/86）：静态问卷仅作离线兜底参考，正常问卷由 SYS_PLAN 按当季题库动态生成；
-     正常路径不再渲染 QUESTIONS。deepDigCoverage 仍读旧字符串答案作辅助上下文（兼容老数据）。 */
+  /* Degraded (design/86): the static questionnaire serves only as an offline fallback reference; the normal questionnaire is dynamically generated by SYS_PLAN from the current-season question bank;
+     the normal path no longer renders QUESTIONS. deepDigCoverage still reads the old string answers as auxiliary context (compat with old data). */
   const QUESTIONS = [
-    /* 10/2 她拍板：标题只写「人设卡」，不要「一句话介绍你自己」这种一句话介绍式标题；
-       也不要在 hint 里举例子（原 hint 带「例：杭州，大三计算机…」被她明确否掉），
-       举例职责交给下面的 mat-persona-note 说明段。 */
+    /* On 10/2 she approved: the title is just "Persona Card", not a one-line-intro-style title like "Introduce yourself in one sentence";
+       also do not put examples in the hint (the original hint with "e.g.: Hangzhou, third-year computer science..." was explicitly rejected by her),
+       the job of giving examples is handed to the mat-persona-note explanation paragraph below. */
     { id:'A',  group:'persona', required:true,  title:'先说说你自己', hint:'尽可能多写一些真实细节，之后的题目会围绕你的生活来出。',
       ph:'你的城市、专业或工作、兴趣爱好、日常习惯……' },
     { id:'B1', group:'core', required:true,  title:'一次你和某个重要的人一起做的事 / 外出', hint:'写全：和谁 / 什么时候 / 去哪 / 具体做了什么 / 一个当时看到的细节 / 当时感受。例：去年八月和男友去厦门，鼓浪屿沙滩边吃现做的海蛎煎，晚上海边散步看对岸灯火，觉得很踏实。' },
@@ -88,9 +88,9 @@
 
   const SYS_PERSONA = '你是雅思口语人设分析师。根据用户一句话自我介绍，提取人设锚点，用于保证 Part 3 回答一致性。输出严格 JSON：{"persona":{"city":"城市","identity":"身份/专业或工作","values":["价值观1","价值观2"],"traits":["性格特点1","性格特点2"]}}';
 
-  /* design/89 SYS_PLAN：动态问卷规划——真题锚定 + 独白答题 + 追问可选（design/86 漏斗版改版）。
-     换季后题库清单变化，问卷必须重新生成；严禁拿本常量当「写死的问卷」。
-     anchor 的 promptEn/req 由前端从题库取真值回填（AI 只出逐字 topic，防编造原题）。 */
+  /* design/89 SYS_PLAN: dynamic questionnaire planning — real-question anchoring + monologue answering + optional follow-ups (design/86 funnel-version rework).
+     After the season changes the question-bank list changes, so the questionnaire must be regenerated; strictly forbidden to treat this constant as a "hard-coded questionnaire".
+     The anchor's promptEn/req are backfilled with real values from the question bank by the frontend (AI only outputs the verbatim topic, to prevent fabricated original questions). */
   const SYS_PLAN = '你是雅思口语素材规划师。考生会给你【当季真实 P2 题库全量清单】（网站当季真实考题；换季后清单会变化，你的问卷必须只针对当前清单）。考生基础弱、记忆提取困难：面对抽象问题想不起具体事情。你的任务：在考生动笔前，先分析题库，设计一份「真题锚定、问题最少、以独白作答」的经历问卷。\n'
     + '\n'
     + '⚠️ **这是纯 P2 任务**：清单里全是 P2 题，一道 P1 题都没有。不要提 P1、不要按 P1 的话题结构组织问题。\n'
@@ -115,9 +115,9 @@
     + '输出严格 JSON，不要任何解释文字：\n'
     + '{"cards":[{"id":"q1","type":"mono","title":"能直接开口回答的疑问句","anchor":[{"topic":"逐字题名1"},{"topic":"逐字题名2"}],"reason":"一句中文说明","topics":["逐字题名1","逐字题名2"],"followups":[{"k":"when","type":"text","optional":true,"label":"单一事实小问","ph":"填写示例"},{"k":"pick","type":"choice","optional":true,"multi":true,"label":"挑你记得的","options":["具体选项1","具体选项2","其他"]}]}]}';
 
-  /* === 当季 P2 题库动态提取（P0：替代写死的 CANON 旧季快照）===
-     每次生成/追问都以 DATA.speaking 真实题库为准（换季后自动跟随）；
-     题库缺失时才回退 CANON 静态表（离线/异常兜底）。 */
+  /* === Dynamic extraction of the current-season P2 question bank (P0: replaces the hard-coded CANON old-season snapshot) ===
+     Every generation / follow-up uses the real DATA.speaking question bank as the source (auto-follows after a season change);
+     only when the question bank is missing does it fall back to the static CANON table (offline / exception fallback). */
   function getBankP2List(){
     const arr = (DATA.speaking || []).filter(s => s && s.type === 'P2');
     if(!arr.length) return null;
@@ -138,45 +138,45 @@
 
   let store = loadStore();
   let mode = 'q';
-  let editing = -1;   // 当前正在「更改」编辑的素材卡下标；-1 表示无
-  /* MAT-BULK-EDIT-1（她 10-29 原话「我刚刚一次性加太多进去，删也删不完，太多了，删不过来」）：
-     批量删除的选中集与确认态。选中集存 **id** 不是下标 —— 删一批后下标会整体前移，
-     存下标会错删；老数据可能没 id（只有生成时补过），进批量前先补齐（ensureMatIds）。 */
+  let editing = -1;   // Index of the material card currently being "edited"; -1 means none
+  /* MAT-BULK-EDIT-1 (her exact words on 10-29 "I just added too many in one go, couldn't even finish deleting them, too many, couldn't keep up with the deleting"):
+     selection set and confirmation state for batch deletion. The selection set stores **ids**, not indices — after deleting a batch, all indices shift forward,
+     storing indices would delete the wrong ones; old data may lack ids (only filled in at generation time), so backfill them before entering batch mode (ensureMatIds). */
   let bulkMode = false;
   let bulkSel = new Set();
   let bulkArmed = false;
-  let shortWarned = false;   // P2：质检软门槛——短答案警告只弹一次，之后点生成直接放行
-  let planLoading = false;   // design/86：动态问卷规划中（渲染 loading 态，防重复点击）
-  let planDone = false;      // 本轮 doPlan 是否真的出了可用问题卡（工作台据此决定能否进第 2 步）
-  let planError = '';        // 本轮失败原因（工作台显示持久提示与重试入口）
+  let shortWarned = false;   // P2: quality-check soft threshold — the short-answer warning pops only once, after that clicking generate passes directly
+  let planLoading = false;   // design/86: dynamic questionnaire planning in progress (renders a loading state, to prevent duplicate clicks)
+  let planDone = false;      // Whether this round's doPlan actually produced usable question cards (the workbench uses this to decide whether it can proceed to step 2)
+  let planError = '';        // This round's failure reason (the workbench shows a persistent prompt and a retry entry)
   window.matPlanStatus = () => ({ ok: planDone, error: planError, loading: planLoading, freeMode: !!freeMode });
-  let freeMode = false;      // design/86：规划失败兜底——自由填写模式（不依赖 plan 也能生成）
+  let freeMode = false;      // design/86: planning-failure fallback — free-entry mode (can generate without depending on the plan)
 
-  /* ===== 换季判定（10/6）=====
-     判据从 bankVersion 换成「季节」：bankVersion 每次改题库都会 +1（频次调整、加几道题也算），
-     拿它当「素材题族映射是否失效」的判据 → 每次小更新都弹黄框，很烦（她原话）。
-     真正的失效只发生在**整季换题库**（题族整批重排）。
-     ⚠️ 老数据没有 bankSeason 字段 → 一律视为「本季」（下面的回填会静默补齐），
-        绝不能因为这次上线让她的老素材突然弹一次框。 */
+  /* ===== Season-change detection (10/6) =====
+     The criterion switches from bankVersion to "season": bankVersion increments on every question-bank edit (frequency adjustments, adding a few questions also count),
+     using it as the criterion for "does the material topic-family mapping still apply" → a yellow box pops up on every small update, which is annoying (her words).
+     Real invalidation only happens on a **full-season question-bank change** (the topic families are re-shuffled as a batch).
+     ⚠️ Old data has no bankSeason field → treat it uniformly as "this season" (the backfill below silently completes it),
+        never let this release cause her old materials to suddenly pop a box. */
   function bankSeasonNow(){
     return (typeof SPEAKING_BANK_SEASON !== 'undefined' && SPEAKING_BANK_SEASON) ? SPEAKING_BANK_SEASON : '';
   }
   function isSeasonStale(rec){
     const now = bankSeasonNow();
-    if(!now) return false;            // 拿不到季节常量 → 不打扰她
+    if(!now) return false;            // Cannot get the season constant → do not bother her
     const s = rec && rec.bankSeason;
-    if(!s) return false;              // 老数据：没季节字段 = 本季（由回填补齐）
+    if(!s) return false;              // Old data: no season field = this season (backfilled by the backfill)
     return s !== now;
   }
-  /* 老数据回填：把当前季节补进 store / plan，**只补内存、不弹任何提示**。
-     ⚠️ 必须挂在 loadStore() 里，不能只挂 init() ——
-        materials.html 的首屏渲染走的是文件末尾那个 `ready(() => { store = loadStore(); … })` 块，
-        **它根本不调 init()**（init() 只有云同步合并后的 mergeRender 才会调）。
-        我第一版只加在 init()，探针实测 bankSeason 永远补不上（老数据 A 场景假 FAIL）。 */
-  /* ⚠️ 别写成 let —— 本文件是 IIFE，函数声明会提升但 let 不会；
-     init() 由口语页懒加载随时调起，早于这行的初始化就会报
-     「Cannot access '_seasonBackfilled' before initialization」（4-3/4-4 踩过同一个坑）。
-     改成挂在 window 上的小读写函数，函数提升，随便什么顺序都安全。 */
+  /* Old-data backfill: add the current season into store / plan, **memory only, no prompts at all**.
+     ⚠️ Must be hooked into loadStore(), not just init() —
+        materials.html's first-screen render goes through that `ready(() => { store = loadStore(); … })` block at the end of the file,
+        **which never calls init()** (init() is only called by mergeRender after the cloud-sync merge).
+        My first version only added it in init(), and probe testing showed bankSeason was never backfilled (the old-data A scenario produced a false FAIL). */
+  /* ⚠️ Don't write it as let — this file is an IIFE; function declarations are hoisted but let is not;
+     init() is lazy-loaded and called at any time from the speaking page, and initializing before this line would throw
+     "Cannot access '_seasonBackfilled' before initialization" (4-3/4-4 stepped in the same pit).
+     Switch to a small read/write function attached to window — function hoisting makes any order safe. */
   function _seasonBackfilledGet(){ return !!window.__matSeasonBackfilled; }
   function _seasonBackfilledSet(v){ window.__matSeasonBackfilled = !!v; }
   function backfillSeason(s){
@@ -192,17 +192,17 @@
   function loadStore(){
     if(DATA.materials && typeof DATA.materials === 'object'){
       const s = DATA.materials; s.answers = s.answers || {};
-      // design/86 新结构：cards（动态卡答案）/ customEn（现成英文素材）/ _legacy（旧答案留底）。
-      // 旧的 gaps/followups/uncovered 字段不再初始化也不再消费（老数据静默兼容，严禁删用户数据）。
+      // design/86 new structure: cards (dynamic-card answers) / customEn (ready-made English materials) / _legacy (old answers kept)
+      // The old gaps/followups/uncovered fields are no longer initialized nor consumed (old data silently compatible, deleting user data is strictly forbidden)
       s.answers.extraMore = s.answers.extraMore || [];
       s.answers.cards = s.answers.cards || {};
       s.answers.customEn = s.answers.customEn || [];
       s.answers._legacy = s.answers._legacy || {};
       s.materials = s.materials || []; s.deletedIds = s.deletedIds || [];
-      backfillSeason(s);          // 10/6：老数据补季节字段（不弹框，见 backfillSeason 注释）
+      backfillSeason(s);          // 10/6: backfill the season field for old data (no prompt, see the backfillSeason comment)
       return s;
     }
-    // 一次性迁移：旧 localStorage 数据导入 DATA（此后走云同步）
+    // One-time migration: import old localStorage data into DATA (cloud sync afterwards)
     try{
       const s = JSON.parse(localStorage.getItem(STORE_KEY));
       if(s && typeof s === 'object'){
@@ -219,24 +219,24 @@
     return { persona:null, materials:[], deletedIds:[], answers:{ extraMore:[], cards:{}, customEn:[], _legacy:{} } };
   }
   function saveStore(){
-    // epoch 必须打在「即将写入的 store」上（与口语页旧内嵌版对齐的修复）：
-    // 新用户首次 loadStore() 返回尚未挂到 DATA.materials 的新对象，若把 epoch 打在
-    // DATA.materials 上再整体替换，首次保存的素材没有 epoch → 云端合并不走
-    // 「较新端整体替换」分支，会出现「删了又并回来」。
+    // The epoch must be stamped on the "store about to be written" (a fix aligned with the speaking page's old embedded version):
+    // A new user's first loadStore() returns a new object not yet attached to DATA.materials; if the epoch is stamped on
+    // DATA.materials and then the whole object is replaced, the materials saved on first save have no epoch → the cloud merge does not
+    // take the "newer side replaces wholesale" branch, and "deleted but merged back" appears.
     if(store && typeof store === 'object') store.materialsEpoch = Date.now();
     DATA.materials = store; hubSave();
   }
   function ans(id){ return (store.answers[id] || '').trim(); }
 
-  /* 渲染容器双适配：materials.html 用 #matRoot；口语页 MAT tab 用 #matView */
+  /* Dual rendering-container adaptation: materials.html uses #matRoot; the speaking page's MAT tab uses #matView */
   function rootEl(){ return $('#matRoot') || $('#sptMatLegacy') || $('#matView'); }
   function init(){
     store = loadStore();
-    // 10/6：老素材没有 bankSeason → 静默补成当前季节（**不弹框**），补完存一次盘
+    // 10/6: old materials have no bankSeason → silently backfill with the current season (**no prompt**), save to disk once after backfilling
     if(_seasonBackfilledGet()) saveStore();
-    // 9/19 事故自愈：旧版曾把 AI 失败的占位卡（storyEn 空、logicZh=问卷原话、_fallback:true）当素材保存。
-    // 若素材集 100% 为占位卡 → 清空回问卷态（内容全由问卷答案可再生，零损失）；
-    // saveStore 会打新 materialsEpoch，云端旧垃圾批次按「较新端整体替换」被覆盖，不会并回。
+    // Self-healing from the 9/19 incident: the old version once saved AI-failure placeholder cards (empty storyEn, logicZh = the questionnaire verbatim, _fallback:true) as materials.
+    // If the material set is 100% placeholder cards → clear back to the questionnaire state (the content is fully regenerable from the questionnaire answers, zero loss);
+    // saveStore stamps a new materialsEpoch, and the old junk batches in the cloud are overwritten per the "newer side replaces wholesale" branch, so they won't merge back.
     if(store.materials.length && store.materials.every(m => m && m._fallback)){
       store.materials = [];
       if(store.persona && store.persona._fallback) store.persona = null;
@@ -246,8 +246,8 @@
     render();
   }
 
-  /* 视图态恢复：问卷填到一半被整页刷新（SW 更新/手动刷新）打回列表 = 她反馈的打断之一。
-     问卷态记入 sessionStorage；有 plan 时刷新后自动回到问卷（答案都在 DATA.materials.answers，零丢失）。 */
+  /* View-state restoration: filling in the questionnaire and then getting bounced back to the list by a full-page refresh (SW update / manual refresh) was one of the interruptions she reported.
+     Questionnaire state is recorded in sessionStorage; when a plan exists, refresh returns automatically to the questionnaire (all answers are in DATA.materials.answers, zero loss). */
   function restoreMode(){
     let saved = null;
     try{ saved = sessionStorage.getItem('hub_mat_mode'); }catch(e){}
@@ -256,11 +256,11 @@
   }
 
 
-  /* ═══ MAT-INTRO-1（10-25）：首次进入的引导屏 ═══
-     她 15:0x「串题引导可以通过」+「会员专属的生成按钮要设计好」。
-     🔴 触发：没有素材卡（store.materials 为空）且本会话没点过「跳进流程」。
-     🔴 当季 P2 卡数从 DATA.speaking 里数（不写死）；故事数与单卡覆盖题数不写死上限。
-     🔴 价格不写死：从 window.Pricing.VIP_PLANS 读，读不到就整段不显示（宁可不显示也不编价格）。 */
+  /* ═══ MAT-INTRO-1 (10-25): intro screen for first entry ═══
+     At 15:0x she said "the question-chain intro can pass" + "the member-only generation button must be designed well".
+     🔴 Trigger: no material cards (store.materials is empty) and "skip into the flow" was not clicked this session.
+     🔴 The current-season P2 card count is counted from DATA.speaking (not hard-coded); story count and per-card question coverage have no hard-coded caps.
+     🔴 Price is not hard-coded: read from window.Pricing.VIP_PLANS, and if unavailable hide the whole block (prefer not to show rather than invent prices). */
   var MI_INTRO_HTML = `
   <div id="introView">
     <div class="mi-hero">
@@ -318,7 +318,7 @@
     </div>
   </div>`;
 
-  /* SHELL-UNIFY-1119：素材页专属引导屏。只挂 #matRoot，口语页 MAT tab 仍用旧模板。 */
+  /* SHELL-UNIFY-1119: material-page-specific intro screen. Hooked only to #matRoot; the speaking page's MAT tab still uses the old template. */
   var MAT_INTRO_HTML = `
   <div id="introView" class="su-mat-intro">
     <header class="su-page-head">
@@ -396,7 +396,7 @@
     try{
       var arr = (typeof DATA !== 'undefined' && Array.isArray(DATA.speaking)) ? DATA.speaking : [];
       var n = arr.filter(function(x){ return x && x.type === 'P2'; }).length;
-      return n || 52;   /* 兜底 52：DATA 还没就绪时别显示 0 */
+      return n || 52;   /* Fallback 52: don't show 0 when DATA is not ready yet */
     }catch(e){ return 52; }
   }
   function miPriceText(){
@@ -410,19 +410,19 @@
     }catch(e){ return ''; }
   }
   function miIntroHtml(){
-    /* MAT-INTRO-1：导出工具的加固副本选择器都以 .mi-page 打头（提高特异性压过站点全局规则），
-       所以必须包这一层；否则 1:1 基线找不到根节点。 */
+    /* MAT-INTRO-1: the selector for the hardened copy of the export tool all start with .mi-page (to raise specificity and override site-global rules),
+        so this wrapper layer is required; otherwise the 1:1 baseline cannot find the root node. */
     var h = MI_INTRO_HTML;
-    /* 题卡数按实测替换（模板里的 __MI_P2__ 只是占位，运行时以 DATA.speaking 为准） */
+    /* Question-card count replaced with the measured value (the __MI_P2__ in the template is only a placeholder; at runtime DATA.speaking is the source) */
     try{ h = h.replace(/__MI_P2__/g, miCountP2()); }catch(e){}
     var price = miPriceText();
     if(price){ h = h.replace('__MI_PRICE__', price); }
     else { h = h.replace(/<span class="mi-price">__MI_PRICE__<\/span>/, ''); }
     return '<div class="mi-page">' + h + '</div>';
   }
-  /* 引导屏 ↔ 结果态/问卷态 之间切换：引导屏显示时把原容器内容藏起来 */
+  /* Switching between the intro screen ↔ result state / questionnaire state: when the intro screen is shown, hide the original container's content */
   function showIntro(root){
-    /* 素材页专属新引导；口语页 MAT tab 复用旧 MI_INTRO_HTML，保持原样 */
+    /* Material-page-specific new intro; the speaking page's MAT tab reuses the old MI_INTRO_HTML, kept as-is */
     root.innerHTML = (root && root.id === 'matRoot') ? matIntroHtml() : miIntroHtml();
     root.__miIntro = true;
     bindIntro(root);
@@ -433,7 +433,7 @@
     root.addEventListener('click', function(ev){
       var t = ev.target;
       if(!t || !t.closest) return;
-      /* 主按钮：进原来的流程（人设卡 → 问卷 → 生成）。不在这里拦会员。 */
+      /* Main button: enters the original flow (persona card → questionnaire → generate). Do not gate membership here. */
       if(t.closest('#startGen')){
         ev.preventDefault();
         root.__miIntro = false;
@@ -442,14 +442,14 @@
         render();
         return;
       }
-      /* 「看看会员」→ 现有导航方式（不开新窗口） */
+      /* "See membership" → the existing navigation method (no new window opened) */
       if(t.closest('#goVip')){
         ev.preventDefault();
         if(typeof hubSoftGo === 'function'){ hubSoftGo('vip.html'); }
         else { location.href = 'vip.html'; }
         return;
       }
-      /* 已有素材 → 回结果态 */
+      /* Existing materials → return to the result state */
       if(t.closest('#backRes')){
         ev.preventDefault();
         root.__miIntro = false;
@@ -459,12 +459,12 @@
       }
     });
   }
-  /* ---------- 渲染分发 ---------- */
+  /* ---------- render dispatch ---------- */
   function render(){
     const root = rootEl(); if(!root) return;
     try{ sessionStorage.setItem('hub_mat_mode', mode); }catch(e){}
-    /* MAT-INTRO-1：没有素材卡、且本会话没点过「生成我的串题卡」→ 先看引导屏。
-       点过之后再 render 就进原流程（引导屏不反复挡路）。 */
+    /* MAT-INTRO-1: no material cards, and "generate my question-chain cards" was not clicked this session → show the intro screen first.
+        Once clicked, render enters the original flow (the intro screen does not repeatedly block the way). */
     var _skipIntro = false;
     try{ _skipIntro = sessionStorage.getItem('hub_mat_intro_skip') === '1'; }catch(e){}
     if(!store.materials.length && !_skipIntro){
@@ -476,69 +476,69 @@
     else { renderQuestionnaire(root); }
   }
 
-  /* ---------- 问卷页（design/86 动态漏斗问卷） ---------- */
+  /* ---------- Questionnaire page (design/86 dynamic funnel questionnaire) ---------- */
   function renderQuestionnaire(root){
-    /* 规划中：spinner 态 */
+    /* Planning in progress: spinner state */
     if(planLoading){
       root.innerHTML = '<div class="mat-loading"><div class="mat-spinner"></div>正在分析当季题库、设计你的专属问题…（约 10~20 秒）</div>';
       return;
     }
     const plan = store.plan;
     const bankLive = !!(DATA.speaking && DATA.speaking.length);
-    /* 🚨 14:45：旧算法出的 plan 一律判定不可用（与题库版本**独立**判断）。
-       14:00 改的是出题算法不是题库 → bankVersion 判断永远为 false → 旧 plan 一直赖着，
-       她的截图里「和同桌男友」那张卡就是这么来的。 */
+    /* 🚨 14:45: plans from the old algorithm are judged unusable outright (judged **independently** from the question-bank version).
+       What changed at 14:00 was the question-generation algorithm, not the question bank → the bankVersion check is always false → the old plan keeps lingering,
+       and the "Getting to know my desk-mate boyfriend" card in her screenshot came exactly from this. */
     const _hasPlan = !!(plan && Array.isArray(plan.cards) && plan.cards.length);
     const planAlgo = plan ? (plan.algo || 1) : 0;
     const algoStale = _hasPlan && planAlgo !== PLAN_ALGO;
     const hasPlan = _hasPlan && !algoStale;
-    /* 10/4 02:00 题库页 A 版（她 01:10 授权自选，选 A=分区清晰改动最小）
-       ① 顶部「mat-intro 绿条」+「mat-why 浅绿块」上下贴着像重复说话 → 合并成一段：
-          intro 一行说明 + 「为什么要先填人设？」折叠（点开才展开那 8 行）
-       ② 已有素材入口（原 matBackToResult 在下面）提到最顶（她拍板「顶部常驻」） */
-    /* 10-23 T-017a：说明条降级成一条薄带（设计稿口径 ≤52px），所以文案压到一行说得完；
-       完整版解释在左栏「为什么要先填人设」卡里，这里只留一句「这是什么流程」。 */
+    /* 10/4 02:00 question-bank page version A (she authorized the choice at 01:10, chose A = clean zoning, minimal changes)
+       ① The top "mat-intro green bar" + "mat-why light-green block" sit tightly stacked and read as repeating the same thing → merge into one paragraph:
+          intro in one line + "Why fill in the persona first?" collapsed (only expands when clicked, those 8 lines)
+       ② The entry for existing materials (originally matBackToResult below) moves to the very top (she approved "always at the top") */
+    /* 10-23 T-017a: the explanation bar degrades to a thin strip (design spec ≤52px), so the copy is compressed to fit one line;
+       the full explanation is in the left column's "Why fill in the persona first?" card, here only one line "what this flow is". */
     let h = '<div class="mat-intro">先填<b>人设</b>，AI 读<b>当季题库</b>出题，你中文讲一遍，'
       + '再合成长久可复用的<b>串题故事</b>。</div>';
-    /* 10-23 T-017a：「为什么要先填人设？」原本挂在这条说明条末尾，折叠体紧贴在下面 ——
-       设计稿把整段搬到左栏说明卡里，这里就不留按钮了（同一段话不出现两遍）。
-       ⚠️ 下面那个 id="matWhyBody" 的折叠体与它的绑定**原样保留**，
-          它们是给老链接/深链接兜底的，删了会让 JS 里的 null 判断多一条。 */
-    // ② 已有素材卡入口：提到页面最顶（她 00:57 拍板「顶部常驻」）
+    /* 10-23 T-017a: "Why fill in the persona first?" was originally at the end of this explanation bar, the collapsible body right below it ——
+       the design spec moves the whole paragraph into the left column's explanation card, so no button is left here (the same passage shouldn't appear twice).
+       ⚠️ The collapsible body with id="matWhyBody" below and its binding are **kept as-is**,
+          they are the fallback for old links / deep links, deleting them would add one more null check in the JS. */
+    // ② Entry for existing material cards: moved to the very top of the page (she approved "always at the top" at 00:57)
     if(store.materials && store.materials.length){
       h += '<div style="margin:-2px 0 10px"><a href="javascript:void(0)" id="matBackToResult" style="color:var(--primary);font-weight:600;font-size:13px">← 查看已有素材卡（' + store.materials.length + ' 张）</a></div>';
     }
-    // 「为什么要先填人设」折叠体（原 mat-why 整块内容，收进来）
+    // "Why fill in the persona first?" collapsible body (the original mat-why block content, folded in)
     h += '<div class="mat-why-fold" id="matWhyBody" hidden><div class="mat-why-l">人设卡是<b>专门用来串题的</b>——它决定后面出的问题贴不贴你、生成的素材像不像你自己。'
       + '写得越具体、越丰富，后面的问题和故事越贴近真实的你。<br>'
       + '接下来你只要<b>按顺序把十几张卡逐个讲一遍</b>，AI 会把答案合成几个故事——'
       + '这些故事考场上加一两句过渡就能接到很多道真题上，<b>不用准备十篇范文</b>。你不需要知道哪道题对应哪张卡，照着问题讲就行。</div></div>';
-    /* 🚨 14:45 P0：出题算法改版（旧 plan 含 prefill 污染）→ 顶部强制重出提示。
-       与换季提示**并存但优先级更高**：换季只是题库变了，这个是「算法变了」，旧卡一律作废。 */
+    /* 🚨 14:45 P0: the question-generation algorithm was reworked (old plans contain prefill contamination) → a forced re-generation prompt at the top.
+       **Coexists with** the season-change prompt **but has higher priority**: a season change only means the question bank changed, this means "the algorithm changed", and all old cards are voided. */
     if(algoStale){
       h += '<div class="mat-shortwarn mat-algo-stale"><b>这批问题是旧版算法出的</b>（会照着你以前填过的内容问，已经不准了）。'
         + '<div class="mat-shortwarn-actions"><button class="btn btn-primary" id="matReplanBtn">按当前题库重新出题</button>'
         + '<span class="mat-shortwarn-tip">你以前填的内容不会丢，会收进下面的「我以前填过什么」里</span></div></div>';
     }
-    // 换季横幅（4.5）：plan 是按旧题库出的 → 提示手动重新出题（不自动重规划，避免打断填写）
+    // Season-change banner (4.5): the plan was generated from the old question bank → prompt manual question re-generation (no automatic re-planning, to avoid interrupting filling)
     if(hasPlan && bankLive && isSeasonStale(plan)){
       h += '<div class="mat-shortwarn" id="matPlanStale"><b>口语题库已换季</b>，当前问题是按旧题库出的。<div class="mat-shortwarn-actions"><button class="btn btn-primary" id="matReplanBtn">按新题库重新出题</button><span class="mat-shortwarn-tip">会尽量把你已填的答案迁到新问题里</span></div></div>';
     }
-    // 离线/题库缺失警示（4.4.3）
+    // Offline / question-bank missing warning (4.4.3)
     if(hasPlan && plan.isFallback){
       h += '<div class="mat-shortwarn">当前离线或题库缺失，下面的问题基于通用题类生成、不保证是当季题；联网后点「重新分析题库出题」获取对症问题。</div>';
     }
-    // 人设卡 A（固定）—— 三步之一
-    // 🚨 10/4 13:43 她拍板：人设卡是**专门为 P1 准备的**（P2 能串则串，但主要串 P1）→ 卡上明写。
+    // Persona card A (fixed) — one of the three steps
+    // 🚨 10/4 13:43 she approved: the persona card is **prepared specifically for P1** (P2 can be chained where possible, but mainly chains P1) → state it explicitly on the card.
     h += '<div class="mat-sec-title"><span class="mat-step-n">1</span>人设卡 <span class="tag">必答</span>'
       + '<span class="mat-sec-note" style="font-weight:400;font-size:12.5px;color:var(--text-2,#6b7280);margin-left:8px">主要用来串 P1</span></div>';
     h += qCard('A');
-    // 平台自带万用人设：想不出自己的就点一条填进去，之后还能接着改
+    // Built-in platform universal personas: if you can't come up with your own, click one to fill it in, and you can keep editing afterwards
     h += '<div class="mat-presets"><div class="mat-presets-t">想不出来？先用一个底子，再改成你的。</div>'
       + '<div class="mat-presets-row">'
       + PERSONA_PRESETS.map((p, i) => '<button class="mat-mini" type="button" data-preset="' + i + '"' + (p.fit ? ' title="能撑的题：' + escapeHtml(p.fit) + '"' : '') + '>' + escapeHtml(p.name) + '</button>').join('')
       + '</div></div>';
-    // 10/1 UI polish：hasPlan 时按钮降为次级（主操作是下方「生成我的专属素材」）
+    // 10/1 UI polish: with hasPlan, the button is demoted to secondary (the main action is "generate my own materials" below)
     h += '<div class="mat-actions"><button class="btn ' + (hasPlan ? 'btn-ghost' : 'btn-primary btn-lg') + '" id="matPlanGen">' + (hasPlan ? '↻ 重新分析题库出题' : '生成我的专属问题') + '</button></div>';
 
     if(hasPlan){
@@ -560,18 +560,18 @@
       h += '</div>'
         + '<div class="mat-actions"><span class="mat-actbar-t" id="matQLeft">还差 ' + (cards.length - doneN) + ' 张 · 可以只填你最想讲的几张</span></div>';
     } else if(freeMode){
-      /* 4.7.1 兜底：规划失败/无 Key 时的自由填写模式（不依赖 plan 也能生成）。
-         ⚠️ 14/45：**必须排在 algoStale 前面** —— 出题失败后 plan 仍是 stale 的，
-         若 stale 分支在前，freeMode 这段永远执行不到（我第一版就踩了）。 */
+      /* 4.7.1 fallback: free-entry mode on planning failure / no Key (generates without depending on the plan).
+         ⚠️ 14/45: **must be placed before algoStale** — after a generation failure the plan is still stale,
+         if the stale branch comes first, this freeMode block never executes (my first version stepped in this). */
       h += '<div class="mat-sec-title">自由填写经历 <span class="tag">至少 1 段</span></div>';
     } else if(algoStale){
-      /* 14/45：旧算法的 plan 一律不渲染。**但先把它的答案搬进留底** ——
-         否则她点「重新出题」时 answers.cards 被清空，这些内容就真没了（违反「严禁静默丢弃」）。 */
+      /* 14/45: plans from the old algorithm are never rendered. **But first move its answers into the archive** ——
+         otherwise when she clicks "regenerate questions", answers.cards gets cleared and this content is truly gone (violates "silent discarding is strictly forbidden"). */
       harvestLegacyFromStalePlan(plan);
       saveStore();
       h += '<div class="mat-empty-tip">下面是按<b>当前题库</b>重新出的问题。点上面的「按当前题库重新出题」生成。</div>';
     }
-    // 现成英文素材区块（design/86 改动三）
+    // Ready-made English materials block (design/86 change three)
     h += '<div class="mat-sec-title"><span class="mat-step-n">2</span>复用我背过的英文素材 <span class="tag">选填</span></div>';
     h += '<div class="mat-q"><div class="mat-q-hint">英文原文会原样保留。</div>';
     (store.answers.customEn || []).forEach(x => {
@@ -581,12 +581,12 @@
     });
     h += '<button class="mat-add" id="matAddEn">＋ 添加一段英文原文</button></div>';
 
-    // 自由经历（extraMore 沿用）
+    // Free-form experience (extraMore kept)
     (store.answers.extraMore || []).forEach(x => { h += qCard(x.id, true); });
     h += '<div class="mat-actions"><button class="mat-add" id="matAdd">＋ 添加一段经历</button></div>';
 
-    // 旧答案留底区（她 13:46：「之前填过的 8 张旧卡不能完全删掉，点一下能显示之前填过的一些内容」）
-    //  → 提成**常驻可点入口**（原先只在有内容时渲染一个 <details>，换季后新卡一填就找不到旧内容了）
+    // Old-answer archive area (at 13:46 she said: "the 8 old cards I filled in before must not be fully deleted; clicking should show some of what was filled in before")
+    //  → promoted to a **permanent clickable entry** (originally only rendered a <details> when content existed; after a season change, once new cards were filled, the old content became unfindable)
     const legacy = store.answers._legacy || {};
     const legacyKeys = Object.keys(legacy).filter(k => String(legacy[k] || '').trim());
     h += '<div class="mat-legacybar"><button type="button" class="mat-legacybar-btn" id="matLegacyToggle" aria-expanded="false" aria-controls="matLegacyBody">'
@@ -605,12 +605,12 @@
     h += '<div class="mat-actions"><button class="btn btn-primary btn-lg" id="matGen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px;vertical-align:-2px;margin-right:5px" aria-hidden="true"><path d="M5 15c-1.5 1.5-2 5-2 5s3.5-.5 5-2c.8-.8.8-2 0-2.8s-2-.8-3 0z"/><path d="M9 11l4 4"/><path d="M13 7l4 4 3-3a2 2 0 0 0-3-3l-4 2z"/><path d="M14 4l6 6"/></svg>生成我的专属素材</button></div></div>';
     root.innerHTML = '<div class="mat-page">' + h + '</div>';
 
-    /* ===== 10/4 15:30 她拍板新增：导入我已有的素材 → AI 整理成万能素材 =====
-       场景（她原话）：「我自己可能也有一套已经准备好了的素材，就不需要这个平台给我生成素材了」。
-       **独立入口，旁跳过人设与问卷** —— 不答题、不填人设，直接粘贴 → AI 整理。
-       输入是中英混杂的零散文字（她积累的句子/段落/笔记/范文都行）；
-       输出与「生成我的专属素材」完全同构（若干故事卡 + coverage + spineEn + goldenEn），
-       复用同一套 SYS_MAT 规则与 normalizeMaterial / collectBatch / mergeBatch 链路，零新规则。 */
+    /* ===== Added per her approval at 10/4 15:30: import materials I already have → AI organizes them into universal materials =====
+       Scenario (her words): "I myself may already have a set of prepared materials, so I don't need this platform to generate materials for me".
+       **Separate entry, bypassing the persona and the questionnaire** — no answering, no persona filling, paste directly → AI organizes.
+       The input is scattered Chinese-English mixed text (sentences / paragraphs / notes / model essays she has accumulated all work);
+       the output is fully isomorphic to "generate my own materials" (several story cards + coverage + spineEn + goldenEn),
+       reusing the same SYS_MAT rules and the normalizeMaterial / collectBatch / mergeBatch pipeline, zero new rules. */
     h += '<div class="mat-import">'
       + '<button class="btn btn-ghost btn-block" type="button" id="matImportToggle" aria-expanded="false" aria-controls="matImportBody">'
         + '我已经有素材了，直接导入整理</button>'
@@ -624,10 +624,10 @@
         + '<div class="mat-import-tip">只整理你写过的内容，不补造经历。</div>'
       + '</div></div>';
 
-    /* ===== 10-23 T-017a 两栏骨架（她拍板照设计稿做）=====
-       左栏 268px：三步进度条 + 「为什么要先填人设」说明卡；
-       右栏主区：人设卡 / 复用英文素材 / 已有素材导入 / 生成。
-       ⚠️ 只加包裹层：所有 id / data-* / 事件绑定原样 —— 包在哪一层都不影响下面的 querySelector。 */
+    /* ===== 10-23 T-017a two-column skeleton (she approved: follow the design spec) =====
+       Left column 268px: three-step progress bar + "Why fill in the persona first?" explanation card;
+       right column main area: persona card / reuse English materials / import existing materials / generate.
+       ⚠️ Only add the wrapper layer: all ids / data-* / event bindings stay as-is — which layer wraps them does not affect the querySelector calls below. */
     root.innerHTML = '<div class="mat-page"><div class="mat-flow">'
       + '<aside class="mat-side">'
         + '<div class="mat-steps" id="matSteps">'
@@ -644,10 +644,10 @@
       + '</aside>'
       + '<div class="mat-main">' + h + '</div>'
       + '</div></div>';
-    // （原来的 root.innerHTML = h 已被上面这层两栏骨架取代，不要改回来）
+    // (The original root.innerHTML = h has been replaced by the two-column skeleton above; don't revert it)
 
-    /* ---- 绑定 ---- */
-    // 人设 A / 自由经历 extraMore（沿用原 textarea 链路）
+    /* ---- Bindings ---- */
+    // Persona A / free-form experience extraMore (kept from the original textarea pipeline)
     root.querySelectorAll('textarea[data-q]').forEach(ta => {
       ta.addEventListener('input', () => {
         const id = ta.dataset.q;
@@ -658,7 +658,7 @@
       });
       updateChar(ta);
     });
-    // 现成英文素材
+    // Ready-made English materials
     root.querySelectorAll('textarea[data-en]').forEach(ta => {
       const save = () => {
         const x = (store.answers.customEn || []).find(e => e.id === ta.dataset.en);
@@ -686,7 +686,7 @@
       (store.answers.extraMore = store.answers.extraMore || []).push({ id: 'X' + Date.now(), text: '' });
       saveStore(); renderQuestionnaire(root);
     };
-    // 动态卡交互（点击类统一重渲；文本类仅保存不重渲）
+    // Dynamic card interaction (click-type uniformly re-renders; text-type only saves without re-rendering)
     root.querySelectorAll('[data-yn-card]').forEach(b => {
       b.onclick = () => {
         setStepVal(b.dataset.ynCard, b.dataset.ynK, b.dataset.ynVal);
@@ -705,8 +705,8 @@
     root.querySelectorAll('[data-unskip-card]').forEach(b => {
       b.onclick = () => { setSkipped(b.dataset.unskipCard, false); render(); };
     });
-    /* 10-23 T-017b：卡头点一下展开/收起。只切 DOM class 与 hidden，不重渲 ——
-       重渲会把已经打进去但还没失焦的输入框内容闪没了。 */
+    /* 10-23 T-017b: clicking the card header toggles expand/collapse. Only toggle the DOM class and hidden, do not re-render ——
+       re-rendering would flash away input-box content that was already typed but not yet blurred. */
     root.querySelectorAll('[data-cardopen]').forEach(head => {
       const toggle = () => {
         const cid = head.dataset.cardopen;
@@ -724,7 +724,7 @@
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
       });
     });
-    /* 「全部展开 / 全部收起」—— 一次性切全部，再按当前状态改按钮文案 */
+    /* "Expand all / Collapse all" — toggles all in one go, then changes the button wording per the current state */
     const _expBtn = $('#matQExpand');
     if (_expBtn) {
       _expBtn.onclick = () => {
@@ -742,7 +742,7 @@
         _expBtn.textContent = _matAllOpen ? '全部收起' : '全部展开';
       };
     }
-    // 10/2 平台自带万用人设：点一下把该 preset 填进人设卡输入框（不自动 submit，让她看清再改）
+    // 10/2 built-in platform universal personas: click to fill that preset into the persona card input box (no auto-submit, so she can see it clearly and edit)
     root.querySelectorAll('[data-preset]').forEach(b => {
       b.onclick = () => {
         const p = PERSONA_PRESETS[Number(b.dataset.preset)];
@@ -758,7 +758,7 @@
     root.querySelectorAll('[data-step-card]').forEach(ta => {
       ta.addEventListener('input', () => {
         const cid = ta.dataset.stepCard, k = ta.dataset.stepK;
-        // mono 独白：自增高 + 字数提示
+        // mono monologue: auto-grow + character-count hint
         if(ta.tagName === 'TEXTAREA'){
           ta.style.height = 'auto';
           ta.style.height = (ta.scrollHeight + 2) + 'px';
@@ -767,7 +767,7 @@
             if(mc) mc.textContent = monoCounterTip(ta.value);
           }
         }
-        // multi 卡「其他」自填：文本并入数组（已勾选项保留，严禁整键覆盖）；单选/text 直接存字符串
+        // multi card "other" self-fill: text merged into the array (checked items kept, overwriting the whole key is strictly forbidden); radio / text stored directly as a string
         let ps = null;
         const pc = (store.plan && Array.isArray(store.plan.cards)) ? store.plan.cards.find(c => c && c.id === cid) : null;
         if(pc && Array.isArray(pc.steps)) ps = pc.steps.find(st => st && st.k === k) || null;
@@ -785,14 +785,14 @@
         }
       });
     });
-    // mono 独白初始自增高（恢复已填内容时不被 rows=5 截断）
+    // mono monologue initial auto-grow (so restored filled content is not truncated by rows=5)
     root.querySelectorAll('textarea[data-step-card][data-step-k="mono"]').forEach(ta => {
       ta.style.height = 'auto';
       ta.style.height = (ta.scrollHeight + 2) + 'px';
     });
     const backLink = $('#matBackToResult');
     if(backLink) backLink.onclick = () => { mode = 'result'; render(); };
-    /* 10/4 02:00 A 版：「为什么要先填人设？」折叠开关（原 8 行常驻 → 点开才展开） */
+    /* 10/4 02:00 version A: "Why fill in the persona first?" collapse toggle (originally 8 lines always shown → only expands when clicked) */
     const whyT = $('#matWhyToggle'), whyB = $('#matWhyBody');
     if(whyT && whyB){
       whyT.onclick = () => {
@@ -802,13 +802,13 @@
         whyT.classList.toggle('on', open);
       };
     }
-    // 规划 / 重新规划
+    // Planning / re-plan
     const pg = $('#matPlanGen');
     if(pg) pg.onclick = () => doPlan(!!(store.plan && Array.isArray(store.plan.cards) && store.plan.cards.length));
     const rp = $('#matReplanBtn');
     if(rp) rp.onclick = () => doPlan(true);
-    /* 10/4 13:46 她拍板：旧卡内容不能删，要有入口能翻出来看（原先是 <details> 原生折叠，
-       换季后新卡一填就找不到在哪 → 改成常驻按钮 + 显式 hidden 切换）。 */
+    /* At 10/4 13:46 she approved: old-card content must not be deleted, there must be an entry to look it back up (originally a native <details> collapse,
+       after a season change, once new cards were filled the old content became unfindable → changed to a permanent button + explicit hidden toggle). */
     const lgT = $('#matLegacyToggle'), lgB = $('#matLegacyBody');
     if(lgT){
       lgT.onclick = () => {
@@ -820,7 +820,7 @@
         if(car) car.textContent = open ? '▾' : '▸';
       };
     }
-    // 旧答案复制
+    // Old-answer copy
     root.querySelectorAll('[data-copy-legacy]').forEach(b => {
       b.onclick = () => {
         const k = b.dataset.copyLegacy;
@@ -833,17 +833,17 @@
   }
 
   /* ================================================================
-     10/4 15:30 新功能：导入我已有的素材 → AI 整理成万能素材
-     —— 场景：她自己有一套准备好的素材，不需要平台再生成一遍。
-     —— 独立入口，**旁跳过人设与问卷**：不答题、不填人设，粘贴 → AI 整理。
-     —— 输出与「生成我的专属素材」同构，直接进 store.materials，走既有素材卡渲染
-        （可编辑 / 重生成 / 删除 / 详情看 coverage），零新渲染逻辑。
-     设计要点：复用 SYS_MAT 全部规则（合并去重 / 覆盖宁多勿漏 / 纯英文原样保护 /
-     结构化背诵卡通用识别 / 原句照背 / 不强制词数与故事个数）—— 导入素材与答题素材**本质是同一件事**，
-     只是输入来源不同，所以不另立 prompt，只换一个 user 包装。 */
+     10/4 15:30 new feature: import materials I already have → AI organizes them into universal materials
+     —— Scenario: she already has a set of prepared materials of her own and doesn't need the platform to generate again.
+     —— Separate entry, **bypassing the persona and the questionnaire**: no answering, no persona filling, paste → AI organizes.
+     —— The output is isomorphic to "generate my own materials", going straight into store.materials, using the existing material-card rendering
+        (editable / regenerate / delete / view coverage in detail), zero new rendering logic.
+     Design points: reuse all SYS_MAT rules (merge and dedupe / coverage prefer more rather than less / pure-English kept verbatim /
+     structured recitation-card generic recognition / original sentences recited as-is / no forced word count or story count) — imported materials and answered materials **are fundamentally the same thing**,
+     only the input source differs, so no separate prompt is created, only a different user wrapper is swapped in. */
   let importBusy = false;
   function splitImportedText(txt){
-    // 空两行分段；单段内也允许用「1. / 2. / · 」这类序号行再切一刀，兼容她整坨粘贴
+    // Empty line for paragraph separation; within a single paragraph, also allow splitting again on numbered lines like "1. / 2. / ·", to accommodate her pasting in one big blob
     return String(txt || '').split(/\n\s*\n+/)
       .map(s => s.trim()).filter(Boolean)
       .map(seg => seg.length > 400
@@ -855,7 +855,7 @@
     const tg = $('#matImportToggle'), body = $('#matImportBody');
     const ta = $('#matImportText'), go = $('#matImportGo'), cnt = $('#matImportChar');
     if(!tg || !body || !ta) return;
-    // 面板状态存 store（换 tab / 重渲染后保持展开，不丢她已粘的内容）
+    // Panel state stored in store (stays expanded across tab switches / re-renders, not losing what she already pasted)
     tg.onclick = () => {
       const open = body.hidden;
       body.hidden = !open;
@@ -865,7 +865,7 @@
       if(open) setTimeout(() => ta.focus(), 60);
     };
     if(store.answers.importOpen){ body.hidden = false; tg.setAttribute('aria-expanded', 'true'); }
-    // 文本持久化（只存文本，不进 DATA.materials.plan，跨设备同步照旧走 answers）
+    // Text persistence (only stores text, not into DATA.materials.plan; cross-device sync still goes through answers as before)
     const paint = () => {
       const n = String(ta.value || '').trim().length;
       if(cnt) cnt.textContent = n ? ('已粘 ' + n + ' 字 · 识别为 ' + splitImportedText(ta.value).length + ' 段') : '';
@@ -887,14 +887,14 @@
     const old = go ? go.textContent : '';
     if(go){ go.disabled = true; go.textContent = 'AI 正在整理…'; }
     try{
-      // 每段包成 {title, raw} 交给同一条链路；title 用「导入第 N 段」，
-      // 让 AI 在 logicZh / coverage 的说明里有可读的来源标识。
+      // Each paragraph wrapped as {title, raw} handed to the same pipeline; title uses "Imported segment N",
+      // so the AI has a readable source label in the logicZh / coverage explanations.
       const exps = segs.map((s, i) => ({ id: 'IM' + i, title: '导入第 ' + (i + 1) + ' 段', raw: s }));
-      const res = await genMaterialsBatch(exps, ans('A'), true);   // 人设可选（她可能没填）；true = 导入整理模式
+      const res = await genMaterialsBatch(exps, ans('A'), true);   // Persona optional (she may not have filled it in); true = import-and-organize mode
       const stories = (res.stories || []).map((s, i) => { const m = normalizeMaterial(s, i); delete m._goldenDropped; return m; })
                       .filter(m => m && String(m.storyEn || '').trim());
       if(!stories.length) throw new Error('AI 没有整理出可用的素材（导入的文字可能太短，试试多粘几段）');
-      store.materials = stories;      // 直接替换 = 她的既有素材就是唯一真源，避免新旧混着看不清
+      store.materials = stories;      // Direct replacement = her existing materials are the single source of truth, avoiding new and old mixed together and hard to see
       saveStore();
       mode = 'result';
       render();
@@ -909,7 +909,7 @@
     }
   }
 
-  /* 文本复制（clipboard API 优先，execCommand 兜底） */
+  /* Text copy (clipboard API first, execCommand fallback) */
   function copyText(txt, done){
     const fallback = () => {
       try{
@@ -926,8 +926,8 @@
     } else fallback();
   }
 
-  /* 人设卡 A / 自由经历 extraMore 的 textarea 卡（QUESTIONS 静态表兜底沿用）
-     10/2：placeholder 优先用 q.ph（人设卡专用引导句），没有才退回标题。 */
+  /* Textarea cards for the persona card A / free-form experience extraMore (kept from the QUESTIONS static table fallback)
+     10/2: prefer q.ph for the placeholder (persona-card-specific guidance sentence), only fall back to the title when absent. */
   function qCard(id, isExtraMore){
     const q = QUESTIONS.find(x => x.id === id);
     const title = q ? q.title : '补充经历';
@@ -956,7 +956,7 @@
     if(cls) el.classList.add(cls);
   }
 
-  /* ---- 动态卡：取值/写值 ---- */
+  /* ---- Dynamic cards: get value / set value ---- */
   function cardState(cid){
     store.answers.cards = store.answers.cards || {};
     if(!store.answers.cards[cid]) store.answers.cards[cid] = { s:{}, skipped:false };
@@ -972,18 +972,18 @@
       else arr.push(opt);
       st.s[k] = arr;
     } else {
-      st.s[k] = (st.s[k] === opt) ? null : opt;   // 单选再点一次取消
+      st.s[k] = (st.s[k] === opt) ? null : opt;   // Click a radio again to deselect
     }
     saveStore();
   }
 
-  /* 动态卡渲染（4.4.4；design/89：mono 独白卡与旧 steps 卡双型分发，存量旧卡一行不动）
-     10-23 T-017b：整卡改成「卡头常显 + 正文收起」，多张卡排两列网格（任务书 §T-017b）。
-     ⚠️ 折叠状态只存内存（_matOpen），刷新后一律收起 —— 不写进 store，不动任何数据字段。 */
-  let _matOpen = {};        // {cardId: true} 展开的卡
-  let _matAllOpen = false;  // 「全部展开」按钮的全局态
+  /* Dynamic card rendering (4.4.4; design/89: dual-type dispatch for monologue cards and old steps cards, existing old cards untouched)
+     10-23 T-017b: the whole card becomes "card header always shown + body collapsed", multiple cards laid out in a two-column grid (task spec §T-017b).
+     ⚠️ Collapse state is kept only in memory (_matOpen), always collapsed after refresh — not written into store, no data fields touched. */
+  let _matOpen = {};        // Expanded cards as {cardId: true}
+  let _matAllOpen = false;  // Global state of the "Expand all" button
 
-  /* 一张卡的编号方块 + 标题行（两种卡型共用，避免两份卡头各写一遍） */
+  /* One card's numbered block + title row (shared by both card types, to avoid writing two separate card headers) */
   function planCardHead(card, n, filled){
     const title = escapeHtml(ensureQuestionTitle(card.title || ''));
     const cov = Array.isArray(card.topics) ? card.topics.length : 0;
@@ -1012,16 +1012,16 @@
       + planCardHead(card, n || 0, filled);
     h += '<div class="mat-qbody"' + (open ? '' : ' hidden') + '>';
     if(card.reason) h += '<div class="mat-q-hint">' + escapeHtml(card.reason) + '</div>';
-    // 10/2 她拍板删掉「这张卡覆盖 N 道当季题」折叠区：填卡阶段只管讲经历，覆盖题数是出素材后
-    // 在口语页才用得上的信息，在这里show 出来只让人分心。card.topics 数据仍保留（formatCard
-    // 生成素材时照样喂给 AI，coverage 矩阵照旧），此处纯 UI 层删除。
-    // 门逻辑（她 9/23 反馈：答了「没有出去玩」还继续问「去了哪里」不通顺）：yesno 答「没有」→ 本卡后续步骤全部收起，
-    // 改回「有」即恢复（setStepVal 会重渲）。答案侧无需清理——空值在 formatCard 里本来就不进素材。
+    // On 10/2 she approved removing the "this card covers N current-season questions" collapsible area: during card filling only tell the experience; the covered question count is used after materials are generated
+    // in the speaking page, showing it here is only a distraction. card.topics data is still kept (formatCard
+    // still feeds it to the AI when generating materials, and the coverage matrix works as before); this is purely a UI-level removal.
+    // Gate logic (she reported on 9/23: answering "didn't go out to play" then still being asked "where did you go" is illogical): a yesno answer of "no" → all subsequent steps of this card collapse,
+    // switching back to "yes" restores them (setStepVal re-renders). No cleanup needed on the answer side — empty values already do not enter the materials in formatCard.
     let gateClosed = false;
     (card.steps || []).forEach(step => {
       if(gateClosed) return;
       const v = st.s[step.k];
-      h += planStep(card.id, step, v);   // 门步骤本身照常渲染（含 noHint），只收它后面的
+      h += planStep(card.id, step, v);   // The gate step itself renders normally (including noHint); only the steps after it are collapsed.
       if(step.type === 'yesno' && v === '没有') gateClosed = true;
     });
     if(gateClosed){
@@ -1031,8 +1031,8 @@
     h += '</div></div>';
     return h;
   }
-  /* design/89：mono 独白卡渲染——锚定真题展示 + 大独白框 + 折叠追问（followups 全选填）。
-     独白走 data-step-card/data-step-k="mono" 复用既有存储链路（s.mono）；跳过/恢复逻辑照旧。 */
+  /* design/89: monologue card rendering — anchored real-question display + large monologue box + collapsible follow-ups (all followups optional).
+     The monologue reuses the existing storage pipeline via data-step-card/data-step-k="mono" (s.mono); skip/restore logic unchanged. */
   function planMonoCard(card, n){
     const st = cardState(card.id);
     if(st.skipped){
@@ -1047,16 +1047,16 @@
       + planCardHead(card, n || 0, filled);
     h += '<div class="mat-qbody"' + (open ? '' : ' hidden') + '>';
     if(card.reason) h += '<div class="mat-q-hint">' + escapeHtml(card.reason) + '</div>';
-    // 10/2 她拍板删掉两处 UI：① 锚定真题块（把当季题目原文 + youShouldSay 要点整块写出来）
-    // ② 「这张卡覆盖 N 道当季题」折叠区。她说「只要提出一个简单的问题，然后给一个对话框就行」。
-    // anchor 数组本身一字未动 —— formatCard 生成素材时仍要靠它把真题喂给 AI，口语页覆盖矩阵照旧。
-    // 大独白框（s.mono）
-    // 🚨 10/4 13:43 她报「又让我填一个框填东西，我不知道这是何意味」→ placeholder 改成
-    // 「像聊天一样，用中文讲一遍」的口吻，明确「用中文讲就行、当聊天说」。
+    // On 10/2 she approved removing two pieces of UI: ① the anchored real-question block (writing out the current-season question text + the youShouldSay key points as a whole block)
+    // ② the "this card covers N current-season questions" collapsible area. She said "just ask a simple question and give a text box".
+    // The anchor array itself is untouched — formatCard still needs it to feed real questions to the AI when generating materials, and the speaking page's coverage matrix works as before.
+    // Large monologue box (s.mono)
+    // 🚨 At 10/4 13:43 she reported "it asks me to fill in another box, I don't know what that means" → change the placeholder to
+    // a "talk it through in Chinese like chatting" tone, making clear "just talk in Chinese, treat it as chatting".
     const monoVal = st.s.mono || '';
     h += '<textarea class="mat-mono-ta" data-step-card="' + escapeHtml(card.id) + '" data-step-k="mono" rows="5" placeholder="就像跟朋友聊天一样，用中文把上面这道题讲一遍：比如：什么时候、和谁、去了哪里、发生了什么……">' + escapeHtml(monoVal) + '</textarea>'
       + '<div class="mat-char" data-monochar="' + escapeHtml(card.id) + '">' + monoCounterTip(monoVal) + '</div>';
-    // 折叠追问（followups 全部 optional，渲染复用 planStep；choice「其他」自填走既有链路）
+    // Collapsible follow-ups (all followups optional, rendering reuses planStep; choice "other" self-fill uses the existing pipeline)
     const fus = Array.isArray(card.followups) ? card.followups : [];
     if(fus.length){
       h += '<details class="mat-fu"><summary>AI 追问 · ' + fus.length + ' 问（选填，想不起来细节再展开）▸</summary>';
@@ -1068,8 +1068,8 @@
     return h;
   }
 
-  /* 这张卡填过没有（有任意一道题的答案 / 独白 / 追问非空即算填过）——
-     只用来看卡头的视觉状态，不进任何数据。 */
+  /* Whether this card has been filled (counts as filled if any question has an answer / the monologue / a follow-up is non-empty) ——
+     used only for the card header's visual state, not entering any data. */
   function hasCardAnswer(card, st){
     const s2 = (st && st.s) || {};
     return Object.keys(s2).some(k => {
@@ -1101,21 +1101,21 @@
         const on = arr.indexOf(o) >= 0 || val === o;
         return '<button type="button" class="mat-chip pick' + (on ? ' on' : '') + '" data-pick-card="' + escapeHtml(cid) + '" data-pick-k="' + escapeHtml(step.k) + '" data-pick-opt="' + escapeHtml(o) + '"' + (step.multi ? ' data-multi="1"' : '') + '>' + escapeHtml(o) + '</button>';
       }).join('') + '</div>';
-      // 「其他」选中 → 自填输入框（multi：文本并入数组；单选：文本即值）
+      // "other" selected → self-fill input box (multi: text merged into the array; radio: text is the value)
       const otherPicked = arr.indexOf('其他') >= 0 || val === '其他';
       const otherText = (typeof val === 'string' && val && val !== '其他' && step.options.indexOf(val) < 0) ? val : (arr.filter(x => step.options.indexOf(x) < 0)[0] || '');
       if(otherPicked || otherText){
         h += '<input type="text" data-step-card="' + escapeHtml(cid) + '" data-step-k="' + escapeHtml(step.k) + '" value="' + escapeHtml(otherText || '') + '" placeholder="具体说说（其他）…">';
       }
     } else {
-      // text（默认）：单行输入 + 示例 ph
+      // text (default): single-line input + example ph
       h += '<input type="text" data-step-card="' + escapeHtml(cid) + '" data-step-k="' + escapeHtml(step.k) + '" value="' + escapeHtml(val || '') + '"' + (step.ph ? ' placeholder="' + escapeHtml(step.ph) + '"' : '') + '>';
     }
     h += '</div>';
     return h;
   }
-  /* 卡答案 → 纯文本（喂给 SYS_MAT）。格式：label 去问号：值；多选顿号拼接；空步跳过（design/86 §6.2）。
-     design/89：mono 独白卡 raw = 【锚定真题】+ 独白全文 + 已答 followups。 */
+  /* Card answer → plain text (fed to SYS_MAT). Format: label with the question mark stripped: value; multiple choices joined with the Chinese enumeration comma; skip empty steps (design/86 §6.2).
+     design/89: a mono card's raw = [anchored real question] + the full monologue + the answered follow-ups. */
   function labelNoQ(label){ return String(label || '').replace(/[？?]+\s*$/, ''); }
   function formatCard(card, st){
     const s = (st && st.s) || {};
@@ -1148,9 +1148,9 @@
     return parts.join('；');
   }
 
-  /* 把 store.plan 里那些卡的已填答案（独白 + 追问）全量搬进 answers._legacy。
-     14:45 抽成独立函数：两处调用 —— ① 渲染时发现 plan 是旧 algo（先把答案保住再丢弃 plan）
-     ② 重新出题成功后。**严禁静默丢弃用户已填内容**是本项目的硬约束。 */
+  /* Move all filled answers (monologue + follow-ups) of the cards in store.plan wholesale into answers._legacy.
+     Extracted into a standalone function at 14:45: two call sites —— ① on render, finding the plan is from the old algo (preserve the answers first, then discard the plan)
+     ② after a successful re-generation. **Silently discarding user-filled content is strictly forbidden** is a hard constraint of this project. */
   function harvestLegacyFromStalePlan(plan){
     const oldAnsAll = (store.answers && store.answers.cards) || {};
     if(!Object.keys(oldAnsAll).length) return;
@@ -1180,12 +1180,12 @@
     });
   }
 
-  /* ---- design/86 改动一：动态问卷规划 genQuestionPlan ----
-     AI 拿当季 P2 题库全量清单 → 聚类 → 10~14 张漏斗式问题卡。
-     🚨 10/4 13:43 她报 P0：「出的题跟上个赛季我自己弄出来的素材库相关，完全跟题库无关」。
-        根因 = 本函数原先在 isReplan 时把旧卡已填答案整段拼进 prompt 并要求 AI 沿用，
-        AI 被旧素材牵着走。**现已整段删除旧答案 prefill —— 新卡一律从零出。**
-        旧卡答案不丢：全部汇入 answers._legacy（见下方「旧卡答案全量留底」），页面上有常驻入口可查可复制。 */
+  /* ---- design/86 change one: dynamic questionnaire planning genQuestionPlan ----
+     AI takes the full list of the current-season P2 question bank → clusters → 10~14 funnel-style question cards.
+     🚨 At 10/4 13:43 she reported a P0: "the generated questions are related to the material library I built myself last season, completely unrelated to the question bank".
+        Root cause = this function previously, on isReplan, spliced the old cards' filled answers into the prompt wholesale and required the AI to follow them,
+        and the AI got dragged along by the old materials. **Old-answer prefill has now been removed entirely — new cards always start from scratch.**
+        Old-card answers are not lost: they all flow into answers._legacy (see "full archive of old-card answers" below), with a permanent entry on the page to view and copy. */
   async function genQuestionPlan(isReplan){
     const bank = getBankP2List();
     const isFallback = !bank;
@@ -1193,8 +1193,8 @@
       ? bank.map(b => b.title + (b.req ? '（要点：' + b.req + '）' : '')).join('\n')
       : CANON.join('、');
     let sys = SYS_PLAN;
-    /* 10/4 13:43 P0 修法：旧答案不再进 prompt（isReplan 参数保留仅用于日志/未来，
-       严禁再把 store.answers 的内容拼进 sys —— 那会让 AI 照着旧素材出题）。 */
+    /* 10/4 13:43 P0 fix: old answers no longer enter the prompt (the isReplan parameter is kept only for logging / future use,
+       strictly forbidden to splice store.answers content into the sys again — that would make the AI generate questions following the old materials). */
     void isReplan;
     const user = '人设：' + (ans('A') || '（未提供）') + '\n\n【当季 P2 题库清单】\n' + listStr;
     const content = await callRelay('material_plan', [ { role:'system', content:sys }, { role:'user', content:user } ], 0.5, { max_tokens: 8192 });
@@ -1204,7 +1204,7 @@
     const cards = cleanPlanCards(j.cards, bankTitles, isFallback, bank);
     if(!cards.length) throw new Error('AI 没有返回可用的问题卡');
 
-    // 4.6 老数据兼容：静态 QUESTIONS 时代的字符串答案（B1~B5/C1~C4 等）整体移入 _legacy 留底（A 人设沿用）
+    // 4.6 old-data compatibility: string answers from the static QUESTIONS era (B1~B5/C1~C4 etc.) moved wholesale into _legacy for the archive (persona A kept)
     store.answers = store.answers || {};
     Object.keys(store.answers).forEach(k => {
       if(['A','extraMore','cards','customEn','_legacy'].indexOf(k) >= 0) return;
@@ -1215,14 +1215,14 @@
       }
     });
 
-    /* 🚨 10/4 13:43：旧卡答案**全量**留底（原先只留「没被 prefill 采用的」，现在 prefill 已删，
-       等于全部旧答案都是「没被采用」→ 直接整体搬进 _legacy，一条不丢）。
-       新卡从零出，但玩家还能在页面上翻到之前填过什么。 */
+    /* 🚨 10/4 13:43: old-card answers archived **in full** (originally only the ones "not adopted by prefill" were kept; now that prefill is deleted,
+       every old answer counts as "not adopted" → move them wholesale into _legacy, not a single one lost).
+       New cards start from scratch, but the user can still flip through what was filled before on the page. */
     harvestLegacyFromStalePlan(store.plan);
-    // 旧卡答案搬走后清空 cards（新卡从零填），但 _legacy 里已留底，不会丢
+    // After the old-card answers are moved away, clear cards (new cards are filled from scratch), but they are archived in _legacy, so nothing is lost
     store.answers.cards = {};
 
-    // 新卡若有 prefill 字段（AI 仍可能返回）也照收，但正常路径下不会有
+    // If the new card has a prefill field (the AI may still return it) accept it too, but under the normal path it won't appear
     cards.forEach(c => {
       const cur = store.answers.cards[c.id] || { s:{}, skipped:false };
       if(c.type === 'mono'){
@@ -1240,30 +1240,30 @@
     store.plan = { bankVersion: DATA.speakingVersion || 0, bankSeason: bankSeasonNow(), isFallback: !!isFallback, cards: cards, algo: PLAN_ALGO };
     saveStore();
   }
-  /* AI 返回卡清洗（4.3.4，前端必须做，不信任 AI 自觉）。
-     design/89：mono 独白卡（type:'mono'，anchor 锚定真题 + followups 折叠追问）与旧 steps 卡双型兼容；
-     anchor 的 topic 走 matchBankTitle 纠偏后，promptEn/req 一律由题库真值回填（AI 侧字段仅兜底）。 */
-  /* 🚨 10/4 13:43 P0 兜底：AI 输出的卡片标题必须是「能直接开口回答的疑问句」，
-     不是「和同桌男友一起学语言的经历」这种主题标签（她原话：「问的根本就不是题目了，而是一句话陈述」）。
-     本函数只做展示层兜底 —— 把陈述句改写成问句；本来是问句的原样返回。 */
+  /* Sanitize the cards returned by the AI (4.3.4, the frontend must do this, do not trust the AI's self-discipline).
+     design/89: dual-type compatibility for mono cards (type:'mono', anchor real-question + collapsible follow-ups) and old steps cards;
+     after the anchor topic is corrected via matchBankTitle, promptEn/req are always backfilled with real values from the question bank (AI-side fields are only a fallback). */
+  /* 🚨 10/4 13:43 P0 fallback: the card title output by the AI must be "an interrogative that can be answered directly",
+     not a topic label like "the experience of learning languages together with my desk-mate boyfriend" (her words: "what it asks isn't a question at all, it's a one-sentence statement").
+     This function only does a display-layer fallback — rewriting statements into interrogatives; ones that are already interrogatives are returned as-is. */
   function ensureQuestionTitle(t){
     let s = String(t || '').trim();
     if(!s) return s;
-    // 🚨 只剥**句尾**标点：句中的问号必须留着
-    // （反例：「有没有一个关系特别好的同桌？后来怎么样了？」→ 中间那个 ? 不能被吃掉）
+    // 🚨 Only strip **trailing** punctuation: question marks inside the sentence must be kept
+    // (counter-example: "Is there a desk-mate you're especially close with? What happened later?" → that middle ? must not be eaten)
     const clean = s.replace(/[。！!?]+$/g, '').trim();
-    // 已是问句：以问号收尾，或带「吗/呢/吧」等口语疑问语气
+    // Already an interrogative: ends with a question mark, or carries a conversational interrogative particle like ma/ne/ba
     const hasQMark = /[？?]/.test(clean);
     const hasQParticle = /(吗|呢|吧)[？?]?$/.test(clean);
-    // 以疑问词开头但**没有问号**（如「为什么你觉得自己适合这个专业」）—— 这类必须补问号，
-    // 否则学员看到还是不知道这是在问自己什么（10/4 单测实锤）。
+    // Starts with an interrogative word but **has no question mark** (e.g. "why do you think you're suited for this major") — these must get a question mark added,
+    // otherwise the learner still can't tell it's a question directed at them (confirmed by the 10/4 unit test).
     const startsInterrogative = /^(你|您|有没有|是不是|为什么|怎么|什么|哪|谁|多少|能不能|要不要|会不会|哪个|哪些|什么时候)/.test(clean);
     if(hasQMark || hasQParticle) return clean;
     if(startsInterrogative) return clean + '？';
-    // 陈述句 → 按结尾特征改写
+    // Statement → rewrite per the ending features
     if(/(的经历|的一段|的人|的事|那次|那次经历)$/.test(clean)){
       const stem = clean.replace(/(的经历|的一段|的人|的事)$/, '');
-      // 「A 的经历」→「关于 A，你还记得什么？」类
+      // "The experience of A" → "About A, what do you still remember?" type
       if(/(的人)$/.test(clean)){
         const who = clean.replace(/的一个?人$/, '').replace(/的人$/, '');
         return '你身边有没有这样一个人：' + who + '？他/她身上有什么让你印象深刻的？';
@@ -1276,7 +1276,7 @@
     if(/^一次/.test(clean)){
       return '最近一次' + clean.replace(/^一次/, '') + '，是什么时候、和谁、发生了什么？';
     }
-    // 兜底：句尾补一个中性追问
+    // Fallback: add a neutral follow-up question at the end
     return clean + '——具体是什么时候、和谁一起发生的？';
   }
   function cleanPlanCards(rawCards, bankTitles, isFallback, bankFull){
@@ -1284,16 +1284,16 @@
     (Array.isArray(rawCards) ? rawCards : []).forEach((c, i) => {
       const isMono = !!(c && c.type === 'mono');
       if(!c || !c.title) return;
-      if(!isMono && (!Array.isArray(c.steps) || !c.steps.length)) return;   // 旧 steps 卡仍要求 steps 非空
+      if(!isMono && (!Array.isArray(c.steps) || !c.steps.length)) return;   // Old steps cards still require steps to be non-empty
       const card = {
         id: String(c.id || ('q' + Date.now().toString(36) + i)),
         title: String(c.title),
         reason: String(c.reason || ''),
         topics: []
       };
-      /* 🚨 10/4 13:43 她报「问的根本不是题目，是一句话陈述」—— AI 仍可能无视 prompt 输出主题标签。
-         前端兜一层：把「…的经历 / …的人 / …的一段 / 一次…」这类陈述句改写成疑问句。
-         改不动的（本来就是问句）原样保留。**纯展示层兜底，不影响 AI 侧真值。** */
+      /* 🚨 At 10/4 13:43 she reported "what it asks isn't a question at all, it's a one-sentence statement" — the AI may still ignore the prompt and output a topic label.
+         Add one frontend fallback layer: rewrite statements of the "the experience of ... / a person who ... / a ... / a time when ..." type into interrogatives.
+         Ones that can't be rewritten (already interrogatives) are kept as-is. **Pure display-layer fallback, does not affect the AI-side truth.** */
       card.title = ensureQuestionTitle(card.title);
       if(isMono){
         card.type = 'mono';
@@ -1302,7 +1302,7 @@
       } else {
         card.steps = [];
       }
-      // topics 纠偏：落到当季题库真实题名（兜底模式跳过纠偏，原样保留 CANON 名）；去重
+      // topics correction: map onto the real question names of the current-season question bank (the fallback mode skips correction and keeps the CANON name as-is); dedupe
       const seenT = new Set();
       (Array.isArray(c.topics) ? c.topics : []).forEach(t => {
         let name = String(t || '').trim();
@@ -1317,7 +1317,7 @@
         card.topics.push(name);
       });
       if(isMono){
-        // anchor：1~2 道真题，topic 纠偏；promptEn/req 从题库真值回填（AI 给的只做兜底）
+        // anchor: 1~2 real questions, topic corrected; promptEn/req backfilled from question-bank truth (what the AI gives is only a fallback)
         const seenA = new Set();
         (Array.isArray(c.anchor) ? c.anchor : []).slice(0, 2).forEach(a => {
           if(!a) return;
@@ -1336,9 +1336,9 @@
             req: (hit && hit.reqArr && hit.reqArr.length) ? hit.reqArr.slice() : (Array.isArray(a.req) ? a.req.map(x => String(x || '').trim()).filter(Boolean).slice(0, 3) : [])
           });
         });
-        // anchor 全部没锚上且非兜底模式 → 弃卡（锚定是 mono 卡的立卡前提）
+        // anchor all unanchored and not in fallback mode → discard the card (anchoring is the precondition for a mono card)
         if(!card.anchor.length && !isFallback) return;
-        // followups：最多 3 个；禁 yesno；强制 optional；choice 降级；「其他」末项
+        // followups: at most 3; yesno forbidden; forced optional; choice degraded; "other" as the last item
         (Array.isArray(c.followups) ? c.followups : []).slice(0, 3).forEach(st => {
           if(!st || !st.k || !st.label) return;
           if(st.type === 'yesno') return;
@@ -1347,7 +1347,7 @@
           if(step.type === 'text' && st.ph) step.ph = String(st.ph);
           if(step.type === 'choice'){
             let opts = Array.isArray(st.options) ? st.options.map(x => String(x || '').trim()).filter(Boolean) : [];
-            if(opts.length < 2){ step.type = 'text'; }   // choice 无 options/<2 → 降级 text
+            if(opts.length < 2){ step.type = 'text'; }   // choice with no options / <2 → degrade to text
             else {
               if(opts[opts.length - 1] !== '其他') opts.push('其他');
               step.options = opts.slice(0, 7);
@@ -1359,7 +1359,7 @@
         if(c.prefillMono != null && String(c.prefillMono).trim()) card.prefillMono = String(c.prefillMono).trim();
         if(card.anchor.length || card.topics.length) out.push(card);
       } else {
-        // steps：最多 6 个；type 白名单；choice 降级；「其他」末项；yesno 补 noHint
+        // steps: at most 6; type whitelist; choice degraded; "other" as the last item; yesno gets noHint added
         (c.steps || []).slice(0, 6).forEach(st => {
           if(!st || !st.k || !st.label) return;
           let type = ['yesno','choice','text'].indexOf(st.type) >= 0 ? st.type : 'text';
@@ -1368,7 +1368,7 @@
           if(st.optional) step.optional = true;
           if(step.type === 'choice'){
             let opts = Array.isArray(st.options) ? st.options.map(x => String(x || '').trim()).filter(Boolean) : [];
-            if(opts.length < 2){ step.type = 'text'; }   // choice 无 options/<2 → 降级 text
+            if(opts.length < 2){ step.type = 'text'; }   // choice with no options / <2 → degrade to text
             else {
               if(opts[opts.length - 1] !== '其他') opts.push('其他');
               step.options = opts.slice(0, 7);
@@ -1384,7 +1384,7 @@
     });
     return out;
   }
-  /* 规划入口（含 loading/失败兜底 4.7） */
+  /* Planning entry (including loading / failure fallback 4.7) */
   async function doPlan(isReplan){
     if(planLoading) return;
     planLoading = true;
@@ -1399,25 +1399,25 @@
       toast('已按当季题库出好 ' + (store.plan.cards.length) + ' 张问题卡，逐卡点选就行');
     }catch(e){
       console.error('[materials] 问卷规划失败', e);
-      /* 额度 / 会员 / 登录原因不是「出题算法失败」，不能顺手切自由填写——
-         否则用户刚被拦下，又被引导去生成，下一步只会再撞一次墙。 */
+      /* Quota / membership / login reasons are not "question-generation algorithm failure", so do not casually switch to free-entry mode ——
+         otherwise the user was just blocked and is then guided to generate, and the next step will only hit the wall again. */
       if(e && (e.code === 'quota_limit' || e.code === 'vip_required' || e.code === 'AUTH_REQUIRED' || e.code === 'user_limit')){
         planError = relayErrMsg(e);
         toast(planError);
         return;
       }
-      /* 🚨 14:45 她 14:45 截图里「点了重新出题还是旧卡」的**真凶就在这**：
-         原来只判断 `store.plan` 有没有卡 → 旧算法 plan（stale）也算「有」→ 走 else 分支
-         「旧问题保留，可重试」→ **旧卡原封不动留在页面上**，她看到的就是「prompt 没用」。
-         修：stale plan 不算可用旧 plan（与渲染层 algoStale 同一把尺），
-             失败时直接进自由填写模式，**绝不把旧卡留在「专属经历问题」位上冒充新题**。 */
+      /* 🚨 14:45 the **real culprit** behind "clicked regenerate and still got old cards" in her 14:45 screenshot is here:
+         the original check was only whether `store.plan` had cards → an old-algorithm plan (stale) also counts as "has" → goes into the else branch
+         "keep the old questions, you can retry" → **the old cards stay on the page untouched**, and what she saw was "the prompt didn't work".
+         Fix: a stale plan does not count as a usable old plan (same yardstick as the render layer's algoStale),
+             on failure go straight into free-entry mode, **never leave old cards on the "personalized experience questions" slot masquerading as new questions**. */
       const planAlgoNow = store.plan ? (store.plan.algo || 1) : 0;
       const hasUsablePlan = !!(store.plan && Array.isArray(store.plan.cards) && store.plan.cards.length)
                             && planAlgoNow === PLAN_ALGO;
       if(!hasUsablePlan){
         planError = relayErrMsg(e) + '。已切换为自由填写模式，直接写经历也能生成';
         freeMode = true;
-        // 旧答案先进留底，别丢
+        // Old answers go into the archive first, don't lose them
         try{ harvestLegacyFromStalePlan(store.plan); }catch(_){}
         store.answers.extraMore = store.answers.extraMore || [];
         while(store.answers.extraMore.length < 3) store.answers.extraMore.push({ id: 'X' + Date.now().toString(36) + Math.random().toString(36).slice(2,5), text: '' });
@@ -1437,10 +1437,10 @@
     }
   }
 
-  /* ---------- 生成 ---------- */
+  /* ---------- Generate ---------- */
   async function generate(){
-    editing = -1;   // 重新生成整体替换素材集，重置编辑态，避免旧下标错位指向错误的卡（f 类：跨操作状态隔离）
-    // 收集经历（design/86 §6：A 人设 + 动态卡 + 现成英文素材 + 自由经历）
+    editing = -1;   // Regeneration replaces the whole material set, resets the edit state, to avoid old indices pointing at the wrong cards after the shift (f class: cross-operation state isolation)
+    // Collect experience (design/86 §6: persona A + dynamic cards + ready-made English materials + free-form experience)
     const experiences = [];
     const personaText = (store.answers.A || '').trim();
     let answeredCards = 0, hasCustom = false, hasExtra = false;
@@ -1455,24 +1455,24 @@
         if(!raw) return;
         answeredCards++;
         experiences.push({ id: c.id, title: c.title || '经历', raw: raw });
-        if(raw.length < 40) shortTitles.push(c.title || c.id);   // 短卡进软门槛
+        if(raw.length < 40) shortTitles.push(c.title || c.id);   // Short cards enter the soft threshold
       });
     }
     (store.answers.customEn || []).forEach((x, i) => {
       const t = String(x.text || '').trim();
       if(!t) return;
       hasCustom = true;
-      // 中文字符占比 <5% 的段 tryBatch 自动打「原样保护」标（规则 5.2），无需额外标记
+      // Segments with a Chinese-character share of <5% are automatically tagged "preserve as-is" by tryBatch (rule 5.2); no extra marker needed
       experiences.push({ id: 'CE' + i, title: '现成英文素材（原样保留）', raw: t });
     });
     (store.answers.extraMore || []).forEach(x => {
       if((x.text || '').trim()){ hasExtra = true; experiences.push({ id: x.id, title: '补充经历', raw: x.text.trim() }); }
     });
-    // 校验
+    // Validation
     if(!personaText){ toast('先填上面第一张「人设卡」再生成'); return; }
     if(!answeredCards && !hasCustom && !hasExtra){ toast('至少回答一个问题、添加一段经历，或粘贴一段英文素材，再生成。'); return; }
 
-    // P2：素材质检软门槛——拼接后 <40 字的非跳过动态卡先提示补充（不强制拦截，可点「直接生成」放行）
+    // P2: soft material-QC gate — concatenated dynamic cards shorter than 40 characters that are not skipped are first prompted to add content (not a hard block; can be allowed through via "Generate directly")
     if(shortTitles.length && !shortWarned){
       shortWarned = true;
       showShortWarning(shortTitles);
@@ -1482,24 +1482,24 @@
     setLoading('正在把你的故事整合成万能素材…');
     if(window.AiTask) window.AiTask.start('material');
     try{
-      // 1) 人设：失败沿用旧人设（没有旧的才用占位）；人设失败不拦截整批
+      // 1) Persona: on failure keep the old persona (use a placeholder only if there is none); persona failure does not block the whole batch
       let persona = null;
       try{ persona = await genPersona(personaText); }
       catch(e){ persona = (store.persona && !store.persona._fallback) ? store.persona : fallbackPersona(personaText); }
-      // 2) 整批生成（9/19 定版：失败绝不落库——旧「模板兜底」会把问卷原话当素材卡存进库，已废）
+      // 2) Whole-batch generation (finalized 9/19: never persist on failure — the old "template fallback" would save the questionnaire's raw wording into the library as a material card; that has been removed)
       const result = await genMaterialsBatch(experiences, personaText);
       if(!result.stories || !result.stories.length) throw new Error('AI 没有返回任何故事');
 
-      // 重新生成 = 整库替换：旧素材一律不留（用户的问卷答案都在，重新生成即可复原等价故事）
+      // Regenerate = replace the entire library: keep no old materials (the user's questionnaire answers are all still there, so regenerating restores an equivalent story)
       store.persona = persona; store.materials = result.stories;
-      store.bankVersion = DATA.speakingVersion;   // P2：记录生成时题库版本
-      store.bankSeason = bankSeasonNow();        // 10/6：季节也记一份，换季提示只看它（见 isSeasonStale）
-      // 给每张素材卡补稳定 id（AI 未必返回），供删除墓碑与跨设备去重使用
+      store.bankVersion = DATA.speakingVersion;   // P2: record the question-bank version at generation time
+      store.bankSeason = bankSeasonNow();        // 10/6: also record the season; season-change prompts look only at this (see isSeasonStale)
+      // Give each material card a stable id (AI may not return one), for deletion tombstones and cross-device deduplication
       store.materials.forEach(m => { if(m && m.id == null) m.id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); });
-      // 英文故事混入中文词时自动重写为纯英文（自愈，仅在检测到中文时才多一次调用）
+      // When a Chinese word slips into an English story, automatically rewrite it as pure English (self-healing; only makes an extra call when Chinese is detected)
       setLoading('正在检查英文稿…');
-      try{ await fixStoryEnglish(); }catch(_){ /* 自愈失败不阻断批次 */ }
-      store.materialsEpoch = Date.now();   // 生成批次戳：云端合并时凭此整体替换旧素材，避免旧卡片被并集回残留
+      try{ await fixStoryEnglish(); }catch(_){ /* Self-healing failure does not block the batch */ }
+      store.materialsEpoch = Date.now();   // Generation batch stamp: cloud merge uses this to replace all old materials wholesale, avoiding residual old cards being merged back in via union
       saveStore();
       mode = 'result';
       render();
@@ -1519,7 +1519,7 @@
     root.innerHTML = '<div class="mat-loading"><div class="mat-spinner"></div>' + escapeHtml(msg) + '</div>';
   }
 
-  /* P2：质检软门槛提示——列出偏短的经历卡，给「直接生成」放行按钮 */
+  /* P2: soft QC-gate prompt — list the short experience cards and provide a "Generate directly" allow-through button */
   function showShortWarning(titles){
     const root = rootEl(); if(!root) return;
     const old = document.querySelector('.mat-shortwarn'); if(old) old.remove();
@@ -1533,7 +1533,7 @@
     document.getElementById('matShortGen').onclick = () => { div.remove(); generate(); };
   }
 
-  /* 单次尝试：调一次 material，只做 JSON 解析（normalize 留到合并后统一过一遍，保证 id 下标连续） */
+  /* Single attempt: call material once and only parse JSON (normalize is deferred until after merging, so id indices stay contiguous) */
   async function tryBatch(subset, personaText, batchLabel, isImport){
     const expText = subset.map(e => {
       const raw = String(e.raw || '');
@@ -1541,12 +1541,12 @@
       const isEn = raw.length > 0 && (zhCount / raw.length) < 0.05;
       return '【' + e.title + '】' + (isEn ? '[原样保护·禁止改写]\n' : '\n') + raw;
     }).join('\n\n');
-    // 拆批时明确告知 AI「只整合本批」，否则它会按全量答题、两批内容打架
+    // When splitting batches, explicitly tell the AI "integrate only this batch"; otherwise it answers against the full set and the two batches conflict
     const headNote = batchLabel ? '（这是考生全部经历的第 ' + batchLabel + ' 批，只整合本批经历，stories 与 coverage 照常输出）\n\n' : '';
     const listNote = batchLabel ? '本批经历：\n' : '全部经历（含追问补充）：\n';
-    /* 10/4 15:30 导入路径：她是自己已有的素材，不是答题填出来的经历。
-       换一句口径 + 三条纪律：① 素材里的人称一律当考生本人（她粘的可能是范文/别人的句子）
-       ② **严禁编造素材里没有的事实** —— 只能重组 / 合并 / 补过渡 ③ 纯英文按 5.2 原样保留 */
+    /* 10/4 15:30 import path: these are materials she already has, not experiences produced by filling out the questionnaire.
+       Different framing plus three rules: ① Treat the person referred to in the materials as the candidate herself (what she pasted may be a model essay or someone else's sentences)
+       ② **Never fabricate facts that are not in the materials** — only reorganize / merge / add transitions ③ Keep pure English as-is per 5.2 */
     const importNote = isImport
       ? '【本次是「导入整理」模式】下面是考生自己早就准备好的素材（可能是生活经历，也可能是结构化背诵卡：固定句式 / 万能素材 / { } 换词 / 中文逻辑链 / 铁律 / P1·P2 骨架，或零散笔记，中英混杂都行）。'
         + '你的任务是按系统提示的通用口径，把能反复用的素材尽量合并成最少的可复用卡、串住尽量多的题；不强制词数、不强制故事个数、不设字数硬顶。纪律：\n'
@@ -1561,7 +1561,7 @@
     if(!j || !Array.isArray(j.stories)) throw new Error('素材 JSON 解析失败');
     return j;
   }
-  /* design/86 §7.2：拆批只合并 stories 与 coverageRate（uncovered/followups 链路已删） */
+  /* design/86 §7.2: batch splitting only merges stories and coverageRate (the uncovered/followups chain has been removed) */
   function collectBatch(j){
     return {
       stories: Array.isArray(j.stories) ? j.stories : [],
@@ -1573,46 +1573,46 @@
     if(b.coverageRate != null) rate = (rate == null) ? b.coverageRate : Math.max(rate, b.coverageRate);
     return { stories: a.stories.concat(b.stories), coverageRate: rate };
   }
-  /* 失败原因 → 她看得懂的一句话。
-     🔴 AI-MAT-RELAY-ERR-1（10-29 A2）：她 18:3x 那次的真凶在这里 —— 她粘了 7957 字 / 42 段，
-     服务端没接住（504/429 一类），但页面先把原因改写成了「格式错误，请少填几条经历」，
-     还连弹了 4 条 toast。真实原因被吞掉，她会以为是自己素材写坏了去删。
-     🔴 AI-ERR-RELAY-1（11-01 A1）：**这张表已经搬到共享层 js/common-ai.js 的 aiErrMsg()**，
-        全站（单词 / 语料 / 写作 / 素材）统一用那一份，别在这儿养第二份 —— 两处各改一半
-        就是这次重做的起因（旧表只认 6 个 code，daily_limit / ip_limit /
-        relay_not_configured / upstream_429 / upstream_timeout 全漏到原始报错串上）。
-        本函数保留成薄壳，只为补一句**素材页独有**的出路：会员闸时告诉她左下角
-        「直接加上去」不花额度也能把文字存下来。 */
+  /* Failure reason → a single sentence she can understand.
+     🔴 AI-MAT-RELAY-ERR-1 (10-29 A2): the real culprit for her 18:3x case is here — she pasted 7957 characters / 42 paragraphs,
+     the server failed to handle it (504/429 and the like), but the page first rewrote the reason as "format error, please enter fewer experiences",
+     and then popped 4 toasts in a row. The real cause was swallowed, so she would think her materials were broken and delete them.
+     🔴 AI-ERR-RELAY-1 (11-01 A1): **this table has been moved to aiErrMsg() in the shared layer js/common-ai.js**,
+        the whole site (words / corpus / writing / materials) uses that one copy; don't keep a second one here — editing each place halfway
+        is exactly why this rework happened (the old table only recognized 6 codes, and daily_limit / ip_limit /
+        relay_not_configured / upstream_429 / upstream_timeout all fell through to the raw error string).
+        This function remains as a thin wrapper only to add one **materials-page-only** way out: at the membership gate, tell her that
+        "Add directly" in the lower left saves the text without spending any quota. */
   function relayErrMsg(e){
     const base = (typeof aiErrMsg === 'function') ? aiErrMsg(e) : 'AI 这次没返回成功，过一分钟可重试';
     if(e && e.code === 'vip_required') return base + '；不想开会员也可以点左边「直接加上去」，把文字原样存成素材';
     return base;
   }
 
-  /* 截断自愈（9/21）：输出被 max_tokens 截断时 JSON 解析必然失败。此时按经历条数二分拆批重试，
-     最多两级拆分——正常路径请求次数与改前一致（1 次），拆批只是异常兜底。
+  /* Truncation self-healing (9/21): when output is cut off by max_tokens, JSON parsing is bound to fail. At that point, retry by splitting batches in half by number of experiences,
+     at most two levels — the normal path makes the same number of requests as before (1); splitting is only an exceptional fallback.
 
-     🔴 AI-MAT-RELAY-ERR-1（10-29 A2，她 18:3x 报「添加素材 → AI 智能生成 → AI 暂时不可用」）：
-     上面这套拆批原来**不区分错误类型**——catch 里一律 `throw new Error(FAIL_MSG)`，于是
-     ① 服务端 504/502/429 中断、403 会员闸、25 秒超时，全被改写成「格式错误，请少填几条经历」，
-        让她以为是自己那 7957 个字写坏了，去删自己刚写好的素材（真凶根本不在她那儿）；
-     ② 拆批只对「输出被截断」有意义，对服务端故障拆了还是一样失败，白白多打 2 次请求
-        （实测 42 段走到底 = 3 次请求 / 4933ms），429 限流时还会**越限越打**；
-     ③ callRelay 每次失败自己会弹一条「AI 服务暂时不可用」，拆 3 次就弹 3 条，
-        连上最后那条假诊断一共 4 条 toast 糊她一脸。
-     修法：只有「JSON 解析失败」（=输出被 max_tokens 截断，唯一值得拆的情况）才拆批重试；
-     带 code 的中继/网络/额度错误原样上抛，由调用方按真实原因提示（见 relayErrMsg）。
-     ⚠️ 判据用 `!e.code`：tryBatch 里截断抛的是裸 `new Error('素材 JSON 解析失败')`（无 code），
-        而 callRelay 抛错一律带 code（AI_TIMEOUT / upstream_timeout / rate_limit / vip_required…）。 */
+     🔴 AI-MAT-RELAY-ERR-1 (10-29 A2, she reported "Add materials → AI smart generate → AI temporarily unavailable"):
+     this batch-splitting logic originally **did not distinguish error types** — catch always did `throw new Error(FAIL_MSG)`, so
+     ① server 504/502/429 interruptions, 403 membership gate, 25-second timeouts were all rewritten as "format error, please enter fewer experiences",
+        making her think her 7957 characters were broken and delete the material she had just written (the real culprit was never on her side);
+     ② splitting only makes sense for "output truncated"; for server failures splitting still fails, just adding 2 pointless requests
+        (measured: 42 paragraphs all the way through = 3 requests / 4933ms), and under 429 rate limiting it kept **hitting harder the more it was limited**;
+     ③ every callRelay failure popped its own "AI service temporarily unavailable" toast, so 3 splits meant 3 toasts,
+        plus that last fake diagnosis — 4 toasts in her face.
+     Fix: only "JSON parse failure" (= output truncated by max_tokens, the only case worth splitting) triggers batch-split retry;
+     coded relay/network/quota errors are rethrown as-is and the caller reports the real reason (see relayErrMsg).
+     ⚠️ The check uses `!e.code`: a truncation in tryBatch throws a bare `new Error('material JSON parse failed')` (no code),
+        whereas callRelay errors always carry a code (AI_TIMEOUT / upstream_timeout / rate_limit / vip_required…). */
   async function genMaterialsBatch(exps, personaText, isImport){
     const FAIL_MSG = '素材生成失败（返回内容被截断或格式错误），请少填几条经历后重试';
     async function attempt(subset, depth, label){
       try{
         return collectBatch(await tryBatch(subset, personaText, label, isImport));
       }catch(e){
-        // 非「输出截断」类错误：服务端故障 / 网络中断 / 额度与会员闸 —— 拆批救不回来，原样上抛
+        // Non-"output truncated" errors: server failure / network interruption / quota and membership gate — splitting can't save them, rethrow as-is
         if(e && e.code) throw e;
-        // 全量失败要 >3 条才值得拆（≤3 条拆开也没多少 token 可省）；再往下最多拆到第二级
+        // A full failure needs >3 items to be worth splitting (≤3 items doesn't save many tokens); go at most down to a second level
         const canSplit = subset.length > 1 && depth < 2 && (depth === 0 ? subset.length > 3 : true);
         if(!canSplit) throw new Error(FAIL_MSG);
         const half = Math.ceil(subset.length / 2);
@@ -1626,7 +1626,7 @@
     const stories = res.stories.map((s, i) => {
       const m = normalizeMaterial(s, i);
       dropped += (m._goldenDropped || 0);
-      delete m._goldenDropped;      // 临时字段绝不落库
+      delete m._goldenDropped;      // Temporary fields are never persisted
       return m;
     });
     return { stories: stories, coverageRate: res.coverageRate, goldenDropped: dropped };
@@ -1640,7 +1640,7 @@
 
   function normalizeMaterial(s, i){
     const cov = Array.isArray(s.coverage) ? s.coverage : [];
-    // 题名纠偏（与深挖同标准）：AI 返回的 topic 落回题库真实题名，落不上的丢弃 + 去重
+    // Topic-name correction (same standard as deep digging): map the topic returned by AI back to the real question-bank title; discard anything that doesn't match and dedupe
     const bankTitles = (getBankP2List() || []).map(b => b.title);
     const seen = new Set();
     const covFixed = [];
@@ -1653,20 +1653,20 @@
     });
     const goldenRaw = Array.isArray(s.goldenEn) ? s.goldenEn.map(x => String(x || '').trim()).filter(Boolean) : [];
     const storyLower = String(s.storyEn || '').toLowerCase().replace(/[^a-z0-9 ]/g, '');
-    // design/68 新口径：万能句必须是 storyEn 正文的子句（能在正文原样匹配到），孤儿万能句丢弃
+    // design/68 new rule: a golden sentence must be a clause of storyEn (matchable verbatim in the body); orphan golden sentences are discarded
     const goldenHit = goldenRaw.filter(g => {
       const key = g.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
       return key.length >= 8 && storyLower.includes(key.slice(0, 40));
     });
     const golden = goldenHit.slice(0, 3);
-    // 孤儿万能句不再静默丢弃：计数回传，由 generate() 在成功 toast 里提示（临时字段，落库前剥掉）
+    // Orphan golden sentences are no longer silently dropped: count them and report back, and generate() mentions them in the success toast (temporary field, stripped before persistence)
     const goldenDropped = goldenRaw.length - goldenHit.length;
     return {
       _goldenDropped: goldenDropped,
       id: s.id || ('m' + Date.now() + '_' + i),
       title: s.title || ('故事' + (i + 1)),
       storyEn: s.storyEn || '',
-      // design/86 骨架层：AI 摘句校验（≥4 句取前 7），不足走兜底抽取，保证每卡非空
+      // design/86 skeleton layer: validate AI-extracted sentences (≥4 sentences → take first 7); fall back to extraction if too few, so every card is non-empty
       spineEn: computeSpine(s.storyEn, s.spineEn),
       goldenEn: golden,
       logicZh: s.logicZh || '',
@@ -1675,9 +1675,9 @@
       pinned: false
     };
   }
-  /* design/86 5.2/5.4：骨架句计算——AI 摘句必须是 storyEn 原句（规范化后整句包含），
-     按正文出现顺序去重排序；命中 ≥4 取前 7；<4 自动兜底抽取（首句 + 含从句/转折连接词的句子
-     最多 4 句 + 末句，仍不足按正文顺序补足 4~7 句）。编辑保存后传 aiSpine=null 全量重抽。 */
+  /* design/86 5.2/5.4: skeleton-sentence calculation — AI-extracted sentences must be exact sentences from storyEn (the whole sentence is contained after normalization),
+     dedupe and order by appearance in the body; if ≥4 matches take the first 7; if <4, fall back automatically (first sentence + sentences containing subordinate/conjunctive adverbs
+     up to 4 sentences + last sentence; if still short, fill in body order to 4~7 sentences). After an edit is saved, pass aiSpine=null to re-extract everything. */
   function computeSpine(story, aiSpine){
     const s = String(story || '');
     if(!s.trim()) return [];
@@ -1710,23 +1710,23 @@
     return { city:'', identity:text || '', values:[], traits:[], _fallback:true };
   }
 
-  /* === 覆盖深挖：每张素材卡对当季题库全量重评（默认能串、宁多勿漏、题名纠偏落库） ===
-     结果页换季横幅的「一键重新映射题族」入口；silent=true 为程序内部调用。 */
+  /* === Coverage deep-dig: re-evaluate every material card against the full current-season question bank by default (can chain, prefer over-inclusion, corrected topic names persisted) ===
+     Entry point for the "one-click remap topic families" banner on the result page; silent=true is for internal program calls. */
   async function deepDigCoverage(silent){
     if(window.AiTask) window.AiTask.start('remap');
     try{
       const bank = getBankP2List();
       const mats = (store.materials || []).filter(m => m && (m.coverage || []).length);
       if(!bank || !mats.length){
-        // 9/23 她反馈：没有带 coverage 的卡时这里直接 return，版本号永远不对齐 → 换季横幅永远不消失。
-        // 没有映射可过时，横幅已无意义：直接对齐版本号让横幅消失（bank 取不到时除外——那是数据异常，保留横幅）。
+        // 9/23 she reported: when there is no card with coverage, this returns directly, so the version number never aligns → the season-change banner never disappears.
+        // When there is no mapping left to expire, the banner is meaningless: align the version number directly so it disappears (except when bank can't be fetched — that's a data anomaly, keep the banner).
         if(bank && !mats.length && store.bankVersion !== DATA.speakingVersion){ store.bankVersion = DATA.speakingVersion; store.bankSeason = bankSeasonNow(); saveStore(); }
         return { applied: 0, failed: [] };
       }
       const newList = bank.map(b => b.title + (b.req ? '（要点：' + b.req + '）' : '')).join('\n');
       const bankTitles = bank.map(b => b.title);
-      // 逐卡调用（单卡输出远小于全量，避免长输出被截断导致整体失败），
-      // 每张卡对新题库【全量重评】，AI 返回的题名纠偏落回真实题库题名后再入库
+      // Call per card (a single card's output is far smaller than the full set, avoiding truncation that would fail the whole run),
+      // Each card is fully re-evaluated against the new bank; AI-returned topic names are corrected to real bank titles before being saved
       const rawAns = QUESTIONS.map(q => ans(q.id)).filter(v => v).map(v => '· ' + v.slice(0, 150)).join('\n');
       const sys = '你是雅思口语串题覆盖挖掘助手。考生正在对自己的素材卡做覆盖深挖。下面给出这张素材卡的故事内容（概要+中文逻辑）和考生问卷原始经历。你的任务是**把这张卡放到题库清单里全量重评一遍**。先理解考生的真实用法：考场上 90% 就是把故事原样讲出来，只临场加 1~2 句过渡点题——所以你的默认态度是「**能串**」，发挥想象力找联系，不要挑剔：\n'
         + '1. 判断标准不是「故事里有没有讲到这个」，而是「**站在考场上把故事讲出来，能不能自然引到这道题**」：直接讲就是 natural；稍微搭边、或临场加一句合理的话就能圆上，就是 loose；**拿不准的，也按 loose 列上**——考场上不合适临场放弃没有任何损失，漏列了考生才吃亏。允许即兴补充合理细节，这正是串题的实战用法。\n'
@@ -1748,7 +1748,7 @@
         const j = aiJson(content);
         const covArr = (j && Array.isArray(j.coverage)) ? j.coverage : (j && Array.isArray(j.mappings) && j.mappings[0] && Array.isArray(j.mappings[0].coverage) ? j.mappings[0].coverage : null);
         if(!covArr){ failed.push((m.title || '未命名') + '：AI 返回格式异常'); continue; }
-        // 题名纠偏 + 去重：AI 返回的题名先落到题库真实题名，落不上的丢弃（防止近似变体永不匹配矩阵）
+        // Topic-name correction + dedupe: map AI-returned titles to real question-bank titles first; discard anything unmatched (prevents near variants from never matching the matrix)
         const seen = new Set();
         m.coverage = [];
         covArr.forEach(c => {
@@ -1760,12 +1760,12 @@
         });
         applied++;
         saveStore();
-        // 9/23 她反馈：逐卡 render 会把「⏳ 重新映射中…」按钮文字打回原样，看起来像点了没反应。
-        // 改为只更新按钮进度文字，不整页重渲；全部完成后（handler 里）再 render 一次。
+        // 9/23 she reported: per-card render would reset the "⏳ Remapping…" button text to its original, looking like the click did nothing.
+        // Changed to update only the button progress text, no full-page re-render; after everything finishes (in the handler), render once more.
         if(!silent) remapProgress(applied, mats.length);
       }
-      // 9/23 诚实口径：只要有失败卡就不对齐版本号（换季横幅保留，映射确实没完成，可再点重试）；
-      // 旧代码全失败也盖版本号 → 横幅消失但映射还是旧的（假成功，违反「AI 失败绝不落库」）。
+      // 9/23 honest rule: if any card failed, do not align the version number (keep the season-change banner; the mapping really isn't complete, so retry is available);
+      // The old code aligned the version number even when everything failed → banner disappeared but the mapping was still old (fake success, violating "AI failures are never persisted").
       if(!failed.length){ store.bankVersion = DATA.speakingVersion; store.bankSeason = bankSeasonNow(); }
       saveStore();
       if(DATA.settings.autoSync && DATA.settings.syncCode && typeof cloudUpload === 'function') cloudUpload(true);
@@ -1784,10 +1784,10 @@
     }
   }
 
-  /* 题名纠偏：AI 返回的 topic 落到题库真实题名。
-     逐字相等优先；其次去空格/标点后的包含匹配（长度差 ≤3）；最后编辑距离 ≤1 兜底
-     （AI 常在近似题名里插/漏一个字，如把「想要颁布的环保法律」写成「想颁布的环保法律」）。
-     落不上返回 null（丢弃）。 */  function matchBankTitle(raw, titles){
+  /* Topic-name correction: map the topic returned by AI to the real question-bank title.
+     Exact character-for-character match first; then containment match after stripping spaces/punctuation (length difference ≤3); finally edit distance ≤1 as fallback
+     (AI often inserts or drops one character in near-identical titles, e.g. writing "xiang banbu de huanbao falv" for "xiangyao banbu de huanbao falv" (dropping the "yao")).
+     If nothing matches, return null (discard). */  function matchBankTitle(raw, titles){
     const norm = s => String(s || '').replace(/[\s《》「」『』·，,、()（）]/g, '');
     const n = norm(raw);
     if(!n) return null;
@@ -1802,7 +1802,7 @@
     if(cands.length){ cands.sort((a, b) => a.n.length - b.n.length); return cands[0].t; }
     return null;
   }
-  /* 编辑距离 ≤1（短题名够用）：长度差≤1 时允许一次插入/删除/替换 */
+  /* Edit distance ≤1 (enough for short titles): when length difference ≤1, allow one insertion/deletion/substitution */
   function lev1(a, b){
     if(Math.abs(a.length - b.length) > 1) return false;
     if(a.length === b.length){
@@ -1820,8 +1820,8 @@
     return true;
   }
 
-  /* storyEn 中文污染自愈：问卷答案里的中文词（如「考研」）被 AI 原样搬进英文故事时，
-     自动让 AI 重写为纯英文（生成流程内自动执行，无按钮无弹窗）。 */
+  /* storyEn Chinese-contamination self-healing: when a Chinese word from a questionnaire answer (e.g. "kaoyan", meaning the postgraduate entrance exam) is carried verbatim into the English story by AI,
+     automatically ask AI to rewrite it as pure English (done inside the generation flow, no button and no popup). */
   async function fixStoryEnglish(){
     const stripBraced = s => String(s || '').replace(/\{[^{}]*\}/g, '');
     const bad = (store.materials || []).filter(m => m && /[\u4e00-\u9fff]/.test(stripBraced(m.storyEn)));
@@ -1839,8 +1839,8 @@
     saveStore();
   }
 
-  /* 中文逻辑链切行：AI 给的是一条长串（· / ；/ 换行分隔），切成编号列表。
-     切不出 2 行以上就原样返回一整条 —— 不硬切，免得把一句话拆断。 */
+  /* Splitting the Chinese logic chain: AI returns one long string (separated by · / ; / line breaks); cut it into a numbered list.
+     If it can't be split into 2 or more lines, return the whole thing as-is — don't force a split and break a sentence in half. */
   function logicList68(txt){
     const raw = String(txt || '').trim();
     if(!raw) return '';
@@ -1852,9 +1852,9 @@
     return parts.map(x => '<li>' + escapeHtml(x) + '</li>').join('');
   }
 
-  /* ---------- 结果页 ---------- */
-  /* MAT-BULK-EDIT-1：批量删除要按 id 记选中，老数据可能没 id（历史上只在「生成」时补过一次，
-     直接加进去的卡不一定有）→ 进批量前补齐。id 撞车时补后缀，不覆盖已有 id。 */
+  /* ---------- result page ---------- */
+  /* MAT-BULK-EDIT-1: bulk deletion tracks selection by id; old data may have no id (historically ids were only backfilled once at "generate" time,
+     cards added directly may not have one) → backfill before entering bulk mode. On id collision, append a suffix; never overwrite an existing id. */
   function ensureMatIds(){
     const used = new Set((store.materials || []).map(m => m && m.id).filter(Boolean));
     let changed = false;
@@ -1871,8 +1871,8 @@
     return [...bulkSel].filter(id => all.includes(id));
   }
   function bulkReset(){ bulkMode = false; bulkSel.clear(); bulkArmed = false; }
-  /* 换季重映射运行态（模块级）：映射期间整页可能因软导航/切 tab 重渲，
-     把进度挂变量而不是按钮文字上，render 时按变量还原「⏳ 重新映射中…」。 */
+  /* Season-change remap runtime state (module-level): during remapping the page may re-render due to soft navigation / tab switching,
+     so keep progress in a variable rather than in button text; render restores "⏳ Remapping…" from the variable. */
   var remapBusy = false, remapDone = 0, remapTotal = 0;
   function remapProgress(done, total){
     remapDone = done; remapTotal = total;
@@ -1881,7 +1881,7 @@
   }
   function renderResults(root){
     let h = '';
-    // 换季横幅：素材是在旧题库版本下生成的，题族映射可能已过时 → 一键重映射（复用 .mat-shortwarn 现有样式）
+    // Season-change banner: materials were generated under an old question-bank version, so topic-family mapping may be stale → one-click remap (reuses existing .mat-shortwarn styles)
     if((store.materials || []).length && isSeasonStale(store)){
       const busyBtn = remapBusy
         ? '<button class="btn btn-primary" id="matRemapBtn" disabled>⏳ 重新映射中… ' + remapDone + '/' + remapTotal + '</button>'
@@ -1890,12 +1890,12 @@
         + '点下面的按钮，AI 会按当季题库把各卡重新串一遍（每张卡几秒、共约 1 分钟，完成后横幅自动消失；需要已配置 AI Key）。'
         + '<div class="mat-shortwarn-actions">' + busyBtn + '</div></div>';
     }
-    // 覆盖率矩阵 / 深挖 / 缺题追问整套已移除（用户定案：素材出来直接去口语页练，
-    // 串题在练题时按需进行）。coverage 数据仍在生成时随卡产出，供口语页串题提示使用。
-    // 人设卡
-    /* 10-23 T-017c：人设大块渐变 → 一条横向人物条（≤72px）。
-       右侧「改人设」只做一件事：切回问卷态 —— 人设输入框就在第 1 步，答案全在
-       store.persona / answers 里，回去就能改，不需要另开一套编辑框。 */
+    // The coverage matrix / deep dig / missing-topic follow-up flow has all been removed (user decision: go straight from materials to the speaking page to practice,
+    // chaining topics happens on demand while practicing). coverage data is still produced per card at generation time, for chaining hints on the speaking page.
+    // Persona card
+    /* 10-23 T-017c: large persona gradient block → a single horizontal person strip (≤72px).
+       "Edit persona" on the right does only one thing: switch back to the questionnaire state — the persona input is in step 1, all answers are in
+       store.persona / answers, so going back lets her edit directly; no separate editor needed. */
     if(store.persona){
       const p = store.persona;
       const tags = [].concat((p.values || []).map(v => '<span class="pp-tag">' + escapeHtml(v) + '</span>'), (p.traits || []).map(t => '<span class="pp-tag">' + escapeHtml(t) + '</span>'));
@@ -1905,10 +1905,10 @@
         + '<button class="pp-edit" id="matEditPersona">改人设</button>'
         + '</div>';
     }
-    // 故事卡（T-017c：两列网格；卡头 = 3px 品牌竖条 + 标签行 + 标题）
-    /* MAT-BULK-EDIT-1（她：「我刚刚一次性加太多进去，删也删不完」）：
-       素材区标题行右边放「批量管理」入口；进批量后同一行换成「全选 / 取消」+
-       「删除选中(N)」，删除需二次确认（照本页既有 armed 范式，不用原生 confirm）。 */
+    // Story cards (T-017c: two-column grid; card header = 3px brand bar + label row + title)
+    /* MAT-BULK-EDIT-1 (she said: "I just added too many at once and can't finish deleting them"):
+       put a "Bulk manage" entry on the right of the materials section title row; in bulk mode that row becomes "Select all / Deselect" +
+       "Delete selected (N)", with a second confirmation for deletion (following this page's existing armed pattern, not a native confirm). */
     const _mats = (Array.isArray(store.materials) ? store.materials : []).filter(Boolean);
     const _selN = bulkSelArr().length;
     h += '<div class="mat-sec-title mat-bulk-head">'
@@ -1925,7 +1925,7 @@
     (Array.isArray(store.materials) ? store.materials : []).forEach((m, i) => {
       if(!m) return;
       const isEditing = (editing === i);
-      // 卡头标签行：★ 最熟（pinned）+ 能串 N 道当季题（coverage 是现成数据，不新算）
+      // Card header label row: ★ most familiar (pinned) + can chain N current-season questions (coverage is ready-made data, not recomputed)
       const covN = Array.isArray(m.coverage) ? m.coverage.length : 0;
       const meta = (m.pinned ? '<span class="mm star">★ 最熟 · 已置顶</span>' : '')
         + (covN ? '<span class="mm">能串 ' + covN + ' 道当季题</span>' : '');
@@ -1944,8 +1944,8 @@
           + '<div class="mat-edit-hint">保存后会<b>直接覆盖</b>这张素材，旧内容不再保留；骨架（最小背诵集）保存后自动从正文重新抽取。</div>'
           + '<div class="mat-mat-actions"><button class="mat-mini btn-save" data-save="' + i + '">保存</button><button class="mat-mini" data-cancel="' + i + '">取消</button></div>';
       } else {
-        // design/68 万能句内嵌：新口径卡 goldenEn ⊆ storyEn → 正文按句加粗、无独立万能句框；
-        // 旧数据卡（goldenEn 与正文互斥）保持旧样式，老卡不受影响。
+        // design/68 golden-sentence embedding: new-rule card goldenEn ⊆ storyEn → bold by sentence in the body, no separate golden-sentence box;
+        // Old-data cards (goldenEn and body are mutually exclusive) keep the old style; old cards are unaffected.
         const golden68 = Array.isArray(m.goldenEn) ? m.goldenEn.map(g => String(g || '').trim()).filter(Boolean) : [];
         const story68 = String(m.storyEn || '');
         const normEn = t => String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
@@ -1964,7 +1964,7 @@
             storyHtml68 = escapeHtml(story68);
           }
         }
-        // design/86 骨架层：正文之前先展示最小骨架（5~7 句原句，优先背诵的最小集合）
+        // design/86 skeleton layer: show the minimal skeleton before the body (5~7 original sentences, the smallest set worth memorizing)
         const spine86 = Array.isArray(m.spineEn) ? m.spineEn.filter(x => String(x || '').trim()) : [];
         if(story68 && spine86.length){
           h += '<div class="mat-sub">最小骨架 · 先背这些（' + spine86.length + ' 句）</div><div class="mat-spine">'
@@ -1974,8 +1974,8 @@
         h += (story68 ? '<div class="mat-sub">完整故事 · 展开润色</div><div class="mat-story-en">' + storyHtml68 + '</div>' : '')
           + (!inline68 && golden68.length ? '<div class="mat-sub">万能句（任何题都能套，优先背）</div><div class="mat-story-en">' + golden68.map(g => '<b>' + escapeHtml(String(g)) + '</b>').join('<br>') + '</div>' : '')
           + (m.logicZh ? '<div class="mat-sub">中文逻辑链</div><div class="mat-logic">' + logicList68(m.logicZh) + '</div>' : '')
-          // T-017c 布局：左「展开完整故事 · 删除」，右「更改」。
-          // ⚠️ data-pin / data-regen-all / data-del / data-edit 全部原位保留 —— 只是换了排列位置。
+          // T-017c layout: left "Expand full story · Delete", right "Change".
+          // ⚠️ data-pin / data-regen-all / data-del / data-edit all stay in place — only their arrangement changed.
           + '<div class="mat-mat-actions">'
             + '<button class="mat-mini" data-expand="' + i + '">展开完整故事</button>'
             + '<button class="mat-mini' + (m.pinned ? ' mat-pin-on' : '') + '" data-pin="' + i + '">' + (m.pinned ? '已置顶最熟 · 取消' : '置顶为最熟') + '</button>'
@@ -1987,7 +1987,7 @@
       h += '</div></div>';
     });
     h += '</div>';   // /#matMGrid
-    // v7.2 细节碎片库：串题时她补的 / AI 代补的细节自动沉淀在这里，之后任何题串题都自动复用
+    // v7.2 detail-fragment library: details she adds while chaining topics or that AI fills in automatically accumulate here, and are reused automatically for any later topic chain
     const bits86 = Array.isArray(store.detailBits) ? store.detailBits.filter(b => b && (b.en || b.zh)) : [];
     if(bits86.length){
       h += '<div class="mat-sec-title">记住的细节碎片 <span class="tag">' + bits86.length + ' 条 · 串题自动复用</span></div>';
@@ -1998,12 +1998,12 @@
           + '</span><button class="mat-mini danger" data-delbit="' + escapeHtml(b.id || '') + '">删</button></div>').join('')
         + '</div></div>';
     }
-    // 行动
-    /* 15:45 她拍板：结果页底部加第三个按钮「＋ 添加素材」。点开一个弹层，里面：
-       ① 大文本框粘自己的文字 ② 两个选择 —— 「直接加上去」（自己的文字原样作为一张素材卡）
-       ③「AI 智能生成素材」（把刚粘的文字整理成故事卡 + 算能串哪些题）。
-       她原话：「自己写一些素材，然后点击AI可以自动帮我整理成几个万能素材，然后给我套」+
-       「加一些我自己的文字素材，直接加上去或者AI智能生成素材，都行」。 */
+    // Action
+    /* 15:45 she approved: add a third button "+ Add material" at the bottom of the result page. It opens a modal containing:
+       ① a large text box to paste her own text ② two choices — "Add directly" (her text becomes one material card verbatim)
+       ③ "AI smart-generate material" (turn the just-pasted text into a story card + compute which questions it can chain).
+       Her words: "I'll write some material myself, then click AI to automatically organize it into a few all-purpose materials and apply them for me" +
+       "add some of my own text material, either add it directly or AI-smart-generate it, either is fine". */
     h += '<div class="mat-actions mat-result-acts mat-card">'
       + '<a class="btn btn-primary" href="speaking.html">去练口语 →</a>'
       + '<button class="mat-add" id="matRegen">↻ 重新填写 / 生成</button>'
@@ -2022,7 +2022,7 @@
           + '只会重新组织、合并、补过渡，<b>不会编造你没写过的经历</b>；纯英文段落按原样保留、一字不改。</div>'
       + '</div>';
     root.innerHTML = '<div class="mat-page">' + h + '</div>';
-    // v7.2 删除单条细节碎片
+    // v7.2 delete a single detail fragment
     root.querySelectorAll('[data-delbit]').forEach(b => {
       b.onclick = () => {
         const id = b.dataset.delbit;
@@ -2033,8 +2033,8 @@
       };
     });
 
-    // 换季重映射：deepDigCoverage 内部逐卡落库并更新 store.bankVersion，完成后重渲横幅自然消失。
-    // remapBusy 防重复点击/软导航重渲后重复触发；进度显示走 remapProgress（不整页重渲）。
+    // Season-change remap: deepDigCoverage persists per card internally and updates store.bankVersion; when done, re-render makes the banner disappear naturally.
+    // remapBusy prevents duplicate clicks / repeat triggers after soft-nav re-render; progress uses remapProgress (no full-page re-render).
     const remapBtn = $('#matRemapBtn');
     if(remapBtn) remapBtn.onclick = async () => {
       if(remapBusy) return;
@@ -2045,7 +2045,7 @@
       } finally{ remapBusy = false; render(); }
     };
 
-    /* ---------- MAT-BULK-EDIT-1 批量删除 ---------- */
+    /* ---------- MAT-BULK-EDIT-1 bulk delete ---------- */
     const _bulkEnter = document.getElementById('matBulkEnter');
     if(_bulkEnter) _bulkEnter.onclick = () => { ensureMatIds(); bulkMode = true; bulkSel.clear(); bulkArmed = false; render(); };
     const _bulkExit = document.getElementById('matBulkExit');
@@ -2062,8 +2062,8 @@
     if(_bulkDel) _bulkDel.onclick = () => {
       const ids = bulkSelArr();
       if(!ids.length) return;
-      if(!bulkArmed){ bulkArmed = true; render(); return; }   // 第一次点 = 上膛，第二次才真删
-      // 墓碑：批量删也要写，否则云端/另一份残留会把卡并回来（同单张删除口径）
+      if(!bulkArmed){ bulkArmed = true; render(); return; }   // First click = arm, second click actually deletes
+      // Tombstone: bulk delete must write it too, otherwise a cloud/other-copy remnant will merge the card back in (same rule as single-card deletion)
       store.deletedIds = store.deletedIds || [];
       ids.forEach(id => { if(!store.deletedIds.includes(id)) store.deletedIds.push(id); });
       store.materials = (store.materials || []).filter(m => m && !ids.includes(m.id));
@@ -2075,7 +2075,7 @@
       render();
       toast('已删除 ' + n + ' 张素材');
     };
-    // 勾选：点卡片头部或方块都行；批量态下卡头不再展开/收起（避免误触把卡全展开）
+    // Selection: click the card header or the checkbox; in bulk mode the header no longer expands/collapses (avoids accidentally expanding all cards)
     root.querySelectorAll('[data-ck]').forEach(el => {
       const pick = () => {
         const id = el.dataset.ck;
@@ -2088,7 +2088,7 @@
       el.onkeydown = (e) => { if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); pick(); } };
     });
     if(bulkMode){
-      // 批量态：点卡头 = 勾/取消勾（她一次加了太多张，得能整块点，不能只点那个小方块）
+      // Bulk mode: clicking the card header = select/deselect (she added too many cards at once, so the whole block must be clickable, not just that tiny checkbox)
       root.querySelectorAll('[data-toggle]').forEach(el => {
         el.onclick = () => {
           const card = el.closest('.mat-mat');
@@ -2097,17 +2097,17 @@
         };
       });
     }
-    // T-017c：「展开完整故事」= 卡头点击同效（只切 class，不重渲，编辑中的内容不会闪）
+    // T-017c: "Expand full story" works the same as clicking the card header (only toggles a class, no re-render, so content being edited doesn't flicker)
     root.querySelectorAll('[data-expand]').forEach(b => {
       b.onclick = () => { const card = b.closest('.mat-mat'); if(card) card.classList.toggle('open'); };
     });
-    // T-017c：「改人设」= 回问卷态（人设输入框在第 1 步，答案都在 store 里，回去直接改）
+    // T-017c: "Edit persona" = return to questionnaire state (persona input is in step 1, answers are all in store, so edit directly on return)
     const ppEdit = $('#matEditPersona');
     if(ppEdit) ppEdit.onclick = () => { mode = 'q'; shortWarned = false; render(); };
     root.querySelectorAll('[data-regen-all]').forEach(b => {
       b.onclick = () => { generate(); };
     });
-    // 「置顶为最熟」：标记 + 置顶排序——speaking 页 aiStoryLink 按此顺序取材（排最前的最熟）
+    // "Pin as most familiar": mark + pin to top — the speaking page's aiStoryLink pulls material in this order (topmost = most familiar)
     root.querySelectorAll('[data-pin]').forEach(b => {
       b.onclick = () => {
         const i = +b.dataset.pin;
@@ -2115,7 +2115,7 @@
         if(!m) return;
         m.pinned = !m.pinned;
         if(m.pinned){
-          // 置顶卡移到最前（保持相对顺序），数组顺序即素材优先级
+          // Move pinned cards to the front (keep relative order); array order is material priority
           store.materials = store.materials.filter(x => x && x.pinned).concat(store.materials.filter(x => !x || !x.pinned));
         }
         saveStore();
@@ -2124,17 +2124,17 @@
         toast(m.pinned ? '已置顶为最熟素材（AI 串题时优先使用）' : '已取消置顶');
       };
     });
-    // 删除卡：两步 armed 确认（design/86 §7.1，照 words.js 范式）——原生 confirm 弹窗体验差且会打断软导航
+    // Delete card: two-step armed confirmation (design/86 §7.1, following words.js pattern) — a native confirm dialog feels bad and interrupts soft navigation
     root.querySelectorAll('[data-del]').forEach(b => {
       b.onclick = () => {
         if(b.dataset.armed === '1'){
           const i = +b.dataset.del;
           const m = store.materials[i];
-          // 记录删除墓碑：即使云端/另一份仍残留该卡，合并时也会按 id 过滤掉，避免"删了又回来"
+          // Write a deletion tombstone: even if the cloud/another copy still has the card, merge filters it out by id, avoiding "deleted but came back"
           if(m && m.id != null){ store.deletedIds = store.deletedIds || []; if(!store.deletedIds.includes(m.id)) store.deletedIds.push(m.id); }
           store.materials.splice(i, 1);
           saveStore();
-          // 删除后立即上传云端，让墓碑随同步传播，避免旧卡从云端合并回来
+          // Upload to cloud immediately after deletion so the tombstone propagates with sync and the old card can't merge back from the cloud
           if(DATA.settings.autoSync && DATA.settings.syncCode && typeof cloudUpload === 'function') cloudUpload(true);
           render();
           return;
@@ -2143,22 +2143,22 @@
         b.textContent = '确认删除？';
         b.classList.add('armed-danger');
         setTimeout(() => {
-          if(!b.isConnected) return;   // 定时器回调判空：期间重渲/离页则放弃还原
+          if(!b.isConnected) return;   // Timer callback null-guard: if the page re-rendered or was left during the wait, skip restoration
           delete b.dataset.armed;
           b.textContent = '删除';
           b.classList.remove('armed-danger');
         }, 3000);
       };
     });
-    // 「更改」：进入编辑态
+    // "Change": enter edit mode
     root.querySelectorAll('[data-edit]').forEach(b => {
       b.onclick = () => { editing = +b.dataset.edit; render(); };
     });
-    // 「取消」：丢弃改动，退出编辑态
+    // "Cancel": discard changes and exit edit mode
     root.querySelectorAll('[data-cancel]').forEach(b => {
       b.onclick = () => { editing = -1; render(); };
     });
-    // 「保存」：把改后的内容直接覆盖原素材（不新增、不保留旧内容）
+    // "Save": overwrite the original material directly with the edited content (no new card, no keeping old content)
     root.querySelectorAll('[data-save]').forEach(b => {
       b.onclick = () => {
         const i = +b.dataset.save;
@@ -2168,11 +2168,11 @@
         const titleEl = card.querySelector('[data-edit-title]');
         const storyEl = card.querySelector('[data-edit-story]');
         const logicEl = card.querySelector('[data-edit-logic]');
-        // 直接原地覆盖原素材：id 不变，只更新内容；旧内容不再保留
+        // Overwrite the original material in place: id unchanged, only content updated; old content is not kept
         m.title = (titleEl ? titleEl.value.trim() : '') || m.title || '未命名';
         m.storyEn = storyEl ? storyEl.value : (m.storyEn || '');
         m.logicZh = logicEl ? logicEl.value : (m.logicZh || '');
-        // design/86 5.3：正文被改写 → 骨架自动从新正文重新抽取（不信任旧 spineEn）
+        // design/86 5.3: body rewritten → skeleton automatically re-extracted from the new body (old spineEn is not trusted)
         m.spineEn = computeSpine(m.storyEn, null);
         m.updatedAt = Date.now();
         editing = -1;
@@ -2187,14 +2187,14 @@
   }
 
   /* ================================================================
-     10/4 15:45 她拍板：素材卡结果页底部第三个按钮「＋ 添加素材」
-     —— 场景：她自己也写了一些素材，想加进这个素材库里。
-     —— 两种加法（她原话「直接加上去或者 AI 智能生成素材，都行」）：
-        ① 直接加上去：她的文字**原样做成一张素材卡**，一字不改（不调 AI、不花额度）
-        ② AI 智能生成：粘进来的文字交给 AI 整理成能背的英文故事 + 算 coverage
-     —— 与「导入整理」入口的区别：那个是**整库替换**（她要的是自己的素材当唯一真源），
-        这个是**追加**（已有素材保留，她新写的补进去）。两者共用 tryBatch 的 import 口径。
-     ⚠️ store.materials 是数组，追加不覆盖；不写 plan / 不答题 / 不填人设。 */
+     10/4 15:45 she approved: third button "+ Add material" at the bottom of the material-card result page
+     — scenario: she had written some material herself and wanted to add it to this library.
+     — two ways to add (her words: "directly add it or AI-smart-generate it, either is fine"):
+        ① Add directly: her text becomes **one material card verbatim**, not a single character changed (no AI call, no quota spent)
+        ② AI smart-generate: the pasted text is handed to AI to be organized into a memorable English story + coverage is computed
+     — difference from the "Import & organize" entry: that one is **whole-library replacement** (she wanted her own material as the single source of truth),
+        this one is **append** (existing materials are kept, her newly written ones are added). Both share tryBatch's import rules.
+     ⚠️ store.materials is an array, so append does not overwrite; no plan written / no questionnaire answered / no persona filled. */
   let addMatBusy = false;
   function bindAddMaterial(root){
     const tg = $('#matAddMatToggle'), body = $('#matAddMatBody');
@@ -2219,9 +2219,9 @@
     if(bAI) bAI.onclick = () => addMaterialByAI(ta.value);
   }
 
-  /* ① 直接加上去：原样做成素材卡。**零 AI 调用、零额度、零等待。**
-     🔴 10/4 15:50 修正：**逐段判定中英**，不是整段一起判 —— 她可能中英混粘，
-     整段判会把她那段纯英文塞进「中文逻辑链」栏（storyEn 空着没法背）。 */
+  /* ① Add directly: make a material card verbatim. **Zero AI calls, zero quota, zero waiting.**
+     🔴 10/4 15:50 fix: **judge Chinese vs English paragraph by paragraph**, not the whole block at once — she may paste mixed Chinese and English,
+     judging the whole block would shove her pure-English paragraph into the "Chinese logic chain" field (storyEn empty, nothing to memorize). */
   function addMaterialRaw(txt){
     const segs = splitImportedText(txt);
     if(!segs.length){ toast('先写点内容'); return; }
@@ -2234,7 +2234,7 @@
       const firstLine = s.split('\n')[0].trim().slice(0, 24) || ('我的素材 ' + (i + 1));
       store.materials.push({
         title: segs.length > 1 ? (firstLine + '（' + (i + 1) + '）') : firstLine,
-        // 纯英文 → storyEn（能直接背）；含中文 → logicZh（等她写完或用 AI 补英文）
+        // Pure English → storyEn (can memorize directly); contains Chinese → logicZh (wait until she finishes or use AI to fill in English)
         storyEn: isPureEn ? s : '',
         logicZh: isPureEn ? '' : s,
         spineEn: [], goldenEn: [], coverage: [], coverageRate: null,
@@ -2248,7 +2248,7 @@
           + (nZh ? '，' + nZh + ' 段中文放在「中文逻辑链」' : ''));
   }
 
-  /* ② AI 智能生成：追加（不是替换）—— 她已有素材必须保留 */
+  /* ② AI smart-generate: append (not replace) — her existing materials must be kept */
   async function addMaterialByAI(txt){
     if(addMatBusy) return;
     const segs = splitImportedText(txt);
@@ -2259,11 +2259,11 @@
     if(btn){ btn.disabled = true; btn.textContent = 'AI 正在整理…'; }
     try{
       const exps = segs.map((s, i) => ({ id: 'AM' + i, title: '我的素材第 ' + (i + 1) + ' 段', raw: s }));
-      const res = await genMaterialsBatch(exps, ans('A'), true);   // true = 导入整理口径（禁编造 + 人称归一）
+      const res = await genMaterialsBatch(exps, ans('A'), true);   // true = import & organize rules (no fabrication + person normalized to first person)
       const stories = (res.stories || []).map((s, i) => { const m = normalizeMaterial(s, i); delete m._goldenDropped; return m; })
                       .filter(m => m && String(m.storyEn || '').trim());
       if(!stories.length) throw new Error('AI 没有整理出可用的素材（内容可能太短，试试多写几段）');
-      store.materials = (store.materials || []).concat(stories);   // **追加，不覆盖已有**
+      store.materials = (store.materials || []).concat(stories);   // **Append, do not overwrite existing**
       saveStore();
       render();
       toast('AI 整理出 ' + stories.length + ' 个故事，已加到你现有素材后面');
@@ -2277,21 +2277,21 @@
     }
   }
 
-  /* ---------- 初始化 ---------- */
-  // materials.html：页面加载即渲染（问卷态从 sessionStorage 恢复，填一半刷新不丢视图）
+  /* ---------- initialization ---------- */
+  // materials.html: render on page load (questionnaire state restored from sessionStorage, refreshing halfway doesn't lose the view)
   ready(() => {
     store = loadStore();
-    if(_seasonBackfilledGet()) saveStore();   // 10/6：loadStore 里补的季节要落一次盘（云同步/换设备才看得到）
+    if(_seasonBackfilledGet()) saveStore();   // 10/6: the season backfilled in loadStore needs one persist (only visible after cloud sync / switching devices)
     mode = restoreMode();
     render();
   });
-  // 口语页 MAT tab：挂 window.matGen（tab 点击时 init 从 DATA.materials 重载并渲染）
-  // 并注册「云同步合并后无缝重渲染」，与旧内嵌版行为对齐
-  // deepDig 供程序化调用（深挖已并入生成流程，无手动按钮）
+  // Speaking page MAT tab: hang window.matGen (on tab click init reloads from DATA.materials and renders)
+  // Also register "seamless re-render after cloud-sync merge", aligning behavior with the old embedded version
+  // deepDig is available for programmatic calls (deep digging folded into generation flow, no manual button)
   window.matGen = { init: init, render: render, deepDig: function(){ return deepDigCoverage(false); } };
   try{
-    // 她反馈（9/23）：合并触发 init 会把 mode 强设回 result → 填到一半的问卷被打回素材列表。
-    // 问卷态原地重渲（答案实时存在 store 里，重渲后照常显示）；其余视图照旧走 init。
+    // She reported (9/23): merge-triggered init forces mode back to result → a half-filled questionnaire gets kicked back to the material list.
+    // Re-render questionnaire state in place (answers are stored in store in real time, so they still show after re-render); other views still go through init as before.
     const mergeRender = function(){
       store = loadStore();
       if(mode === 'q'){ render(); return; }

@@ -1,4 +1,4 @@
-/* 回顾 · 成品框架 1116：三页按使用动作组织，不再每页套右侧说明模块。 */
+/* Review · finished framework 1116: the three pages are organized by user action, no right-side explanation module on every page. */
 :root{
   --rva-teal:#3a9a93;--rva-teal-d:#2f7d76;--rva-teal-50:#eef7f6;
   --rva-amber:#b3792c;--rva-amber-50:#fbf4e8;
@@ -39,7 +39,7 @@ html[data-theme="light"] body{background:var(--bg);background-image:none!importa
 .rva-select select:hover{border-color:#cfd8d6}
 .rva-mobile-tabs{display:none}
 
-/* 左栏：三格导航 + 今日任务，外框继续用全站 hub-side。 */
+/* Left column: three-cell navigation + today's tasks, outer frame still uses the site-wide hub-side. */
 #reviewMain #rvNav{padding:18px 14px 4px}
 #reviewMain #rvNav .hub-sub{min-height:52px;margin-bottom:7px;padding:8px 12px;border-radius:12px}
 #reviewMain #rvNav .hub-sub.on{border-color:#cde5e1;background:var(--rva-teal-50)}
@@ -64,7 +64,7 @@ html[data-theme="light"] body{background:var(--bg);background-image:none!importa
 #reviewMain .hub-td-more:hover{color:var(--rva-teal)}
 #reviewMain .hub-td-more svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
-/* 总览 */
+/* Overview */
 .rva-current{padding:18px 20px 0}
 .rva-current-top{display:grid;grid-template-columns:190px minmax(0,1fr);gap:22px;align-items:center}
 .rva-latest{min-width:0;padding-right:20px;border-right:1px solid var(--rva-line-2)}
@@ -112,7 +112,7 @@ html[data-theme="light"] body{background:var(--bg);background-image:none!importa
 .rva-mini-panel{margin-top:14px}
 .rva-chart-foot{display:flex;justify-content:space-between;gap:12px;padding:0 18px 10px;font-size:10.5px;color:var(--rva-muted-2)}
 
-/* 空态 */
+/* Empty state */
 .rva-empty-panel{display:flex;align-items:center;justify-content:center;min-height:clamp(320px,55vh,520px)}
 .rva-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 20px;width:100%}
 .rva-empty-ic{width:44px;height:44px;border-radius:13px;background:var(--rva-teal-50);color:var(--rva-teal-d);display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(58,154,147,.12)}
@@ -122,7 +122,7 @@ html[data-theme="light"] body{background:var(--bg);background-image:none!importa
 .rva-empty .rva-primary{margin-top:16px}
 .rva-empty-list{min-height:clamp(300px,48vh,460px)}
 
-/* 趋势 */
+/* Trends */
 .rva-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px;border:1px solid var(--rva-line);border-radius:14px;background:var(--rva-surface);box-shadow:var(--rva-shadow);overflow:hidden}
 .rva-summary>div{padding:10px 18px;min-width:0}
 .rva-summary>div+div{border-left:1px solid var(--rva-line-2)}
@@ -136,7 +136,7 @@ html[data-theme="light"] body{background:var(--bg);background-image:none!importa
 .rva-trend-panel.is-empty .rva-chart-wrap{height:clamp(320px,50vh,480px)}
 .rva-trend-panel.is-empty .rva-chart-foot{display:none}
 
-/* 记录 */
+/* Records */
 .rva-rec-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
 .rva-rec-tools .rva-select{margin-left:auto}
 .rva-rec-add{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 11px;border:1px solid var(--rva-teal);border-radius:9px;background:var(--rva-teal);color:#fff;font:inherit;font-size:11.5px;font-weight:700;white-space:nowrap;cursor:pointer;box-shadow:0 5px 14px -10px rgba(58,154,147,.8);transition:background .16s,border-color .16s}
@@ -157,7 +157,7 @@ html[data-theme="light"] body{background:var(--bg);background-image:none!importa
 .rva-rec-arrow{font-size:16px;color:var(--rva-muted-2);text-align:right;line-height:1}
 .rva-rec-panel .rva-empty{min-height:clamp(300px,48vh,460px)}
 
-/* 详情 */
+/* Detail */
 .rva-detail-score{display:flex;align-items:baseline;gap:6px;padding:2px 0 12px;border-bottom:1px solid #eef1f2}
 .rva-detail-score b{font-size:42px;font-weight:800;line-height:1;letter-spacing:-.04em;color:var(--rva-ink)}
 .rva-detail-score span{font-size:12px;color:var(--rva-muted)}
@@ -199,7 +199,7 @@ html[data-theme="light"] body{background:var(--bg);background-image:none!importa
 @media(max-width:860px){
   #reviewMain .hub-main{padding:8px 0 22px;overflow:visible}
   #reviewMain .rva-page{max-width:none}
-  /* BANK-UI-1117：手机子导航统一成分段控件，和机经 / 口语 / 写作 / 句子同一套。 */
+  /* BANK-UI-1117: mobile sub-navigation unified into a segmented control, same set as exam questions / speaking / writing / sentences. */
   #reviewMain #rvMobileTabs{position:sticky;top:6px;z-index:12;display:flex!important;gap:2px;overflow-x:auto;padding:3px;margin:0 0 8px;background:var(--surface-2);border:1px solid var(--rva-line);border-radius:12px;box-shadow:0 1px 2px rgba(28,55,48,.035);scrollbar-width:none}
   .rva-mobile-tabs::-webkit-scrollbar{display:none}
   .rva-mobile-tabs button{flex:1;min-width:0;height:32px;padding:0 8px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--rva-muted);font:inherit;font-size:12px;font-weight:650;cursor:pointer;transition:background .16s,border-color .16s,color .16s}
@@ -256,18 +256,18 @@ html[data-theme="light"] body{background:var(--bg);background-image:none!importa
   .rva-page *{scroll-behavior:auto!important;transition:none!important}
 }
 
-/* UI-SEG-1117：回顾页手机子导航与面板筛选统一成同一套分段控件。
-   浅灰轨道 + 白色选中块 + 细边 + 极轻投影。 */
+/* UI-SEG-1117: review page's mobile sub-nav and panel filters unified into the same segmented control.
+   Light gray track + white selected block + thin border + very light shadow. */
 .rva-mobile-tabs button{font-size:12px}
 .rva-mobile-tabs button.on{background:var(--rva-surface);border-color:var(--rva-line);color:var(--rva-teal-d);box-shadow:0 1px 2px rgba(16,24,40,.06)}
 .rva-seg{height:32px;padding:3px;gap:2px;border-radius:9px;background:var(--rva-soft);border-color:var(--rva-line)}
 .rva-seg button{height:24px;min-height:24px;padding:0 10px;border:1px solid transparent;border-radius:6px;font-size:11.5px}
 .rva-seg button.active{background:var(--rva-surface);border-color:var(--rva-line);color:var(--rva-teal-d);font-weight:750;box-shadow:0 1px 2px rgba(16,24,40,.06)}
-/* UI-EMPTY-1117：空态字号与机经 / 口语 / 写作对齐。 */
+/* UI-EMPTY-1117: empty-state font sizes aligned with exam questions / speaking / writing. */
 .rva-empty b{font-size:14px}
 .rva-empty p{font-size:12px}
 .rva-empty .rva-primary{min-height:36px;font-size:12px}
-/* 11-19 全站复检：补齐回顾页自有变量与写死浅底的夜间档，避免页面白底、卡片黑底割裂。 */
+/* 11-19 site-wide recheck: fill in the review page's own variables and dark-tier overrides for hard-coded light backgrounds, avoid white page background with black card backgrounds looking disjointed. */
 [data-theme="dark"]{
   --rva-teal:#5cb3ab;--rva-teal-d:#7ccac2;--rva-teal-50:rgba(92,179,171,.14);
   --rva-amber:#d8aa62;--rva-amber-50:rgba(216,170,98,.12);
@@ -278,7 +278,7 @@ html[data-theme="light"] body{background:var(--bg);background-image:none!importa
 [data-theme="dark"] .rva-seg{background:var(--rva-line-2)}
 [data-theme="dark"] .rva-mobile-tabs button.on{background:var(--rva-surface);border-color:var(--rva-line)}
 @media(max-width:860px){
-  /* 卡片本来就在 24px；只把导航补到同一左缘，不再比卡片宽一圈。 */
+  /* Cards are already at 24px; just bring the nav to the same left edge, no longer a ring wider than the cards. */
   #reviewMain .hub-main{padding:8px 0 22px}
   #reviewMain .rva-page[data-rv-pane="home"],
   #reviewMain .rva-page[data-rv-pane="trend"],

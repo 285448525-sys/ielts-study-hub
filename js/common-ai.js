@@ -1,16 +1,16 @@
-/* ==SPLIT-BANNER== 本文件是共享外壳 js/common.js 的第 2 块（2026-10-19 按功能切分，代码逐字节未改）。*/
-/* ==SPLIT-BANNER== AI 中继（callSiteRelay / callRelay / aiJson）+ 口语 P3 生成 + 连续天数 */
-/* ==SPLIT-BANNER== ⚠️ 改动任一 common-*.js 后，20 个页面里这一组 <script> 的 ?v= 必须整组一起换；工具 scripts/bump-assets.cjs */
+/* ==SPLIT-BANNER== This file is block 2 of the shared shell js/common.js (split by function on 2026-10-19, code byte-for-byte unchanged).*/
+/* ==SPLIT-BANNER== AI relay (callSiteRelay / callRelay / aiJson) + speaking P3 generation + consecutive days */
+/* ==SPLIT-BANNER== ⚠️ After changing any common-*.js, the ?v= on this group of <script> tags across all 20 pages must be bumped together; tool scripts/bump-assets.cjs */
 
-/* 共享 AI 出口：站内中转（/api/ai）为主路径，本机自带 Key 直连 DeepSeek 为遗留兼容。
-   10/1 商业化改造：设置页 AI 模块已删，「用户自备 Key」入口下线——新用户一律走站内；
-   存量设备 DATA 里还留着 relayToken/aiChannel 字段，auto 逻辑（有本机 Key 用本机）继续生效，零迁移。
+/* Shared AI endpoint: the site's own relay (/api/ai) is the main path, a locally configured Key connecting directly to DeepSeek is legacy compatibility.
+   10/1 commercialization rework: the AI module on the settings page was removed, the "bring your own Key" entry went offline — new users all go through the site;
+   existing devices still retain relayToken/aiChannel fields in DATA, and the auto logic (use local Key if present) keeps working, zero migration.
    service ∈ 'gpt' | 'trans' | 'longsent' | 'speaking_assist' | 'writing_score' | 'words'
-   （统一用 deepseek-chat，service 仅作语义标记，不影响调用）。
+   (all use deepseek-chat; service is only a semantic marker and doesn't affect the call).
 
-   站内中转（functions/api/ai.js）：站长在 Cloudflare 环境变量 AI_API_KEY 里配 Key，
-      全站每日限额 AI_DAILY_LIMIT（默认 3000）、单 IP 每日 AI_IP_LIMIT（默认 200）。
-      aiChannel 兼容口径：auto（默认）= 本机有 Key 用自己的，没有走站内；site = 强制站内；own = 只用本机 Key。 */
+   Site relay (functions/api/ai.js): the site owner configures the Key in the Cloudflare environment variable AI_API_KEY,
+      site-wide daily limit AI_DAILY_LIMIT (default 3000), per-IP daily limit AI_IP_LIMIT (default 200).
+      aiChannel compatibility semantics: auto (default) = use local Key if present, otherwise the site relay; site = force site relay; own = only use the local Key. */
 const AI_BASE = 'https://api.deepseek.com/v1';
 const AI_MODEL = 'deepseek-chat';
 const SITE_AI_URL = 'api/ai';
@@ -49,18 +49,18 @@ function aiTaskHeader(service){
   return AI_TASK_ID;
 }
 
-/* ===== W-5（10-24）AI 请求补底层超时 =====
-   现状（读完代码确认）：上游 `callRelay` 已有 `withTimeout(…, 25000)`，所以**按钮不会永久卡死**。
-   但那个超时只是「不等了」，底层 fetch 仍挂在网络上一直跑 —— 弱网下多个 AI 请求叠着占连接，
-   会把后面的请求拖慢。这里给 fetch 本身也加 AbortController，让超时能真正中断。
-   预算取 28s：**必须比上游 25s 略长**，否则底层先掐断，上游拿到的就不是「AI 超时提示」
-   而是「网络错误」，她看到的文案会变。
-   🔴 只加中断能力，不动 25s 口径、不动任何降级分支。 */
+/* ===== W-5 (10-24) Add low-level timeout to AI requests =====
+   Current state (confirmed by reading the code): upstream `callRelay` already has `withTimeout(…, 25000)`, so **the button can't hang forever**.
+   But that timeout only means "stop waiting" — the underlying fetch stays alive on the network; under weak network conditions multiple AI requests pile up and hold connections,
+   slowing down later requests. Here we also add AbortController to the fetch itself so the timeout can actually interrupt it.
+   Budget is 28s: **it must be slightly longer than the upstream 25s**, otherwise the lower level cuts first and upstream receives
+   a "network error" instead of the "AI timeout notice", changing the text she sees.
+   🔴 Only add interrupt capability — don't change the 25s semantics, don't touch any fallback branches. */
 const AI_FETCH_ABORT_MS = 28000;
 function aiFetch(url, opts, ms){
   const budget = (ms && ms > 0) ? ms : AI_FETCH_ABORT_MS;
   opts = opts || {};
-  if(typeof AbortController !== 'function') return fetch(url, opts);   // 极老环境：退化成无中断
+  if(typeof AbortController !== 'function') return fetch(url, opts);   // Very old environments: degrade to no interruption
   const secText = budget < 1000 ? '不到 1 秒' : (Math.round(budget / 1000) + ' 秒');
   const ac = new AbortController();
   const timer = setTimeout(function(){ try{ ac.abort(); }catch(_){} }, budget);
@@ -85,7 +85,7 @@ async function callSiteRelay(service, messages, temperature, opts){
   const task = aiTaskHeader(service);
   const headers = { 'Content-Type':'application/json', 'X-Session': (typeof authToken === 'function' ? (authToken() || '') : '') };
   if(task) headers['X-Ai-Task'] = task;
-  // ⭐ 10/1 收口登录：站内 AI 必须带 session token，服务端未登录直接 401 auth_required
+  // ⭐ 10/1 lock down login: site AI must carry a session token; the server returns 401 auth_required when not logged in
   const res = await aiFetch(SITE_AI_URL, { method:'POST', headers, body: JSON.stringify(body) });
   const relayToken = res.headers && res.headers.get ? res.headers.get('X-Ai-Task') : '';
   if(relayToken) window.AiTask.capture(service, relayToken);
@@ -104,28 +104,28 @@ async function callSiteRelay(service, messages, temperature, opts){
   throw new Error('站内 AI 通道返回格式异常');
 }
 
-/* 10/3 全站 AI 超时保护（她手机端报「计划按钮点了没反应，只能刷新」）。
-   根因：各 AI 按钮都是「点 → disabled + 文案改『安排中…』→ await callRelay → finally 解锁」。
-   弱网/网络挂住时 await 永不返回，finally 永不执行 → 按钮永久卡死；
-   且 callSiteRelay 内的 fetch 本身也无自带超时，等多久全看浏览器。
+/* 10/3 site-wide AI timeout protection (she reported on mobile "the plan button does nothing, can only refresh").
+   Root cause: every AI button follows "click → disabled + text changed to 'Arranging…' → await callRelay → finally unlock".
+   On a weak network or when the network hangs, await never returns and finally never runs → the button is stuck forever;
+   besides, the fetch inside callSiteRelay has no built-in timeout either, so how long you wait is entirely up to the browser.
 
-   修法：**在最上游的 callRelay 加超时**，一处覆盖全部 AI 调用点
-   （corpus / scene-drill / sentence-drill / speaking /
-     materials / mock-summary / feedback / plans / coach 等），以后新增 AI 功能自动免疫——
-   **不需要逐个改按钮，也不新增任何交互**。
-   超时后抛 code='AI_TIMEOUT' 的错，各调用点原有的 catch/finally 就能正常解锁按钮并提示。 */
-const AI_TIMEOUT_MS = 25000;   // 25 秒：够 DeepSeek 长回答（陪练 P2 连讲 + 资料 4096 token）跑完，又不至于让人干等
+   Fix: **add a timeout at the topmost callRelay**, one place covering every AI call site
+   (corpus / scene-drill / sentence-drill / speaking /
+     materials / mock-summary / feedback / plans / coach, etc.), so new AI features are automatically immune from now on —
+   **no need to update each button individually, and no new interactions added**.
+   On timeout it throws an error with code='AI_TIMEOUT', so each call site's existing catch/finally can unlock the button and show a notice normally. */
+const AI_TIMEOUT_MS = 25000;   // 25 seconds: long enough for DeepSeek's long answers (coach P2 extended speech + materials 4096 tokens) to finish, without making people wait indefinitely
 function withTimeout(promise, ms){
   ms = ms || AI_TIMEOUT_MS;
   let timer = null;
-  /* 超时赢了之后，原始 promise 仍会在稍后 settle。若那时它是 reject 状态，
-     因为已经没人再挂 catch，会在控制台抛 unhandledrejection。
-     这里先挂一个 catch 把这个孤儿 rejection 吃掉。
-     注意：只在「超时已胜出」时才吞——正常路径下原始 promise 的错误照常抛给调用方。 */
+  /* After the timeout wins, the original promise will still settle later. If it rejects then,
+     since no catch is attached anymore, it will surface an unhandledrejection in the console.
+     Attach a catch here first to swallow this orphan rejection.
+     Note: only swallow it when the timeout has already won — on the normal path, errors from the original promise are still thrown to the caller. */
   let timedOut = false;
   const guarded = Promise.resolve(promise).catch(e => {
-    if(timedOut) return undefined;    // 超时后迟到的错误：静默丢弃（用户已看到超时提示）
-    throw e;                          // 正常路径：错误原样上抛
+    if(timedOut) return undefined;    // Late error after timeout: silently discard (the user has already seen the timeout notice)
+    throw e;                          // Normal path: rethrow the error unchanged
   });
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => {
@@ -136,8 +136,8 @@ function withTimeout(promise, ms){
       reject(e);
     }, ms);
   });
-  /* 无论成功失败都必须清掉定时器，否则每个调用都留一个 25 秒的孤儿 setTimeout
-     （页面开久了会堆积几百个）。finally 在 Promise.race 的两条路上都会跑。 */
+  /* The timer must be cleared on both success and failure; otherwise every call leaves an orphan 25-second setTimeout
+     (hundreds will pile up if the page stays open). finally runs on both branches of Promise.race. */
   return Promise.race([guarded, timeout]).finally(() => { if(timer) clearTimeout(timer); });
 }
 
@@ -145,44 +145,44 @@ async function callRelay(service, messages, temperature, opts){
   return withTimeout(callRelayInner(service, messages, temperature, opts), AI_TIMEOUT_MS);
 }
 
-/* 🔴 10/20 深夜：AI「能不能用」的统一判据（**别再各页自己写 relayToken 判断**）。
-   背景：`DATA.settings.relayToken` 是「用户自备 DeepSeek Key」时代的字段，10/1 商业化改造
-   已把自备 Key 入口下线、站内中继（/api/ai + 登录 session）成为唯一主路径，服务端还会把这
-   个字段剥离。但有三处功能仍拿它当开关 —— 单词「AI 导入」（words.js）、默写批改（corpus.js）、
-   计划 AI 排期（plans.js）→ 对「已登录、没自备 Key」的人（= 绝大多数，含她本人）**永远走降级分支**，
-   表现就是「AI 翻译补全没了 / 计划只会按任务量平铺」。
-   正确口径 = 有自备 Key（遗留兼容）或 已登录（站内中继可用）。
-   ⚠️ 未登录时仍返回 false：让降级分支先跑，比让用户点一次再吃 401 更好。 */
+/* 🔴 Late on 10/20: unified criterion for whether AI is usable (**stop writing per-page relayToken checks**).
+   Background: `DATA.settings.relayToken` is a field from the era of user-supplied DeepSeek Keys; the 10/1 commercialization change
+   removed the user-supplied Key entry point, made the in-site relay (/api/ai + login session) the only main path, and the server also strips
+   this field. However, three features still use it as a switch: word-list AI import (words.js), dictation grading (corpus.js),
+   and AI scheduling for plans (plans.js) → for users who are logged in but have no user-supplied Key (= the vast majority, including her), this **always takes the fallback branch**,
+   which shows up as AI translation completion missing / plans merely spread evenly by task count.
+   The correct rule = has a user-supplied Key (legacy compatibility) or is logged in (in-site relay available).
+   ⚠️ Still return false when not logged in: letting the fallback branch run first is better than making the user click once and then hit a 401. */
 function aiAvailable(){
   const s = (typeof DATA !== 'undefined' && DATA && DATA.settings) ? DATA.settings : {};
   if(s.relayToken) return true;
   try{ return !!(typeof authToken === 'function' && authToken()); }catch(e){ return false; }
 }
 
-/* ═══ AI-ERR-RELAY-1（11-01，她报「导入失败只弹一句失败：xxx，看不懂」）═══
-   全站 AI 调用失败时**唯一**的人话翻译口径。此前每个页面各写一套：
-   · 素材页 10-29 自己做了个 relayErrMsg，只认 6 个 code —— 服务端 ai.js 另外还会返回
-     daily_limit / ip_limit / relay_not_configured / upstream_429 / upstream_timeout，
-     认不出就落到 e.message，把原始串直接漏到界面上；
-   · 单词 / 语料 / 写作三页更早，一律 `toast('…失败：' + e.message)`，她看到的是
-     「AI 导入失败：站内 AI 通道返回 502」这类，既不知道发生了什么、也不知道下一步该干什么。
+/* ═══ AI-ERR-RELAY-1 (11-01; she reported "the import failure only pops up 'failure: xxx', which I can't understand") ═══
+   The **only** plain-language mapping for AI call failures across the site. Before this, every page wrote its own:
+   · The materials page on 10-29 made its own relayErrMsg that recognized only 6 codes — server-side ai.js can also return
+     daily_limit / ip_limit / relay_not_configured / upstream_429 / upstream_timeout,
+     and anything unrecognized fell back to e.message, leaking the raw string straight into the UI;
+   · The words / corpus / writing pages were even earlier: all used `toast('…failed: ' + e.message)`, so she saw things like
+     "AI import failed: in-site AI channel returned 502" — with no idea what happened or what to do next.
 
-   三条硬口径：
-     ① 原因说人话：额度用完就明说「今天的次数用完了，明天再来」，不甩 code；
-     ② 每句都给下一步（可重试 / 明天再来 / 先登录 / 开会员），不让人对着「失败」两个字发愣；
-     ③ 🔴 原始报错串只进 console，**绝不拼进界面文案**。
+   Three hard rules:
+     ① Say the cause in plain language: if the quota is exhausted, say "today's uses are exhausted, come back tomorrow"; don't throw codes at the user;
+     ② Every message includes a next step (retry / come back tomorrow / log in first / get membership), so nobody is left staring at the word "failed";
+     ③ 🔴 Raw error strings go to console only, **never into UI copy**.
 
-   认不出来的（比如自备 Key 直连 DeepSeek 抛的英文串）走兜底句，同样不透原文。 */
+   Unrecognized cases (for example, English strings thrown by a user-supplied Key connecting directly to DeepSeek) use the fallback sentence and likewise never expose the original text. */
 function aiErrMsg(e){
   const code = String((e && e.code) || '');
 
-  /* —— 超时 / 网络抖动：内容一定没丢，等一分钟重来 —— */
+  /* —— Timeout / network jitter: the content definitely hasn't been lost; wait a minute and retry —— */
   if(code === 'AI_TIMEOUT' || code === 'upstream_timeout') return 'AI 想得太久超时了，你填的内容还在，过一分钟可重试';
   if(code === 'rate_limit')    return 'AI 这会儿被点得太频繁，缓一分钟可重试（内容还在，不用重输）';
   if(code === 'upstream_error' || code === 'SITE_RELAY_FAIL' || code === 'NO_SITE_RELAY') return 'AI 服务这会儿忙不过来，过一分钟可重试';
   if(/^upstream_\d+$/.test(code)) return 'AI 服务这会儿忙不过来，过一分钟可重试';
 
-  /* —— 额度 / 会员：再点一次也救不回来，别骗她「可重试」 —— */
+  /* —— Quota / membership: clicking again won't fix it; don't tell her "retry" —— */
   if(code === 'daily_limit') return '站内 AI 今天的次数用完了，明天再来（你填的内容还在）';
   if(code === 'ip_limit')    return '今天这台设备的 AI 次数到上限了，明天再来（你填的内容还在）';
   if(code === 'user_limit')  return '本周免费 AI 用光啦，让 AI 喝口水，下周满血回来；开会员可以接着用';
@@ -190,18 +190,18 @@ function aiErrMsg(e){
   if(code === 'writing_limit' || code === 'mock_limit' || code === 'trans_limit') return '这项功能的次数用完了，开会员可继续用';
   if(code === 'vip_required') return '这是会员功能，开通后就能用';
 
-  /* —— 登录 / 配置 —— */
+  /* —— Login / configuration —— */
   if(code === 'AUTH_REQUIRED' || code === 'auth_required') return '先登录一下，登录后就能用';
   if(code === 'relay_not_configured' || code === 'NO_RELAY_KEY') return '站内 AI 通道没配置好，请联系站长';
 
-  /* —— 无 code：走到的是「AI 输出被截断 / JSON 解析失败」——
-     这种时候**确实**可能是她一次粘太多，所以允许露出我们自己写的那句中文提示
-     （素材页的 FAIL_MSG「请少填几条经历后重试」就属这类，是有用的建议）；
-     但英文原文（fetch 报错、{"error":…}、站内返回格式异常）一律不透出。 */
+  /* —— No code: this means "AI output was truncated / JSON parsing failed" ——
+     In this case it **really** could be that she pasted too much at once, so it's acceptable to surface our own Chinese prompt
+     (the materials page's FAIL_MSG "please fill in fewer experiences and retry" falls into this category and is useful advice);
+     but never expose the raw English text (fetch errors, {"error":…}, unexpected in-site response format). */
   const m = String((e && e.message) || '');
   if(m && /[\u4e00-\u9fa5]/.test(m) && !/^AI 接口返回/.test(m)){
-    /* 已经自带「重试 / 再来」这类下一步的（如素材页 FAIL_MSG「…请少填几条经历后重试」）原样返回，
-       别在后面再糊一句「，可重试」变成同一句话说两遍。 */
+    /* Messages that already include a next step such as "retry / try again" (e.g. the materials page FAIL_MSG "…please fill in fewer experiences and retry") are returned unchanged;
+       don't tack on another ", retry" and end up saying the same thing twice. */
     return /重试|再试|再来|重来|重输/.test(m) ? m : (m + '，可重试');
   }
   return 'AI 这次没返回成功，过一分钟可重试';
@@ -215,30 +215,30 @@ async function callRelayInner(service, messages, temperature, opts){
   let siteErr = null;
   if(wantSite){
     try{ return await callSiteRelay(service, messages, temperature, opts); }
-    catch(e){ siteErr = e; }                        // 站内没成 → 有 Key 就静默回退，没有才报错
+    catch(e){ siteErr = e; }                        // If the in-site call fails → silently fall back if there's a Key; only report an error if there isn't one
   }
   if(!key){
-    if(siteErr && siteErr.code === 'auth_required'){    // 未登录：明确引导登录，不走「服务不可用」话术
+    if(siteErr && siteErr.code === 'auth_required'){    // Not logged in: explicitly guide them to log in; don't use the "service unavailable" wording
       toast('请先登录，登录后即可使用 AI 功能');
       const ea = new Error('请先登录，登录后即可使用 AI 功能');
       ea.code = 'AUTH_REQUIRED';
       throw ea;
     }
-    /* 额度 / 会员闸统一走底部轻条；会员到额不再引导开会员，见 limitStrip 的 code 分支。 */
+    /* Quota / membership gates all go through the bottom light strip; when a member hits the quota, don't prompt them to get membership again; see the code branches in limitStrip. */
     if(siteErr && /^(user_limit|mock_limit|writing_limit|trans_limit|quota_limit|vip_required|bad_service)$/.test(siteErr.code)){
       if(typeof limitStrip === 'function') limitStrip(siteErr.message || '这波脑力用完了，先让 AI 喝口水，额度回来再继续', siteErr.code);
       const eu = new Error(siteErr.message || '免费额度已用完');
       eu.code = siteErr.code;
       throw eu;
     }
-    notifyNoKey();                                     // AI 不可用：一句 toast（引导卡已随「自备 Key」下线）
+    notifyNoKey();                                     // AI unavailable: a single toast (the guidance card was retired along with the user-supplied Key)
     const e0 = new Error(siteErr
       ? ('AI 服务暂时不可用：' + siteErr.message)
       : 'AI 服务暂时不可用，请稍后再试');
     e0.code = siteErr ? (siteErr.code || 'SITE_RELAY_FAIL') : 'NO_RELAY_KEY';
     throw e0;
   }
-  // 所有文本 AI 固定走内置 DeepSeek（地址与模型已写死），彻底移除中转代理开关
+  // All text AI calls go through the built-in DeepSeek (endpoint and model are hard-coded); the relay proxy switch has been completely removed
   const base = AI_BASE;
   const model = AI_MODEL;
   const url = base + '/chat/completions';
@@ -252,16 +252,16 @@ async function callRelayInner(service, messages, temperature, opts){
     temperature: (temperature == null) ? 0.7 : temperature,
     stream: false
   };
-  // 可选覆盖（如素材深挖需要更大输出窗口：{ max_tokens: 8192 }，默认 4096 会被长 JSON 截断）
+  // Optional override (e.g. materials deep-dive needs a larger output window: { max_tokens: 8192 }; the default 4096 gets cut off by long JSON)
   if(opts && typeof opts === 'object') Object.assign(body, opts);
-  /* W-5：这条是「用户自备 Key 直连 api.deepseek.com」的遗留路径（10/1 后已非主路径，
-     但仍保留兼容）—— 同样补上底层超时，口径与站内中继一致。 */
+  /* W-5: this is the legacy path for a user-supplied Key connecting directly to api.deepseek.com (no longer the main path after 10/1,
+     but kept for compatibility) — add the same low-level timeout here, with semantics consistent with the in-site relay. */
   const res = await aiFetch(url, { method:'POST', headers, body: JSON.stringify(body) });
   if(!res.ok){
     let detail = '';
     try{
       const j = await res.json();
-      // DeepSeek/OpenAI 4xx 返回 {error:{message,type,...}}——不展开对象会拼出 "[object Object]"，用户看不到真实原因
+      // DeepSeek/OpenAI 4xx returns {error:{message,type,...}} — without expanding the object it gets concatenated as "[object Object]", and the user can't see the real reason
       const err = j && j.error;
       detail = (typeof err === 'object' && err && err.message) ? err.message
         : (j && (j.error || j.detail || j.message)) || '';
@@ -278,10 +278,10 @@ async function callRelayInner(service, messages, temperature, opts){
   throw new Error('AI 接口返回格式异常（缺少 choices[0].message.content）');
 }
 
-/* 视觉模型中继：已移除（P1-B，2026-08-16）。错题本改为纯文字粘贴，所有 AI 统一走 DeepSeek。 */
+/* Vision-model relay: removed (P1-B, 2026-08-16). The mistake notebook switched to plain-text pasting, and all AI goes through DeepSeek. */
 
-/* 从 AI 回复里抠出 JSON（模型常会带 ```json 围栏或前后废话）。
-   解析失败返回 null，调用方自行降级显示原文。 */
+/* Extract JSON from the AI reply (the model often adds ```json fences or chatter before/after).
+   Return null if parsing fails; the caller decides how to fall back and show the raw text. */
 function aiJson(content){
   if(!content) return null;
   let s = String(content).trim();
@@ -289,14 +289,14 @@ function aiJson(content){
   try{ return JSON.parse(s); }catch(_){}
   const mObj = s.match(/\{[\s\S]*\}/);
   if(mObj){ try{ return JSON.parse(mObj[0]); }catch(_){} }
-  // 9/15 之之实锤：AI 偶发把同一段 JSON 输出两遍拼在一起（或前后夹说明文字）→ 贪婪正则
-  // 取「第一段开头+最后一段结尾」必然 parse 失败。改为扫描第一个括号平衡的 {...}
-  // （跳过字符串字面量内部的引号/转义/花括号），取到即解析返回。
+  // On 9/15 Zhizhi confirmed: the AI occasionally outputs the same JSON twice concatenated (or wraps it with explanatory text before/after) → greedy regex
+  // Taking "the start of the first segment + the end of the last segment" is guaranteed to fail parsing. Instead, scan for the first brace-balanced {...}
+  // (skip quotes/escapes/braces inside string literals), then parse and return as soon as it's found.
   const i0 = s.indexOf('{');
-  /* 🔴 AIAI-SALVAGE-SHARED（10-29）：数组打头（`[{...},{...}]`）时**跳过**下面这段对象扫描。
-     否则它从第一个元素对象的 `{` 起算，到该元素自己的 `}` 就「平衡」了 → 直接返回单个元素，
-     把后面的元素和本意要的整个数组一起丢掉（截断数组的典型形态，实测就是这么错的）。
-     根是数组时交给下面的 mArr 与末尾的截断兜底（它们按 `[` 起算，能捞回多个完整元素）。 */
+  /* 🔴 AIAI-SALVAGE-SHARED (10-29): when the root starts with an array (`[{...},{...}]`), **skip** the object scan below.
+     Otherwise it starts at the first element object's `{` and considers itself "balanced" at that element's own `}` → it returns a single element,
+     discarding the remaining elements and the whole array that was actually wanted (a typical truncated-array shape; this is exactly what we observed).
+     When the root is an array, leave it to mArr below and the end-of-input truncation fallback (they start at `[` and can recover multiple complete elements). */
   const ia0 = s.indexOf('[');
   const rootIsArr = (ia0 !== -1 && (i0 === -1 || ia0 < i0));
   if(i0 !== -1 && !rootIsArr){
@@ -322,18 +322,18 @@ function aiJson(content){
   }
   const mArr = s.match(/\[[\s\S]*\]/);
   if(mArr){ try{ return JSON.parse(mArr[0]); }catch(_){} }
-  /* ═══ AIAI-SALVAGE-SHARED（10-29）· 截断兜底
-     场景（写作批改先炸过一次，30 多处 aiJson 调用点同源）：模型输出到一半被 max_tokens 截断，
-     JSON 缺尾部 → 上面四条常规路径全 parse 失败 → 调用方退回「显示 AI 原文」，
-     她看到一整段没格式的英文字，而不是已经算出来的分数。
-     修法：**不重试、不请求，纯本地把已生成的部分捞回来**。
-     ① 先扫一遍，记录所有「某个值刚写完」的安全切点（闭括号后 / 字符串收尾后 / 数字或字面量后），
-        每个切点附带「到此为止还差几个收尾符」（如 `]}}`）；
-     ② 从最后往前试：切点切片 + 补齐收尾符 → 能 parse 就返回（尽量多保留内容）；
-     ③ 字符串中途被切断（最常见的截断形态）时，额外试一次「补上收尾引号 + 补齐括号」。
-     🔴 纪律：宁可返回 null 也不返回半截脏数据 ——
-        捞出来的必须是非空对象/数组，空壳一律视为失败，否则调用方会拿到 {} 当成功、
-        显示一片空白，比显示原文更难查。 */
+  /* ═══ AIAI-SALVAGE-SHARED (10-29) · truncation fallback
+     Scenario (writing grading blew up first; the same root cause hits 30+ aiJson call sites): the model output is cut off mid-stream by max_tokens,
+     the JSON is missing its tail → all four normal paths above fail to parse → the caller falls back to "show the AI raw text",
+     so she sees a whole unformatted block of English instead of the score that had already been computed.
+     Fix: **no retry, no request — recover the generated portion purely locally**.
+     ① Scan once and record every safe cut point where a value has just been completed (after a closing bracket / after a string terminator / after a number or literal),
+        with each cut point carrying "how many closing characters are still missing at that point" (e.g. `]}}`);
+     ② Try backward from the last one: slice at the cut point + append the closing characters → return if it parses (keep as much content as possible);
+     ③ When a string is cut in half (the most common truncation shape), make one extra attempt with "add the closing quote + append the brackets".
+     🔴 Discipline: prefer returning null over returning half-written dirty data —
+        anything recovered must be a non-empty object/array; treat an empty shell as failure. Otherwise the caller gets {} as success and
+        displays a blank screen, which is harder to debug than showing the raw text. */
   const i0c = (() => {
     const a = s.indexOf('{'), b = s.indexOf('[');
     if(a === -1) return b;
@@ -341,8 +341,8 @@ function aiJson(content){
     return Math.min(a, b);
   })();
   if(i0c !== -1){
-    const cuts = [];          // { pos, closers } —— 安全切点 + 该点还缺的收尾串
-    const stack = [];         // 未闭合的括号
+    const cuts = [];          // { pos, closers } — safe cut point + the closing string still missing at that point
+    const stack = [];         // Unclosed bracket
     let inStr = false, esc2 = false;
     const closersOf = () => stack.slice().reverse().map(c => c === '{' ? '}' : ']').join('');
     const markCut = pos => { if(pos > i0c) cuts.push({ pos, closers: closersOf() }); };
@@ -360,7 +360,7 @@ function aiJson(content){
         if(!stack.length) break;
         stack.pop();
         markCut(i + 1);
-        if(!stack.length) break;   // 已完整闭合 —— 常规路径本该成功，这里不再往下猜
+        if(!stack.length) break;   // Already fully closed — the normal path should have succeeded; don't keep guessing here
         continue;
       }
       if(ch === 't' || ch === 'f' || ch === 'n'){
@@ -376,12 +376,12 @@ function aiJson(content){
     }
     const accept = v => (v && typeof v === 'object')
       && (Array.isArray(v) ? v.length > 0 : Object.keys(v).length > 0) ? v : null;
-    /* ③ 字符串中途被切断：优先试「补引号」，因为这种形态下切点会停在字符串之前，
-       只走 ② 会把后面已经写出来的整段文字（长评语）全丢掉。 */
+    /* ③ String cut mid-way: try "adding the closing quote" first, because in this shape the cut point lands before the string,
+       and relying only on ② would discard the entire block of text already written after it (the long comment). */
     if(inStr){
       try{ const v = accept(JSON.parse(s.slice(i0c) + '"' + closersOf())); if(v) return v; }catch(_){}
     }
-    /* ② 从最后一个安全切点往回试 */
+    /* ② Try backward from the last safe cut point */
     for(let k = cuts.length - 1; k >= 0; k--){
       try{ const v = accept(JSON.parse(s.slice(i0c, cuts[k].pos) + cuts[k].closers)); if(v) return v; }catch(_){}
     }
@@ -389,13 +389,13 @@ function aiJson(content){
   return null;
 }
 
-/* 长难句拆解 */
+/* Long difficult sentence breakdown */
 async function callLongsent(messages){ return callRelay('longsent', messages, 0.4); }
 
-/* ===== P3 追问生成（普通详情页与整场模考分开计量）=====
-   输入 P2 题面（object，含 promptEn / youShouldSay）和考生的 P2 英文回答，
-   调 DeepSeek 出 3 个抽象 Part 3 追问题（社会类、对比、未来、影响等）。
-    普通详情页用 p3_followup；整场模考用 mock_q 并进入同一场模考额度。 */
+/* ===== P3 follow-up generation (metered separately for normal detail pages and full mock exams) =====
+   Input: the P2 prompt (object, including promptEn / youShouldSay) and the candidate's English P2 answer,
+   call DeepSeek to produce 3 abstract Part 3 follow-up questions (social topics, comparison, future, impact, etc.).
+    Normal detail pages use p3_followup; full mock exams use mock_q and count against the same mock-exam quota. */
 const P3_PRESET = [
   'Why do you think this topic matters to people in today\'s society?',
   'How have people\'s attitudes towards this changed compared with the past?',
@@ -406,14 +406,14 @@ const P3_PRESET = [
   'To what extent should the government be responsible for this?',
   'How might this differ between urban and rural areas?'
 ];
-/* P3 逐题追问：先出第 1 题（仅基于 P2），之后每一题都基于「上一题 + 上一题考生的回答」
-   继续追问，模拟考官 real-time follow-up。返回单题字符串。
-   出题人设与逻辑严格对齐用户给定 prompt（talking/P3追问官_prompt_2026-08-21.md）：
-   - 角色 = 追问生成器（不扮演考官/不写开场白/不模拟考试流程）
-   - 问题风格 = 自然、略正式但口语化的英语，与真实 P3 考场问法完全对齐
-   - 题型轮替 + 难度递进：第1问浅（社会现象）→ 第2-3问深（原因/影响/对比）→ 第4问表态/预测收尾
-   参数：p2 = speaking 项；p2Text = P2 回答文本；step = 当前题序号（从 0 起）；
-         prevQ / prevA = 上一题题目与考生回答（首题为 null）。 */
+/* P3 step-by-step follow-ups: generate question 1 first (based only on P2), then each subsequent question is based on "the previous question + the candidate's answer to it"
+   and follows up accordingly, simulating an examiner's real-time follow-up. Returns a single-question string.
+   The questioner persona and logic strictly follow the user-provided prompt (talking/P3-followup-examiner_prompt_2026-08-21.md):
+   - Role = follow-up generator (does not play the examiner / does not write an opening / does not simulate exam procedure)
+   - Question style = natural, slightly formal but conversational English, fully aligned with real P3 exam wording
+   - Question-type rotation + increasing difficulty: Q1 shallow (social phenomenon) → Q2-3 deeper (causes/impacts/comparisons) → Q4 stance/prediction wrap-up
+   Parameters: p2 = speaking item; p2Text = P2 answer text; step = current question index (0-based);
+              prevQ / prevA = previous question and candidate answer (null for the first question). */
 const P3_GEN_SYS = `You are an IELTS Speaking Part 3 follow-up question generator. Your ONLY task is to generate ONE follow-up question that closely matches real IELTS Speaking Part 3 exam style — natural, slightly formal but conversational English (NOT written language, NOT robotic).
 - Do NOT role-play as an examiner. Do NOT write opening remarks. Do NOT simulate the exam flow.
 - Output ONLY ONE question per turn. Wait for the candidate's answer, then ask the next follow-up based on their previous answer (dig deeper like a real examiner, do not mechanically switch topics).
@@ -482,21 +482,21 @@ ALSO — the question must be rooted in WHAT THEY ACTUALLY SAID, but always wide
 
 Output ONLY the single question string (or the brief acknowledgment + next question when continuing), no numbering, no quotes, no other text.`;
 
-/* P3 问题净化：剔除 AI 生成时附带的开场寒暄 / 过渡废话，仅保留核心问题。
-   用于两处：① P3 逐题追问渲染（renderP3Step）对线上已存的旧题(raw)重新净化；
-   ② 下方 genSpeakingP3 落库前净化，使练习与模考两处 P3 从源头即干净。
-   幂等（对已是干净的问题不会破坏）。 */
+/* P3 question cleanup: strip opening pleasantries / transitional filler added by the AI and keep only the core question.
+   Used in two places: ① re-clean old raw questions already stored online when rendering step-by-step P3 follow-ups (renderP3Step);
+   ② clean up before genSpeakingP3 below persists to storage, so P3 is clean at the source in both practice and mock exams.
+   Idempotent (won't damage an already clean question). */
 function purifyP3Question(raw){
   if(!raw) return raw;
   const cap = s => (s && s.length) ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   let t = String(raw).trim();
-  // 1) 去开头编号 / 引号 / 破折号 / 项目符号 / 首尾引号
+  // 1) Strip leading numbering / quotes / dashes / bullet points / surrounding quotation marks
   t = t.replace(/^[\s\d."'\-–—•·]+/, '').replace(/^["'“”'']+|["'“”'']+$/g, '').trim();
-  // 2) 去开头寒暄词（That's interesting. / I see. / Well / Okay / Right / Sure ...）
+  // 2) Strip opening pleasantries (That's interesting. / I see. / Well / Okay / Right / Sure ...)
   t = t.replace(/^(that'?s (interesting|great|good|nice|true|fair|right|reasonable)|that is (interesting|true|right|fair|good|great)|i see|i understand|okay|ok|well|right|sure|got it|hmm|good point|indeed|exactly|yes|alright|right then|sure thing|fair enough)\b[\s,.:!?\-—–]*/i, '').trim();
-  // 3) 去过渡连词（Now, / So, / Then, / Let me ask you (this): / Moving on / Next, ...）
+  // 3) Strip transitional connectors (Now, / So, / Then, / Let me ask you (this): / Moving on / Next, ...)
   t = t.replace(/^(now,?\s*|so,?\s*|then,?\s*|let me ask(?: you)?(?: this)?[:.,]?\s*|moving on,?\s*|next,?\s*|alright,?\s*|let'?s see,?\s*|now then,?\s*)/i, '').trim();
-  // 4) 兜底：若仍含多句且首句无问号（是废话），取最后一个含问号的句子
+  // 4) Fallback: if multiple sentences remain and the first has no question mark (it's filler), take the last sentence that contains a question mark
   const sentences = t.split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
   if(sentences.length >= 2 && !/\?/.test(sentences[0])){
     const lastQ = [...sentences].reverse().find(s => /\?/.test(s));
@@ -505,28 +505,28 @@ function purifyP3Question(raw){
   return cap(t);
 }
 
-/* P3 个人经历题拦截（10-29，她模考实测报障：P3 追问全是「跟你相关」的 P1 式问题）。
-   她原话：「考试 P3 考的是你对这个世界的认识，而不是聊跟你相关的。」
-   提示词已经写死规则（P3_GEN_SYS 的 HARD RULE 2a-2d），但提示词不是契约 ——
-   模型偶尔仍会滑回 P1 问法，所以她看到的那类题必须在**出口前**再拦一道。
+/* P3 personal-experience question blocking (10-29, reported during her mock-exam test: every P3 follow-up was a P1-style "about you" question).
+   In her words: "P3 in the exam tests your understanding of the world, not chat about things related to you."
+   The prompt already hard-codes the rules (HARD RULE 2a-2d of P3_GEN_SYS), but a prompt is not a contract —
+   the model still occasionally slips back into P1 wording, so that class of question has to be blocked once more **at the exit**.
 
-   判据（改成「白名单式」，10-29 自验后收紧）：
-   初版是黑名单（列「Do you like / Have you ever / Do you often」），自验一跑就漏 4 条：
-     「Why do you like it?」you 不在句首 → 漏
-     「What made you want to be a psychologist?」问的是本人动机 → 漏
-     「Do you think you are good at it?」观点框架里套个人框架 → 漏
-     「That's interesting. Do you like it?」带寒暄前缀 → 漏
-   黑名单天生漏：模型的个人题问法无穷，列不完。所以反过来判 ——
-   **句子里凡是出现 you / your，就必须落在「观点框架」白名单里，否则一律当成个人题。**
-   白名单只有这几种形态（P3 的正确问法全在里面）：
+   Criterion (tightened after self-testing on 10-29, switched to a "whitelist style"):
+   The first version was a blacklist (listing "Do you like / Have you ever / Do you often"), and self-testing immediately missed 4 cases:
+     "Why do you like it?" — you isn't at the start → missed
+     "What made you want to be a psychologist?" — asks about the person's own motivation → missed
+     "Do you think you are good at it?" — a personal frame nested inside an opinion frame → missed
+     "That's interesting. Do you like it?" — has a pleasantry prefix → missed
+   Blacklists inherently miss things: the model has infinitely many ways to phrase personal questions. So judge it the other way round —
+   **any occurrence of you / your in a sentence must fall within the "opinion frame" whitelist; otherwise treat it as a personal question.**
+   The whitelist has only these forms (all correct P3 question forms are in it):
      · Do/Did/Would you think …?
      · In your opinion / In your view …
      · What's your view / opinion on …?
      · To what extent do you think/believe …?
-     · What do you think about …?（后接 people/this 这类群体或抽象主语，由内层再判）
-     · Does it seem to you …?（极少数自然问法）
-   这样「Do you think people…」放行、「Do you think you are good at it…」被拦，
-   而任何没见过的个人问法都自动落进拦截侧，不用穷举。 */
+     · What do you think about …? (followed by a group or abstract subject such as people/this; the inner layer judges further)
+     · Does it seem to you …? (a rare natural phrasing)
+   This lets "Do you think people…" through and blocks "Do you think you are good at it…",
+   and any unseen personal phrasing automatically lands on the blocking side without having to enumerate everything. */
 const P3_GENERAL_FALLBACK = [
   'Is this common among people in your country?',
   'Why do you think people feel that way about it?',
@@ -534,9 +534,9 @@ const P3_GENERAL_FALLBACK = [
   'Do younger and older people see this differently?',
   'What effect does this have on society?'
 ];
-/* 允许出现的 you/your 形态（P3 的正确问法全在里面）。
-   做法：把这些形态**整段抹掉**，抹完若句子里还剩 you/your，那就是个人框架 → 拦。
-   这样不用穷举模型的个人问法，只需列清「合法的 few」。 */
+/* Allowed you/your forms (all correct P3 question forms are in here).
+   Approach: **erase these whole forms**; if any you/your remains in the sentence afterwards, it's a personal frame → block it.
+   That way we don't have to enumerate every personal phrasing the model invents — we only list the legitimate few. */
 const P3_YOU_OK = [
   /\b(do|did|would|will|can|could)\s+you\s+(think|believe|feel|reckon|suppose|consider|agree|say)\b/gi,
   /\bto\s+what\s+extent\s+do\s+you\s+(think|believe|agree)\b/gi,
@@ -544,19 +544,19 @@ const P3_YOU_OK = [
   /\bin\s+your\s+(opinion|view|eyes)\b/gi,
   /\byour\s+(opinion|view|take|thought)s?\b/gi,
   /\bdoes\s+it\s+seem\s+to\s+you\b/gi,
-  /* 「你的国家/城市/地区/这一代」是社会层地点/群体指代，不是个人经历 ——
-     真实考官就这么问（"Is it popular in your country?" 是标准 P3）。
-     ⚠️ 不要要求前面必须有 in / people in：「Do you think your country has changed?」
-     同样是社会层问法，一律放行。 */
+  /* "your country/city/region/generation" is a societal-level place/group reference, not personal experience —
+     real examiners ask exactly this ("Is it popular in your country?" is a standard P3 question).
+     ⚠️ Don't require in / people in immediately before it: "Do you think your country has changed?"
+     is likewise a societal-level question and should always be allowed. */
   /\byour\s+(country|city|area|region|town|community|society|generation)\b/gi,
   /\bwhere\s+you\s+live\b/gi
 ];
 function isPersonalP3Question(q){
-  let t = String(q || '').trim().replace(/^[^\w(]+/, '');   // 掐掉引号/编号/破折号
+  let t = String(q || '').trim().replace(/^[^\w(]+/, '');   // Trim quotes / numbering / dashes
   if(!t) return false;
-  /* ① 没有任何 you/your → 一定是社会/抽象主语，放行 */
+  /* ① No you/your at all → must be a societal/abstract subject; allow */
   if(!/\b(you|your)\b/i.test(t)) return false;
-  /* ② 把合法的 you/your 用法整段抹掉，看还剩不剩 */
+  /* ② Erase legitimate you/your usages as whole spans, then see whether any remain */
   P3_YOU_OK.forEach(re => { t = t.replace(re, ' '); });
   return /\b(you|your)\b/i.test(t);
 }
@@ -581,9 +581,9 @@ async function genSpeakingP3(p2, p2Text, step, prevQ, prevA, service){
   let user = 'Part 2 cue card (English): ' + (p2.promptEn || '') + '\nChinese: ' + (p2.promptZh || '')
     + '\nYou should say: ' + ((p2.youShouldSay || []).join('; '))
     + '\n\nThe candidate\'s Part 2 talk:\n' + (p2Text || '(no answer given)');
-  /* 10/3 23:05 她报「P3 难度不随我 P2 表现变」：光在 system 里写规则不够，
-     必须在 user 里**显式给出水平判定依据**（长度/句数/停顿痕迹/用词），
-     否则模型没有客观标尺可依，只能按 TIER B 默认走。 */
+  /* 10/3 23:05 she reported "P3 difficulty doesn't change with my P2 performance": writing rules in system alone isn't enough;
+     the user message must **explicitly provide level-assessment evidence** (length / number of sentences / signs of hesitation / word choice),
+     otherwise the model has no objective yardstick and just defaults to TIER B. */
   if(p2Text){
     const words = p2Text.trim().split(/\s+/).filter(Boolean).length;
     const sents = p2Text.trim().split(/[.!?]+/).filter(s => s.trim()).length;
@@ -615,12 +615,12 @@ async function genSpeakingP3(p2, p2Text, step, prevQ, prevA, service){
   ], 0.8);
   const q = String(content || '').replace(/^[\s\d."'\-]+/, '').replace(/["']+$/, '').trim();
   if(!q) throw new Error('AI 未返回有效的 P3 追问');
-  /* 顺序要紧：先净化（去掉寒暄/编号），再拦个人经历题 ——
-     反过来的话 "That's interesting. Do you like it?" 会先被个人题判据当成观点句漏过。 */
+  /* Order matters: clean first (strip pleasantries/numbering), then block personal-experience questions —
+     the other way round, "That's interesting. Do you like it?" would first be mistaken for an opinion-form question by the personal-question criterion and slip through. */
   return sanitizeP3Question(purifyP3Question(q), step);
 }
-/* 兜底：按步数给固定题（首题 / 续题），AI 失败时回退。
-   10/8 P3 扩到 5 题：续题池补到 5 条（5 题一场内各不相同，(step-1)%5 正好不重复）。 */
+/* Fallback: supply fixed questions by step (first / follow-up) when the AI fails.
+   10/8 P3 expanded to 5 questions: the follow-up pool was filled out to 5 (all distinct within one session; (step-1)%5 gives no repeats). */
 function presetSpeakingP3(step){
   step = step || 0;
   if(step === 0) return P3_PRESET[0];
@@ -633,15 +633,15 @@ function presetSpeakingP3(step){
   ];
   return cont[(step - 1) % cont.length];
 }
-/* 向后兼容：一次性拿 3 题的旧接口（模考现已按 P3_N=5 逐题推进，走 genNext，不再用本函数）。
-   gen3 内部仍走"逐题追问"逻辑——首题基于 P2，续题基于上一题（无考生答，用 cue 续问）。 */
+/* Backward compatibility: the old API that fetched 3 questions at once (mock exams now advance one question at a time with P3_N=5 via genNext; this function is no longer used).
+   gen3 still follows the "step-by-step follow-up" logic internally — first question based on P2, follow-ups based on the previous question (no candidate answer, so cue is used to continue). */
 async function genSpeakingP3Three(p2, p2Text){
   const out = [];
   let prevQ = null, prevA = null;
   for(let i = 0; i < 3; i++){
     const q = await genSpeakingP3(p2, p2Text, i, prevQ, prevA, 'p3_followup');
     out.push(q);
-    prevQ = q; prevA = ''; // 模考无考生作答，续题靠 cue 自然追问
+    prevQ = q; prevA = ''; // Mock exams have no candidate answer, so follow-ups rely on cue to continue naturally
   }
   return out;
 }

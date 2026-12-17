@@ -1,39 +1,39 @@
-/* === js/sp-diag.js · 口语页 J 区：AI 诊断 / 纠错 / 评分净化（design/76） ===
+/* === js/sp-diag.js · Speaking page Section J: AI diagnosis / correction / score sanitization (design/76) ===
  *
- * 10-23 T-009 S-3：从 js/speaking.js 原样搬来，函数体一个字没改。
- * 基线 = a2-pages 的 speaking.js（3453 行），本文件取自其中 19 段 / 683 行。
+ * 10-23 T-009 S-3: moved verbatim from js/speaking.js; the function bodies were not changed by a single character.
+ * Baseline = a2-pages' speaking.js (3453 lines); this file is taken from 19 segments / 683 lines of it.
  *
- * 内容清单：
- *   var SYS_DIAG / SYS_DIAG_P2                      两个诊断提示词模板
- *   diagnoseAnswer / diagnoseP2                     两个 AI 调用入口
- *   renderP2Diag / renderDiag                       渲染外壳
- *   normalizeErrors / cleanErrors                   错误条目清洗（剔除误报与风格建议）
- *   wordDiff / trimCommonAffixes / diffSentenceHtml 逐词差异与原句高亮
+ * Content inventory:
+ *   var SYS_DIAG / SYS_DIAG_P2                      two diagnosis prompt templates
+ *   diagnoseAnswer / diagnoseP2                     two AI call entry points
+ *   renderP2Diag / renderDiag                       rendering shells
+ *   normalizeErrors / cleanErrors                  cleaning of error entries (stripping false positives and style suggestions)
+ *   wordDiff / trimCommonAffixes / diffSentenceHtml  word-level diff and original-sentence highlighting
  *   adaptDiag / findObviousGrammarIssue / hasObviousGrammarIssues
  *   inlineErrorsHtml / diagScoreHtml / highlightRewriteHtml
  *   generateAIHelper / buildPersonaContext / renderAIHelper
  *
- * 🔴 红线一：只换文件住址，函数体一字未改（T-009 唯一要求）。
- * 🔴 红线二：所有顶层声明一律 var / function —— 软导航用 window.eval 逐文件重跑，
- *   const 只活在那一次 eval 的词法作用域，到隔壁文件里就是 undefined。
- *   （函数体内部的 const/let 不受影响，本文件保留原样。）
- * 🔴 红线三：不带 BOM。
+ * 🔴 Red line 1: only the file address is swapped; the function bodies are unchanged by a single character (the sole T-009 requirement).
+ * 🔴 Red line 2: all top-level declarations must use var / function —— soft navigation re-runs each file via window.eval,
+ *   const only lives in the lexical scope of that one eval, and becomes undefined in a neighboring file.
+ *   (const/let inside function bodies are unaffected; this file keeps them as-is.)
+ * 🔴 Red line 3: no BOM.
  *
- * 依赖（全局 function，defer 全部执行完才调用，顺序不影响）：
+ * Dependencies (global functions; called only after all defer scripts have finished executing, so order does not matter):
  *   J → G  spDiagTierHead / spPersonaLine
  *   J → E  refreshScoreAfterDiag
  *   J → I  renderSubmitRecords / removeSubmitRecord
- *   另用 sp-core 的 $ / escapeHtml，sp-stats 的 parseScore / scoreLabel / aiJson / callRelay
+ *   Also uses sp-core's $ / escapeHtml, and sp-stats's parseScore / scoreLabel / aiJson / callRelay
  *
- * 加载位置：speaking.html 里排在 sp-core / sp-stats / sp-list 之后、speaking.js 之前。
+ * Load position: in speaking.html, placed after sp-core / sp-stats / sp-list and before speaking.js.
  */
-/* 顶部常量一律用 var —— 两条实测约束（10-23 T-009 取证）：
-   ① speaking.js 会被软导航 window.eval 重跑，顶层 const 在重跑时是 SyntaxError「已声明」；
-   ② window.eval 里声明的 const **只存在于那一次 eval 的词法作用域**（实测：
-      eval('const CC=1') 之后另一段 eval('typeof CC') === 'undefined'，而 var/function 都是全局可见）
-      → 一旦把 speaking.js 拆成多个文件，任何 const 常量都会在隔壁文件里变成 undefined。
-   所以 T-009 把原先 5 个 const（SYS_CHUAN_PLAN / SYS_CHUAN_FINAL / CHUAN_AIFILL_SUFFIX /
-   SPK_TIMER_MODULE / SPK_TIMER_NAME）全部降级为 var，值一个字没改。 */
+/* Top-level constants must all use var —— two constraints proven by measurement (evidence gathered 10-23 T-009):
+   ① speaking.js is re-run by soft navigation's window.eval, and a top-level const on re-run is a SyntaxError "already declared";
+   ② a const declared inside window.eval **exists only in the lexical scope of that one eval** (measured:
+      after eval('const CC=1'), another eval('typeof CC') === 'undefined', while var/function are both globally visible)
+      → once speaking.js is split into multiple files, any const constant becomes undefined in a neighboring file.
+   So T-009 downgraded the original 5 consts (SYS_CHUAN_PLAN / SYS_CHUAN_FINAL / CHUAN_AIFILL_SUFFIX /
+   SPK_TIMER_MODULE / SPK_TIMER_NAME) all to var, with the values unchanged by a single character. */
 var SYS_DIAG = `你是一位雅思口语考官助手。你的任务有两件：
 1）找出回答里真正的「语法错误」和「用词错误」，并给出正确写法；
 2）按 IELTS 官方口语评分标准，给「语法范围与准确性」和「词汇资源」两个维度打分。
@@ -114,7 +114,7 @@ var SYS_DIAG = `你是一位雅思口语考官助手。你的任务有两件：
 输入: "We are got a big mirror. I leave in my house every day."
 输出: {"errors":[{"original":"We are got","corrected":"We have got / We've got","type":"grammar","explanation":"没有 are got 结构，拥有用 have got"},{"original":"leave in my house","corrected":"leave my house","type":"grammar","explanation":"leave 是及物动词，不需要介词 in"}],"improved":"We've got a big mirror. I leave my house every day.","score":{"grammar":6,"grammar_basis":"简单句与复杂句混用，两处搭配错误但意思清楚，符合 6 分档","vocabulary":6,"vocabulary_basis":"用词够表达熟悉话题，无生造词"}}`;
 
-// P2 专用诊断提示词（语法纠错 + 串题素材连接；复用 SYS_DIAG 通用规则，追加 P2 专属要求）
+// P2-specific diagnosis prompt (grammar correction + chaining-material connection; reuses SYS_DIAG's general rules, appends P2-specific requirements)
 var SYS_DIAG_P2 = SYS_DIAG
   + `
 
@@ -126,7 +126,7 @@ var SYS_DIAG_P2 = SYS_DIAG
 `
   + `【输出格式补充】上述 JSON 的 "errors" 数组外，可额外包含可选字段："storyLink": "可套用的万能素材连接建议（中文；无合适素材则省略）"。`;
 
-/* 激活指定 tab（只切高亮，不切视图——视图由调用方控制） */
+/* Activate the specified tab (switches the highlight only, not the view —— the view is controlled by the caller) */
 function spActivateTab(type){
   $('#tabs').querySelectorAll('[data-type]').forEach(x => x.classList.toggle('active', x.dataset.type === type));
 }
@@ -136,7 +136,7 @@ async function diagnoseAnswer(id, qi, questionText, answerText){
   if(!s) return;
   const resultEl = document.querySelector('.sp-q-result[data-qi="' + qi + '"]');
   const btn = document.querySelector('.sp-diag[data-qi="' + qi + '"]');
-  const btnHtml = btn ? btn.innerHTML : '';   // B2：缓存原 SVG
+  const btnHtml = btn ? btn.innerHTML : '';   // B2: cache the original SVG
   if(btn){ btn.disabled = true; btn.textContent = '诊断中…'; }
   try{
     const messages = [
@@ -150,8 +150,8 @@ async function diagnoseAnswer(id, qi, questionText, answerText){
     renderDiag(resultEl, j, content, answerText);
     s.answers = s.answers || {};
     const oldAns = s.answers[qi] || {};
-    // 9/20 评分恢复：把真实分数落库（AI 失败会走 catch 不落库；非 JSON 时 j 为 null → newScore 为 null，
-    // 列表继续显示「练过N次」，绝不编造分数）
+    // 9/20 score restoration: persist the real score to the store (an AI failure goes through catch and is not persisted; for non-JSON, j is null → newScore is null,
+    // the list keeps showing "practiced N times", never fabricating a score)
     const newScore = j ? parseScore(j.score) : null;
     s.answers[qi] = { ...oldAns, text: answerText, result: (j ? JSON.stringify(j) : content), ts: Date.now(), score: newScore };
     s.answers[qi].records = s.answers[qi].records || [];
@@ -166,7 +166,7 @@ async function diagnoseAnswer(id, qi, questionText, answerText){
     }
     toast('AI 诊断失败：' + e.message);
   }finally{
-    if(btn){ btn.disabled = false; btn.innerHTML = btnHtml; }   // B2：恢复 SVG
+    if(btn){ btn.disabled = false; btn.innerHTML = btnHtml; }   // B2: restore the SVG
   }
 }
 
@@ -185,19 +185,19 @@ function renderP2Diag(el, j, answer){
 async function diagnoseP2(id){
   const s = DATA.speaking.find(x => x.id === id);
   if(!s) return;
-  // 修(h 空数据降级)：原 ($('#p2Ans') || {}).value.trim() 只兜住了元素本身，
-  // 元素缺失时 {}.value 是 undefined，再 .trim() 直接 TypeError —— 应当走下面的空值提示而非崩溃。
+  // Fix(h, empty-data degradation): the original ($('#p2Ans') || {}).value.trim() only guarded against the element itself,
+  // when the element is missing, {}.value is undefined, and .trim() throws TypeError directly —— it should take the empty-value hint below instead of crashing.
   const __p2ta = $('#p2Ans');
   const answer = __p2ta ? __p2ta.value.trim() : '';
   if(!answer){ toast('先说出或写下你的回答'); return; }
 
   const btn = $('#p2Diag');
-  const btnHtml = btn ? btn.innerHTML : '';   // B2：缓存原 SVG
+  const btnHtml = btn ? btn.innerHTML : '';   // B2: cache the original SVG
   const resultEl = $('#p2Result');
   if(btn){ btn.disabled = true; btn.textContent = '纠错中…'; }
 
   try{
-    // 读已有串题故事作为素材参考（speakingStories 每条含 stories[]，每条有 name/keyPoints/outline）
+    // Read existing chaining stories as material reference (each speakingStories entry contains stories[], each with name/keyPoints/outline)
     const stories = (DATA.speakingStories || []).map(scheme =>
       (scheme.stories || []).map(st =>
         '【' + (st.name || '') + '】' + (st.keyPoints || '') + '\n' + (st.outline || '').slice(0, 300)
@@ -219,26 +219,26 @@ async function diagnoseP2(id){
     adaptDiag(j);
     normalizeScore(j, answer);
 
-    // 渲染结果
+    // Render the result
     if(!renderP2Diag(resultEl, j, answer)){
       resultEl.innerHTML = '<div class="diag-note">（AI 没按格式回，已贴原文）</div><pre>' + escapeHtml(content || '') + '</pre>';
     }
     resultEl.style.display = 'block';
 
-    // 存结果 + 追加一条提交历史记录
+    // Store the result + append one submit history record
     s.answers = s.answers || {};
-    // 9/20 评分恢复：真实分数落库（同上，AI 失败不落库；非 JSON 时保持 null 不编造）
+    // 9/20 score restoration: persist the real score (same as above; an AI failure is not persisted; for non-JSON it stays null, never fabricated)
     const newScore = j ? parseScore(j.score) : null;
-    // 修(b/g)：原写法整体替换 answers.p2，会把 p3（P3 追问题目/答案/AI辅助）、
-    // aiStoryLink（串题素材）和已有 records 全部抹掉，导致每次「AI 纠错」后 P3 与串题消失、
-    // 历史只剩 1 条。改为展开合并保留旧字段，与 diagnoseAnswer 的 { ...oldAns } 口径一致。
+    // Fix(b/g): the original approach replaced answers.p2 wholesale, which would wipe out p3 (P3 follow-up questions / answers / AI help),
+    // aiStoryLink (chaining material) and existing records, causing P3 and the chaining to disappear after every "AI correction",
+    // and the history to be left with only 1 entry. Changed to an expand-merge that keeps old fields, consistent with diagnoseAnswer's { ...oldAns } approach.
     s.answers.p2 = { ...(s.answers.p2 || {}), text: answer, result: (j ? JSON.stringify(j) : content), ts: Date.now(), score: newScore };
     s.answers.p2.records = s.answers.p2.records || [];
     s.answers.p2.records.push({ text: answer, ts: Date.now(), score: newScore, result: (j ? JSON.stringify(j) : content), raw: content });
     s.updatedAt = Date.now();
     hubSave();
     refreshScoreAfterDiag(s);
-    // 刷新 P2 提交历史列表
+    // Refresh the P2 submit history list
     renderSubmitRecords(s.answers.p2.records, $('#p2Records'), (rec) => {
       const ta = $('#p2Ans'); if(ta && rec.text != null){ ta.value = rec.text; ta.dispatchEvent(new Event('input', { bubbles: true })); }
       const res = $('#p2Result');
@@ -253,7 +253,7 @@ async function diagnoseP2(id){
     resultEl.style.display = 'block';
     toast('AI 纠错失败：' + e.message);
   }finally{
-    if(btn){ btn.disabled = false; btn.innerHTML = btnHtml; }   // B2：恢复 SVG
+    if(btn){ btn.disabled = false; btn.innerHTML = btnHtml; }   // B2: restore the SVG
   }
 }
 
@@ -264,7 +264,7 @@ function normalizeErrors(errors){
     if(typeof e !== 'string') return null;
     const s = e.trim();
     if(!s) return null;
-    // 常见模式："xxx" 中 "yyy" 多余，应为 "zzz" / "xxx" 应为 "yyy"
+    // Common patterns: "xxx" contains "yyy" redundantly, should be "zzz" / "xxx" should be "yyy"
     let m = s.match(/^[""]([^""]+)[""]\s*中\s*[""]([^""]+)[""]\s*(?:多余|错误|不对|有误)[，,;；]?\s*应为\s*[""]([^""]+)[""](.*)$/);
     if(m) return { original: m[1].trim(), issue: '「' + m[2].trim() + '」' + (m[0].includes('多余') ? '多余' : '错误'), fix: m[3].trim() };
     m = s.match(/^[""]([^""]+)[""]\s*(?:中\s*)?[""]([^""]+)[""]\s*应为\s*[""]([^""]+)[""](.*)$/);
@@ -273,7 +273,7 @@ function normalizeErrors(errors){
     if(m) return { original: m[1].trim(), issue: '应为「' + m[2].trim() + '」', fix: m[2].trim() };
     m = s.match(/^([^应为改为→\n]{2,60})\s*(?:应为|应改为|改成|→|->)\s*(.+)$/);
     if(m) return { original: m[1].trim(), issue: '语法/用词问题', fix: m[2].trim() };
-    // 兜底：把整个字符串当 issue
+    // Fallback: treat the whole string as the issue
     return { original: s, issue: s, fix: '' };
   }).filter(Boolean);
 }
@@ -282,11 +282,11 @@ function cleanErrors(errors){
   if(!Array.isArray(errors)) return [];
   errors = normalizeErrors(errors);
   if(!Array.isArray(errors)) return [];
-  // 自我否定/自相矛盾的话
+  // Self-negation / self-contradictory statements
   const BAD = /原句没错|原句正确|不应列为|不是错误|不算错误|也正确|可接受|没问题|不存在|没有错误|并不错|其实没错|实际上没错|可保留|不必修改|无需修改|无需改动|没有语法错误|没有明显|不过.*也可以|虽然.*但.*正确|此条不列为|不列为错误/i;
-  // 口语中永远不算错误的点：标点、大小写、空格、断句
+  // Points that are never errors in speaking: punctuation, capitalization, spaces, sentence segmentation
   const PUNCT_CAP = /大小写|首字母|大写|小写|标点|逗号|句号|问号|感叹号|引号|空格|断句|缺少.*标点|应加标点|加标点/i;
-  // 风格/同义替换/改写建议类：不是真错误
+  // Style / synonym substitution / rewriting suggestions: not real errors
   const STYLE = /更地道|更自然|更常见|更口语|更正式|更好|建议|可替换|可改为|可改成|可换成|用.*更好|显得|不够地道|不够自然|不够正式|不够口语|同义词|同义|替换|替换成|换成|改写成|改写为|重写为|换一种|更.*表达|表达.*更好|意思.*一样|意思.*相同|更简洁|更清楚|更流畅/i;
   return errors.filter(e => {
     if(!e || typeof e !== 'object') return false;
@@ -297,7 +297,7 @@ function cleanErrors(errors){
     if(BAD.test(String(e.issue || ''))) return false;
     if(PUNCT_CAP.test(String(e.issue || ''))) return false;
     if(STYLE.test(String(e.issue || ''))) return false;
-    // 常见意义改变/同义替换硬过滤（original/fix 同时命中）
+    // Hard filter for common meaning-change / synonym substitution (original and fix hit simultaneously)
     const origLower = orig.toLowerCase();
     const fixLower = fix.toLowerCase();
     if((origLower.includes("don't know") && fixLower.includes("don't think so")) ||
@@ -325,7 +325,7 @@ function wordDiff(a, b){
   while(i < wa.length || j < wb.length){
     if(i < wa.length && j < wb.length && wa[i].toLowerCase() === wb[j].toLowerCase()){
       out.push({type:'same', text: wa[i]}); i++; j++;
-    } else if(j < wb.length && (i === wa.length || dp[i][j+1] > dp[i+1][j])){   // 9/15：相等时优先 del——「先划原文、后见替换」之之定版语序
+    } else if(j < wb.length && (i === wa.length || dp[i][j+1] > dp[i+1][j])){   // 9/15: when equal, prefer del —— "strike through the original first, then show the replacement", the wording order finalized by Zhizhi
       out.push({type:'ins', text: wb[j]}); j++;
     } else if(i < wa.length){
       out.push({type:'del', text: wa[i]}); i++;
@@ -350,7 +350,7 @@ function diffSentenceHtml(answer, errs){
   const broken = hasObviousGrammarIssues(answer);
   if(!clean.length && !broken) return '<div class="diag-ok">没发现明显错误，继续保持～</div>';
   if(!clean.length && broken){
-    // 9/26（她报 bug）：AI 没给出具体位置时，用本地规则把「哪一段、什么问题」直接指出来
+    // 9/26 (bug reported by her): when the AI does not give a specific position, use local rules to directly point out "which segment, what problem"
     const f = findObviousGrammarIssue(answer);
     if(f) return '<div class="diag-warn">检测到疑似问题：<span class="diag-hl">' + escapeHtml(f.hit) + '</span> —— ' + escapeHtml(f.msg)
       + '。<div class="muted" style="margin-top:6px;font-size:12.5px">（AI 这次没给出具体位置，以上是站内规则兜底检测，仅供参考）</div></div>';
@@ -359,13 +359,13 @@ function diffSentenceHtml(answer, errs){
   if(!ans) return inlineErrorsHtml(clean);
   const isPlaceholderFix = t => /^[\s\/\-–—|,.;!?、；。]*$/.test(String(t || ''));
 
-  // 按 original 在原句中出现位置排序，从后往前替换，避免偏移
+  // Sort by where original appears in the original sentence, replace from back to front, to avoid offset drift
   const reps = [];
   clean.forEach(e => {
     const orig = String(e.original || '');
     const fix = String(e.fix || '');
     if(!orig || !fix) return;
-    // 9/15：词边界匹配（"is" 不得命中 "this" 内部），失败再退回普通 indexOf
+    // 9/15: word-boundary matching ("is" must not hit inside "this"), falling back to plain indexOf on failure
     let idx = -1, len = orig.length;
     try {
       const esc = orig.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -379,32 +379,32 @@ function diffSentenceHtml(answer, errs){
     const t = trimCommonAffixes(orig, fix);
     if(!t.a && !t.b) return;
     const parts = wordDiff(t.a, t.b);
-    // 连续同类型 token 合并成一个标记（ins "has"+"been" → 一个绿块），词间就是一个普通空格
+    // Merge consecutive same-type tokens into one marker (ins "has"+"been" → one green block); between words it is just a plain space
     const seg = [];
     parts.forEach(p => {
       const lastSeg = seg[seg.length - 1];
       if(lastSeg && lastSeg.type === p.type) lastSeg.text += ' ' + p.text;
       else seg.push({ type: p.type, text: p.text });
     });
-    let html = t.pre ? escapeHtml(t.pre) + ' ' : '';   // 裁掉的前缀原样补回（本来就是对的）
+    let html = t.pre ? escapeHtml(t.pre) + ' ' : '';   // The trimmed prefix is re-appended as-is (it was correct to begin with)
     seg.forEach(s => {
       if(s.type === 'same') html += (html ? ' ' : '') + escapeHtml(s.text);
       if(s.type === 'del') html += (html ? ' ' : '') + '<s class="diag-wrong">' + escapeHtml(s.text) + '</s>';
       if(s.type === 'ins' && !isPlaceholderFix(s.text)) html += (html ? ' ' : '') + '<span class="diag-right">' + escapeHtml(s.text) + '</span>';
     });
-    if(t.post) html += ' ' + escapeHtml(t.post);   // 裁掉的后缀原样补回
+    if(t.post) html += ' ' + escapeHtml(t.post);   // The trimmed suffix is re-appended as-is
     reps.push({idx, len, html});
   });
 
   if(!reps.length) return inlineErrorsHtml(clean);
-  // 修(e 转义纪律)：原写法把未转义的用户原文 ans 直接拼进 innerHTML，只有命中的错误片段过了
-  // escapeHtml —— 回答里出现 < > & 会破坏结构甚至注入标签。改为升序遍历，未命中的段落逐段转义。
+  // Fix(e, escaping discipline): the original approach concatenated the unescaped user original text ans directly into innerHTML, and only the matched error fragments went through
+  // escapeHtml —— < > & appearing in the answer would break the structure or even inject tags. Switched to an ascending traversal, escaping unmatched segments one by one.
   reps.sort((a, b) => a.idx - b.idx);
   let html = '';
   let last = 0;
   reps.forEach(r => {
-    if(r.idx < last) return;   // 9/15：重叠的纠错只渲染第一条，防同段文本重复出现
-    html += escapeHtml(ans.slice(last, r.idx)) + r.html;   // r.html 内部已各自 escapeHtml
+    if(r.idx < last) return;   // 9/15: for overlapping corrections, render only the first one, to prevent the same text from appearing twice in a segment
+    html += escapeHtml(ans.slice(last, r.idx)) + r.html;   // r.html has already escaped with escapeHtml internally in each part
     last = r.idx + r.len;
   });
   html += escapeHtml(ans.slice(last));
@@ -413,38 +413,38 @@ function diffSentenceHtml(answer, errs){
 
 function adaptDiag(j){
   if(!j || typeof j !== 'object') return j;
-  // 新格式评分维度在顶层（overall/fluency/lexical/grammar/pronunciation），旧后端统一读 j.score.*
+  // In the new format the score dimensions sit at the top level (overall/fluency/lexical/grammar/pronunciation); the old backend uniformly reads j.score.*
   if(j.score == null) j.score = {};
   ['fluency','grammar','overall','pronunciation'].forEach(k => {
     if(j[k] != null && j.score[k] == null) j.score[k] = j[k];
   });
-  /* 10/3 补齐：AI 可能把词汇维度叫 lexical / vocab / lex（三种都见过），全映射进 score.vocabulary */
+  /* 10/3 fill-in: the AI may call the vocabulary dimension lexical / vocab / lex (all three have been seen); map them all into score.vocabulary */
   ['lexical', 'vocab', 'lex'].forEach(k => {
     if(j[k] != null && j.score.vocabulary == null) j.score.vocabulary = j[k];
     if(j[k] != null && j.score[k] == null) j.score[k] = j[k];
   });
   if(j.vocabulary != null && j.score.vocabulary == null) j.score.vocabulary = j.vocabulary;
-  /* 同样在 score 内换名的（AI 直接把 vocabulary 写成 vocab/lexical） */
+  /* The same renaming happens inside score (the AI writes vocabulary directly as vocab/lexical) */
   if(j.score.vocab != null && j.score.vocabulary == null) j.score.vocabulary = j.score.vocab;
   if(j.score.lexical != null && j.score.vocabulary == null) j.score.vocabulary = j.score.lexical;
   if(j.vocabulary_basis != null && j.score.vocabulary_basis == null) j.score.vocabulary_basis = j.vocabulary_basis;
   if(j.lexical_basis != null && j.score.vocabulary_basis == null) j.score.vocabulary_basis = j.lexical_basis;
   if(j.vocab_basis != null && j.score.vocabulary_basis == null) j.score.vocabulary_basis = j.vocab_basis;
-  /* 10/3 补齐缺失的另一半：grammar 同理（AI 也可能只返 vocabulary 漏 grammar） */
+  /* 10/3 fill-in of the missing other half: grammar likewise (the AI may also return only vocabulary and omit grammar) */
   if(j.grammar_basis != null && j.score.grammar_basis == null) j.score.grammar_basis = j.grammar_basis;
-  /* 10/3 分数区间钳制：IELTS band 只有 4~8、0.5 步长；AI 偶发越界值（实测见过 12）。
-     越界值**钳到最近合法档**而不是丢弃 —— 丢弃会退回「—」，钳制至少给出可解释的分。 */
+  /* 10/3 score-range clamping: the IELTS band only goes 4~8 in 0.5 steps; the AI occasionally returns out-of-range values (a value of 12 has been seen in testing).
+     Out-of-range values are **clamped to the nearest legal band** rather than discarded —— discarding would fall back to "—"; clamping at least gives an explainable score. */
   const clampBand = v => {
     if(v == null) return null;
     const x = parseFloat(v);
     if(isNaN(x)) return null;
     const c = Math.max(4, Math.min(8, x));
-    return Math.round(c * 2) / 2;      // 对齐 0.5 步长
+    return Math.round(c * 2) / 2;      // Aligned to 0.5 steps
   };
   ['grammar', 'vocabulary'].forEach(k => {
     if(j.score[k] != null) j.score[k] = clampBand(j.score[k]);
   });
-  // 错误数组：grammar_errors → errors；字段 corrected→fix、explanation→issue
+  // Error array: grammar_errors → errors; fields corrected→fix, explanation→issue
   if(Array.isArray(j.grammar_errors) && j.errors == null) j.errors = j.grammar_errors;
   if(Array.isArray(j.errors)){
     j.errors = j.errors.map(e => {
@@ -456,14 +456,14 @@ function adaptDiag(j){
           type: e.type != null ? String(e.type) : ''
         };
       }
-      return e; // 字符串型交给 normalizeErrors 处理
+      return e; // String type is handed off to normalizeErrors
     });
   }
-  // 建议：suggestions → rewrite（渲染层作为"改进建议"显示）
+  // Suggestion: suggestions → rewrite (the rendering layer displays it as "improvement suggestions")
   if(j.suggestions != null && j.rewrite == null) j.rewrite = j.suggestions;
-  // 9/15：improved（更通顺地道的改进版）→ rewrite，与旧字段共用渲染；improved 优先
+  // 9/15: improved (a more fluent and idiomatic improved version) → rewrite, sharing the rendering with the old field; improved takes precedence
   if(j.improved != null && String(j.improved).trim()) j.rewrite = String(j.improved).trim();
-  // 发音由前端用设置值接管：删掉 pronunciation（顶层或 score 内），避免与设置值混淆
+  // Pronunciation is taken over by the front end using the setting value: delete pronunciation (top level or inside score), to avoid confusion with the setting value
   if(j.score && j.score.pronunciation != null) delete j.score.pronunciation;
   if(j.pronunciation != null) delete j.pronunciation;
   return j;
@@ -512,9 +512,9 @@ function diagScoreHtml(j){
   if(!j.score.grammar_basis && !j.score.vocabulary_basis) return '';
   const sc = parseScore(j.score);
   if(!sc || (sc.grammar == null && sc.vocabulary == null)) return '';
-  /* 10/3：AI 偶尔漏给某一维（实测「只返 grammar + grammar_basis」→ 词汇显示「—」，
-     她 21:04 报「有的时候词汇的分评不出来」）。原来一律打「—」，看不出是「没评」还是「评了0」。
-     改法：缺的那一维**明说原因**「这次 AI 没给出词汇分（可重试）」，与「待录音」区分开。 */
+  /* 10/3: the AI occasionally omits one dimension (measured: "returns only grammar + grammar_basis" → vocabulary shows "—",
+     she reported at 21:04 "sometimes the vocabulary score cannot be assessed"). It used to always show "—", indistinguishable between "not assessed" and "assessed as 0".
+     The fix: for a missing dimension, **state the reason explicitly** "this time the AI did not give a vocabulary score (can retry)", distinguished from "awaiting recording". */
   const item = (v, lab, tail) => {
     const missing = (v == null && tail !== '（待录音）');
     const shown = (v == null && !missing) ? '—' : (v == null ? '未给分' : scoreLabel(v));
@@ -523,7 +523,7 @@ function diagScoreHtml(j){
       + '<span class="diag-score-num">' + shown + '</span>'
       + '<span class="diag-score-lab">' + lab + (tail || '') + (missing ? ' · AI 未给出' : '') + '</span></div>';
   };
-  // 9/22：流利度/发音取设置里她自填的固定分——填了就显示数字并标「自填」，没填才「待录音」
+  // 9/22: fluency / pronunciation take the fixed scores she entered herself in the settings —— if filled in, show the number and mark "self-entered"; only when not filled in show "awaiting recording"
   const fSelf = (sc.fluency != null), pSelf = (sc.pronunciation != null);
   let h = '<div class="diag-sec"><b>官方标准评分</b><div class="diag-score">';
   h += item(sc.grammar, '语法');
@@ -610,7 +610,7 @@ async function generateAIHelper(id, qi){
   const questionText = (s.questions || [])[+qi] || '';
   if(!questionText){ toast('题目为空'); return; }
   const persona = buildPersonaContext();
-  const btnHtml = btn ? btn.innerHTML : '';   // 修：缓存原 SVG 图标，finally 还原（与 diagnoseAnswer 同口径）
+  const btnHtml = btn ? btn.innerHTML : '';   // Fix: cache the original SVG icon, restore it in finally (same approach as diagnoseAnswer)
 
   if(btn){ btn.disabled = true; btn.textContent = '生成中…'; }
   if(resultEl){ resultEl.innerHTML = '<div class="diag-note">正在按你的人设生成思路和参考回答…</div>'; resultEl.style.display = 'block'; }
@@ -631,8 +631,8 @@ async function generateAIHelper(id, qi){
       + '   - 剩下的 1-2 句给原因或自然展开，把考生人设细节（身份/城市/爱好等）自然揉进回答，像真人聊天；但展开必须扣回题目核心，不能讲成另一个话题。\n'
       + '   - 答非所问反例（题目：What kind of clothes do you like to wear?）：把回答写成 "I\'m really into shopping, so I often buy new clothes when I watch short videos."——这是购物习惯，不是穿衣偏好，严禁这样写。正例："I usually wear simple and comfortable clothes, like T-shirts and jeans. I\'m a computer science student, so I sit in front of the computer a lot, and soft clothes help me relax."\n'
       + '「稍高级」示例（整段最多 1-2 处，仍须是高中常见词/句型）：可加一个 because/when 从句或 who/which 定语从句（如 the doctor who gave me medicine / a book which helps me relax）；可用 to be honest / actually / I\'d say 过渡。\n'
-      /* 10/2 她刷到的高频题型框架（DPF/DWC/DCF/OREO）——只当「结构骨架」用，**不生成整段模板给她背**。
-         考场上她不会去看框架名，所以框架名严禁出现在输出里；只用它决定回答先铺什么后铺什么。 */
+      /* 10/2 high-frequency question-type frameworks she came across (DPF/DWC/DCF/OREO) —— used only as a "structural skeleton", **do not generate a whole template for her to memorize**.
+         In the exam she will not look at framework names, so framework names are strictly forbidden in the output; they only decide what to lay out first and what later in the answer. */
       + '【题型骨架：先判题型，再按对应骨架组织（严禁把骨架字母或名称写进输出）】\n'
       + '- 喜好类（do you like / prefer A or B / favorite / what kind of）：先直答（用同义替换，别只说 yes/no）→ 补一个贴合人设的理由或细节 → 可补感受/频率/从什么时候起。\n'
       + '- 频率与习惯类（how often / how many times）：**必须短答**，第一句直接给频率（如 almost every day / three times a week），后面最多补1 句原因或场合就收，**严禁展开成3 句**——把空间留给后面的 why 类追问。\n'
@@ -651,7 +651,7 @@ async function generateAIHelper(id, qi){
       + '- 中频：from time to time. / I do it three times a week.\n'
       + '- 低频：I rarely do it. / once in a blue moon.\n'
       + '- 零频：I never do it. / It\'s not my thing.\n'
-      /* 框架表结束。以下为考生自己填的「想法」——她懒得多填、只在有思路时填一句，此时以她的想法为准。 */
+      /* End of the framework table. Below is the "ideas" filled in by the candidate themselves —— she is too lazy to fill in much, only writing one sentence when she has a train of thought; in that case her ideas take precedence. */
       + '【考生填了「想法」时的处理规则（最高优先级，压倒上面所有骨架与替换表）】\n'
       + '如果题目后面附了「考生想法」，说明考生已经有思路、只是不知道怎么用英文表达。此时：\n'
       + '  a. **必须严格按考生的想法组织回答，不得另起炉灶、不得改成你自己的思路**；考生想法里没有的信息不要自己编。\n'
@@ -661,7 +661,7 @@ async function generateAIHelper(id, qi){
       + '如果考生想法为空（没填），就完全按上面【题型骨架】自己组织。\n'
       + '【词汇难度红线】整段回答里每个词都必须是高中（含初中）学过的常见词；拿不准算不算超纲，就换成更简单的词。宁可朴素，绝不炫技。\n'
       + '要求：不要写复杂长句；参考回答不要超过 3 句；只使用素材里有的信息，不编造；输出严格 JSON：{"logicChain":"中文逻辑链","answer":"英文参考回答"}，不要任何解释文字。';
-    /* 10/2：读同题「想法」选填框（她在这一题有思路时填一句中文/碎片英文）。空 = AI 自己全想。 */
+    /* 10/2: read the optional "ideas" box for the same question (she writes one sentence of Chinese / fragmentary English when she has an idea for this question). Empty = the AI thinks of everything itself. */
     const ideaEl = li.querySelector('.sp-idea[data-qi="' + qi + '"]');
     const idea = ideaEl ? String(ideaEl.value || '').trim() : '';
     const content = await callRelay('speaking_aihelper', [
@@ -684,13 +684,13 @@ async function generateAIHelper(id, qi){
   }catch(e){
     if(resultEl) resultEl.innerHTML = '<div class="diag-note">生成失败：' + escapeHtml(e.message) + '</div>';
   }finally{
-    // 修：原用 textContent 写回 '✨ AI 辅助'，把按钮原有的 SVG 图标永久抹成表情文本；
-    // 改为还原缓存的 innerHTML，与 diagnoseAnswer / reviewP3Answer 保持一致。
+    // Fix: the original approach wrote '✨ AI assisted' back via textContent, permanently wiping the button's original SVG icon into emoji text;
+    // Changed to restore the cached innerHTML, consistent with diagnoseAnswer / reviewP3Answer.
     if(btn){ btn.disabled = false; btn.innerHTML = btnHtml; }
   }
 }
 
-// 组装万能素材人设上下文（读 DATA.materials）
+// Assemble the universal material persona context (reads DATA.materials)
 function buildPersonaContext(){
   const m = DATA.materials;
   if(!m) return '';
@@ -714,13 +714,13 @@ function buildPersonaContext(){
 function renderAIHelper(el, ai){
   if(!el || !ai) return;
   let h = '';
-  /* 10/2：她填了「想法」时标一句，让她一眼看出这次 AI 是按她的话答的（框架名绝不显示）。 */
+  /* 10/2: when she has filled in "ideas", mark one sentence, so she can see at a glance that this AI response followed her words (framework names are absolutely never shown). */
   if(ai.idea) h += '<div class="sp-ref-note">已按你填的想法生成</div>';
-  // 英文参考回答：直接展开显示（不再折叠），默认可朗读/可复制
+  // English reference answer: expanded and shown directly (no longer collapsed), readable / copyable by default
   if(ai.answer){
     h += '<div class="sp-ref-answer open">' + escapeHtml(ai.answer) + '</div>';
   }
-  // 逻辑链：浅浅标注在参考英文下方（浅蓝底卡片，不抢眼）
+  // Logic chain: lightly annotated below the reference English (light-blue-background card, not distracting)
   if(ai.logicChain){
     h += '<div class="sp-logic"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:14px;height:14px;vertical-align:-2px;margin-right:4px"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 1 4 10.5c-.8.7-1 1.5-1 2.5h-6c0-1-.2-1.8-1-2.5A6 6 0 0 1 12 3z"/></svg>逻辑链</b><span class="sp-logic-text">' + escapeHtml(ai.logicChain) + '</span></div>';
   }

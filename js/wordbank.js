@@ -1,51 +1,51 @@
 // =====================================================================
-//  design/78 官方词库适配层——「我的 / 官方」双词库架构（2026-09-21）
-//  职责：数据源路由。自定义词库（custom）逐字节代理现有 DATA.* + hubSave() 行为；
-//        官方词库（awl 等）静态 json 只读，进度存独立 localStorage（纯本地、不上云）。
-//  约束（design/78 硬约束）：
-//    - 不新增 DATA 字段、不碰 mergeData/云同步协议；
-//    - 静态 json 运行时只读，进度永远不写回 json；
-//    - 状态全挂 window.__OB，脚本软导航重复加载幂等；
-//    - localStorage 读写全 try/catch（隐私模式/配额降级内存态并 toast 一次）。
+//  design/78 official wordbook adapter layer — "My / Official" dual-wordbook architecture (2026-09-21)
+//  Responsibility: data-source routing. Custom wordbooks (custom) proxy existing DATA.* + hubSave() behavior byte for byte;
+//        Official wordbooks (awl etc.) have read-only static json; progress is stored in a separate localStorage (purely local, never synced to cloud).
+//  Constraints (design/78 hard constraints):
+//    - Don't add DATA fields, don't touch mergeData/cloud sync protocol;
+//    - Static json is read-only at runtime; progress is never written back to json;
+//    - All state hangs off window.__OB; script reloads on soft navigation are idempotent;
+//    - All localStorage reads/writes wrapped in try/catch (private mode/quota falls back to in-memory state with a one-time toast).
 // =====================================================================
 (function(){
-  if(window.__OB) return;   // 幂等守卫：重复引入不重建状态、不重复声明
+  if(window.__OB) return;   // Idempotency guard: repeated inclusion doesn't rebuild state or redeclare
 
-  // 官方词包注册表：以后加第二个官方包在这里追加一行即可（本任务只做 awl）。
-  // v = 词包版本（与 json 内 meta.version 保持一致），进 fetch URL 做缓存击穿。
+  // Official word-pack registry: to add a second official pack later, just append one line here (this task only covers awl).
+  // v = word-pack version (kept in sync with meta.version in the json), included in the fetch URL for cache busting.
   var OB_BANKS = [
     { id: 'awl', file: 'data/official-banks/awl.json', v: '20260921a', tag: 'AWL', total: 570 },
-    /* 10-24：题干高频词（她 18:0x 提供 outputs/雅思题干高频词_按频次分档.xlsx，2779 词）。
-       数据来源 = 本站 627 篇真题（听力 347 + 阅读 280 / 7202 题）的**题目文字**统计，
-       不是原文词表 —— 衡量「读懂题目要认得哪些词」。按出现次数从高到低切 50 章（每章 56 词）。 */
+    /* 10-24: high-frequency question-stem words (she provided outputs/雅思题干高频词_按频次分档.xlsx ("IELTS question-stem high-frequency words, tiered by frequency") at 18:0x, 2779 words).
+       Data source = statistics over the **question text** of this site's 627 real papers (Listening 347 + Reading 280 / 7202 questions),
+       not the passage word lists — measuring "which words you need to recognize to understand the questions". Split into 50 chapters by occurrence count from high to low (56 words per chapter). */
     { id: 'qstem', file: 'data/official-banks/qstem.json', v: '20261124b', tag: '题干高频', total: 2779 },
-    /* 10-24：另外四本（她 18:2x「把剩余几个表格全放到我的词书里面去，记住是自动自带我官方的词书」）。
-       全部来自 outputs/雅思词表汇总_五合一.xlsx 的 4 个页签，同一套「每章约 56 词、按出现次数从高到低」的切法。 */
+    /* 10-24: the other four books (she at 18:2x: "put all the remaining tables into my wordbooks — remember it's the official wordbooks that come preloaded automatically").
+       All come from the 4 tabs of outputs/雅思词表汇总_五合一.xlsx ("IELTS word lists, five-in-one summary"), with the same "about 56 words per chapter, sorted by occurrence count from high to low" split. */
     { id: 'rdtext', file: 'data/official-banks/rdtext.json', v: '20261124b', tag: '阅读原文', total: 2651 },
     { id: 'lstext', file: 'data/official-banks/lstext.json', v: '20261124b', tag: '听力原文', total: 1738 },
     { id: 'lstans', file: 'data/official-banks/lstans.json', v: '20261124b', tag: '听力答案', total: 452 },
     { id: 'phr',    file: 'data/official-banks/phr.json',    v: '20261124b', tag: '高频词组', total: 1929 },
-    /* 11-20 智能模式：虚拟词库，不 fetch json。合并 rdtext/lstext/lstans 三本，
-       按词的最高身份（答案词 > 听力词 > 阅读词）自动标注练法：
-         答案词 → dictation（听音写词）/ 听力词 → audio（听音选义）/ 阅读词 → visual（看词选义）。
-       每词进度写到它最高身份那本的 localStorage（不存虚拟库自身）；当日 session/seen/错词/统计存虚拟库。 */
+    /* 11-20 smart mode: virtual wordbook, no json fetch. Merges the three books rdtext/lstext/lstans,
+       and tags each word's practice method automatically by its highest identity (answer word > listening word > reading word):
+         answer word → dictation (hear the word, write it) / listening word → audio (hear the word, pick the meaning) / reading word → visual (see the word, pick the meaning).
+       Each word's progress is written to the localStorage of the book matching its highest identity (not into the virtual book itself); the day's session/seen/wrong words/stats are stored in the virtual book. */
     { id: 'smart', file: null, v: '', tag: '智能模式', total: 0, virtual: true }
   ];
 
   var OB_KEY = 'ielts_hub_obank_v1';
-  // prog 只存进度字段（与 resetWordProgress/ensureWordV12 同口径）；
-  // 内容字段 en/cn/pos/ipa/sl 永远从 json 来，绝不复制进 localStorage。
-  // 9/26：补 lastPracticeAt —— design/84「最后练习者胜」的决胜字段，官方词库漏了它，
-  // 跨设备合并时就无法判断谁练得更晚（进度可能被另一端的旧状态反压）。
+  // prog stores only progress fields (same convention as resetWordProgress/ensureWordV12);
+  // Content fields en/cn/pos/ipa/sl always come from the json and are never copied into localStorage.
+  // 9/26: added lastPracticeAt — the tie-breaker field for design/84's "last practitioner wins"; official wordbooks were missing it,
+  // so cross-device merges couldn't tell who practiced later (progress could be overwritten by stale state from the other end).
   var PROG_FIELDS = ['level','nextReview','errTotal','errStreak','okStreak','lastReview','cleared',
                      'shortCount','lastShortTouch','cleanRounds','hist','resetEpoch','dd','dh',
                      'mcDue','hardWord','keyWord','ts','lastPracticeAt'];
 
   var state = {
-    active: 'custom',     // 当前活动词库 id（'custom' 或注册表内的 bankId）
+    active: 'custom',     // Current active wordbook id ('custom' or a bankId in the registry)
     banks: {},            // { id: { words, meta, prog, session, seen, wrong, dayStats } }
-    loaded: {},           // { id: Promise } 词包加载缓存（模式同 pattern-drill.js 的 __pdPatternsCache）
-    memOnly: false        // localStorage 不可用 → 降级内存态
+    loaded: {},           // { id: Promise } word-pack load cache (same pattern as __pdPatternsCache in pattern-drill.js)
+    memOnly: false        // localStorage unavailable → fall back to in-memory state
   };
   window.__OB = { banks: state.banks, OB_BANKS: OB_BANKS };
 
@@ -56,7 +56,7 @@
     try{ if(typeof toast === 'function') toast(msg); }catch(e){}
   }
 
-  // ---------- 独立 localStorage 读写 ----------
+  // ---------- Separate localStorage reads/writes ----------
   function _readStore(){
     try{
       var raw = localStorage.getItem(OB_KEY);
@@ -65,11 +65,11 @@
       return (v && typeof v === 'object' && v.banks) ? v : null;
     }catch(e){ return null; }
   }
-  // 11-01 WD-PERF-HANG-1：_persist 原来把全部官方词库整包 JSON.stringify 同步写盘，
-  // 六库叠加 4-8 MB，换词本一次就两轮整包序列化+镜像 diff，主线程秒级阻塞 → 页面无响应。
-  // 改法：只写 state.active 那一个库；非活跃库只标 _dirty[id]，hub:data-merged / beforeunload /
-  // 下次 _persist 顺路时再合并补写。对读写方完全透明（内存 rec 仍是全量）。
-  var _dirty = {};   // { bankId: true } 非活跃库有未落盘的四件套变更
+  // 11-01 WD-PERF-HANG-1: _persist used to JSON.stringify all official wordbooks as one package and write synchronously,
+  // six books together are 4-8 MB; one wordbook switch meant two rounds of whole-package serialization + mirror diff, blocking the main thread for seconds → page unresponsive.
+  // Fix: only write the one book in state.active; inactive books are merely flagged in _dirty[id], and merged on hub:data-merged / beforeunload /
+  // the next _persist pass. Completely transparent to readers/writers (the in-memory rec is still the full set).
+  var _dirty = {};   // { bankId: true } an inactive book has unsaved changes to the four-part set
   function _serializeBank(b, bankId){
     var wrong = {};
     Object.keys(b.wrong || {}).forEach(function(day){
@@ -85,20 +85,20 @@
     if(state.memOnly) return;
     try{
       var out = { active: state.active, banks: {} };
-      /* 11-02 WD-OPEN-LAG-1：盘上副本**整轮只读一次**。
-         原来这行 var raw = _readStore() 写在 for 循环里 —— 每遇到一个「未标脏的非活跃库」
-         就把整个 obank（六库叠加实测 1.0~3.7 MB）重新 JSON.parse 一遍，六库就是 5 次重复解析。
-         实测（390 档、1.4 MB 库）单次 _persist 里 _readStore 自耗 50.9 ms、JSON.parse 6 次共 54.7 ms，
-         占整次换书 85 ms 的大头。盘上内容在一轮里不会变，读一次就够。 */
+      /* 11-02 WD-OPEN-LAG-1: the on-disk copy is **read only once per pass**.
+         This line, var raw = _readStore(), used to sit inside the for loop — every "not-dirty inactive book"
+         re-parsed the entire obank (measured 1.0~3.7 MB for six books combined), i.e. 5 redundant parses for six books.
+         Measured (390-tier, 1.4 MB library): in a single _persist, _readStore itself took 50.9 ms and 6 JSON.parse calls took 54.7 ms total,
+         the bulk of the 85 ms full book switch. On-disk content doesn't change within a pass; one read is enough. */
       var raw = null, rawRead = false;
       for(var id in state.banks){
         if(!Object.prototype.hasOwnProperty.call(state.banks, id)) continue;
         if(id === state.active){ out.banks[id] = _serializeBank(state.banks[id], id); }
-        else if(!_dirty[id]){ // 未标脏的非活跃库，盘上就是最新的，原样带上（体积不变、只省序列化后的写入波动）
+        else if(!_dirty[id]){ // A not-dirty inactive book is already up to date on disk; carry it over as-is (same size, only avoids write jitter after serialization)
           if(!rawRead){ raw = _readStore(); rawRead = true; }
           if(raw && raw.banks && raw.banks[id]) out.banks[id] = raw.banks[id];
         }
-        // 标脏的非活跃库：跳过，等 _flushDirty 补写
+        // Dirty inactive books: skip, wait for _flushDirty to write them
       }
       localStorage.setItem(OB_KEY, JSON.stringify(out));
       delete _dirty[state.active];
@@ -106,17 +106,17 @@
       state.memOnly = true;
       _toastOnce('官方词库进度暂时无法保存（浏览器存储不可用），本次进度只保留在内存');
     }
-    // 10/1 背词进度云同步（她拍板）：把 prog/session/seen/practiced 镜像进 DATA.obank，
-    // 由 hubSave 走既有云同步链路（词库本体永不上云）。skipMirror=true = 云端合并回灌路径，
-    // 此时 DATA.obank 已是合并结果，只写本地独立存储、不再反向触发上传（防自回声循环）。
+    // 10/1 word-memorization progress cloud sync (she approved): mirror prog/session/seen/practiced into DATA.obank,
+    // carried by hubSave over the existing cloud sync pipeline (the wordbook bodies never go to the cloud). skipMirror=true = cloud-merge write-back path,
+    // where DATA.obank is already the merged result; write only to the separate local storage and don't trigger upload back (prevents self-echo loops).
     if(!skipMirror){
       try{
         if(_mirrorToData() && typeof hubSave === 'function') hubSave();
       }catch(e1){}
     }
   }
-  // 补写标脏的非活跃库：hub:data-merged / beforeunload / 页面空闲时调用。
-  // 只做「读盘 → 改脏库字段 → 写回」，活跃库与未脏库字段不动。
+  // Write back dirty inactive books: called on hub:data-merged / beforeunload / page idle.
+  // Only does "read disk → modify dirty book fields → write back"; active and non-dirty book fields stay untouched.
   function _flushDirty(){
     if(state.memOnly) return;
     var dirtyIds = [];
@@ -133,17 +133,17 @@
       localStorage.setItem(OB_KEY, JSON.stringify(raw));
     }catch(e){}
   }
-  // 空闲时顺手补写（不抢主线程：idle 不支持就退 2s 定时，均为一次性）
+  // Write back opportunistically when idle (doesn't hog the main thread: falls back to a 2s timer if idle is unsupported; both one-shot)
   function _scheduleFlush(){
     try{
       if(window.requestIdleCallback) requestIdleCallback(_flushDirty, { timeout: 4000 });
       else setTimeout(_flushDirty, 2000);
     }catch(e){ try{ setTimeout(_flushDirty, 2000); }catch(e2){} }
   }
-  // 镜像写入 DATA.obank；返回是否发生变化（无变化不触发 hubSave，防无谓整库序列化）。
-  // 11-01 卡死修复：原来对全部库各跑两轮 JSON.stringify 做 diff（六库 4-8 MB ×2）。
-  // 改为只对活跃库做完整 diff；非活跃库只比对 prog 词数 + session/seen/practiced 的 date 做轻量探测，
-  // 探测到差异才标脏并整库替换镜像（正常情况零差异零开销）。
+  // Mirror into DATA.obank; returns whether anything changed (no change means no hubSave, avoiding pointless whole-library serialization).
+  // 11-01 hang fix: used to run two rounds of JSON.stringify per book for diffing (six books 4-8 MB ×2).
+  // Now a full diff only for the active book; inactive books get a lightweight probe comparing prog word count + the date of session/seen/practiced,
+  // and only when the probe finds a difference is the book marked dirty and its mirror replaced wholesale (normally zero diff, zero overhead).
   function _mirrorToData(){
     if(state.memOnly) return false;
     try{
@@ -159,7 +159,7 @@
         if(id === state.active){
           if(JSON.stringify(DATA.obank[id]) !== JSON.stringify(next)){ DATA.obank[id] = next; changed = true; }
         } else {
-          // 轻量探测：活跃库才会高频变化；非活跃库只在会话/当日seen/练习日期变动时才可能不同
+          // Lightweight probe: only the active book changes frequently; inactive books can only differ when session/today's seen/practice date change
           var cur = DATA.obank[id];
           var probeSame = cur && cur.session === next.session
             && (!cur.seen || cur.seen.date === next.seen.date)
@@ -194,11 +194,11 @@
       rec.seen = (b.seen && typeof b.seen === 'object') ? b.seen : { date: '', words: [] };
       rec.wrong = (b.wrong && typeof b.wrong === 'object') ? b.wrong : {};
       rec.dayStats = (b.dayStats && typeof b.dayStats === 'object') ? b.dayStats : {};
-      // 10/1：practiced 之前漏存漏恢复（刷新即丢，与 9/25 自定义库同款 bug），补上
+      // 10/1: practiced was previously not saved/restored (lost on refresh, same bug as the 9/25 custom wordbook); fixed
       rec.practiced = (b.practiced && typeof b.practiced === 'object') ? b.practiced : { date: '', words: [] };
     }
-    // 10/1 背词进度云同步：从 DATA.obank 镜像补缺（新设备 / 清过浏览器存储，但本地 DATA blob
-    // 或云端合并带回了官方词库进度）。只补空缺不回退：本地独立存储里已有的词条/更新日期一律保留。
+    // 10/1 word progress cloud sync: fill gaps from the DATA.obank mirror (new device / cleared browser storage, but the local DATA blob
+    // or cloud merge brought back official wordbook progress). Fill gaps only, never roll back: entries/update dates already in the separate local storage are always kept.
     try{
       if(typeof DATA !== 'undefined' && DATA && DATA.obank && typeof DATA.obank === 'object'){
         for(var bid in DATA.obank){
@@ -222,10 +222,10 @@
     return null;
   }
 
-  // ---------- 词包加载（fetch + 内存缓存 Promise，静态只读） ----------
+  // ---------- Word-pack loading (fetch + in-memory Promise cache, static read-only) ----------
   function _applyProg(obj, id){
     var p = _rec(id).prog[String(obj.en).trim().toLowerCase()];
-    if(!p) {          // 进度缺失 = 新词：内存初始化（不预写 localStorage）
+    if(!p) {          // Missing progress = new word: initialize in memory (no pre-writing to localStorage)
       obj.level = 0;
       obj.nextReview = todayKey();
       return;
@@ -235,13 +235,13 @@
       if(p[f] !== undefined) obj[f] = p[f];
     }
   }
-  /* 11-20 智能模式：虚拟词库构建。
-     合并 rdtext/lstext/lstans 三本，按 en 去重，每词取「最高身份」那本的词对象并标注练法：
-       答案词（lstans）→ _smartMode='dictation'，_smartHome='lstans'
-       听力词（lstext）→ _smartMode='audio'，_smartHome='lstext'
-       阅读词（rdtext）→ _smartMode='visual'，_smartHome='rdtext'
-     词对象直接引用 home 库的词对象（同一引用），SRS 字段更新天然同步到 home 库内存态。
-     进度落盘由 _wbSaveSmart 按 _smartHome 路由到各 home 库的 prog，不存虚拟库自身。 */
+  /* 11-20 smart mode: virtual wordbook construction.
+     Merges the three books rdtext/lstext/lstans, dedupes by en, and for each word takes the word object from its "highest identity" book and tags its practice method:
+       answer word (lstans) → _smartMode='dictation', _smartHome='lstans'
+       listening word (lstext) → _smartMode='audio', _smartHome='lstext'
+       reading word (rdtext) → _smartMode='visual', _smartHome='rdtext'
+     The word objects directly reference the home book's word objects (same reference), so SRS field updates naturally sync into the home book's in-memory state.
+     Persistence is routed by _wbSaveSmart according to _smartHome into each home book's prog, never stored in the virtual book itself. */
   function _smartReady(){
     if(state.loaded.smart) return state.loaded.smart;
     state.loaded.smart = Promise.all([
@@ -249,19 +249,19 @@
     ]).then(function(arr){
       var rd = arr[0] || [], ls = arr[1] || [], an = arr[2] || [];
       var map = {};   // en_lower -> { word, mode, home }
-      // 阅读词：最低身份，只占位
+      // Reading word: lowest identity, placeholder only
       rd.forEach(function(w){
         if(!w || !w.en) return;
         var k = String(w.en).trim().toLowerCase();
         if(!map[k]) map[k] = { word: w, mode: 'visual', home: 'rdtext' };
       });
-      // 听力词：覆盖阅读词
+      // Listening word: overrides reading word
       ls.forEach(function(w){
         if(!w || !w.en) return;
         var k = String(w.en).trim().toLowerCase();
         map[k] = { word: w, mode: 'audio', home: 'lstext' };
       });
-      // 答案词：最高身份，覆盖一切
+      // Answer word: highest identity, overrides everything
       an.forEach(function(w){
         if(!w || !w.en) return;
         var k = String(w.en).trim().toLowerCase();
@@ -284,8 +284,8 @@
   }
   function obBankReady(bankId){
     var id = bankId || 'awl';
-    if(id === 'custom') return Promise.resolve();   // custom 无需加载
-    if(id === 'smart') return _smartReady();         // 智能模式：合并三本，不 fetch json
+    if(id === 'custom') return Promise.resolve();   // custom requires no loading
+    if(id === 'smart') return _smartReady();         // Smart mode: merge the three books, no json fetch
     if(state.loaded[id]) return state.loaded[id];
     var ent = _findEnt(id);
     if(!ent) return Promise.reject(new Error('未知官方词库：' + id));
@@ -304,10 +304,10 @@
               pos: String(w.pos || ''),
               ipa: String(w.ipa || ''),
               eg: String(w.eg || ''),
-              /* 🔴 10-24 修：原来是 Math.min(10, ...) —— 把 sl 硬夹在 1~10。
-                 那是为 AWL 的 10 个 sublist 写死的；题干高频词有 50 章 →
-                 第 11 章之后的词全被折进第 10 组，50 章只剩 10 组。
-                 改成从 meta.chapters 取上限（没有 chapters 的词包仍按 10 兜底）。 */
+              /* 🔴 10-24 fix: it used to be Math.min(10, ...) — hard-clamping sl to 1~10.
+                 That was hard-coded for AWL's 10 sublists; the question-stem high-frequency words have 50 chapters →
+                 every word past chapter 11 was folded into group 10, leaving only 10 groups out of 50.
+                 Now the upper bound comes from meta.chapters (word packs without chapters still fall back to 10). */
               sl: (function(){
                 var n = Number(w.sl) || 1;
                 var max = (meta && Array.isArray(meta.chapters) && meta.chapters.length) ? meta.chapters.length : 10;
@@ -324,24 +324,24 @@
     });
     return state.loaded[id];
   }
-  // 词包是否已在内存（供页面判断「加载中」占位）
+  // Whether the word pack is already in memory (lets the page show a "loading" placeholder)
   function wbLoaded(bankId){
     var rec = state.banks[bankId || 'awl'];
     return !!(rec && rec.words);
   }
 
-  // ---------- 活动词库 ----------
+  // ---------- Active wordbook ----------
   function wbActive(){
     if(state.active === 'custom') return 'custom';
-    return _findEnt(state.active) ? state.active : 'custom';   // 脏值兜底回 custom
+    return _findEnt(state.active) ? state.active : 'custom';   // Invalid value falls back to custom
   }
   function wbSetActive(id){
     var next = (id === 'custom' || !_findEnt(id)) ? 'custom' : id;
     if(next !== state.active){
-      // 9/26：切换前钩子—— practice.js 用它把「今日已练」记数先按**旧词库**落盘。
-      // 必须在改 state.active 之前调用：wbMarkPracticed 按 wbActive() 路由，切完再写就写错库了。
+      // 9/26: pre-switch hook — practice.js uses it to persist today's "practiced" count against the **old wordbook** first.
+      // Must be called before changing state.active: wbMarkPracticed routes by wbActive(), so writing after the switch would hit the wrong book.
       try{ if(typeof window.__onBeforeWbSwitch === 'function') window.__onBeforeWbSwitch(state.active, next); }catch(e0){}
-      // 11-01 卡死修复：旧活跃库若有变更，先标脏（延后 idle 补写），不再现场整包序列化
+      // 11-01 hang fix: if the old active book has changes, mark it dirty first (write back later on idle) instead of serializing the whole package on the spot
       if(state.active !== 'custom' && state.banks[state.active]){
         var _oldRec = state.banks[state.active];
         var _rawNow = null;
@@ -354,24 +354,24 @@
       state.active = next;
     }
     _persist();
-    // 11-01：切库后顺手安排脏库补写（idle/2s 后），不等 beforeunload 兜底
+    // 11-01: after switching, schedule dirty-book write-back right away (on idle/after 2s), not waiting for the beforeunload fallback
     if(Object.keys(_dirty).length) _scheduleFlush();
-    // design/78：直接调用（非点击委托路径）也要刷新 #wbStudyTag/#wbSwitcher 高亮，
-    // 否则 #emptyGoOfficial / onbGoOfficial / officialStartBtn 切库后标签停留旧态
+    // design/78: direct calls (non-click-delegation paths) must also refresh the #wbStudyTag/#wbSwitcher highlight,
+    // otherwise #emptyGoOfficial / onbGoOfficial / officialStartBtn keep showing the old label after a book switch
     if(typeof wbRenderSwitchers === 'function') wbRenderSwitchers();
   }
 
-  // ---------- 数据源 ----------
+  // ---------- Data source ----------
   function wbWords(){
     var a = wbActive();
     if(a === 'custom') return DATA.words || [];
     var rec = state.banks[a];
-    return (rec && rec.words) ? rec.words : [];   // 未 ready 返回空数组
+    return (rec && rec.words) ? rec.words : [];   // Return an empty array when not ready
   }
   function wbFind(en){
     var k = String(en || '').trim().toLowerCase();
     if(!k) return null;
-    // 11-20 智能模式：直接查合并词表（词对象已带 _smartMode/_smartHome）
+    // 11-20 smart mode: query the merged word list directly (word objects already carry _smartMode/_smartHome)
     if(wbActive() === 'smart'){
       var rec = state.banks.smart;
       var ws = (rec && rec.words) ? rec.words : [];
@@ -387,13 +387,13 @@
     return null;
   }
 
-  // ---------- 落盘 ----------
+  // ---------- Persistence ----------
   function wbSave(){
     var a = wbActive();
     if(a === 'custom'){ hubSave(); return; }
-    // 11-20 智能模式：进度按每词的 _smartHome 路由到各 home 库，不落虚拟库自身
+    // 11-20 smart mode: progress is routed by each word's _smartHome to its home book, never stored in the virtual book itself
     if(a === 'smart'){ _wbSaveSmart(); return; }
-    // 官方词库：把内存词数组的进度字段 pick 回 prog，再整体写独立 localStorage
+    // Official wordbooks: pick progress fields from the in-memory word array back into prog, then write the whole thing to the separate localStorage
     var rec = _rec(a);
     var ws = rec.words || [];
     var prog = {};
@@ -409,10 +409,10 @@
     }
     rec.prog = prog;
     _persist();
-    // 11-01：非活跃库在此路径不会进来（wbSave 只处理活跃库），无需标脏；补写兜底交给 _scheduleFlush
+    // 11-01: inactive books never reach this path (wbSave only handles the active book), so no dirty flag is needed; write-back fallback is left to _scheduleFlush
   }
-  /* 11-20 智能模式：把每词进度写到它最高身份那本的 prog，再标脏那几本。
-     虚拟库自身的 session/seen/seen/wrong/dayStats 由 _persist 正常落盘（active='smart' 时）。 */
+  /* 11-20 smart mode: write each word's progress into the prog of the book matching its highest identity, then mark those books dirty.
+     The virtual book's own session/seen/seen/wrong/dayStats persist normally through _persist (when active='smart'). */
   function _wbSaveSmart(){
     var rec = _rec('smart');
     var ws = rec.words || [];
@@ -434,18 +434,18 @@
       if(!Object.prototype.hasOwnProperty.call(byHome, home)) continue;
       var hrec = _rec(home);
       if(!hrec.prog || typeof hrec.prog !== 'object') hrec.prog = {};
-      /* 合并而非整包替换：home 库里还存着「身份被更高那本覆盖」的词的旧进度
-         （比如既是阅读词又是答案词的词，其阅读库副本的进度仍在），整包替换会把它们清掉。 */
+      /* Merge rather than wholesale replace: the home book still holds old progress for words "whose identity was overridden by a higher book"
+         (e.g. a word that is both a reading word and an answer word still has progress in its reading-book copy), and a wholesale replace would wipe it. */
       for(var en in byHome[home]){
         if(Object.prototype.hasOwnProperty.call(byHome[home], en)) hrec.prog[en] = byHome[home][en];
       }
-      _dirty[home] = true;   // 非活跃 home 库标脏，_persist 会跳过、_flushDirty 补写
+      _dirty[home] = true;   // Inactive home books get marked dirty; _persist skips them and _flushDirty writes them back
     }
     _persist();
     if(Object.keys(_dirty).length) _scheduleFlush();
   }
 
-  // ---------- 当日 session ----------
+  // ---------- Day session ----------
   function wbSession(){
     var a = wbActive();
     if(a === 'custom') return DATA.dailySession || null;
@@ -457,7 +457,7 @@
     _rec(a).session = s || null;
   }
 
-  // ---------- 今日已练 seen（对照 getTodaySeen/markSeen，含跨日重置） ----------
+  // ---------- Today's practiced seen (mirrors getTodaySeen/markSeen, including day-rollover reset) ----------
   function wbSeen(){
     var t = todayKey();
     var a = wbActive();
@@ -473,7 +473,7 @@
   function wbMarkSeen(words){
     var s = wbSeen();
     var set = new Set(s.words);
-    // 兼容两种入参：词对象（{en}）与纯字符串
+    // Accepts two input forms: a word object ({en}) and a plain string
     for(var i = 0; i < (words || []).length; i++){
       var w = words[i];
       var k = String((w && w.en) || (typeof w === 'string' ? w : '')).trim().toLowerCase();
@@ -483,10 +483,10 @@
     wbSave();
   }
 
-  /* ---------- 今日已练（9/25 新增）：当天「作答过」的 unique 词，答完一个记一个 ----------
-     与 seen 严格分开：seen = 整轮完成后才写、用于「新一轮排除已出过的词」；
-     practiced = 每题作答即记（内存节流落盘），用于「每日学习上限」的已背计数。
-     分流原因：把 seen 提前到每题会影响下一轮出题与短线巩固，那是另一套语义，不动。 */
+  /* ---------- Today's practiced (added 9/25): unique words "answered" today, recorded one per answer ----------
+     Strictly separate from seen: seen = written only after a full round completes, used to "exclude words already shown in a new round";
+     practiced = recorded on every answer (throttled persistence in memory), used as the memorized count for the "daily study limit".
+     Why separate: moving seen earlier to every question would affect the next round's question selection and short-term reinforcement — different semantics, left untouched. */
   function wbPracticed(){
     var t = todayKey();
     var a = wbActive();
@@ -511,14 +511,14 @@
     wbSave();
   }
 
-  /* 错词墓碑：wrongRemoved = 手工移出，wrongRestored = 重新答错/手工恢复。
-     两端用时间戳比较，避免「一端移出、另一端重新答错」时墓碑永久压住恢复。 */
+  /* Wrong-word tombstones: wrongRemoved = manually removed, wrongRestored = answered wrong again/manually restored.
+     Both ends compare timestamps, so a tombstone doesn't permanently suppress a restore when "one end removes, the other answers wrong again". */
   function _wrongKey(bankId, en){
     return String(bankId || '') + '|' + String(en || '').trim().toLowerCase();
   }
   function _markWrongRestored(key){
     if(!key || typeof DATA === 'undefined') return;
-    // 没有本机墓碑可清时不记恢复戳：避免每个答错词都往同步包塞一条记录。
+    // Don't record a restore stamp when there's no local tombstone to clear: avoids stuffing one record into the sync payload for every wrong answer.
     if(!DATA.wrongRemoved || !Object.prototype.hasOwnProperty.call(DATA.wrongRemoved, key)) return;
     DATA.wrongRestored = DATA.wrongRestored || {};
     DATA.wrongRestored[key] = Date.now();
@@ -531,14 +531,14 @@
     if(DATA.wrongRestored) delete DATA.wrongRestored[key];
   }
 
-  // ---------- 今日错词（对照 recordDailyWrong/todayWrongEns：去重、只写不清、按日期切换） ----------
+  // ---------- Today's wrong words (mirrors recordDailyWrong/todayWrongEns: dedupe, write-only, switch by date) ----------
   function wbRecordWrong(en){
     var t = todayKey();
     var k = String(en).toLowerCase();
     var a = wbActive();
     _markWrongRestored(_wrongKey(a, k));
-    /* 11-26：错词记录带词条快照——词条以后被删/换库也能显示释义、词性、音标。
-       只存轻量字段，重复记同一词不覆盖已有快照。 */
+    /* 11-26: wrong-word records carry a word-entry snapshot — even if the entry is later deleted or the book is switched, the definition, part of speech and IPA can still be shown.
+       Only lightweight fields are stored; recording the same word again doesn't overwrite an existing snapshot. */
     var snap = _wrongSnap(a, k);
     if(a === 'custom'){
       DATA.dailyWrong = DATA.dailyWrong || {};
@@ -580,7 +580,7 @@
     return Array.from(new Set(list.map(function(e){ return String(e || '').trim().toLowerCase(); }).filter(Boolean)));
   }
 
-  // ---------- 每日统计（对照 getTodayStats/addTodayStats 逐行镜像） ----------
+  // ---------- Daily stats (line-by-line mirror of getTodayStats/addTodayStats) ----------
   function wbDayStats(){
     var t = todayKey();
     var a = wbActive();
@@ -601,7 +601,7 @@
     wbSave();
   }
 
-  // ---------- 首页计数（buildQueue 同口径纯计数：en 非空且无排程或已到期；不写库不 reconcile） ----------
+  // ---------- Home-page count (same convention as buildQueue, pure counting: en non-empty and either unscheduled or due; no storage writes, no reconcile) ----------
   function wbDueCount(today){
     var t = today || todayKey();
     var ws = wbWords();
@@ -613,11 +613,11 @@
     return n;
   }
 
-  /* ===== 10-23 P-2：到期词拆「新词 / 复习」两段（她 15:2x 拍板选 A）=====
-     旧 wbDueCount 把「从没背过的生词」（无 nextReview）也算进「到期复习」——
-     她真实词库 1587 个「到期」里 636 个是 level 0 的生词，「复习」名不副实。
-     本函数只拆口径、不动任何词数据；wbDueCount 保持原样（别处还在用）。
-     不变式：newCount + reviewCount === wbDueCount(today)（同一条 en 非空过滤）。 */
+  /* ===== 10-23 P-2: split due words into "new words / review" (she approved option A at 15:2x) =====
+     The old wbDueCount also counted "never-studied new words" (no nextReview) as "due for review" —
+     in her real wordbook, 636 of 1587 "due" words were level-0 new words; "review" was a misnomer.
+     This function only splits the accounting, without touching any word data; wbDueCount stays as-is (used elsewhere).
+     Invariant: newCount + reviewCount === wbDueCount(today) (same non-empty-en filter). */
   function wbDueSplit(today){
     var t = today || todayKey();
     var ws = wbWords();
@@ -625,19 +625,19 @@
     for(var i = 0; i < ws.length; i++){
       var w = ws[i];
       if(!(w && typeof w.en === 'string' && w.en.trim() !== '')) continue;
-      /* 「新词」= 从没真正进过复习队列的：
-         ① 无 nextReview（方案口径原文）；
-         ② 有 nextReview 但毫无复习证据（无 hist、无 lastReview、level 0）——
-            practice 的 ensureWordV12 会给老结构词就地补 nextReview=今天，只认①会把这批误判成复习。 */
+      /* "New word" = never truly entered the review queue:
+         ① no nextReview (the plan's original wording);
+         ② has nextReview but zero review evidence (no hist, no lastReview, level 0) —
+            practice's ensureWordV12 backfills nextReview=today in place for old-structure words; accepting only ① would misclassify those as reviews. */
       var _noHist = !Array.isArray(w.hist) || w.hist.length === 0;
       if(!w.nextReview || (_noHist && !w.lastReview && (Number(w.level) || 0) === 0 && w.nextReview <= t)){ nNew++; }
       else if(w.nextReview <= t && (Number(w.level) || 0) >= 1){ nRev++; }
-      else if(w.nextReview <= t && _noHist && !w.lastReview){ nNew++; }   // level 缺失但同样从没背过
+      else if(w.nextReview <= t && _noHist && !w.lastReview){ nNew++; }   // level missing but likewise never studied
     }
     return { newCount: nNew, reviewCount: nRev, total: nNew + nRev };
   }
 
-  // ---------- 元信息 / 掌握数 ----------
+  // ---------- Metadata / mastered count ----------
   function wbBankMeta(bankId){
     var id = bankId || wbActive();
     if(id === 'custom') return null;
@@ -645,29 +645,29 @@
     var rec = state.banks[id];
     if(rec && rec.meta) return rec.meta;
     var ent = _findEnt(id);
-    return ent ? { id: id, name: ent.tag || id, desc: '', source: '' } : null;   // 未加载时的兜底
+    return ent ? { id: id, name: ent.tag || id, desc: '', source: '' } : null;   // Fallback when not loaded
   }
   function wbMasteredCount(bankId){
     var id = bankId || wbActive();
     var ws;
-    // 11-20 智能模式：三本已掌握数合计，口径与 wbSmartStats 同源
+    // 11-20 smart mode: total mastered count across the three books, same source of truth as wbSmartStats
     if(id === 'smart') return wbSmartStats().mastered;
     if(id === 'custom') ws = DATA.words || [];
     else { var rec = state.banks[id]; ws = (rec && rec.words) ? rec.words : []; }
     var n = 0;
     for(var i = 0; i < ws.length; i++){
       var w = ws[i];
-      if(w && w.cleared === true && (Number(w.level) || 0) >= 5) n++;   // 与 renderBankStats 口径一致
+      if(w && w.cleared === true && (Number(w.level) || 0) >= 5) n++;   // Consistent with renderBankStats
     }
     return n;
   }
-    /* 11-20 智能模式：三本合计统计（词书卡 / 词书详情 / 已掌握数共用，避免各算一套对不上）。
-       total = 合并去重后的词数：优先用已加载的虚拟库词表长度，否则按三本已加载词表的 en 去重；
-       三本都没加载时退回注册表合计（含重复，仅占位，加载后重算）。
-       11-20 修：mastered / learning / notDue **不能**简单三本相加 —— 同一词在多本 prog 都可能有
-       旧进度（智能库上线前在各本单练过，_wbSaveSmart 刻意保留旧副本不清），相加会把一个词数成 2~3 个。
-       改成按「每词只归属它最高身份那本」计一次：优先读智能库词表的 _smartHome；
-       未加载时按三本已加载词表重建 home 映射（与 _smartReady 的覆盖顺序一致）。 */
+    /* 11-20 smart mode: combined stats across the three books (shared by wordbook card / wordbook details / mastered count, so the numbers don't disagree).
+       total = deduplicated word count: prefer the loaded virtual book's word list length, otherwise dedupe by en across the three loaded word lists;
+       when none of the three is loaded, fall back to the registry sum (includes duplicates, placeholder only, recalculated after loading).
+       11-20 fix: mastered / learning / notDue **cannot** simply be summed across the three books — the same word may have
+       old progress in multiple books' prog (practiced separately in each book before the smart library launched, and _wbSaveSmart deliberately keeps the old copies), so summing would count one word as 2~3.
+       Changed to count each word once under "the book of its highest identity": prefer the smart library word list's _smartHome;
+       when not loaded, rebuild the home mapping from the three loaded word lists (same override order as _smartReady). */
   function wbSmartStats(){
     var homes = ['rdtext','lstext','lstans'];
     var total = 0, mastered = 0, learning = 0, notDue = 0;
@@ -686,7 +686,7 @@
       }
     }
     var today = todayKey();
-    // en → 最高身份 home（答案词 > 听力词 > 阅读词），与 _smartReady 的覆盖顺序同源
+    // en → highest-identity home (answer word > listening word > reading word), same override order as _smartReady
     var homeOf = {};
     if(srec && srec.words && srec.words.length){
       srec.words.forEach(function(w){
@@ -709,17 +709,17 @@
     return { total: total, mastered: mastered, learning: learning, notDue: notDue };
   }
 
-  // ---------- 重置官方词库进度（两步内联确认由调用方 UI 负责） ----------
+  // ---------- Reset official wordbook progress (the two-step inline confirmation is handled by the caller's UI) ----------
   function wbResetBank(bankId){
     var id = bankId;
     if(!id || id === 'custom' || !_findEnt(id)) return;
-    // 11-20 智能模式：重置 = 重置三本 home 库的进度 + 清虚拟库自身 session/seen/错词/统计
+    // 11-20 smart mode: reset = reset the three home books' progress + clear the virtual book's own session/seen/wrong words/stats
     if(id === 'smart'){
       ['rdtext','lstext','lstans'].forEach(function(home){ wbResetBank(home); });
       var srec = _rec('smart');
       srec.prog = {}; srec.session = null;
       srec.seen = { date: '', words: [] }; srec.wrong = {}; srec.dayStats = {};
-      // 智能库 words 是 home 库词对象的引用，重置后需重建内存词数组（重新拉 home 库）
+      // The smart library's words are references to home-book word objects; after reset the in-memory word array must be rebuilt (refetch the home books)
       delete state.loaded.smart;
       srec.words = null;
       _persist();
@@ -732,43 +732,43 @@
     rec.seen = { date: '', words: [] };
     rec.wrong = {};
     rec.dayStats = {};
-    // 重建内存词数组：只留内容字段 + 新词初值，进度字段全部清掉。
-    // ts=now：云合并逐词按 (lastPracticeAt||ts) 新者胜——重置后每个词的 ts 基准晚于云端旧
-    // lastPracticeAt，重置结果不会被另一端的旧进度复活（与 words.js resetWordProgress 同思路）。
+    // Rebuild the in-memory word array: keep only content fields + new-word initial values; clear all progress fields.
+    // ts=now: cloud merge picks the newer per word by (lastPracticeAt||ts) — after reset each word's ts baseline is later than the cloud's old
+    // lastPracticeAt, so the reset result won't be resurrected by stale progress from the other end (same approach as resetWordProgress in words.js).
     if(rec.words){
       var _now = Date.now();
       var fresh = [];
       for(var i = 0; i < rec.words.length; i++){
         var w = rec.words[i];
-        // 保留全部内容字段（含例句 eg），只把进度字段重置为初值。
-        // 修：此前漏掉 eg，重置后例句从内存消失，要等软导航重载才回来。
+        // Keep all content fields (including the example sentence eg); only reset progress fields to initial values.
+        // Fix: eg was previously omitted; after reset the example sentence vanished from memory and only came back after a soft-navigation reload.
         fresh.push({ id: w.id, en: w.en, cn: w.cn, pos: w.pos, ipa: w.ipa, eg: w.eg, sl: w.sl,
                      ts: _now, level: 0, nextReview: todayKey() });
       }
       rec.words = fresh;
-      /* 11-20 修：重建了 rec.words，但 state.loaded[id] 这个 Promise 仍解析到**旧**数组。
-         智能模式重新合并时走 obBankReady(home)，拿到的就是旧词对象（还带着重置前的
-         level/cleared），表现为「重置完还有十几个词残留进度」。这里一并让缓存失效，
-         下次 ready 重新拉 json（静态词包，代价一次请求）。 */
+      /* 11-20 fix: rec.words was rebuilt, but the state.loaded[id] Promise still resolves to the **old** array.
+         When smart mode merges again it goes through obBankReady(home) and gets the old word objects (still carrying the pre-reset
+         level/cleared), showing as "a dozen or so words still have leftover progress after reset". The cache is invalidated here too,
+         so the next ready refetches the json (static word pack; costs one request). */
       delete state.loaded[id];
     }
-    /* 非活跃库重置后内存已改，但 _persist 只写活跃库、未标脏的非活跃库会原样带上盘上旧值
-       —— 不标脏等于重置没落盘。标脏后由 _flushDirty 补写。 */
+    /* After resetting an inactive book the in-memory data has changed, but _persist only writes the active book, and non-dirty inactive books carry over the old on-disk values as-is
+       — without marking dirty, the reset never lands on disk. Marking dirty lets _flushDirty write it back. */
     if(id !== state.active) _dirty[id] = true;
     _persist();
     if(Object.keys(_dirty).length) _scheduleFlush();
   }
 
-  // ---------- 词库切换控件（只渲染词库页 #wbSwitcher；9/26 她拍板：学习页不再显示词库切换器，
-  //            原 #wbStudyTag 紧凑段控件已删，要换词库去「词库」页切） ----------
+  // ---------- Wordbook switcher control (renders only the wordbook page's #wbSwitcher; she decided on 9/26: the study page no longer shows the wordbook switcher,
+  //            the old #wbStudyTag compact segment control is deleted; to switch wordbooks, go to the "Wordbooks" page) ----------
   function _switcherHtml(active, compact){
     var html = '';
     if(compact) html += '<span class="wb-tag-label">词库</span>';
     html += '<span class="wb-seg' + (compact ? '' : ' wb-seg-bank') + '">';
-    // 我的词库
+    // My wordbooks
     html += '<button type="button" class="wb-seg-btn' + (active === 'custom' ? ' active' : '') + '" data-wb="custom">' +
             (compact ? '我的' : ('我的词库（' + ((DATA.words || []).length) + '）')) + '</button>';
-    // 官方词库（注册表逐个出按钮）
+    // Official wordbooks (one button per registry entry)
     for(var i = 0; i < OB_BANKS.length; i++){
       var ent = OB_BANKS[i];
       var rec = state.banks[ent.id];
@@ -785,7 +785,7 @@
     var sw = document.getElementById('wbSwitcher');
     if(sw) sw.innerHTML = _switcherHtml(a, false);
   }
-  // 切换点击：容器级事件委托（document 一次绑定 + 一次性守卫，软导航不重复）
+  // Switch clicks: container-level event delegation (bound once on document + one-shot guard, no duplicates on soft navigation)
   if(!window.__wbSegBound){
     window.__wbSegBound = true;
     document.addEventListener('click', function(e){
@@ -802,9 +802,9 @@
     });
   }
 
-  // ---------- 云端合并回灌（10/1 背词进度云同步）----------
-  // mergeData 把 DATA.obank（本机镜像 + 云端）合并好后广播 hub:data-merged；
-  // 这里把合并结果写回 rec（含已加载的内存词数组），再只写本地独立存储（skipMirror 防上传回环）。
+  // ---------- Cloud-merge write-back (10/1 word progress cloud sync) ----------
+  // After mergeData merges DATA.obank (local mirror + cloud), it broadcasts hub:data-merged;
+  // Here the merged result is written back into rec (including loaded in-memory word arrays), then only to the separate local storage (skipMirror prevents an upload loop).
   function _applyMergedBank(id){
     var d = DATA.obank[id];
     if(!d || typeof d !== 'object') return false;
@@ -813,7 +813,7 @@
     var ns = d.session || null;
     var nsn = (d.seen && typeof d.seen === 'object') ? d.seen : { date: '', words: [] };
     var npr = (d.practiced && typeof d.practiced === 'object') ? d.practiced : { date: '', words: [] };
-    // 12s 轮询每次合并都会走到这里：四件套完全一致就不动（防无谓写盘）
+    // The 12s poll reaches here on every merge: if the four-part set is identical, do nothing (avoid pointless disk writes)
     if(JSON.stringify(rec.prog) === JSON.stringify(np) && JSON.stringify(rec.session || null) === JSON.stringify(ns)
        && JSON.stringify(rec.seen || null) === JSON.stringify(nsn) && JSON.stringify(rec.practiced || null) === JSON.stringify(npr)){
       return false;
@@ -822,7 +822,7 @@
     rec.session = ns;
     rec.seen = nsn;
     rec.practiced = npr;
-    // 已加载的词数组：另一端更晚练习的词把进度刷回来（比词对象当前 (lastPracticeAt||ts) 新才刷）
+    // For loaded word arrays: words practiced later on the other end get their progress refreshed back (only if newer than the word object's current (lastPracticeAt||ts))
     if(rec.words){
       for(var i = 0; i < rec.words.length; i++){
         var w = rec.words[i]; if(!w || !w.en) continue;
@@ -846,23 +846,23 @@
       var touched = false;
       for(var id in DATA.obank){
         if(!Object.prototype.hasOwnProperty.call(DATA.obank, id)) continue;
-        if(!_findEnt(id)) continue;   // 只认注册表内的官方词库
+        if(!_findEnt(id)) continue;   // Only recognize official wordbooks in the registry
         if(_applyMergedBank(id)){
           touched = true;
-          if(id !== state.active) _dirty[id] = true;   // 非活跃库被回灌改了内存 rec，标脏等补写
+          if(id !== state.active) _dirty[id] = true;   // Inactive bank's in-memory rec was modified by a backfill; mark it dirty pending the follow-up write
         }
       }
       if(touched) _persist(true);
       if(Object.keys(_dirty).length) _scheduleFlush();
     }catch(e){}
   });
-  // 11-01 卡死修复：脏库兜底补写——页面要关了、或云端合并回来时，把标脏的库写盘，不丢进度
+  // 11-01 freeze fix: dirty-bank fallback write — when the page is about to close or a cloud merge comes back, write the dirty bank to disk so progress isn't lost
   window.addEventListener('beforeunload', function(){ try{ _flushDirty(); }catch(e){} });
   document.addEventListener('visibilitychange', function(){
     try{ if(document.visibilityState === 'hidden') _flushDirty(); }catch(e){}
   });
 
-  // ---------- 对外暴露 ----------
+  // ---------- exposed externally ----------
   window.OB_BANKS = OB_BANKS;
   window.obBankReady = obBankReady;
   window.wbLoaded = wbLoaded;

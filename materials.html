@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.deepseek.com; object-src 'none'; base-uri 'none'" />
-<!-- frame-ancestors 只由 HTTP 响应头下发（CF Pages 根目录 _headers）：按 CSP 规范它写在 meta 里会被浏览器忽略，本页 meta CSP 不再包含该指令 -->
+<!-- frame-ancestors is delivered only via the HTTP response header (CF Pages root _headers): per the CSP spec, writing it in meta makes browsers ignore it, so this page's meta CSP no longer includes that directive -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
@@ -16,8 +16,8 @@
     if(!raw) return;
     var parsed = JSON.parse(raw);
     if(!parsed || !Array.isArray(parsed.speaking)) return;
-    // ⚠️ sb_p1_home 已于 9/19 移出剔除名单：它现在是官方题库 v10 的合法 P1 题
-    // （Home/accommodation，9 小问）。继续剔除会导致每次刷新永久丢 1 题（83→82）。
+    // ⚠️ sb_p1_home was removed from the exclusion list on 9/19: it is now a legitimate P1 question in official question bank v10
+    // (Home/accommodation, 9 sub-questions). Keeping it excluded would permanently drop 1 question on every refresh (83→82).
     var dirtyIds = ['sb_p2_travel','sb_p2_earlymorning'];
     var before = parsed.speaking.length;
     var kept = parsed.speaking.filter(function(s){ return !(s && dirtyIds.indexOf(s.id) >= 0); });
@@ -51,7 +51,7 @@
   <script defer src="js/feedback.js?v=20261111b"></script>
 <script defer src="js/materials.js?v=20261215c"></script>
 <style>
-  /* === 万能素材生成器（沿用全站 Teal Token） === */
+  /* === Universal material generator (reusing the site-wide Teal tokens) === */
   .mat-intro{ padding:14px 16px; background:var(--primary); color:#fff; border-radius:var(--radius); font-size:13.5px; line-height:1.7; margin:12px 0; box-shadow:var(--shadow); }
   .mat-intro b{ font-weight:700; }
   .mat-sec-title{ font-size:15px; font-weight:700; margin:18px 0 8px; color:var(--ink); letter-spacing:-.01em; }
@@ -74,10 +74,10 @@
   .mat-spinner{ width:34px; height:34px; border:4px solid var(--primary-soft); border-top-color:var(--primary); border-radius:50%; margin:0 auto 14px; animation:matspin 1s linear infinite; }
   @keyframes matspin{ to{ transform:rotate(360deg); } }
 
-  /* 结果页 */
-  /* 10-23 T-017c：人设从大块渐变降成一条横向人物条（设计稿 ≤72px）。
-     h3 变成左侧小标、pp-line 主行、标签紧跟、右侧「改人设」小按钮；
-     960 以下折行（见文件末 @media）。 */
+  /* Result page */
+  /* 10-23 T-017c: the persona block drops from a big gradient to a single horizontal persona bar (mockup ≤72px).
+     h3 becomes a small label on the left, pp-line the main row, tags right after it, a small "edit persona" button on the right;
+     wraps below 960 (see the @media at the end of the file). */
   .mat-persona{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:14px 20px; margin:0 0 16px; background:linear-gradient(135deg,var(--primary-600),var(--primary-800)); border-radius:var(--radius); color:#fff; box-shadow:var(--shadow); }
   .mat-persona h3{ margin:0; font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; opacity:.75; flex:none; }
   .mat-persona .pp-line{ font-size:14px; font-weight:800; line-height:1.4; flex:none; }
@@ -88,7 +88,7 @@
 
   .mat-mat{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); margin-bottom:0; box-shadow:var(--shadow); overflow:hidden; transition:border-color .16s; }
   .mat-mat:hover{ border-color:var(--primary-200); }
-  /* 卡头：3px 品牌色左竖条 + 标签行 + 15.5 加粗标题（设计稿 .mcard-h） */
+  /* Card head: 3px brand-color left bar + tag row + 15.5 bold title (mockup .mcard-h) */
   .mat-mat-head{ position:relative; display:block; padding:15px 18px 14px; cursor:pointer; border-bottom:1px solid var(--line); }
   .mat-mat-head::before{ content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:linear-gradient(180deg,var(--primary-300),var(--primary-600)); }
   .mat-mat-head:hover{ background:var(--surface-2); }
@@ -110,11 +110,11 @@
   .mat-mat-actions{ display:flex; gap:6px; flex-wrap:wrap; margin:16px -18px -14px; padding:12px 18px; border-top:1px solid var(--line); background:var(--surface-2); }
   .mat-mat-actions .mat-mini{ background:var(--surface); }
   .mat-mat-actions .spacer{ flex:1; }
-  /* T-017c：操作条统一白底会盖掉置顶态的 primary 底 → 白底白字，这里救回来 */
+  /* T-017c: the action bar's uniform white background would cover the primary background of the pinned state → white on white; rescued here */
   .mat-mat-actions .mat-mini.mat-pin-on{ background:var(--primary-500); border-color:var(--primary-500); color:#fff; }
   html[data-theme="dark"] .mat-mat-actions .mat-mini.mat-pin-on{ background:var(--primary-600); border-color:var(--primary-600); color:#fff; }
 
-  /* 两列网格（T-017c）：1280 两列、≤960 单列 */
+  /* Two-column grid (T-017c): two columns at 1280, single column at ≤960 */
   .mat-mgrid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:16px; align-items:start; }
   .mat-mgrid .mat-mat{ margin-bottom:0; }
   .mat-mini{ font-size:12px; padding:6px 12px; border-radius:var(--radius-sm); border:1px solid var(--line); background:var(--surface); color:var(--ink); cursor:pointer; }
@@ -142,7 +142,7 @@
   .mat-gap .gt{ font-weight:700; color:var(--ink); flex:none; }
   .mat-gap .ga{ color:var(--muted); flex:1; }
 
-  /* === 万能素材生成器重构：可背小故事 + 中文逻辑链 + AI 追问区（沿用 teal token，不引新变量） === */
+  /* === Universal material generator refactor: memorizable short story + Chinese logic chain + AI follow-up area (reuses teal tokens, no new variables) === */
   .mat-story-en{ white-space:pre-wrap; line-height:1.7; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-left:3px solid var(--primary); border-radius:10px; padding:10px 12px; font-size:14px; }
   .mat-logic{ white-space:pre-wrap; line-height:1.8; background:var(--primary-soft); border-radius:10px; padding:10px 12px; font-size:14px; }
   .mat-followup .mat-q{ box-shadow:none; margin-bottom:10px; }
@@ -151,7 +151,7 @@
   .mat-cov-badge.nat{ background:var(--primary-soft); color:var(--primary); }
   [data-theme="dark"] .mat-story-en{ background:var(--surface); color:var(--ink); }
 
-  /* === design/86 · 漏斗式动态问卷 + 故事骨架层 === */
+  /* === design/86 · funnel-style dynamic questionnaire + story skeleton layer === */
   .opt-tag{ font-size:11px; font-weight:600; color:var(--muted); background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:1px 7px; margin-left:6px; vertical-align:1px; }
   .mat-step{ margin:12px 0 2px; }
   .mat-step-label{ font-size:13.5px; font-weight:600; color:var(--ink); line-height:1.6; margin-bottom:6px; }
@@ -166,14 +166,14 @@
   .mat-chip.pick:hover{ border-color:var(--primary); color:var(--primary); }
   .mat-chip.pick.on{ background:var(--primary); border-color:var(--primary); color:#fff; }
   .mat-nohint{ font-size:12.5px; color:var(--muted); line-height:1.6; margin-top:6px; }
-  /* 10/2 她拍板：串题前先讲清串题的优势（简单填几个问题 → 几个专属题材 → 尽量串多题）。
-     用主色浅底 + 左描边，与下面的白卡片拉开层次，但不抢人设卡的注意力。 */
+  /* 10/2 she approved: explain the benefit of cross-question material sharing first (answer a few questions → a few personalized topics → cover as many questions as possible).
+     Primary-color light background + left rule, so it separates from the white cards below without stealing attention from the persona card. */
   .mat-why{ background:var(--primary-soft); border:1px solid var(--primary); border-left:3px solid var(--med); border-radius:var(--radius); padding:13px 15px; margin:14px 0 4px; }
 
-  /* ===== 10/4 02:00 题库页 A 版（她 01:10 授权自选）=====
-     ① intro + 「为什么要先填人设」合并：8 行常驻 → 一行 + 折叠链接
-     ② 三步编号（1 人设 / 2 复用素材 / 3 生成），让用户知道走到哪
-     ③ 已有素材入口提到顶部常驻（她 00:57 拍板） */
+  /* ===== 10/4 02:00 question bank page version A (she authorized free choice at 01:10) =====
+     ① intro + "why fill in the persona first" merged: 8 always-visible lines → one line + a collapsible link
+     ② three-step numbering (1 persona / 2 reuse materials / 3 generate), so users know where they are
+     ③ the existing-materials entry moved up to a permanent position (she approved at 00:57) */
   .mat-why-fold{ background:var(--primary-soft); border:1px solid var(--primary); border-left:3px solid var(--med);
     border-radius:var(--radius); padding:12px 15px; margin:8px 0 12px; font-size:13px; line-height:1.7; }
   .mat-why-link.on::after{ content:' ▴'; }
@@ -183,33 +183,33 @@
   .mat-sec-title{ display:flex; align-items:center; }
   .mat-why-l{ font-size:13px; line-height:1.75; color:var(--ink); }
   .mat-why-l b{ color:var(--med); font-weight:700; }
-  /* 10/2 平台自带万用人设快捷填充 */
+  /* 10/2 platform-provided universal persona quick fill */
   .mat-presets{ margin:10px 0 4px; }
   .mat-presets-t{ font-size:12.5px; color:var(--muted); line-height:1.6; margin-bottom:7px; }
   .mat-presets-row{ display:flex; flex-wrap:wrap; gap:7px; }
   .mat-presets-row .mat-mini{ min-height:36px; padding:7px 13px; font-size:13px; }
-  /* 10/2 她拍板删掉「这张卡覆盖 N 道当季题」折叠区；.mat-topics 规则暂留（speaking.html 仍用同款类名）*/
+  /* 10/2 she approved deleting the "this card covers N questions this season" collapsible; the .mat-topics rules are kept for now (speaking.html still uses the same class names) */
   .mat-topics{ margin:8px 0 2px; font-size:12.5px; color:var(--muted); }
   .mat-topics .mat-chips{ margin-top:8px; }
-  /* 最小骨架：一行一句紧排 → 编号圆角块（hover 变浅品牌色） */
+  /* Minimal skeleton: one line per sentence, tightly stacked → numbered rounded blocks (light brand color on hover) */
   .mat-spine{ display:block; counter-reset:sp86; margin:0; padding:0; }
   .mat-spine-line{ counter-increment:sp86; position:relative; padding:7px 10px 7px 30px; font-size:13.5px; line-height:1.65; color:var(--ink-2); border-radius:8px; margin-bottom:4px; transition:background .15s; }
   .mat-spine-line:hover{ background:var(--primary-50); }
   .mat-spine-line::before{ content:counter(sp86); position:absolute; left:6px; top:8px; width:17px; height:17px; border-radius:5px; background:var(--primary-100); color:var(--primary-800); font-size:10px; font-weight:800; line-height:17px; text-align:center; }
   .mat-spine-n{ display:none; }
 
-  /* 完整故事：左侧 3px 品牌边引用块，行高 1.85 */
+  /* Full story: quote block with a 3px brand left border, line-height 1.85 */
   .mat-story-en{ background:var(--surface-2); border-left:3px solid var(--primary-300); border-radius:0 8px 8px 0; padding:13px 15px; font-size:14px; line-height:1.85; color:var(--ink); }
   .mat-story-en b{ color:var(--primary-800); font-weight:800; background:linear-gradient(transparent 62%,var(--primary-100) 62%); }
 
-  /* 中文逻辑链：大段文字 → 编号列表（JS 端把 ·/换行切成 <li>） */
+  /* Chinese logic chain: long paragraph → numbered list (JS splits on ·/newlines into <li>) */
   .mat-logic{ counter-reset:lg86; margin:0; padding:0; background:none; border:0; }
   .mat-logic li{ counter-increment:lg86; position:relative; padding-left:24px; font-size:13px; line-height:1.7; color:var(--ink-2); margin:4px 0; list-style:none; }
   .mat-logic li::before{ content:counter(lg86); position:absolute; left:0; top:1px; width:16px; height:16px; border-radius:50%; background:var(--n-100); color:var(--n-600); font-size:9.5px; font-weight:800; line-height:16px; text-align:center; }
   .mat-mini.armed-danger{ background:var(--danger); border-color:var(--danger); color:#fff; }
-  /* MAT-BULK-EDIT-1（她：「一次性加太多进去，删也删不完」）：素材区标题行右侧的批量入口
-     + 批量态的勾选方块。方块照本站既有口径（1px 边 / 选中实心），不引入新的视觉语言；
-     卡片选中态只加一圈主色描边，不换底色（卡片底色已经承担层级）。 */
+  /* MAT-BULK-EDIT-1 (she: "add too much at once and you can never delete it all"): bulk entry on the right of the materials section title row
+     + selection checkboxes in bulk mode. The checkboxes follow the site's existing convention (1px border / solid when selected) and introduce no new visual language;
+     the selected card only gets a brand-color outline, no background change (the card background already carries hierarchy). */
   .mat-bulk-head{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .mat-bulk-head .mat-mini{ font-size:12px; padding:5px 11px; }
   .mat-bulk-head .mat-mini[disabled]{ opacity:.5; cursor:not-allowed; }
@@ -226,7 +226,7 @@
   .mat-legacy-key{ font-size:12px; color:var(--muted); word-break:break-all; }
   .mat-legacy-text{ font-size:13px; color:var(--ink); white-space:pre-wrap; line-height:1.6; word-break:break-word; margin-top:2px; }
 
-  /* === design/89 · mono 独白卡（真题锚定 + 大独白框 + 折叠追问）=== */
+  /* === design/89 · mono monologue card (anchored to real questions + big monologue box + collapsible follow-ups) === */
   .mat-mono-card{ border-left:3px solid var(--primary); }
   .mat-q textarea.mat-mono-ta{ min-height:110px; font-size:14px; line-height:1.8; overflow:hidden; }
   .mat-mono-card .mat-char{ margin-top:4px; }
@@ -234,7 +234,7 @@
   .mat-fu summary{ cursor:pointer; user-select:none; font-size:12.5px; font-weight:600; color:var(--muted); }
   .mat-fu[open] summary{ color:var(--med); }
   .mat-fu .mat-step{ margin:10px 0 2px; }
-  /* ===== T-017c 响应式 ===== */
+  /* ===== T-017c responsive ===== */
   @media (max-width:960px){
     .mat-mgrid{ grid-template-columns:1fr; gap:12px; }
     .mat-persona{ flex-wrap:wrap; gap:8px; }
@@ -245,7 +245,7 @@
     .mat-mat-actions{ margin:16px -15px -15px; padding:12px 15px; }
     .mat-mat-head{ padding:14px 15px 13px; }
   }
-  /* ===== T-017c 深色兜底（设计稿只画浅色，深色必须单独补） ===== */
+  /* ===== T-017c dark-mode fallback (the mockup only draws light mode; dark must be added separately) ===== */
   html[data-theme="dark"] .mat-story-en{ background:rgba(255,255,255,.045); border-left-color:var(--primary-500); color:var(--ink); }
   html[data-theme="dark"] .mat-story-en b{ color:var(--primary-300); background:none; }
   html[data-theme="dark"] .mat-spine-line:hover{ background:rgba(58,154,147,.14); }
@@ -255,12 +255,12 @@
   html[data-theme="dark"] .mat-mat-actions .mat-mini{ background:transparent; }
   html[data-theme="dark"] .mat-mat-meta .mm{ background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.10); }
   html[data-theme="dark"] .mat-mat-meta .mm.star{ background:rgba(58,154,147,.18); color:var(--primary-200); border-color:transparent; }
-  /* 🔴 B-6 小步3（10-24 18:1x）：`.mat-legacybar-btn` 只有 speaking.html:860 定义，
-     materials.html 里**一条都没有** —— 因为这句 JS 生成的 HTML 是两个页面共用的
-     （materials.html:51 与 speaking.html:2881 都加载 js/materials.js）。
-     后果：materials.html 上这个「我以前填过什么」按钮**完全没有样式**，退回 UA 默认
-     （背景 rgb(240,240,240) + 纯黑字 + 黑边框），深色页上就是一块刺眼的浅灰砖。
-     这里补回与 speaking.html:860 完全一致的规则 —— 走 token，两档都自动跟随。 */
+  /* 🔴 B-6 step 3 (10-24 18:1x): `.mat-legacybar-btn` is defined only at speaking.html:860,
+     and **not once** in materials.html — because the HTML generated by this JS is shared by both pages
+     (materials.html:51 and speaking.html:2881 both load js/materials.js).
+     Consequence: on materials.html this "what did I fill in before" button had **no styling at all**, falling back to UA defaults
+     (background rgb(240,240,240) + pure black text + black border), a glaring light-gray brick on a dark page.
+     The rule identical to speaking.html:860 is restored here — it goes through tokens, so both variants follow automatically. */
   .mat-legacybar{ margin:14px 0 0; }
   .mat-legacybar-btn{ width:100%; min-height:44px; display:flex; align-items:center; justify-content:center; gap:6px;
     background:var(--bg); border:1px solid var(--line); border-radius:var(--radius-sm);
@@ -270,34 +270,34 @@
   .mat-legacybar-caret{ font-size:11px; }
 
 
-/* ═══ MAT-INTRO-1（10-25）引导屏 · 1:1 导出块（机器生成，勿手改）═══
-   来源 design/口语素材串题引导-2026-10-25.html 的 #introView，由 scripts/mockup-export.cjs 导出（_MI_intro_*，27 元素基线）。
-   🔴 所有类名带 mi- 前缀，只在本页生效；改动请改设计稿后重新导出。 */
+/* ═══ MAT-INTRO-1 (10-25) intro screen · 1:1 exported block (machine-generated, do not edit by hand) ═══
+   Source: #introView in design/口语素材串题引导-2026-10-25.html ("speaking materials topic-chaining guide"), exported by scripts/mockup-export.cjs (_MI_intro_*, 27-element baseline).
+   🔴 All class names carry the mi- prefix and take effect only on this page; to change anything, edit the design comp and re-export. */
 /* ======================================================================
-   _MI_intro · 精确样式（机器导出，勿手改）
+   _MI_intro · exact styles (machine export, do not edit by hand)
    ======================================================================
-   来源：口语素材串题引导-2026-10-25.html 里的 #introView
-   导出：scripts/mockup-export.cjs · 前缀 mi-
+   Source: #introView in speaking-material-topic-series-guide-2026-10-25.html
+   Export: scripts/mockup-export.cjs · prefix mi-
 
-   放在哪
-     只追加到该页专属的 css/p/<页名>.css 末尾，不许进 common.css。
+   Where it goes
+     Append only to the end of that page's dedicated css/p/<page-name>.css; never into common.css.
 
-   为什么类名都带 mi-
-     站点 .card / .bar / .chip / .muted / .yes / .no / .big 在 common.css 里已有定义，
-     不加前缀直接覆盖会打穿别的 18 个页面。
+   Why every class name carries mi-
+     The site's .card / .bar / .chip / .muted / .yes / .no / .big are already defined in common.css;
+     overriding them directly without a prefix would break the other 18 pages.
 
-   配套
-     · __MI_intro_结构原文.html   ← 类名与本文件一一对应
-     · __MI_intro_验收基线.json   ← 关键元素宽高与样式基线，收尾自检用
+   Companion files
+     · __MI_intro_structure-source.html   ← class names correspond one-to-one with this file
+     · __MI_intro_acceptance-baseline.json   ← key element width/height and style baseline, used for the final self-check
 
-   🔴 本文件开头那个 token 块必须原样保留：
-      设计稿自带一套私有变量（--card / --p500 / --line2 / --r ...），站点没有。
-      导出时已把能映射的换成站点 token，映射不到的按设计稿原值兜底成 mi-xxx。
-      删掉这个块 → var() 解析成空 → 边框/底色全丢。
+   🔴 The token block at the top of this file must be kept verbatim:
+      the design comp ships its own private variables (--card / --p500 / --line2 / --r ...) that the site doesn't have.
+      At export time, mappable ones were swapped for site tokens, and unmappable ones fall back to the comp's original values as mi-xxx.
+      Delete this block → var() resolves to empty → borders/backgrounds are all lost.
 
-   🔴 基准字号 / 行高 / 字体栈照**设计稿 body** 原样搬（不是随便写 16px）：
-      站点 body 是 15px + 行高 1.62，设计稿可能是别的值，不搬会让所有继承字号的元素偏 1px。
-      本次设计稿 body 采到：{"margin":"0","padding":"0","background":"var(--bg)","color":"var(--ink)","font":"15px/1.7 -apple-system,BlinkMacSystemFont,\"Segoe UI\",\"PingFang SC\",\"Microsoft YaHei\",sans-serif","-webkit-font-s
+   🔴 Base font-size / line-height / font stack are copied **from the design comp's body** as-is (not just some 16px):
+      the site body is 15px + line-height 1.62, the comp may use different values, and not copying them shifts every element that inherits font-size by 1px.
+      Design comp body sampled this time: {"margin":"0","padding":"0","background":"var(--bg)","color":"var(--ink)","font":"15px/1.7 -apple-system,BlinkMacSystemFont,\"Segoe UI\",\"PingFang SC\",\"Microsoft YaHei\",sans-serif","-webkit-font-s
    ====================================================================== */
 
 .mi-page{
@@ -351,9 +351,9 @@
 .mi-step .mi-n{ width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: rgb(255, 255, 255); font-size: 12.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; margin-bottom: 9px; }
 .mi-step b{ display: block; font-size: 13.5px; font-weight: 750; margin-bottom: 4px; }
 .mi-step span{ font-size: 12px; color: var(--mi-muted); line-height: 1.7; }
-/* CARD-PAD-FIX-1 补偿（10-28，B 裁决）：会员窄条退回 15px 18px。
-   理由：它是一条**提示条**不是卡片 —— 「卡与卡同一种留白」是她拍的页内不齐；
-   条天生比卡紧凑，属于她认可的形态差异，不算混用。以后「条 / 卡不同型」都各保留原规格，只统一卡与卡。 */
+/* CARD-PAD-FIX-1 compensation (10-28, B's ruling): the membership narrow bar goes back to 15px 18px.
+   Reason: it is a **notice bar**, not a card — "cards and cards share the same padding" was her call about in-page inconsistency;
+   a bar is inherently tighter than a card, which is a form difference she accepts and is not mixed usage. From now on "bars / cards are different types" each keep their original spec; only card-to-card is unified. */
 .mi-vip-bar{ display: flex; align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--primary-200); border-radius: var(--radius); padding: 15px 18px; margin-top: 14px; flex-wrap: wrap; }
 .mi-vip-bar .mi-ic{ width: 34px; height: 34px; border-radius: 10px; background: var(--primary-50); color: var(--primary-700); display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
 .mi-vip-bar .mi-tx{ flex: 1 1 0%; min-width: 200px; font-size: 13px; line-height: 1.7; color: var(--ink-2); }
@@ -365,9 +365,9 @@
 .mi-mgrid{ grid-template-columns: 1fr; }
 }
 
-/* ===== 站点全局标签规则（common.css:470 input / :490 label）的冲突钉死 =====
-   这两条标签选择器直接写在元素上，会盖掉未显式声明的 font-size / line-height。
-   下面按设计稿实测值钉一遍，本文件追加在 common.css 之后 → 同比分靠顺序赢。 */
+/* ===== Pin down the conflict with the site-wide tag rules (common.css:470 input / :490 label) =====
+   Those two tag selectors apply directly to the element and override any font-size / line-height not explicitly declared.
+   The measured values from the design comp are pinned below; this file is appended after common.css → equal specificity is won by order. */
 .mi-page .mi-theme-btn{font-size:12px}
 .mi-page .mi-theme-btn button, .mi-page .mi-theme-btn>button{font-size:12px}
 .mi-page .mi-btn{font-size:14px}
@@ -378,13 +378,13 @@
 .mi-page .mi-btn-lg button, .mi-page .mi-btn-lg>button{font-size:16px}
 
 
-/* ===== 加固副本：选择器统一加 .mi-page（具体度 +1 级） =====
-   为什么有这一段：common.css 有两条标签选择器直接写在元素上、优先于继承——
-     :470 input:not([type=checkbox]):not([type=radio]):not([type=range]) → 具体度 0,3,1
-     :490 label → 全局把 font-size 压成 13px、color 压成 muted、margin-bottom 4px
-   本文件里 (0,2,1) 的规则打不过它们 → 输入框出现「外框包一层、内层又多一个框」，
-   字号也会被压成 13px。这一段靠提高具体度 + 排在最后来压住。
-   🔴 别删：删了输入框立刻变双层框。 */
+/* ===== Hardened copy: all selectors get .mi-page (specificity +1 level) =====
+   Why this section exists: common.css has two tag selectors applied directly to elements that beat inheritance —
+     :470 input:not([type=checkbox]):not([type=radio]):not([type=range]) → specificity 0,3,1
+     :490 label → globally forces font-size to 13px, color to muted, margin-bottom 4px
+   The (0,2,1) rules in this file lose to them → inputs show "a wrapper box plus another box inside",
+   and font-size also gets forced to 13px. This section wins by raising specificity + being last in order.
+   🔴 Don't delete: remove it and inputs immediately become double-boxed. */
 .mi-page .mi-head{ display: flex; align-items: center; gap: 14px; margin: 0px 0px 18px; }
 .mi-page .mi-head h1{ font-size: 21px; font-weight: 750; letter-spacing: -0.02em; margin: 0px; }
 .mi-page .mi-head .mi-sub{ font-size: 12.5px; color: var(--mi-muted); margin-top: 2px; }
@@ -406,16 +406,16 @@
 @media (max-width: 760px){
 .mi-page .mi-pain{ grid-template-columns: 1fr; }
 }
-/* ═══ CARD-PAD-FIX-1（10-28）：素材页「一页三种留白」收口 ═══
-   她 21:1x「我发现很多页面都这样就是一个卡片大一个小」→ 拍板 A：先修同一页内部混用。
-   实测（1440/1280/390 三档，_audit2_1028/_pad_materials_before.json）：本页 5 张顶层卡只有 3 种留白——
-     · .mi-pain .mi-col（老办法/串题 两张并排对比卡）18px 20px  ✗
-     · .mi-card（这套流程为什么高效 / 生成我的串题卡）  20px 22px ✔ 本页主值
-     · .mi-vip-bar（生成串题卡是会员功能 的窄条）        15px 18px  ✗
-   两个 ✗ 挨着 ✔ 上下排在同一屏，眼睛立刻觉得歪，正是她说的「一大一小」。
-   归并到本页主值 20px 22px（对比卡与主卡同档，会员条也同档）。
-   🔴 只动 padding：不碰 grid 列数、gap、margin、圆角（圆角已由 MAT-INTRO-1 钉在 14px）、DOM。
-   会员窄条从 15px 18px 抬到 20px 22px 只是变宽松，不改变它的形态与位置。 */
+/* ═══ CARD-PAD-FIX-1 (10-28): materials page "three kinds of padding on one page" cleanup ═══
+   She at 21:1x: "I noticed many pages are like this — one card big, one card small" → approved A: fix mixed padding within the same page first.
+   Measured (1440/1280/390, three widths; _audit2_1028/_pad_materials_before.json): the 5 top-level cards on this page use only 3 kinds of padding:
+     · .mi-pain .mi-col (old method / cross-question, two side-by-side comparison cards) 18px 20px  ✗
+     · .mi-card (why this workflow is efficient / generate my cross-question card)  20px 22px ✔ this page's primary value
+     · .mi-vip-bar (the narrow bar for "generating a cross-question card is a members-only feature")        15px 18px  ✗
+   Two ✗ right next to a ✔ stacked on the same screen — the eye immediately feels it is crooked; exactly the "one big, one small" she meant.
+   Merge to this page's primary value 20px 22px (comparison cards match the main cards; the VIP bar also matches).
+   🔴 Only touch padding: don't touch grid column count, gap, margin, border-radius (radius already pinned at 14px by MAT-INTRO-1), or DOM.
+   Raising the VIP narrow bar from 15px 18px to 20px 22px only makes it roomier; it doesn't change its shape or position. */
 .mi-page .mi-pain .mi-col{ border-radius: var(--radius); padding: 20px 22px; border: 1px solid var(--mi-line); }
 .mi-page .mi-pain .mi-old{ background: var(--n-100); }
 .mi-page .mi-pain .mi-new{ background: var(--primary-50); border-color: var(--primary-200); }
@@ -435,10 +435,10 @@
 .mi-page .mi-step .mi-n{ width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: rgb(255, 255, 255); font-size: 12.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; margin-bottom: 9px; }
 .mi-page .mi-step b{ display: block; font-size: 13.5px; font-weight: 750; margin-bottom: 4px; }
 .mi-page .mi-step span{ font-size: 12px; color: var(--mi-muted); line-height: 1.7; }
-/* CARD-PAD-FIX-1（10-28）：15px 18px → 20px 22px，与同页 .mi-card / .mi-col 统一（理由见上一条） */
-.mi-page /* CARD-PAD-FIX-1 补偿（10-28，B 裁决）：会员窄条退回 15px 18px。
-   理由：它是一条**提示条**不是卡片 —— 「卡与卡同一种留白」是她拍的页内不齐；
-   条天生比卡紧凑，属于她认可的形态差异，不算混用。以后「条 / 卡不同型」都各保留原规格，只统一卡与卡。 */
+/* CARD-PAD-FIX-1 (10-28): 15px 18px → 20px 22px, unified with .mi-card / .mi-col on the same page (rationale in the previous comment) */
+.mi-page /* CARD-PAD-FIX-1 compensation (10-28, B's ruling): the VIP narrow bar reverts to 15px 18px.
+   Reason: it is a **notice bar**, not a card — "same padding between cards" refers to the in-page misalignment she approved fixing;
+   bars are inherently tighter than cards, a shape difference she accepts, not mixed usage. From now on "bar / card of different types" each keep their original spec; only unify card with card. */
 .mi-vip-bar{ display: flex; align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--primary-200); border-radius: var(--radius); padding: 15px 18px; margin-top: 14px; flex-wrap: wrap; }
 .mi-page .mi-vip-bar .mi-ic{ width: 34px; height: 34px; border-radius: 10px; background: var(--primary-50); color: var(--primary-700); display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
 .mi-page .mi-vip-bar .mi-tx{ flex: 1 1 0%; min-width: 200px; font-size: 13px; line-height: 1.7; color: var(--ink-2); }
@@ -450,27 +450,27 @@
 .mi-page .mi-mgrid{ grid-template-columns: 1fr; }
 }
 
-/* ===== 站点全局标签规则（common.css:470 input / :490 label）的冲突钉死 =====
-   这两条标签选择器直接写在元素上，会盖掉未显式声明的 font-size / line-height。
-   下面按设计稿实测值钉一遍，本文件追加在 common.css 之后 → 同比分靠顺序赢。 */
+/* ===== Pin down the conflict with site-wide tag rules (common.css:470 input / :490 label) =====
+   These two tag selectors are written directly on elements and override any font-size / line-height that isn't explicitly declared.
+   Below we pin values measured from the design mock; this file is appended after common.css → wins on equal specificity via order. */
 
 
-/* MAT-INTRO-1（10-25）：导出工具提示 `.mi-note` 在 DOM 里用了但 CSS 没定义（会裸奔）。
-   设计稿里它靠内联 style 撑（浅底 + 圆角 + 小字），这里补一条兜底，只在本页生效。 */
+/* MAT-INTRO-1 (10-25): the export tool flagged `.mi-note` as used in the DOM but undefined in CSS (would render unstyled).
+   In the design mock it relies on inline style (light background + rounded corners + small text); add a fallback here, scoped to this page only. */
 .mi-page .mi-note{background:var(--line2);border-radius:10px;padding:11px 14px;
   font-size:12.5px;color:var(--ink-2);line-height:1.75;margin-top:14px}
 .mi-page .mi-note b{color:var(--ink)}
 
 
 
-/* ═══ MAT-INTRO-1（10-25）圆角钉死 + mi-note 兜底 ═══
-   🔴 为什么需要这一段：导出工具把设计稿私有变量 --r(14px) / --r-sm(10px)
-      映射成了站点 --radius(16px) / --radius-sm(12px) —— 站点这几档比设计稿大 2px。
-      1:1 基线按设计稿算，所以实测每条都差 2px。按设计稿原值钉回。 */
+/* ═══ MAT-INTRO-1 (10-25) border-radius pinned + mi-note fallback ═══
+   🔴 Why this block is needed: the export tool mapped the design mock's private variables --r(14px) / --r-sm(10px)
+      to the site's --radius(16px) / --radius-sm(12px) — the site values are 2px larger than the mock.
+      The 1:1 baseline is computed from the mock, so every measurement was off by 2px. Pin back to the mock's original values. */
 .mi-page .mi-hero,.mi-page .mi-col,.mi-page .mi-old,.mi-page .mi-new,
 .mi-page .mi-card,.mi-page .mi-vip-bar{border-radius:14px}
 .mi-page .mi-step,.mi-page .mi-btn,.mi-page .mi-btn-p{border-radius:10px}
-/* .mi-note：导出工具提示「DOM 用了但 CSS 没定义」，补一条兜底（期望圆角 10px） */
+/* .mi-note: the export tool flags "used in DOM but not defined in CSS"; add a fallback (expected radius 10px) */
 .mi-page .mi-note{border-radius:10px;background:var(--line2);padding:11px 14px;
   font-size:12.5px;color:var(--ink-2);line-height:1.75;margin-top:14px}
 .mi-page .mi-note b{color:var(--ink)}
@@ -482,11 +482,11 @@
 @media (prefers-reduced-motion: reduce){#bootLoader .ui-loader-dot, #bootLoader .ui-loader-shadow{animation:none}#bootLoader .ui-loader-dot{top:20px;height:20px;border-radius:50%;transform:none}#bootLoader .ui-loader-shadow{opacity:.5;transform:scaleX(1)}}
 
 
-/* ═══ MAT-INTRO-1（10-25）圆角二次钉死（更高特异性 + 排在最后）═══
-   第一批只钉了 .mi-page .mi-hero 这类，仍打不过导出件里条件更细的规则
-   （.mi-pain .mi-col 之类是三层），且 .mi-note / .mi-btn-lg 漏在清单外。
-   这里用 .mi-page .mi-pain .mi-col 这种完整路径 + 兜底 !important（只在本页 mi- 作用域，
-   不会影响站点别处；设计稿原值是唯一正确值，用 !important 是合理的锁）。 */
+/* ═══ MAT-INTRO-1 (10-25) border-radius pinned a second time (higher specificity + placed last) ═══
+   The first pass only pinned things like .mi-page .mi-hero and still lost to more specific rules in the exported file
+   (.mi-pain .mi-col and the like are three levels deep), and .mi-note / .mi-btn-lg were missing from the list.
+   Here we use full paths like .mi-page .mi-pain .mi-col + a fallback !important (scoped to this page's mi- scope only,
+   won't affect the rest of the site; the mock's original value is the only correct one, so !important is a justified lock). */
 .mi-page .mi-hero, .mi-page .mi-pain .mi-col, .mi-page .mi-pain .mi-col.mi-old, .mi-page .mi-pain .mi-col.mi-new, .mi-page .mi-card, .mi-page .mi-vip-bar{border-radius:14px !important}
 .mi-page .mi-how .mi-step, .mi-page .mi-btn, .mi-page .mi-btn-p{border-radius:10px !important}
 .mi-page .mi-btn-lg{border-radius:13px !important}
@@ -501,16 +501,16 @@
 <meta property="og:description" content="万能素材生成器：把自己的经历沉淀成可复用的口语 P2 素材。" />
 <meta property="og:url" content="https://yasihub.com/materials" />
 <meta name="twitter:card" content="summary" />
-<!-- ⚠️ 11-04 PLAN-SOFTNAV-COLLAPSE-1 备注（B1 全站 22 页扫出来的唯一反序页）：
-     本站其余 21 页的 <head> 顺序都是「css/common.css → css/p/xxx.css → 内联 <style>」，
-     只有 materials.html 是「common.css → 内联 style → 内联 style → css/p/materials.css」，
-     即本页的 css/p 排在内联 style **之后**。
-     软导航 swapPageStyles 现在把新样式表插到第一条内联 style **之前**（与直开语义对齐），
-     对 21 页是「恢复原顺序」，对本页则是「把 materials.css 从内联之后挪到之前」= 顺序反了。
-     B1 已实测：反转前后视觉零差异（4 个探针点 0 处不同、文本节点数 56=56），
-     说明 materials.css 里跟内联同特异度冲突的规则本来就是内联赢，或者根本没有冲突。
-     🔴 将来改本页样式时注意：若新增「内联故意输给 css/p/materials.css」的同特异度规则，
-        软导航进来会与直开不一致 —— 那种情况要把规则写进 materials.css 而不是内联。 -->
+<!-- ⚠️ 11-04 PLAN-SOFTNAV-COLLAPSE-1 note (the only out-of-order page found by B1's 22-page site-wide scan):
+     The <head> order on the other 21 pages of the site is "css/common.css → css/p/xxx.css → inline <style>",
+     but materials.html alone is "common.css → inline style → inline style → css/p/materials.css",
+     i.e. on this page css/p comes **after** the inline styles.
+     Soft navigation's swapPageStyles now inserts the new stylesheet **before** the first inline style (matching direct-open semantics),
+     which for the 21 pages is "restoring the original order" but for this page is "moving materials.css from after the inline styles to before them" = order reversed.
+     B1 already measured it: zero visual difference before and after the reversal (0 differences at 4 probe points, text node count 56=56),
+     meaning rules in materials.css that conflict with inline rules at equal specificity were already losing to inline, or there simply is no conflict.
+     🔴 When changing this page's styles in the future, note: if you add an equal-specificity rule where "inline is deliberately meant to lose to css/p/materials.css",
+         soft navigation will differ from direct open — in that case write the rule into materials.css instead of inline. -->
 <link rel="stylesheet" href="css/p/materials.css?v=20261129b" />
 <link rel="stylesheet" href="css/p/materials-workbench.css?v=20261214a" />
 <link rel="stylesheet" href="css/shell-unify.css?v=20261127a" />

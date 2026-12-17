@@ -1,11 +1,11 @@
-/* 共享 UI：导航注入、主题、Toast、通用工具 */
-/* 10-24 SW-3：ready() 从 common-shell.js 搬迉迉（A3 报的真 bug「ready is not defined」根因三）。
-   原来定义在 84KB 的 common-shell.js，而 32 个页面脚本（bank/writing/speaking/plans/scores/vip/timer/index…）都在用它
-   → 那一块一挂，全站页面脚本集体罁绊。
-   common.js 是每个页面**第一个**加载的共享块（defer 严格按文档顺序，已实测 19/19 页都在 common-shell.js 之前）
-   → 搬迉迉 ready 一定先定义，且任何单块故障不再链锁全站。 */
+/* Shared UI: nav injection, theme, Toast, common utilities */
+/* 10-24 SW-3: ready() moved from common-shell.js (third root cause of the real bug "ready is not defined" reported by A3).
+   It was originally defined in the 84KB common-shell.js, while 32 page scripts (bank/writing/speaking/plans/scores/vip/timer/index…) all use it
+   → if that chunk failed, page scripts across the whole site went down together.
+   common.js is the **first** shared chunk loaded on every page (defer runs strictly in document order; verified 19/19 pages load it before common-shell.js)
+   → moving ready here guarantees it is defined first, and a failure in any single chunk no longer cascades site-wide. */
 function ready(fn){ if(document.readyState !== 'loading') fn(); else document.addEventListener('DOMContentLoaded', fn); }
-/* 统一 teal 线性 SVG 图标（替换原 emoji），stroke=currentColor 跟随侧栏配色 */
+/* Unified teal linear SVG icons (replacing the original emoji), stroke=currentColor follows sidebar colors */
 const ICON = {
   home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>',
   timer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
@@ -13,138 +13,138 @@ const ICON = {
   practice:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-1.5-7 0v12c2-1.5 5-1.5 7 0 2-1.5 5-1.5 7 0V6c-2-1.5-5-1.5-7 0z"/><path d="M12 6v12"/></svg>',
   corpus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="2.5" y="13" width="4" height="7" rx="1.5"/><rect x="17.5" y="13" width="4" height="7" rx="1.5"/></svg>',
   words:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>',
-  /* 10/12 22:16 她指出话筒/气泡用反了：话筒天生是口语的，模考换「试卷」文件图标 */
+  /* 10/12 22:16 She pointed out the microphone/bubble were swapped: the microphone naturally belongs to speaking; mock exams use a "test paper" file icon */
   speaking:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>',
   mock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7V3z"/><path d="M14 3v5h5"/><path d="M10 12h6M10 16h6"/></svg>',
   writing:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
   review:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v16h15"/><path d="M9 14v4M13 10v8M17 6v12"/></svg>',
   settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>',
-  /* teacher（10-22 三级权限第二批）：人 + 加号 —— 「管理名单里的人」，只对管理员显示 */
+  /* teacher (second batch of three-tier permissions, 10-22): person + plus — "the people in the managed list", shown only to admins */
   teacher:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-1.6c0-2-1.7-3.6-3.8-3.6H6.8C4.7 14.8 3 16.4 3 18.4V20"/><circle cx="9.5" cy="8" r="3.4"/><path d="M17 11.5h4M19 9.5v4"/></svg>',
-  /* admin（11-14 第五批 PERM-ENTRY-1）：盾牌 —— 「站长台」，只对 root 显示（panel_root） */
+  /* admin (fifth batch 11-14 PERM-ENTRY-1): shield — "site admin console", shown only to root (panel_root) */
   admin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 2.6v5.6c0 4.4-2.9 7.4-7 9-4.1-1.6-7-4.6-7-9V5.6z"/><path d="M9.2 12l2 2 3.6-3.8"/></svg>',
-  /* vip：钻石图标 stroke 写死金色（转化入口要跟学习模块区分开；不动 CSS 免全站 bump） */
+  /* vip: diamond icon stroke hardcoded gold (conversion entry must be visually distinct from study modules; CSS untouched to avoid a site-wide bump) */
   vip:'<svg viewBox="0 0 24 24" fill="none" stroke="#eab308" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M9.5 9L12 3l2.5 6M12 21L9.5 9M12 21l2.5-12"/></svg>',
-  /* 10-22 她指出「落地页和首页的图标都不对」：站点唯一品牌标记 = 学士帽
-     （favicon.svg / icons/ 全套 PNG / 侧栏品牌位 / 登录页品牌位都是它）。
-     顶栏与落地页原先用的是「雅」字方框 → 已统一到本图形。
-     ⚠️ 改这里等于改品牌图形：favicon.svg 与 icons/ 下的 PNG 是**另一份副本**，换图形时两边都要动。
-     ⚠️ 尺寸不写死：width/height=100% 让三处容器各自决定（侧栏 40px / 顶栏 24px / 落地页 27px），
-        与 favicon 里「图形占外框约四成」的比例天然一致。 */
+  /* 10-22 She pointed out "the icons on the landing page and home page are both wrong": the site's sole brand mark = graduation cap
+     (favicon.svg / the full PNG set in icons/ / sidebar brand slot / login page brand slot all use it).
+     The top bar and landing page originally used a boxed "yǎ" (elegant) character → now unified to this graphic.
+     ⚠️ Changing this means changing the brand graphic: favicon.svg and the PNGs under icons/ are **a separate copy**; when swapping the graphic, update both.
+     ⚠️ Do not hardcode size: width/height=100% lets each of the three containers decide (sidebar 40px / top bar 24px / landing page 27px),
+        naturally matching the favicon's ratio of "graphic occupies about 40% of the outer frame". */
   brand:'<svg viewBox="0 0 512 512" width="100%" height="100%" fill="none" style="display:block" aria-hidden="true" focusable="false"><g fill="#ffffff" stroke="#ffffff" stroke-width="38" stroke-linejoin="round" stroke-linecap="round"><path d="M256 136 L344 194 L256 252 L168 194 Z"/><path d="M160 304 L212 304 L256 362 L300 304 L352 304 L352 354 Q352 394 256 394 Q160 394 160 354 Z"/></g></svg>'
 };
 
-/* ⭐ 9/30：学习主页从 index.html 改名为 home.html（根 / 交给落地页 landing）。
-   软导航 / 侧栏高亮 / 部署探针 / 兜底跳转全部以这里为准，改文件名必须先改本表。 */
+/* ⭐ 9/30: The study home page was renamed from index.html to home.html (root / is handed to the landing page).
+   Soft navigation / sidebar highlight / deployment probe / fallback jump all follow this table; if you change the file name you must change this table first. */
 const PAGES = [
   { id:'index',     file:'home.html',       icon:ICON.home,      name:'首页',       desc:'今日概览' },
-  /* 🔴 10-23 她拍板「计时页删掉不用做」→ 入口全摘，但**文件保留**：
-     · timer.html 还有进行中计时会话的结算/暂停恢复要跳它（common-shell.js:336 浮条停止）
-     · tests/_probe_notimer_1022.cjs [E] 段断言 timer.html 仍返回 200（故意不删）
-     · DATA.activeTimer 的存储、同步字段一律不动（动就是改数据逻辑）
-     故这里加 hidden:true —— PAGES 保留（软导航/直达/探针都还能用），
-     但所有导航清单（PRIMARY_NAV / MORE_NAV / 更多面板 / 搜索 / 组页 / dock 成员）都不含它。 */
+  /* 🔴 On 10-23 she decided "drop the timer page, no need to build it" → all entries removed, but the **files are kept**:
+     · timer.html is still needed by in-progress timer sessions for settlement/pause-resume (common-shell.js:336 floating bar stop)
+     · tests/_probe_notimer_1022.cjs section [E] asserts timer.html still returns 200 (intentionally not deleted)
+     · DATA.activeTimer storage and sync fields are all untouched (touching them means changing data logic)
+     So hidden:true is added here — PAGES is kept (soft nav / direct access / probe still work),
+     but no navigation list (PRIMARY_NAV / MORE_NAV / More panel / search / group pages / dock members) includes it. */
   { id:'timer',     file:'timer.html',     icon:ICON.timer,     name:'计时',   desc:'选模块开计时', hidden:true },
   { id:'plans',     file:'plans.html',     icon:ICON.plans,     name:'计划',   desc:'每日清单 + AI 排周' },
   { id:'practice',  file:'practice.html',  icon:ICON.practice,  name:'单词',       desc:'学习与管理你的单词' },
-  // 三合一入口：长难句 + 错题 + 听写（原听力 corpus + 词句 errorbook 合并）
+  // Three-in-one entry: complex sentences + mistakes + dictation (merged from the former listening corpus + word/sentence errorbook)
   { id:'corpus',    file:'corpus.html',    icon:ICON.corpus,    name:'句子', desc:'长难句 · 错题 · 听写' },
   { id:'speaking',  file:'speaking.html',  icon:ICON.speaking,  name:'口语', desc:'题库 + AI 串题' },
-  /* 10-22 她要求：「句型闯关」老引擎（含 pattern-drill.html 独立页、js/pattern-drill.js、
-     data/patterns.json、口语页 #pdView）整体删除 —— 该功能从未与她的句子网站联动。
-     口语页「陪练」tab 现由 AI 陪练（coach.js）接管；句型练习（sentence-drill.js）与场景闯关
-     （scene-drill.js）都是另外的东西，不受影响。此处原注释（独立直达页保留）随之作废。 */
+  /* 10-22 She requested: the old "sentence pattern level-up" engine (including the standalone page pattern-drill.html, js/pattern-drill.js,
+     data/patterns.json, and #pdView on the speaking page) be deleted entirely — the feature had never been linked to her sentence website.
+     The speaking page's "coach" tab is now taken over by the AI coach (coach.js); sentence drills (sentence-drill.js) and scene drills
+     (scene-drill.js) are separate things and are unaffected. The old comment here (standalone direct-access page kept) is thereby void. */
   { id:'writing',   file:'writing.html',   icon:ICON.writing,   name:'写作',       desc:'模板 + AI 评分' },
-  // 10/11：题库 → 「模考」大 tab（她拍板：四科模考统一在这里完成）
-  /* 🔴 NAV-RENAME-2（10-28 她 13:0x）：「练习」两个字改成「机经」。
-     沿革：这一格 10/27 由 NAV-RENAME-1 从「模考」改成「练习」，她看了仍不满意 → 现改「机经」。
-     ⚠️ 只改 `name`（顶栏 tab / 侧栏 / 二级菜单 / 搜索结果的显示名）：
-        `id:'bank'`、`file:'bank.html'`、PRIMARY_NAV 里那个 'bank' 一律不动 —— 路由与高亮全靠它们。
-        改 id 或 file 会让 bank.html 变成孤儿页（软导航找不到对应条目）。 */
+  // 10/11: question bank → "Mock Exam" major tab (she decided: all four-section mock exams are completed here)
+  /* 🔴 NAV-RENAME-2 (10-28, she decided around 13:0x): change "Practice" to "Question Bank".
+     History: this slot was changed from "Mock Exam" to "Practice" by NAV-RENAME-1 on 10/27; she was still unsatisfied → now "Question Bank".
+     ⚠️ Change only `name` (display name of the top-bar tab / sidebar / secondary menu / search results):
+        leave `id:'bank'`, `file:'bank.html'`, and that 'bank' in PRIMARY_NAV alone — routing and highlighting all depend on them.
+        Changing id or file would make bank.html an orphan page (soft navigation cannot find a matching entry). */
   { id:'bank',      file:'bank.html',      icon:ICON.mock,      name:'机经',       desc:'阅读 · 听力' },
   { id:'review',    file:'review.html',    icon:ICON.review,    name:'回顾',       desc:'模考成绩 + 学习轨迹' },
   { id:'vip',       file:'vip.html',       icon:ICON.vip,       name:'会员',       desc:'轻量不限用 + 重度额度' },
   { id:'settings',  file:'settings.html',  icon:ICON.settings,  name:'设置',       desc:'同步 / AI / 数据' },
-  /* 10/4 18:42 她拍板「我就要一整个界面就行了」：三个组页（真实页面，不是弹出的浮层）。
-     id 必须与文件名一致（软导航按 js/{id}.js 找主脚本）→ 组页共用 js/hubgroup.js，
-     所以在 PAGES 里显式声明 hubScript:'hubgroup'，由软导航那段特殊处理。 */
+  /* 10/4 18:42 She decided "I just want one whole interface": three group pages (real pages, not pop-up overlays).
+     The id must match the file name (soft navigation looks for the main script at js/{id}.js) → group pages share js/hubgroup.js,
+     so PAGES explicitly declares hubScript:'hubgroup' for them, handled by the special case in the soft-navigation section. */
   { id:'plans-hub', file:'plans-hub.html', icon:ICON.plans,     name:'计划组', desc:'计划 + 计时' },
   { id:'study',     file:'study.html',     icon:ICON.practice,  name:'学习组', desc:'单词 · 口语 · 写作 · 句子' },
   { id:'me',        file:'me.html',        icon:ICON.settings,  name:'我的组', desc:'回顾 · 会员 · 设置' },
-  /* 2026-10-22 三级权限第二批：老师端「学生数据」（只读看绑定学生）。
-     ⚠️ 这里登记 = 软导航按 id 找 js/teacher.js + 搜索/组页卡能查到它；
-        但它**不在 PRIMARY_NAV / MORE_NAV 里** → 侧栏是否出现由角色决定（见 injectNav 末尾）。
-     铁律：不在任何入口文案里承诺「老师能改学生数据」—— 整页只读。 */
+  /* 2026-10-22 second batch of three-tier permissions: teacher-side "student data" (read-only view of bound students).
+     ⚠️ Registering here = soft navigation finds js/teacher.js by id and search/group-page cards can find it;
+        but it is **not in PRIMARY_NAV / MORE_NAV** → whether it appears in the sidebar is decided by role (see end of injectNav).
+     Iron rule: never promise in any entry copy that "teachers can edit student data" — the whole page is read-only. */
   { id:'teacher',   file:'teacher.html',   icon:ICON.teacher,  name:'学生数据', desc:'绑定学生的学情（只读）' },
-  /* 11-14 第五批 PERM-ENTRY-1：站长面板（admin.html）按规矩登记进 PAGES。
-     ⚠️ admin.html 整页自带样式、不加载 common.js，也没有软导航要求的 <main>——
-     这条登记只服务入口渲染（pageById('admin')）与站内搜索（ssMatchPages）；
-     所有指向它的链接都必须走整页跳转，软导航/预热/回退一律显式跳过（common-shell.js / common.js）。
-     它跟 teacher 一样不进 PRIMARY_NAV / MORE_NAV：侧栏是否出现由角色决定（见 injectNav 末尾）。 */
+  /* 11-14 fifth batch PERM-ENTRY-1: the site admin panel (admin.html) registered in PAGES per the rules.
+     ⚠️ admin.html ships its own styles, does not load common.js, and has no <main> required by soft nav —
+     this registration only serves entry rendering (pageById('admin')) and site search (ssMatchPages);
+     every link to it must do a full page load; soft navigation/prefetch/back are all explicitly skipped (common-shell.js / common.js).
+     Like teacher, it does not enter PRIMARY_NAV / MORE_NAV: sidebar visibility is decided by role (see end of injectNav). */
   { id:'admin',     file:'admin.html',     icon:ICON.admin,    name:'站长面板', desc:'权限配置 · 用户 · 留痕' },
-  /* W-UI-1（10-25）公告页：软导航按 id 找 js/announce.js + 公告条「去看看」的直达目标。
-     ⚠️ 不进 PRIMARY_NAV / MORE_NAV（成熟站都不把公告放一级导航，见下方公告段注释），
-        三条入口 = 公告条「去看看」· 消息中心「全部消息」· 设置页「更新日志」一行。 */
+  /* W-UI-1 (10-25) announcement page: soft navigation finds js/announce.js by id, plus the direct-link target of the announcement bar's "Go take a look".
+     ⚠️ Not in PRIMARY_NAV / MORE_NAV (mature sites never put announcements in primary nav, see the announcement section comment below);
+     three entries = announcement bar "Go take a look" · message center "All messages" · one line in Settings "Changelog". */
   { id:'announce',  file:'announce.html',  icon:ICON.writing,  name:'公告',     desc:'站点更新日志' },
-  /* W-UI-1（10-26）帮助页：三组 FAQ（账号与会员 / 学习功能 / 数据与同步）。
-     不进一级导航，两条入口 = 设置页「帮助」一行 + 消息中心底部（施工书 §四）。 */
+  /* W-UI-1 (10-26) help page: three FAQ groups (account & membership / study features / data & sync).
+     Not in primary nav; two entries = the "Help" line in Settings + bottom of the message center (spec §4). */
   { id:'help',      file:'help.html',      icon:ICON.writing,  name:'帮助',     desc:'常见问题' }
 ];
 
-/* 收藏页面（⭐）——侧边栏「常用」与首页「快捷入口」共用同一份，永远同步。
-   从未收藏过时给新手默认项，避免入口空着。
-   10-21 22:4x：她拍板「直接不要计时了」→ 默认收藏里摘掉 timer（只影响 prefetch 预取，不影响任何可见入口）。 */
+/* Favorites page (⭐) — shared by sidebar "Frequent" and home page "Quick Access", always in sync.
+     First-time users get default items so the entry is not empty.
+     10-21 22:4x: she decided "drop the timer entirely" → timer removed from default favorites (only affects prefetch, not any visible entry). */
 const DEFAULT_FAV = ['practice','speaking'];
 function favPageIds(){
   const f = DATA.settings && DATA.settings.fav;
   return (f && f.length) ? f : DEFAULT_FAV.slice();
 }
 
-/* v5：简化后全部平铺，不再分折叠组（首页→回顾 一级；设置在分隔线下方）
-   10/12 22:16 她拍板「模考优先」重排（原：计时/计划两个工具排在内容模块前面 = 工具压过正餐）：
-   模考（站内最大资产 415 篇真题 + 「30 秒练上第一题」落点）→ 口语/写作（AI 核心卖点）→
-   单词（每日习惯）→ 句子 → 计划/计时（工具归位）→ 回顾。分隔线下方不变。
-   🔴 10-21 22:4x 她拍板「直接不要计时了」：站内每个学习模块**打开就自动计时**，
-      手动「选模块开表」这个入口没有存在必要 → 从 PRIMARY_NAV 摘掉 'timer'。
-      ⚠️ **只摘入口、不删功能**：`timer.html` 文件、`DATA.activeTimer`、侧栏计时徽标、
-         浮条「结束并保存」、各模块的自动计时引擎全部保留（撤掉页面会让进行中的会话无法结算）。 */
-/* 🔴 10-23 T-014 她拍板：「回顾」从「更多」提为一级入口（跟单词/句子/计划平级），放「计划」后面。 */
+/* v5: everything flattened after simplification, no collapsible groups (home → review is first-level; Settings sits below the divider)
+   10/12 22:16 she decided to reorder "mock exams first" (before: timer/plans, two tools, came before content modules = tools overshadowing the main course):
+   mock exams (the site's largest asset, 415 real questions + the "practice your first question in 30 seconds" landing) → speaking/writing (core AI selling points) →
+   vocabulary (daily habit) → sentences → plans/timer (tools put back in place) → review. Below the divider unchanged.
+   🔴 10-21 22:4x she decided "drop the timer entirely": every study module **starts timing automatically on open**,
+      so the manual "pick a module and start the timer" entry has no reason to exist → 'timer' removed from PRIMARY_NAV.
+     ⚠️ **Only remove the entry, not the feature**: the timer.html file, DATA.activeTimer, the sidebar timer badge,
+         the floating bar's "End and save", and each module's auto-timing engine all remain (removing the page would leave in-progress sessions unable to settle). */
+/* 🔴 10-23 T-014 she decided: "Review" is promoted from "More" to a first-level entry (on par with vocabulary/sentences/plans), placed after "Plans". */
 const PRIMARY_NAV = ['index','bank','speaking','writing','practice','corpus','plans','review'];
-/* ⭐ 10-22 她拍板（design/116 决策②）：组页不在顶栏 8 个胶囊里，直接换过去会「全都不亮」，
-   看起来像没有当前位置 → 按归属高亮：学习组→单词、计划组→计划、我的组→设置。
-   学生数据页故意不映射（它是独立身份，不属于任何学习模块）。
-   ⚠️ 顶栏渲染（topBarHtml）与软导航高亮（updateActiveNav）必须共用这一份映射，
-      否则「点进去亮的是 A、后退回来亮的是别的」这类不一致一定复发。 */
+/* ⭐ 10-22 she decided (design/116 decision ②): group pages are not among the top bar's 8 pills; switching to them directly leaves "nothing highlighted",
+   which looks like there is no current location → highlight by ownership: study group→vocabulary, plans group→plans, mine group→settings.
+   The student data page is deliberately unmapped (it has an independent identity and belongs to no study module).
+   ⚠️ Top-bar rendering (topBarHtml) and soft-nav highlighting (updateActiveNav) must share this one map,
+      otherwise inconsistencies like "click in and A lights up, go back and something else lights up" are bound to recur. */
 const CAP_ACTIVE = { 'plans-hub.html':'plans.html', 'study.html':'practice.html', 'me.html':'settings.html' };
 function capActiveFile(file){ return CAP_ACTIVE[file] || file; }
-/* 10/1 付费方案：vip 放分隔线下方首位（销售入口显眼但不挤占学习导航；她看过效果可再调位置） */
-/* 10-23 T-014：回顾提级后侧栏也不列（一级入口已覆盖）；已下线页不进清单。
-   ⚠️ MORE_NAV 现在是「顶栏更多面板的数据源」，两边必须一致。 */
+/* 10/1 paid plan: vip goes first below the divider (sales entry visible but not crowding study nav; she can adjust the position after seeing it) */
+/* 10-23 T-014: after Review was promoted, it is not listed in the sidebar either (covered by the first-level entry); retired pages stay off the list.
+   ⚠️ MORE_NAV is now the data source of the top-bar "More" panel; the two sides must stay consistent. */
 const MORE_NAV    = ['vip','settings'];
 
-/* ==================== W-UI-1（10-25）更新公告 ====================
-   形态：全站顶部 34px 细条（顶栏 44px 之下），用户侧零学习成本。
-   依据：多邻国 / 扇贝 / 爱听写 / 不背单词四家**都没有显眼的「更新公告」一级入口**，
-   成熟站的公告形态就是「顶部一条细 banner + 设置里一行」；考研帮那种公告栏是资讯站玩法，工具站不适用。
-   数据：data/announce.json（静态）—— 她以后加公告只改这个文件，不动代码。
-   已读：localStorage.hub_anc_read（公告条 / 消息中心 / 公告页三处共用同一份）。
-   ⚠️ 不进 PRIMARY_NAV / MORE_NAV（成熟站都不把它放一级导航）。 */
-/* ⚠️ 用 var 不用 const/let：软导航用 window.eval 逐文件重跑页面脚本，eval 里声明的
-   const/let 只活在那一次 eval 的词法作用域 → 隔壁文件看到的是 undefined（10-23 T-009 实证）。
-   共享外壳虽在「排除表」里不重跑，统一口径省得以后踩。 */
+/* ==================== W-UI-1 (10-25) update announcements ====================
+   Form: a thin 34px strip at the top of every page (below the 44px top bar), zero learning curve for users.
+   Basis: Duolingo / Shanbay / Aitingxie / TabaoDanci **all lack a conspicuous first-level "update announcement" entry**,
+   the mature-site pattern is "a thin banner at top + one line in settings"; the announcement board of a cram-school site is a content-site play, not for a tool site.
+   Data: data/announce.json (static) — she adds announcements by editing only this file, no code changes.
+   Read state: localStorage.hub_anc_read (shared by the announcement bar / message center / announcement page).
+   ⚠️ Not in PRIMARY_NAV / MORE_NAV (mature sites never put it in primary nav). */
+/* ⚠️ Use var, not const/let: soft navigation re-runs page scripts file by file via window.eval; const/let declared inside eval live only in that eval's lexical scope
+   → a neighboring file sees undefined (proven by 10-23 T-009).
+   The shared shell is on the "exclusion list" and is not re-run, but keeping one convention avoids stepping on this later. */
 var ANC_URL = 'data/announce.json';
 var ANC_READ_KEY = 'hub_anc_read';
-/* 🔴 CLS-1（10-26）：本机再存一份「公告清单」，为的是**首帧之前就能决定要不要挂公告条**。
-   为什么必须本机留一份：公告条是 body 直下的 34px 条，网络回来才插 → 把 <main> 推下 34px
-   = 一次完全可见的位移（实测桌面 0.023 / 手机 0.040）。本机有清单 → 启动那一刻就能同步决定，
-   条的挂/摘落在「main 还不可见」的窗口里（见 common-shell.js 的 _bootMainVisible 与放行闸）。 */
+/* 🔴 CLS-1 (10-26): keep another local copy of the "announcement list" so we can decide whether to mount the announcement bar **before the first frame**.
+   Why a local copy is mandatory: the announcement bar is a 34px strip directly under body, inserted only when the network returns → it pushes <main> down 34px
+   = a fully visible layout shift (measured desktop 0.023 / mobile 0.040). With a local list, we can decide synchronously at startup,
+   and mounting/unmounting lands inside the window where "main is not yet visible" (see common-shell.js _bootMainVisible and the release gate). */
 var ANC_STORE_KEY = 'hub_anc_items_v1';
-var _ancCache = null;              // 同一次会话只拉一次 json（软导航换页不重复请求）
-var _ancFetch = null;              // 本次页面生命周期的网络请求（校正用）
+var _ancCache = null;              // fetch the json only once per session (soft navigation page changes do not repeat the request)
+var _ancFetch = null;              // network request for this page lifecycle (for calibration)
 function ancStore(j){
   try{ localStorage.setItem(ANC_STORE_KEY, JSON.stringify(j)); }catch(e){}
 }
-/* 同步吃本机那份清单（没有就返回 null，走网络） */
+/* Synchronously consume the local list (return null if absent, fall back to network) */
 function ancHydrate(){
   if(_ancCache) return _ancCache;
   try{
@@ -166,9 +166,9 @@ function ancMarkRead(ids){
     localStorage.setItem(ANC_READ_KEY, JSON.stringify(Array.from(s)));
   }catch(e){}
   if(typeof ancEnsure === 'function') ancEnsure();
-  if(typeof hubRefreshBell === 'function') hubRefreshBell();   // 消息红点与公告已读同源
+  if(typeof hubRefreshBell === 'function') hubRefreshBell();   // message red dot and announcement read state share the same source
 }
-/* 「新」的判定：7 天内发布的算新（列表页 NEW 角标用；已读过的一律不标） */
+/* Definition of "new": published within 7 days counts as new (for NEW corners on list pages; already-read items are never marked) */
 function ancFresh(a){
   try{
     const d = new Date(String(a && a.date || '') + 'T00:00:00');
@@ -177,41 +177,41 @@ function ancFresh(a){
   }catch(e){ return false; }
 }
 function ancLoad(){
-  /* 语义与改前一致：本次页面只发一次网络请求（软导航换页不重复）；差别只有一个 ——
-     先同步把本机清单读进来，让**调用方在同一个 tick 里**就能决定挂不挂（不等网络）。 */
+  /* Semantics unchanged from before: only one network request per page load (soft navigation page changes do not repeat); only one difference —
+     synchronously read the local list first, so the **caller in the same tick** can decide whether to mount (without waiting for the network). */
   if(_ancFetch) return _ancFetch;
   ancHydrate();
-  /* 用**裸路径**不带 ?v=：这条路径已进 sw.js 的 PRECORE（首访第一帧就能从缓存拿到），
-     且走 stale-while-revalidate —— 她改了 json 后老用户第二次访问自动拿到新版，
-     不必每次改公告都去动 sw.js 的缓存号。带 query 反而会让预缓存永远命中不上。 */
+  /* Use the **bare path** with no ?v=: this path is already in sw.js's PRECORE (available from cache on the first frame of the first visit),
+     and follows stale-while-revalidate — after she edits the json, returning users automatically get the new version on their second visit,
+     with no need to bump sw.js's cache number on every announcement edit. Adding a query would make precache never hit. */
   _ancFetch = fetch(ANC_URL, { cache: 'no-cache' })
     .then(r => r.ok ? r.json() : null)
     .then(j => { _ancCache = (j && Array.isArray(j.items)) ? j : { items: [] }; ancStore(_ancCache); return _ancCache; })
     .catch(() => { if(!_ancCache) _ancCache = { items: [] }; return _ancCache; });
   return _ancFetch;
 }
-/* 启动放行闸用：网络那份到位了没有（失败也算到位 —— 绝不许把启动卡在网络上） */
+/* For the startup release gate: whether the network copy is in place (failure also counts as in place — startup must never be blocked on the network) */
 function ancSettled(){
   return _ancFetch || Promise.resolve(_ancCache || { items: [] });
 }
-/* P0 横幅 A 定版（11-12 她点头「按照那个所有方案的推荐来做」）：
-   全站每个页面顶上那条「单词页重设计上线」开发播报撤干净，顶部不再挂任何公告条，
-   零高度、零维护；要播报的内容去公告页 / 更新日志（公告数据不动、列表照显）。
-   原先「公告条只推最新一条未读」的取舍见 git 历史；现在这里恒返回「没有待显示的一条」，
-   ancEnsure 因此总是走既有的清空分支，那正是每位「已读完公告」用户一直在跑的路径，零新逻辑。
-   只停用顶部横幅：公告数据 ancLoad 与 _ancCache、铃铛红点 hubUnreadCount、公告页列表、
-   已读状态 ancMarkRead、跳转 hubMsgGo，以及下面 ancBarHtml 与 ancBindBar 等停用渲染件
-   全部原样保留，不删不改，避免牵动 22 页共享脚本的既有引用面。 */
+/* P0 banner A finalized (11-12 she approved "go with the recommendation across all options"):
+   the site-wide "vocabulary page redesign is live" developer broadcast strip at the top of every page is removed completely, no announcement bar at the top at all,
+   zero height, zero maintenance; anything to broadcast goes to the announcement page / changelog (announcement data untouched, list still displays).
+   The old tradeoff of "only the latest unread announcement in the bar" is in git history; now this always returns "no item to display",
+   so ancEnsure always takes the existing clearing branch — exactly the path every "all announcements read" user has been running, zero new logic.
+   Only the top banner is disabled: announcement data ancLoad and _ancCache, the bell red dot hubUnreadCount, the announcement page list,
+   read state ancMarkRead, navigation hubMsgGo, and the disabled rendering pieces ancBarHtml and ancBindBar below
+   are all kept as-is, not deleted or changed, to avoid disturbing the existing reference surface of shared scripts on 22 pages. */
 function ancPending(){
   return null;
 }
-/* ANN-1（10-26）：公告条轻量化 —— 标签胶囊换成 6px 小圆点，颜色/尺寸全部交给 CSS 的 .dot / .anc。
-   她 19:4x 看过样子稿（design/_样子稿-公告条轻量化-2026-10-26.html）点头，1:1 还原方案 B：
-     · 删掉 <span class="tag">新</span> / 「维护」胶囊（原来那个胶囊比正文还抢眼）
-     · 加 <span class="dot" aria-hidden="true">（纯装饰，读屏不读）
-     · 底色/字号/高度全在 css/common.css 的 .anc 里，这里不再写任何样式
-   ⚠️ 类名从 light 改成 notice：kind !== 'feature' 的都算 notice（维护/通知），
-      圆点换琥珀、底色仍是浅灰。旧数据里 kind 缺失也走 notice，行为不比以前更响。 */
+/* ANN-1 (10-26): lighter announcement bar — tag pill replaced by a 6px dot, all colors/sizes left to CSS .dot / .anc.
+   She reviewed the mockup around 19:4x (design/_mockup-noticebar-lightweight-2026-10-26.html) and approved a 1:1 reproduction of option B:
+     · remove <span class="tag">New</span> / the "Maintenance" pill (that pill was more eye-catching than the body text)
+     · add <span class="dot" aria-hidden="true"> (pure decoration, screen readers ignore it)
+     · background/font size/height all live in css/common.css's .anc; no styles written here anymore
+   ⚠️ Class name changed from light to notice: everything with kind !== 'feature' counts as notice (maintenance/notice),
+      dot turns amber, background stays light gray. Old data with missing kind also goes to notice, no louder than before. */
 function ancBarHtml(a){
   const notice = a.kind !== 'feature';
   return '<div class="anc' + (notice ? ' notice' : '') + '" id="hubAncBar">'
@@ -221,15 +221,15 @@ function ancBarHtml(a){
     + '<button class="x" type="button" id="hubAncX" title="关闭" aria-label="不再显示这条公告">✕</button>'
     + '</div>';
 }
-/* 挂/摘公告条：挂点 = .hub-topbar 之后（body 直下，sticky 贴 44px 之下）。
-   🔴 无未读时整条不渲染（不占位）—— 这是设计稿第①条验收点。 */
+/* Mount/unmount the announcement bar: mount point = right after .hub-topbar (direct child of body, sticky below 44px).
+   🔴 When there is nothing unread, render nothing (no placeholder) — this is acceptance point ① of the design. */
 function ancEnsure(){
   if(typeof ancLoad !== 'function') return;
   const wantsTop = document.body.getAttribute('data-shell') === 'top';
   const host = document.getElementById('ancBarHost');
   const a = ancPending();
-  /* CLS-1：有本机清单 → 这一刻的「挂 / 不挂」就是最终决定，启动遮罩不必再等网络；
-     没有 → 由 common-shell 的放行闸等 ancSettled（最多 900ms），把插入落进「main 不可见」窗口 */
+  /* CLS-1: with a local list → the "mount / don't mount" decision at this moment is final, the startup mask need not wait for the network;
+     without → common-shell's release gate waits for ancSettled (at most 900ms), landing the insertion inside the "main invisible" window */
   try{ window.__hubAncDecided = !!_ancCache; }catch(e){}
   if(!wantsTop || !a){
     if(host) host.innerHTML = '';
@@ -237,7 +237,7 @@ function ancEnsure(){
   }
   const bar = document.getElementById('hubAncBar');
   const want = ancBarHtml(a);
-  /* 幂等：内容一致就不重画（软导航每页都调 injectNav，重画会让「点 ✕ 后又被画回来」） */
+  /* Idempotent: do not redraw if content is unchanged (soft navigation calls injectNav on every page; redraw would bring back a bar the user just dismissed with ✕) */
   if(bar && bar.parentNode){
     if(bar.getAttribute('data-anc-id') !== a.id){
       bar.outerHTML = want.replace('id="hubAncBar"', 'id="hubAncBar" data-anc-id="' + escapeHtml(a.id) + '"');
@@ -267,20 +267,20 @@ function ancBindBar(){
   if(go) go.addEventListener('click', function(ev){
     ev.preventDefault();
     ancMarkRead([id]);
-    /* 已在公告页 → 不换页，直接让本页开详情（announce.js 的 ancOpen） */
+    /* Already on the announcement page → do not switch pages, just have this page open the detail (announce.js's ancOpen) */
     if((location.pathname.split('/').pop() || '') === 'announce.html'
        && typeof window.ancOpen === 'function'){
       window.ancOpen(id);
       return;
     }
-    /* 🔴 不能直接靠 <a href="announce.html#id"> 走软导航：hubLinkTarget 返回的 url
-       会把 #hash 丢掉（common-shell.js:429），落地后 hash 没了 → 只到列表、不开详情
-       （第 1 批遗留，本批一起修）。hubMsgGo = 软导航落地后再补 hash。 */
+    /* 🔴 Cannot rely on <a href="announce.html#id"> through soft navigation: the url returned by hubLinkTarget
+       drops the #hash (common-shell.js:429), so after landing the hash is gone → only the list shows, no detail
+       (leftover from batch 1, fixed in this batch). hubMsgGo = add the hash back after soft navigation lands. */
     hubMsgGo('announce.html#' + encodeURIComponent(id));
   });
 }
 
-/* 消息/公告的跳转：站内页走软导航（与顶栏其他入口一致），带 #hash 的落地后补 hash。 */
+/* Navigation for messages/announcements: in-site pages use soft navigation (consistent with other top-bar entries), re-add #hash after landing for hashed targets. */
 function hubMsgGo(href){
   const hashPart = href.split('#')[1] || '';
   const url = href.split('#')[0];
@@ -293,21 +293,21 @@ function hubMsgGo(href){
         if(hashPart){ try{ location.hash = hashPart; }catch(e){ location.href = href; } }
       }).catch(function(){ location.href = href; });
       return;
-    }catch(e){ /* 落到下面的整页跳 */ }
+    }catch(e){ /* Falls through to the full-page jump below */ }
   }
   location.href = href;
 }
 
-/* ==================== W-UI-1（10-26）消息中心（铃铛 + 下拉） ====================
-   设计稿 §三。三类消息**全部本地算，零接口**：
-     · 公告     → data/announce.json 里未读的（已读键 hub_anc_read 与公告条共用）
-     · 会员到期 → 本地会员态剩余 ≤3 天（expire 来自既有会员检查的缓存，见 common-sync.js
-                  hubVipExpireCached —— 不发新请求，没缓存就不显示这条，下次检查完自然出现）
-     · 学习提醒 → 今日错词 > 0 或今天还没学习
-   已读态按类型分键：公告用 hub_anc_read；会员/学习提醒不存已读（每次进页面按当前状态
-   重算，过期自然消失 —— 施工书 §3.2 硬口径）。
-   挂点 = 顶栏头像左侧（施工书 §3.1），不进任何导航清单。 */
-var MSG_VIP_LEFT = 3;          // 会员剩余 ≤3 天才提醒
+/* ==================== W-UI-1 (10-26) message center (bell + dropdown) ====================
+   Design spec §3. Three types of messages are **all computed locally, zero endpoints**:
+     · Announcements → unread ones in data/announce.json (read key hub_anc_read shared with the announcement bar)
+     · Membership expiry → local membership state with ≤3 days remaining (expire comes from the cache of the existing membership check, see common-sync.js
+                  hubVipExpireCached — no new request; if there is no cache this item is not shown and appears naturally after the next check)
+     · Study reminder → today's wrong words > 0 or no study yet today
+   Read state uses different keys by type: announcements use hub_anc_read; membership/study reminders store no read state (recomputed each page visit from current state,
+   expiring naturally — spec §3.2 hard requirement).
+   Mount point = left of the avatar in the top bar (spec §3.1), not in any navigation list. */
+var MSG_VIP_LEFT = 3;          // only remind when membership has ≤3 days left
 function hubBellHtml(){
   return '<span class="bell" id="tbBellBtn" title="消息" aria-label="消息" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false" aria-controls="tbBellPop">'
     + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>'
@@ -315,11 +315,11 @@ function hubBellHtml(){
     + '</span>'
     + '<div class="pop" id="tbBellPop" hidden></div>';
 }
-/* 错词数：自定义词库 = DATA.dailyWrong（按日期分桶）所有桶；官方词库 = 独立
-   localStorage ielts_hub_obank_v1 各库的 wrong（按日期分桶）所有桶；去重取并集大小。
-   WRONGBOOK-HISTORY-1：原来只读 [今天] 这一桶，历史错词隔天全漏、顶栏红点归零；
-   改成汇总全部日期桶，与 wb-tabs.js 的 wrongData() 同口径。只读、不写、不碰判分。
-   顶栏在 19 页都在，不能调 practice 页专属的 wbTodayWrongEns()。 */
+/* Wrong-word count: custom word bank = all buckets of DATA.dailyWrong (bucketed by date); official word bank = all buckets of wrong
+   in each bank in the separate localStorage ielts_hub_obank_v1 (bucketed by date); dedupe and take union size.
+   WRONGBOOK-HISTORY-1: originally only [today]'s bucket was read, so historical wrong words were all missed the next day and the top-bar red dot went to zero;
+   changed to aggregate all date buckets, same convention as wrongData() in wb-tabs.js. Read-only, no writes, no scoring touched.
+   The top bar is present on 19 pages and cannot call the practice-page-only wbTodayWrongEns(). */
 function hubWrongCount(){
   const ids = new Set();
   try{
@@ -345,22 +345,22 @@ function hubWrongCount(){
   }catch(e){}
   return ids.size;
 }
-/* ── MSG-DISMISS-1（10-26）：「今天还没学习」误报 ────────────────────────────────
-   她截图里「计划 5/5 项」和「今天还没学习」同屏自相矛盾。根因：本函数只认
-   DATA.sessions 里今天 durationSec>0 的会话，而**勾计划任务、背单词都不写这种 session**
-   （session 靠计时器/交卷写）→ 计划全做完照样判「没学习」。
-   修法：扩成三源任一即算学过（成熟站口径：当天有任何学习痕迹就不催）。
-   🔴 只放宽**判定**，不动任何写入侧 —— sessions 的写法、计时器、交卷逻辑一律不碰。 */
+/* ── MSG-DISMISS-1 (10-26): false "haven't studied today" report ────────────────────────────────
+   In her screenshot "Plan 5/5 items" and "Haven't studied today" appeared together, self-contradictory. Root cause: this function only recognized
+   sessions in DATA.sessions with today's durationSec>0, but **checking off plan tasks and learning words do not write such sessions**
+   (sessions are written by the timer / test submission) → even with all plans done it still judged "not studied".
+   Fix: broaden to any of three sources counting as studied (mature-site convention: any study trace that day means no nudge).
+   🔴 Only relax the **judgment**; do not touch any write side — session writing, timer, and test submission logic are all off-limits. */
 var HUB_MSG_DISMISS_KEY = 'hub_msg_dismiss';
 function hubDismissMap(){
   try{
     var v = JSON.parse(localStorage.getItem(HUB_MSG_DISMISS_KEY) || '{}');
     return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
-  }catch(e){ return {}; }     // 键坏了当空对象 —— 不许抛错把消息中心带崩
+  }catch(e){ return {}; }     // broken key → treat as empty object — never throw and crash the message center
 }
 function hubDismissed(kind){
   var m = hubDismissMap();
-  return m[kind] === todayKey();     // 只挡「今天」，明天自动恢复（催学习本来就该按天）
+  return m[kind] === todayKey();     // only block "today", auto-recovers tomorrow (study nudges are by day anyway)
 }
 function hubMsgDismiss(kinds){
   try{
@@ -374,9 +374,9 @@ function hubMsgDismiss(kinds){
     try{ hubRenderPop(); }catch(e){}
   }
 }
-/* 今日计划里有没有「已完成」的项（第 2 源）。
-   updatedAt 是毫秒时间戳，转日期时按**本地时区**拼（不能用 toISOString，那是 UTC，
-   北京时间 0~8 点会差一整天 —— HANDOFF 记过的老坑）。 */
+/* Does today's plan have any "completed" item (source 2).
+   updatedAt is a millisecond timestamp; when converting it to a date, assemble it in the **local time zone** (do not use toISOString, which is UTC,
+   and would be off by a whole day between 00:00 and 08:00 Beijing time — an old pitfall recorded in HANDOFF). */
 function hubPlanDoneToday(){
   try{
     var t = todayKey();
@@ -396,7 +396,7 @@ function hubPlanDoneToday(){
   }catch(e){}
   return false;
 }
-/* 今日有没有背过词（第 3 源）：沿用 sessions 里同日 type==='word' 的条目，不新造数据源。 */
+/* Whether any words were studied today (source 3): reuse the entries in sessions with type==='word' on the same day; do not create a new data source. */
 function hubWordTouchedToday(){
   try{
     var t = todayKey();
@@ -405,14 +405,14 @@ function hubWordTouchedToday(){
 }
 function hubStudiedToday(){
   const t = todayKey();
-  /* 源①：带时长的会话（原判定，一行未改） */
+  /* Source ①: sessions with a duration (original judgment, not a single line changed) */
   if((DATA.sessions || []).some(x => x && x.date === t && (x.durationSec || 0) > 0)) return true;
-  /* 源②：今日计划有已完成项  ·  源③：今日背过词 */
+  /* Source ②: today's plan has a completed item  ·  Source ③: words studied today */
   if(hubPlanDoneToday()) return true;
   if(hubWordTouchedToday()) return true;
   return false;
 }
-/* 三类消息（每条 {kind, icon, title, sub, time, href, unread}） */
+/* Three kinds of messages (each {kind, icon, title, sub, time, href, unread}) */
 function hubMsgs(){
   const out = [];
   const read = ancReadSet();
@@ -436,7 +436,7 @@ function hubMsgs(){
   }
   const wn = hubWrongCount();
   if(wn > 0){
-    /* MSG-DISMISS-1：错词提醒支持「今天别再提」 */
+    /* MSG-DISMISS-1: wrong-word reminders support "don't mention it again today" */
     if(!hubDismissed('wrong')){
       out.push({ kind:'c', icon:'book', title: wn + ' 个错词该复习了',
         sub:'错词本里攒着，一键重练不占今日配额', time:'', href:'practice.html', unread:true });
@@ -459,8 +459,8 @@ function hubUnreadCount(){
   (( _ancCache && _ancCache.items) || []).forEach(a => { if(a && a.id && !read.has(a.id)) n++; });
   return n + hubMsgs().filter(m => m.kind !== 'a').length;
 }
-/* 红点：未读 > 0 才显示，>99 显示 99+（施工书 §3.1）。
-   🔴 公告 json 是异步拉的 → 每次 ancLoad 到位后都要刷一次，否则首屏红点数少算公告。 */
+/* Red dot: shown only when unread > 0, >99 shows 99+ (spec §3.1).
+   🔴 The announcement json is fetched asynchronously → refresh it every time ancLoad completes, otherwise the first-screen red-dot count undercounts announcements. */
 function hubRefreshBell(){
   const dot = document.getElementById('tbBellDot');
   if(!dot) return;
@@ -500,7 +500,7 @@ function hubBellClose(){
 function hubBindBell(){
   const btn = document.getElementById('tbBellBtn');
   const pop = document.getElementById('tbBellPop');
-  if(!btn || !pop || btn.__bound) return;      // 幂等标记打元素上（软导航重建后是新节点）
+  if(!btn || !pop || btn.__bound) return;      // put the idempotency marker on the element (soft navigation rebuilds it as a new node)
   btn.__bound = true;
   btn.addEventListener('click', function(e){
     e.stopPropagation();
@@ -512,7 +512,7 @@ function hubBindBell(){
   btn.addEventListener('keydown', function(e){
     if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); btn.click(); }
   });
-  /* 点其他地方收起（document 级委托，与头像菜单同款；幂等靠 window 标记） */
+  /* Collapse when clicking elsewhere (document-level delegation, same as the avatar menu; idempotency via a window flag) */
   if(!window.__hubBellDocBound){
     window.__hubBellDocBound = true;
     document.addEventListener('click', function(e){
@@ -525,11 +525,11 @@ function hubBindBell(){
   pop.addEventListener('click', function(e){
     const all = e.target.closest && e.target.closest('#tbBellAll');
     if(all){
-      /* 全部已读 = 公告清零 + 学习/错词两类**按今天 snooze**（MSG-DISMISS-1，10-26）。
-         为什么改：原来只清公告，而「今天还没学习」「N 个错词该复习了」是按当前状态现算的，
-         点完「全部已读」红点立刻原地复活 → 她的感受就是「清也清不掉」（她 18:4x 指截图报的）。
-         口径 = 成熟站的提醒 snooze 到明天（Notion/多邻国同款）：今天不再提，明天自动恢复。
-         会员到期提醒**不进 snooze** —— 它本身就是按状态算的、不该被「已读」抹掉。 */
+      /* Mark all as read = clear announcements + snooze the study/wrong-word two types **for today** (MSG-DISMISS-1, 10-26).
+         Why the change: originally only announcements were cleared, while "haven't studied today" and "N wrong words to review" were recomputed from current state,
+         so the red dot immediately came back after clicking "Mark all read" → her experience was "can't clear it no matter what" (she reported it with a screenshot around 18:4x).
+         Convention = mature-site reminder snooze until tomorrow (same as Notion/Duolingo): no more mentions today, automatic recovery tomorrow.
+         Membership-expiry reminders are **not included in the snooze** — they are themselves state-computed and should not be wiped away by "already read". */
       ancMarkRead(((_ancCache && _ancCache.items) || []).map(a => a.id));
       hubMsgDismiss(['study', 'wrong']);
       hubBellClose();
@@ -541,7 +541,7 @@ function hubBindBell(){
       const ancId = decodeURIComponent((href.split('#')[1] || ''));
       if(ancId) ancMarkRead([ancId]);
       hubBellClose();
-      /* 🔴 用 button + hubMsgGo，不用 <a>：软导航委托会把 #hash 丢掉（见 ancBindBar 注释） */
+      /* 🔴 Use button + hubMsgGo, not <a>: soft navigation delegation drops the #hash (see ancBindBar comment) */
       if(href) hubMsgGo(href);
     }
   });
@@ -549,57 +549,57 @@ function hubBindBell(){
 }
 
 
-// 底部 Tab 标签覆盖：practice 在站内含「单词」，但原型/验收确认为「背词」，单独对齐（不改 PAGES 以免影响桌面侧栏）
+// Bottom Tab label override: practice is "Words" on the site, but the prototype/acceptance confirmed "Word Recitation"; align it separately (do not change PAGES, to avoid affecting the desktop sidebar)
 
-/* 🔴 10-23「计时页删掉」的统一闸门：hidden:true 的页不进任何导航清单。
-   只过滤渲染层，PAGES 本身保留（软导航跳 hidden 页仍有效 —— 进行中的计时会话要跳 timer.html 结算）。 */
+/* 🔴 The unified gate for the 10-23 "drop the timer page" decision: pages with hidden:true are excluded from every navigation list.
+   Only the render layer is filtered; PAGES itself is kept (soft navigation to a hidden page still works — in-progress timer sessions need to jump to timer.html to settle). */
 function isNavHidden(p){ return !!(p && p.hidden); }
 
-/* ===== design/113A3a 落地批：home.html 专属顶栏（胶囊导航 + A3b 搜索框）=====
-   落地顺序（她 10-21 拍板「先做这个」）：先首页+顶栏胶囊，再分页逐个换壳 →
-   本分支只在 current==='home.html' 时走，其他页仍渲染原侧栏（一行未动）。
-   软导航跨边界（home↔其他页）由 common-shell.js softNavigate 触发 injectNav 重建换壳。
-   顶栏样式只在 css/p/home.css（本批仅 home 用；其他页换壳时再上搬 common.css）。
-   搜索框复用侧栏那套 AI 智能搜索（同 id：#sideSearch/#ssPanel/#ssList + bindSideSearch），
-   行为零分叉；A3b 的形态差异只在 CSS（186px 紧凑框 + Ctrl K 角标）。 */
-/* ===== T-001 顶栏二级菜单（10-23 · 依据 `方案\T-001-顶栏二级菜单-v2`）=====
-   只做「下拉」，一级页签视觉本批不动（改下划线式 = 派活清单第二批 2-3）。
-   首页 / 单词 / 回顾 三项没有二级（方案 §四：单词页没有现成分栏，第二批再说）。
-   sub 值 = 目标页里已有的分栏键，与各页自己的 data-* 一一对应，**不另造新分栏**：
-     bank    → #mockTabs 的 data-mtab：reading / listening / writing / speaking
-     speaking→ #tabs 的 data-type：BANK / PRACTICE / MAT
-     writing → #writeTabs 的 data-tab：tpl / bank / score
-     corpus  → #wordTabs 的 data-sub：ls / eb / dict
-     plans   → #planTabs 的 data-ptab：today / plan / history
-   ⚠️ 方案写「句子只剩长难句/听写」——实测证据以代码为准：
-      corpus.html 的 #wordTabs 仍是三项（长难句 ls / 错题 eb / 听写 dict），
-      这里保留的是 corpus 的三个练习 tab，与写作页的回顾区无关。 */
+/* ===== design/113A3a landing batch: home.html-specific top bar (pill nav + A3b search box)=====
+   Landing order (she decided on 10-21 "do this first"): home page + top-bar pills first, then swap the shell on each subpage one by one →
+   this branch runs only when current==='home.html'; other pages still render the original sidebar (not a single line changed).
+   Cross-boundary soft navigation (home↔other pages) triggers injectNav via common-shell.js softNavigate to rebuild and swap the shell.
+   Top-bar styles live only in css/p/home.css (home only in this batch; move them up to common.css when other pages swap shells).
+   The search box reuses the sidebar's AI smart search (same ids: #sideSearch/#ssPanel/#ssList + bindSideSearch),
+   zero behavioral divergence; A3b's shape differences exist only in CSS (186px compact box + Ctrl K badge). */
+/* ===== T-001 top-bar submenu (10-23 · per `plan\T-001-top-bar-submenu-v2`) =====
+   Dropdown only; the visual treatment of primary tabs is untouched in this batch (switching to an underline style = work assignment list, batch 2, items 2-3).
+   Home / Words / Review have no secondary level (plan §4: the Words page has no ready-made sections; defer to batch 2).
+   sub value = an existing section-switch key on the target page, mapped 1:1 to that page's own data-*; **do not invent new sections**:
+     bank    → #mockTabs data-mtab: reading / listening / writing / speaking
+     speaking→ #tabs data-type: BANK / PRACTICE / MAT
+     writing → #writeTabs data-tab: tpl / bank / score
+     corpus  → #wordTabs data-sub: ls / eb / dict
+     plans   → #planTabs data-ptab: today / plan / history
+   ⚠️ The plan says "Sentences now only has complex sentences / dictation" — code is the source of truth here:
+      corpus.html's #wordTabs still has three items (complex sentences ls / error book eb / dictation dict);
+      what is kept here are the three practice tabs for corpus, unrelated to the Writing page's review area. */
 const TB_SUB = {
   bank:     [['阅读','reading'], ['听力','listening']],
   speaking: [['题库','BANK'], ['陪练','PRACTICE'], ['素材','MAT']],
   writing:  [['模板','tpl'], ['语料','bank'], ['评分','score']],
   corpus:   [['长难句','ls'], ['错题','eb'], ['听写','dict']],
-  /* P-1（10-24）：页面内已并成「今天 / 往日」（规划并进今天、历史改叫往日），
-     顶栏二级必须同步 —— 否则桌面下拉还是三个旧项。老值 plan/history 的落地兼容
-     由 js/plans.js:351 的 PLAN_TAB_ALIAS 兜着，这里只管菜单显示。 */
+  /* P-1 (10-24): the page has already merged its sections into Today / Past (Planning folded into Today, History renamed Past),
+     and the top-bar submenu must follow — otherwise the desktop dropdown still shows the three old items. Runtime compatibility for the old plan/history values
+     is covered by PLAN_TAB_ALIAS at js/plans.js:351; this code only controls what the menu displays. */
   plans:    [['今天','today'], ['本周','week'], ['往日','past']],
-  /* 10-23 她「所有药丸的 tab 按钮给删掉，还有回顾页面没有弄下拉栏你一会记得补一下」：
-     这两个页面原来没有二级（方案 §四 里写的「单词/回顾没有分栏」当时是对的 ——
-     它们的分栏控件不叫 pill-tabs 那套 id），但她要的是**所有页面的药丸 tab 都撤**，
-     撤了就得有顶栏二级顶上，否则桌面端没有分栏入口。sub 值就是各页自己的切换键。 */
-  /* WORDBOOK-HOME-1（11-06，她要求）：删掉「单词」悬浮出来的「学习 / 词库」两个子项，
-     点这个 tab 直接进新书架首页；落地态由 js/practice.js 默认切 bank 接管。 */
-  /* R-1 第一批（10-24，她 00:3x 点头）：四项 → 两项，与回顾页重设计合流。
-     ⚠️ 老值 breakdown / overall / speaking 的落地兼容**归 A2 第二批**（页面内联脚本），
-        本批不碰 —— 一条一提交、别抢活，规矩见施工书 §三。
-        本批上线后桌面点「成绩」会先落到原「模考」栏（内容还在，只是没并），
-        A2 第二批做完才是最终形态。 */
+  /* 10-23, she said: "Delete all the pill tab buttons, and remember to add the dropdown for the Review page later":
+     these two pages originally had no secondary level (what plan §4 said — "Words/Review have no sections" — was true at the time;
+     their section controls don't use the pill-tabs id scheme), but what she wanted was **all pill tabs on all pages removed**.
+     Once removed, the top-bar submenu has to take their place, otherwise desktop has no way to switch sections. The sub value is each page's own switch key. */
+  /* WORDBOOK-HOME-1 (11-06, requested by her): remove the two hover subitems Learn / Word Bank under Words;
+     clicking that tab now goes straight to the new bookshelf home; the landed state is handled by js/practice.js defaulting to bank. */
+  /* R-1 batch 1 (10-24, approved by her at 00:3x): four items → two, merged with the Review page redesign.
+     ⚠️ Runtime compatibility for the old values breakdown / overall / speaking belongs to **A2 batch 2** (inline page script);
+        this batch does not touch it — one item per commit, don't step on others' work; see implementation guide §3.
+        After this batch ships, clicking Scores on desktop will land on the old Mock Exam section first (content is still there, just not merged);
+        the final shape only arrives when A2 batch 2 is done. */
   review:   [['成绩','score'], ['轨迹','record']]
 };
-/* sub 的跨页交接：软导航时 location.search 要等 pushState 之后才是新值（见 speaking.js 里
-   senttab 那段注释），而 pushState 在 runPageScript **之后** → 目标页读不到 query。
-   所以点击时先写 sessionStorage，落地页优先读它、读不到再读 URL 参数（整页直达/收藏/刷新走这条）。
-   取用即删，避免下次普通进入该页时被上一次的 sub 劫持。 */
+/* Cross-page handoff for sub: during soft navigation, location.search only becomes the new value after pushState (see the
+   senttab comment in speaking.js), and pushState runs **after** runPageScript → the target page can't read the query.
+   So on click we write sessionStorage first; the landing page reads that first, and falls back to the URL parameter (full-page direct link / bookmark / refresh take this path).
+   Delete it as soon as it is consumed, so a later ordinary visit isn't hijacked by the previous sub. */
 const TB_SUB_KEY = 'hub_sub_';
 function tbSubHandoff(pageId, sub){
   try{ sessionStorage.setItem(TB_SUB_KEY + pageId, sub); }catch(e){}
@@ -618,11 +618,11 @@ function topBarHtml(current){
   const _AV_SET = new Set(['user-f1','user-f2','user-f3','user-f4','user-m1','user-m2','user-m3','user-m4']);
   const _avRaw = (typeof DATA !== 'undefined' && DATA.settings) ? DATA.settings.avatar : '';
   const _avMe2 = 'img/avatars/' + (_AV_SET.has(_avRaw) ? _avRaw : 'user-f1') + '.svg';
-  /* ===== T-003 头像菜单（10-23）=====
-     结构：头像 + 兄弟面板（与 T-001 二级面板同一套 fixed 定位 / 同一套时序常量）。
-     ⚠️ 头像本身**仍是真链接**（点击照常进设置页，任务书硬要求），面板只是悬停附加物。
-     状态行数据源复用现有那套，不另造：登录判定 = DATA.settings.syncCode + authToken()（与
-     js/settings.js:170 renderAuthUI 同口径），昵称 = DATA.settings.name（settings.js:178 的取法）。 */
+  /* ===== T-003 avatar menu (10-23) =====
+     Structure: avatar + sibling panel (same fixed positioning and same timing constants as the T-001 secondary panel).
+     ⚠️ The avatar itself **is still a real link** (clicking goes to Settings as usual, a hard requirement in the task brief); the panel is only a hover add-on.
+     The status row reuses the existing data source, no new one: login check = DATA.settings.syncCode + authToken() (same convention as
+     js/settings.js:170 renderAuthUI), nickname = DATA.settings.name (taken the same way as settings.js:178). */
   const _meLogged = !!(DATA.settings && DATA.settings.syncCode && typeof authToken === 'function' && authToken());
   const _meName = ((DATA.settings && DATA.settings.name) || '').trim()
     || (DATA.settings && DATA.settings.syncCode) || '';
@@ -638,7 +638,7 @@ function topBarHtml(current){
       + '<button class="tb-me-item tb-me-item--danger" type="button" id="tbMeLogout">退出登录</button>'
       + '</div>';
   }else{
-    /* 未登录：状态行就是去登录的入口；三个菜单项保留（进去自然看到登录引导）；不出现「退出登录」。 */
+    /* Not logged in: the status row is the entry point to log in; keep all three menu items (inside, users naturally see the login prompt); do not show Log Out. */
     _meMenu = '<div class="tb-me-menu" id="tbMeMenu">'
       + '<a class="tb-me-head tb-me-head--guest" href="login.html"><b>未登录</b><span>去登录 ›</span></a>'
       + '<a class="tb-me-item" href="settings.html?pane=profile" data-hub-pane="profile">个人设置</a>'
@@ -652,8 +652,8 @@ function topBarHtml(current){
         + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-3.6 4.1-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg></a>')
     + _meMenu
     + '</span>';
-  // 胶囊 = design/113A3 原样：首页/模考/口语/写作/单词/句子/计划 + 「更多」
-  // 10-21 22:4x：PRIMARY_NAV 已摘掉 'timer'，原来那句 `if(pid==='timer') continue;` 随之失效删除。
+  // Pills = as-is from design/113A3: Home / Mock Exam / Speaking / Writing / Words / Sentences / Plans + More
+  // 10-21 22:4x: 'timer' has been removed from PRIMARY_NAV; the old line `if(pid==='timer') continue;` became dead and was deleted.
   let caps = '';
   for(const pid of PRIMARY_NAV){
     const p = pageById(pid); if(!p || isNavHidden(p)) continue;
@@ -663,13 +663,13 @@ function topBarHtml(current){
       caps += '<a class="tb-item' + on + '" href="' + p.file + '" data-id="' + p.id + '">' + escapeHtml(p.name) + '</a>';
       continue;
     }
-    /* 大 tab 本身**仍是真链接**（方案硬要求：加了面板不许让点击失效/变成只展开），
-       面板是它的兄弟节点，用 aria-controls 关联；二级项直接写 HTML，不进 JS 注入。 */
+    /* The primary tab itself **is still a real link** (hard requirement in the plan: adding a panel must not break the click or turn it into expand-only),
+       the panel is its sibling node, linked with aria-controls; secondary items are written directly in HTML, not injected by JS. */
     const pid2 = 'tbsub-' + p.id;
     let items = '';
     for(const kv of sub){
-      /* atSub=1 只做「让落地页知道该切到哪个分栏」，不参与高亮 ——
-         分栏高亮由各页自己的切换函数负责（方案：不许重写各页切换逻辑）。 */
+      /* atSub=1 only tells the landing page which section to switch to; it does not drive highlighting —
+         section highlighting stays with each page's own switch function (the plan forbids rewriting those switch routines). */
       items += '<a class="tb-sub-item" href="' + p.file + '?sub=' + encodeURIComponent(kv[1])
         + '" data-hub-sub="' + escapeHtml(kv[1]) + '" data-sub-page="' + p.file + '">' + escapeHtml(kv[0]) + '</a>';
     }
@@ -680,20 +680,20 @@ function topBarHtml(current){
       + '<div class="tb-sub" id="' + pid2 + '" data-sub-owner="' + p.id + '">' + items + '</div>'
       + '</span>';
   }
-  /* 「更多」面板（10-23 T-014 她拍板瘦身）：回顾已提一级 → 这里只剩 会员/设置；
-     已下线的页不进清单；学生数据由下方权限块追加。 */
+  /* More panel (10-23 T-014, slimming approved by her): Review has been promoted to a primary item → only Membership / Settings remain here;
+     retired pages are not listed; Student Data is appended by the permission block below. */
   let moreItems = '';
   for(const pid of ['vip','settings']){
     const p = pageById(pid); if(!p || isNavHidden(p)) continue;
     moreItems += '<a class="tb-more-item' + (p.file === activeFile ? ' on' : '') + '" href="' + p.file + '" data-id="' + p.id + '">'
       + '<span class="tm-ic">' + p.icon + '</span><span>' + escapeHtml(p.name) + '</span></a>';
   }
-  /* 三级权限（10-22）：管理员在首页顶栏「更多」里也要能进「学生数据」 */
+  /* Three-tier permissions (10-22): admins must also be able to reach Student Data from More in the home top bar */
   if(hubIsAdmin()){
     const tp = pageById('teacher');
     if(tp) moreItems += '<a class="tb-more-item' + (tp.file === current ? ' on' : '') + '" href="' + tp.file + '" data-id="' + tp.id + '">'
       + '<span class="tm-ic">' + tp.icon + '</span><span>' + escapeHtml(tp.name) + '</span></a>';
-    /* 第五批 PERM-ENTRY-1（11-14）：站长面板在顶栏「更多」里同样只给 root（panel_root） */
+    /* Batch 5 PERM-ENTRY-1 (11-14): the Site Admin panel is likewise root-only (panel_root) in the top-bar More menu */
     if(hubIsRoot()){
       const ap = pageById('admin');
       if(ap) moreItems += '<a class="tb-more-item' + (ap.file === current ? ' on' : '') + '" href="' + ap.file + '" data-id="' + ap.id + '">'
@@ -709,34 +709,34 @@ function topBarHtml(current){
     + '</div></nav>'
     + '<div class="tb-right">'
     + '<div class="tb-search">'
-    /* SRCH-UNIFY-1 笔 2（10-28）：顶栏这枚改用统一类 `.ui-field-search` + 导航变体 `--nav`，
-       替换旧的 `.ui-search` / `.ui-search-icon` / `.ui-search-input` 三件套。
-       🔴 `id="sideSearch"` 必须保留：Ctrl K（724 行）与 bindSideSearch（1364 行）都靠它取元素，
-          换 id 会把搜索功能整个打断。同理 `ssPanel` / `ssList` 也原样不动。
-       外观由 `--nav` 变体承载（28px 胶囊 / 12.5 字号 / 右 46px 让位 Ctrl K），与旧值逐项对齐。 */
+    /* SRCH-UNIFY-1 change 2 (10-28): the top-bar field now uses the unified class `.ui-field-search` plus the `--nav` variant,
+       replacing the old `.ui-search` / `.ui-search-icon` / `.ui-search-input` trio.
+       🔴 `id="sideSearch"` must stay: Ctrl K (line 724) and bindSideSearch (line 1364) both look up the element by it;
+          changing the id breaks search entirely. Same for `ssPanel` / `ssList` — leave them untouched.
+       The `--nav` variant carries the appearance (28px pill / 12.5 font size / 46px right padding to make room for Ctrl K), aligned item by item with the old values. */
     + '<label class="ui-field-search ui-field-search--nav" for="sideSearch">'
     + '<svg class="ui-field-search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>'
     + '<input class="ui-field-search-in" type="text" id="sideSearch" placeholder="搜索功能、单词、句子" aria-label="搜索" autocomplete="off" title="输入中文搜功能；输入英文单词 AI 查词" />'
     + '<kbd aria-hidden="true">Ctrl K</kbd>'
     + '<div class="ss-panel" id="ssPanel" hidden><div id="ssList"></div></div>'
     + '</label>'
-    /* 🔴 TB-SEARCH-CLOSE-1（10-28 急修，她 12:4x 报障「头像、铃铛位置都乱套了」）：
-       5e8a7ae6（SRCH-UNIFY-1 笔 2a）把这里从 `<div class="tb-search">…</div>` 改成
-       `<label class="ui-field-search …">…</label>` 时，只换了开闭标签、**丢了外层 `.tb-search` 的 `</div>`**
-       → 这个 div 一直未闭合，浏览器把后面的铃铛 `hubBellHtml()` 与头像 `_meEl` 一路吞进 `.tb-search`，
-       三个元素叠在同一坐标（1063）。宽度 186px 一直是对的，塌的是结构。
-       下面这一行与上面第 704 行的 `<div class="tb-search">` 严格成对，别删。 */
+    /* 🔴 TB-SEARCH-CLOSE-1 (10-28 urgent fix; at 12:4x she reported "the avatar and bell positions are all messed up"):
+       5e8a7ae6 (SRCH-UNIFY-1 change 2a) changed this from `<div class="tb-search">…</div>` to
+       `<label class="ui-field-search …">…</label>`, but only swapped the opening/closing tags and **lost the outer `.tb-search` `</div>`**
+       → the div stayed unclosed, so the browser swallowed the following bell `hubBellHtml()` and avatar `_meEl` into `.tb-search`,
+       stacking all three at the same coordinates (1063). The 186px width was correct all along; what collapsed was the structure.
+       The line below is strictly paired with `<div class="tb-search">` at line 704 above — do not delete it. */
     + '</div>'
-    /* 🔴 10-23 她「把所有页面计时条去掉」→ 顶栏里的计时徽标容器已撤（原来这里是
-       + '<div class="side-timer-wrap" id="sideTimer"></div>'）。renderSideTimer/updateSideTimerBadge 保留
-       （timer.html 的结算走同一份 DATA.activeTimer），但没有容器时两者都是空转。 */
+    /* 🔴 10-23, she said "remove the timer bar from every page" → the timer badge container in the top bar has been removed (this used to be
+       + '<div class="side-timer-wrap" id="sideTimer"></div>'). renderSideTimer/updateSideTimerBadge are kept
+       (timer.html's settlement uses the same DATA.activeTimer), but with no container both are no-ops. */
     + hubBellHtml()
     + _meEl
     + '</div>';
 }
 
 function bindTopBar(){
-  // Ctrl/Cmd+K 聚焦顶栏搜索（A3b）：全文档只绑一次，导航重建不叠监听
+  // Ctrl/Cmd+K focuses the top-bar search (A3b): bind once per document, don't stack listeners on nav rebuild
   if(!window.__hubCmdKBound){
     window.__hubCmdKBound = true;
     document.addEventListener('keydown', (e) => {
@@ -746,9 +746,9 @@ function bindTopBar(){
       }
     });
   }
-  /* T-003：Ctrl + , 打开设置页（照 __hubCmdKBound 同款幂等标记，各起各的名字，互不影响）。
-     ⚠️ 要拦一下「焦点在输入框里」：Ctrl+, 不是输入冲突键，任务书说保持全局生效 —— 但浏览器
-        在部分键盘布局下会把它当系统快捷键（打开偏好设置），e.preventDefault() 必须调。 */
+  /* T-003: Ctrl + , opens Settings (same idempotent guard style as __hubCmdKBound, with its own flag name so they don't interfere).
+     ⚠️ Need to handle "focus is in an input": Ctrl+, is not a conflicting input key and the task brief says keep it global — but browsers
+        treat it as a system shortcut on some keyboard layouts (open Preferences), so e.preventDefault() must be called. */
   if(!window.__hubCmdCommaBound){
     window.__hubCmdCommaBound = true;
     document.addEventListener('keydown', (e) => {
@@ -763,15 +763,15 @@ function bindTopBar(){
   const btn = document.getElementById('tbMoreBtn');
   const panel = document.getElementById('tbMorePanel');
   if(btn && panel){
-    /* 10-23 T-001c：display:none ↔ block 无法过渡。改成「hidden 只控制是否存在，
-       动效全交给 .show 类（opacity + translateY）」—— 与二级面板同一套。 */
+    /* 10-23 T-001c: display:none ↔ block can't transition. Changed to "hidden only controls presence,
+       all animation is handled by the .show class (opacity + translateY)" — same scheme as the secondary panel. */
     const setOpen = open => {
       panel.hidden = !open;
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
       btn.classList.toggle('on', open);
       if(open){
         tbPlacePanel(panel, btn, 'right');
-        /* 先让浏览器拿到一帧「未 show」的状态，再加 show，否则 transition 不跑 */
+        /* Give the browser one frame in the "not shown" state before adding show, otherwise the transition won't run */
         requestAnimationFrame(() => panel.classList.add('show'));
       }else{
         panel.classList.remove('show');
@@ -780,24 +780,24 @@ function bindTopBar(){
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       if(panel.hidden){
-        tbCloseSub();                    // 开「更多」= 关掉任何二级面板（同时只开一个）
+        tbCloseSub();                    // Opening More = close any secondary panel (only one open at a time)
         try{ if(typeof tbCloseMe === 'function') tbCloseMe(); }catch(_){}
       }
       setOpen(panel.hidden);
     });
-    // 点面板外 / Escape 收起；点面板内条目后由软导航换页（导航重建自然收起）
-    /* 🔴 LISTEN-LEAK-1（10-29，她报「全站非常卡顿」的真根因）：
-       这两条原来直接 `document.addEventListener` —— 而 `injectNav()` 每次软导航都跑
-       `nav.innerHTML = topBarHtml()`，**整条顶栏（含这个 btn/panel）都是全新节点**，
-       `bindTopBar()` 于是每换一页就把两条新监听挂上 document，且永不摘除。
-       实测：软导航往返 6 轮，document:click 从 10 涨到 49、keydown 从 7 涨到 51，
-       斜率恒定不收敛 → 一次点击被几十个处理器处理，越逛越卡，量变到质变。
-       ⚠️ 为什么不能照 `__hubCmdKBound` 那样「绑在闭包里捕获的 btn/panel」：
-          那种闸只防「同一组节点重入」。这里每轮都是新节点，闭包里捕获的旧 btn/panel
-          早已被 innerHTML 换掉、成了脱离文档的孤儿，闸拦不住第二次绑定；
-          真绑一次的话，闭包里那份又是孤儿，点新面板外面的关闭逻辑会对着死节点操作 → 面板关不掉。
-       正解 = **全局只绑一次，处理器内部按 id 现取当前节点**（每轮都是活节点）。
-       这也是同函数里 Ctrl+K（:733）与 resize（:786）两条闸没覆盖的真缺口。 */
+    // Click outside the panel / Escape to close; clicking an item inside changes page via soft navigation (nav rebuild closes it naturally)
+    /* 🔴 LISTEN-LEAK-1 (10-29, the real root cause of her "the whole site is very laggy" report):
+       these two used to call `document.addEventListener` directly — but `injectNav()` runs on every soft navigation:
+       `nav.innerHTML = topBarHtml()` means **the entire top bar (including this btn/panel) is made of brand-new nodes**,
+       so `bindTopBar()` attached two fresh listeners to document on every page change and never removed them.
+       Measured: after 6 soft-nav round trips, document:click grew from 10 to 49 and keydown from 7 to 51,
+       a constant slope with no convergence → one click was handled by dozens of handlers, getting laggier the more you browsed, quantity turning into quality.
+       ⚠️ Why we can't use the `__hubCmdKBound` pattern of "bind to btn/panel captured in a closure":
+          that guard only prevents re-entry for the same set of nodes. Here every round creates new nodes; the old btn/panel captured in the closure
+          were replaced by innerHTML long ago and became detached orphans, so the guard can't stop a second binding;
+          if you truly bind only once, the closure's copy is again an orphan, and the close logic for clicks outside the new panel operates on dead nodes → the panel won't close.
+       Correct fix = **bind once globally, and look up the current node by id inside the handler** (a live node every round).
+       This is also the real gap left uncovered by the Ctrl+K (:733) and resize (:786) guards in the same function. */
     if(!window.__tbDocBound){
       window.__tbDocBound = true;
       document.addEventListener('click', (e) => {
@@ -814,7 +814,7 @@ function bindTopBar(){
         if(_b) try{ _b.focus(); }catch(_){}
       });
     }
-    // 视口变化：fixed 定位的面板必须重算，否则窗口缩放后面板会飘在错位处
+    // Viewport change: fixed-position panels must be repositioned, otherwise they drift to the wrong spot after a resize
     if(!window.__tbPlaceBound){
       window.__tbPlaceBound = true;
       window.addEventListener('resize', () => {
@@ -827,20 +827,20 @@ function bindTopBar(){
   }
 }
 
-/* 🔴 10-23 T-001：`.tb-caps` 有 overflow-x:auto（T-014 为 9 项窄屏横滚加的），
-   它会把**绝对定位的子面板整块裁掉**（实测「更多」里的会员/设置 elementFromPoint 命不中）。
-   顶栏本身是 position:fixed → 面板改 fixed + 由这里按触发器矩形算位置，绕开祖先裁剪。 */
+/* 🔴 10-23 T-001: `.tb-caps` has overflow-x:auto (added by T-014 for horizontal scrolling of 9 items on narrow screens),
+   which **clips absolutely positioned child panels wholesale** (measured: Membership/Settings in More couldn't be hit by elementFromPoint).
+   The top bar itself is position:fixed → switch the panel to fixed and compute its position here from the trigger rect, bypassing ancestor clipping. */
 function tbPlacePanel(panel, trigger, align){
   if(!panel || !trigger) return;
   const r = trigger.getBoundingClientRect();
-  /* 🔴 10-23 T-001c：原来按**触发器矩形**的 bottom + 6 定位。但胶囊 tab 只有 27.5px 高、
-     在 44px 顶栏里垂直居中 → bottom = 35.25，加 6 得 41.25 → 面板**插进顶栏里面 3px**
-     （探针实测 inlineTop 41 vs 顶栏底边 44）。她要的是「贴着顶栏底边往下长」，
-     所以改成按**顶栏底边**算：顶栏 bottom + 6px。 */
+  /* 🔴 10-23 T-001c: it used to position from the **trigger rect's** bottom + 6. But a pill tab is only 27.5px tall
+     and vertically centered in the 44px top bar → bottom = 35.25, +6 = 41.25 → the panel **sank 3px into the top bar**
+     (probe measured inlineTop 41 vs top-bar bottom edge 44). What she wanted was for it to grow downward flush with the top bar's bottom edge,
+     so it now computes from the **top bar's bottom edge**: top bar bottom + 6px. */
   const bar = document.querySelector('.hub-topbar');
   const base = bar ? bar.getBoundingClientRect().bottom : r.bottom;
   panel.style.top = Math.round(base + 6) + 'px';
-  // 先放到目标行，量宽度，再做右对齐 / 视口内收（第一次调用时宽度才有值）
+  // Place it on the target row first, measure width, then right-align / pull it inside the viewport (width is only available on the first call)
   panel.style.left = Math.round(r.left) + 'px';
   const w = panel.offsetWidth || 0;
   const vw = document.documentElement.clientWidth || window.innerWidth;
@@ -850,18 +850,18 @@ function tbPlacePanel(panel, trigger, align){
   panel.style.left = Math.round(left) + 'px';
 }
 
-/* ===== T-003 头像菜单的开合逻辑 =====
-   与 T-001 二级面板同一套时序（150ms 出 / 250ms 收）——任务书写 200ms，但方案 §三 定的
-   统一口径是 250ms，且「更多」/头部两个面板行为不一致她一定看得出来，故取 250。
-   移动端不启用（顶栏在 ≤860 本来就不渲染，这里是双保险）；点「更多」必须关掉本面板，反之亦然。 */
+/* ===== T-003 avatar menu open/close logic =====
+   Same timing as the T-001 secondary panel (150ms in / 250ms out) — the task brief says 200ms, but plan §3 sets
+   the unified convention at 250ms, and she would definitely notice inconsistent behavior between More and the header panels, so 250 it is.
+   Disabled on mobile (the top bar isn't rendered at ≤860 anyway; this is belt-and-suspenders); clicking More must close this panel, and vice versa. */
 let _tbMeTimer = null;
 let _tbMeOpen = false;
 function tbMeEl(){ return document.getElementById('tbMeMenu'); }
-/* 🔴 LISTEN-LEAK-1（10-29）：顶栏「更多」面板的**全局收起器**。
-   为什么要在模块级另写一个：原来收起逻辑藏在 bindTopBar 内的 setOpen 闭包里，
-   而 bindTopBar 每轮软导航都重跑、闭包捕获的是那一轮的节点（下一轮就被 innerHTML 换掉）。
-   document 级监听必须全局只绑一次，处理器里没法用某个特定轮次的闭包 —— 只能按 id 现取。
-   这里就是那份「现取」的收起实现，与 setOpen(false) 逐行等价（hidden / aria / on / show 四处）。 */
+/* 🔴 LISTEN-LEAK-1 (10-29): the **global closer** for the top-bar More panel.
+   Why a separate module-level one: the close logic used to live in the setOpen closure inside bindTopBar,
+   but bindTopBar re-runs on every soft navigation and the closure captured that round's nodes (replaced by innerHTML next round).
+   A document-level listener must be bound once globally, and the handler can't use one particular round's closure — it has to look up by id on demand.
+   This is that on-demand close implementation, line-for-line equivalent to setOpen(false) (four places: hidden / aria / on / show). */
 function tbCloseMorePanel(){
   const p = document.getElementById('tbMorePanel');
   const b = document.getElementById('tbMoreBtn');
@@ -879,9 +879,9 @@ function tbCloseMe(){
 function tbOpenMe(){
   if(_tbMeTimer){ clearTimeout(_tbMeTimer); _tbMeTimer = null; }
   if(_tbMeOpen) return;
-  tbCloseSub();                       // 与二级面板互斥
+  tbCloseSub();                       // Mutually exclusive with the secondary panel
   const mp = document.getElementById('tbMorePanel'), mb = document.getElementById('tbMoreBtn');
-  if(mp && !mp.hidden){              // 与「更多」互斥
+  if(mp && !mp.hidden){              // Mutually exclusive with More
     mp.hidden = true;
     if(mb){ mb.setAttribute('aria-expanded', 'false'); mb.classList.remove('on'); }
   }
@@ -893,22 +893,22 @@ function tbOpenMe(){
   _tbMeOpen = true;
   tbPlacePanel(p, b, 'right');
 }
-/* 退出登录：**只调用设置页那套现成逻辑**（authLogout 是 js/settings.js #syncLogoutBtn 背后同一个函数），
-   不新写清 token 的代码 —— 任务书硬要求，否则两处行为会分叉。
-   二次确认文案照抄设置页（'退出登录后停止云同步（本机数据保留）。确定退出？'）。 */
+/* Log out: **call only the existing Settings logic** (authLogout is the same function behind js/settings.js #syncLogoutBtn),
+   don't write new token-clearing code — hard requirement in the task brief, otherwise the two paths diverge.
+   The confirmation copy is copied verbatim from Settings ('After logging out, cloud sync stops (local data is preserved). Log out now?'). */
 async function tbMeLogout(){
   if(!confirm('退出登录后停止云同步（本机数据保留）。确定退出？')) return;
   try{
-    await authLogout();               // ← 与 #syncLogoutBtn 同一个函数（js/common-cloud.js:246）
+    await authLogout();               // ← Same function as #syncLogoutBtn (js/common-cloud.js:246)
   }catch(e){ console.warn('[tb-me] 退出失败', e); }
   tbCloseMe();
   if(typeof authToken === 'function' && !authToken() && typeof injectNav === 'function') injectNav();
 }
-/* Ctrl+, / 菜单项 → 设置页对应分组。
-   settings.html 的四个分组由页内内联脚本的 go(name) 管（data-goto），没有 URL 入口 →
-   这里用和 T-001 同款跨页交接：sessionStorage 放一份，落地页读出来调 go()。
-   ⚠️ 任务书说「?pane= 由 T-002 提供」，但 T-002 还没做；所以参数照写（URL 可读可分享），
-      同时补 sessionStorage —— 软导航时 query 读不到（见 tbSubPending 的注释）。 */
+/* Ctrl+, / menu item → corresponding group in Settings.
+   The four groups in settings.html are managed by the inline page script's go(name) (data-goto); there is no URL entry →
+   use the same cross-page handoff as T-001: put a copy in sessionStorage, and the landing page reads it and calls go().
+   ⚠️ The task brief says "?pane= is provided by T-002", but T-002 isn't done yet; so keep writing the parameter (URL stays readable/shareable),
+      and add sessionStorage as well — query can't be read during soft navigation (see the tbSubPending comment). */
 const TB_PANE_KEY = 'hub_set_pane';
 function tbPaneHandoff(pane){
   try{ sessionStorage.setItem(TB_PANE_KEY, pane); }catch(e){}
@@ -926,7 +926,7 @@ function hubSoftGoToSettings(pane){
   a.href = href;
   a.style.display = 'none';
   document.body.appendChild(a);
-  a.click();                        // 交给全局 onHubLinkClick → softNavigate（模考锁/自愈都在这条路上）
+  a.click();                        // Hand off to the global onHubLinkClick → softNavigate (mock-exam lock / self-healing both live on this path)
   setTimeout(() => a.remove(), 0);
 }
 function bindTopBarMe(){
@@ -935,8 +935,8 @@ function bindTopBarMe(){
   const btn = document.getElementById('tbMeBtn');
   const panel = tbMeEl();
   if(!btn || !panel) return;
-  /* ⚠️ 逐元素标记而不是「窗口级只绑一次」：软导航会重渲染 nav.innerHTML，
-     wrap/面板都是新节点、但 window 标记还在 → 新节点永远绑不上（T-001 踩过的坑）。 */
+  /* ⚠️ Mark per element rather than "bind once at window level": soft navigation re-renders nav.innerHTML,
+     so wrap/panel are new nodes while the window flag remains → new nodes never get bound (a pit T-001 already fell into). */
   if(wrap.getAttribute('data-me-bound') === '1') return;
   wrap.setAttribute('data-me-bound', '1');
 
@@ -972,7 +972,7 @@ function bindTopBarMe(){
       if(first) first.focus();
     }
   });
-  /* 三个分组项：写跨页暗号 + 收起（不 preventDefault，走站内软导航那条路） */
+  /* The three group items: write the cross-page handoff signal + close (no preventDefault; take the in-site soft-navigation path) */
   panel.querySelectorAll('[data-hub-pane]').forEach(item => {
     item.addEventListener('click', () => {
       tbPaneHandoff(item.getAttribute('data-hub-pane'));
@@ -994,12 +994,12 @@ function bindTopBarMe(){
   }
 }
 
-/* ===== T-001 二级面板的悬停逻辑 =====
-   时序照方案 §三（数值是成熟站点实测区间，别自己改）：
-     进入大 tab 150ms 后才展开（防误触）· 离开「tab + 面板」整体 250ms 后收起 ·
-     同一时刻只有一个面板 · Esc 关 · 面板内点击立刻收起再导航 ·
-     移动端/无悬停设备完全不启用（顶栏在 ≤860 本来就不渲染，这里是双保险）·
-     「更多」的点击展开行为一个字不改（切到大 tab 时才关它）。 */
+/* ===== Hover logic for the T-001 secondary panel =====
+   Timing per plan §3 (values are measured ranges from mature sites; don't tweak them):
+     expand 150ms after entering a primary tab (avoid mis-taps) · collapse 250ms after leaving the tab + panel as a whole ·
+     only one panel at a time · Esc closes · click inside the panel closes immediately then navigates ·
+     completely disabled on mobile / no-hover devices (the top bar isn't rendered at ≤860 anyway; this is belt-and-suspenders) ·
+     More's click-to-expand behavior is not changed at all (it's only closed when switching to a primary tab). */
 let _tbSubTimer = null;
 let _tbSubOpenId = null;
 function tbCanHover(){
@@ -1015,17 +1015,17 @@ function tbCloseSub(){
     if(a){ a.classList.remove('tb-open'); a.setAttribute('aria-expanded', 'false'); }
     _tbSubOpenId = null;
   }
-  /* 🔴 10-23 HOTFIX-2（她报「点模考出现的是计划的页面」的根因）：
-     原实现只关 _tbSubOpenId 记着的**那一个**面板。但状态变量与 DOM 会脱钩：
-       · 悬停某个胶囊 150ms 后 tbOpenSub 把它标 .show
-       · 紧接着点链接走软导航 —— 同壳换页**不重建导航**（common-shell.js 的跨壳判断只在
-         home↔其他页时才 injectNav），于是面板 DOM 原封不动留在屏幕上
-       · 面板是 position:fixed 的浮层（top≈50、约 96×144），正好压在内容区顶部：
-         她往下一划要点的第一个东西，其实就是上一页菜单里的某个子项
-         → 实测 elementFromPoint 命中 bank.html?sub=writing / plans.html?sub=today
-         → 表现就是「点 A 出现 B 的页面」，且完全无声
-     修法：这里改成**清掉全部 .tb-sub 的 .show**（不信状态变量，直接对 DOM 收口），
-     并在换页的两处显式调用（onHubLinkClick 导航前 + softNavigate 换完 main 后）。 */
+  /* 🔴 10-23 HOTFIX-2 (root cause of her report "clicking Mock Exam shows the Plans page"):
+     the old implementation only closed the **one** panel recorded in _tbSubOpenId. But state and DOM can drift apart:
+       · hover a pill for 150ms and tbOpenSub marks it .show
+       · then click a link into soft navigation — same-shell page changes **don't rebuild the nav** (common-shell.js only calls injectNav on cross-shell changes,
+         i.e. home↔other pages), so the panel DOM stays on screen untouched
+       · the panel is a position:fixed overlay (top≈50, ~96×144) sitting right on top of the content area:
+         the first thing she swipes down to tap is actually a subitem from the previous page's menu
+         → measured elementFromPoint hit bank.html?sub=writing / plans.html?sub=today
+         → which presents as "click A, get B's page", with no error at all
+     Fix: clear **.show on every .tb-sub here** (don't trust the state variable; close the loop directly on the DOM),
+     and call it explicitly at both page-change points (before onHubLinkClick navigates + after softNavigate swaps main). */
   try{
     document.querySelectorAll('.tb-sub.show').forEach(el => el.classList.remove('show'));
     document.querySelectorAll('.tb-caps .tb-item.tb-open').forEach(a => {
@@ -1042,7 +1042,7 @@ function tbOpenSub(id){
   const el = tbSubEl(id);
   const a = document.querySelector('.tb-caps .tb-item[data-sub-for="' + id + '"]');
   if(!el || !a) return;
-  // 同时只开一个：开二级就把「更多」面板和头像菜单都关掉
+  // Only one at a time: opening a secondary panel closes both the More panel and the avatar menu
   const mp = document.getElementById('tbMorePanel'), mb = document.getElementById('tbMoreBtn');
   if(mp && !mp.hidden){
     mp.hidden = true;
@@ -1058,10 +1058,10 @@ function tbOpenSub(id){
 function bindTopBarSub(){
   const caps = document.querySelector('.tb-caps');
   if(!caps) return;
-  /* ⚠️ 不能拿 .tb-caps 上的标记做「只绑一次」闸门：软导航会重渲染 nav.innerHTML
-     （wrap / 面板全是新节点），但 .tb-caps 这个元素本身是同一个 → 标记还在，
-     新节点就永远绑不上（实测：从首页点进 bank 后二级项点了没反应、也没报错）。
-     所以改成**逐 wrap 标记**：静态属性不会随 innerHTML 重建而残留。 */
+  /* ⚠️ Don't use a flag on .tb-caps as the "bind once" gate: soft navigation re-renders nav.innerHTML
+     (wrap / panels are all new nodes), but the .tb-caps element itself is the same → the flag is still there,
+     so new nodes never get bound (measured: after clicking from Home into bank, secondary items did nothing and threw no error).
+     Hence **mark per wrap**: a static attribute doesn't survive innerHTML rebuilds as a leftover on new nodes. */
   const wraps = caps.querySelectorAll('.tb-cap-wrap');
   if(!wraps.length) return;
   wraps.forEach(wrap => {
@@ -1078,18 +1078,18 @@ function bindTopBarSub(){
       if(!tbCanHover()) return;
       if(_tbSubTimer){ clearTimeout(_tbSubTimer); _tbSubTimer = null; }
       const p = tbSubEl(id);
-      // 面板是 fixed 的，鼠标从 tab 移到面板会先触发 wrap 的 leave 再触发面板 enter，
-      // 这段窗口就是给「跨到面板上」的时间（方案 §三：给她移动鼠标的时间）。
-      // 🔴 10-23 23:1x：250 → 500ms。她报「回顾的实战/口语/轨迹点不进去」，实测点不进去不是
-      //    切换逻辑坏，是这段窗口太短：胶囊 tab 底边 35.25、面板顶 50（顶栏 44 + 6），中间 15px
-      //    空隙里鼠标一离开 tab 就开始倒计时，手一慢面板先收，点下去落在后面的卡片上 = 毫无反应。
-      //    只动这个数字，面板位置/大小/外观/150ms 展开时长一个都没变。
+      // The panel is fixed, so moving the mouse from tab to panel fires wrap's leave before the panel's enter,
+      // This window is the grace period for crossing onto the panel (plan §3: give her time to move the mouse).
+      // 🔴 10-23 23:1x: 250 → 500ms. She reported "Review's Practice / Speaking / Timeline can't be clicked"; measurement showed the failure wasn't
+      //    the switch logic breaking — the window was too short: pill tab bottom 35.25, panel top 50 (top bar 44 + 6), 15px gap in between
+      //    in that gap the countdown starts as soon as the mouse leaves the tab; a slightly slow hand lets the panel close first, so the click lands on the card behind = no response.
+      //    Only this number changed; panel position / size / appearance / the 150ms expand duration were all left untouched.
       const openNow = (p && p.classList.contains('show'));
       if(!openNow) return;
       _tbSubTimer = setTimeout(() => { _tbSubTimer = null; tbCloseSub(); }, 500);
     });
-    /* 面板自己的 hover 也要能取消「离开」计时（fixed 面板在 DOM 上还是 wrap 的后代，
-       但几何上已经和 wrap 不相交，mouseleave 一定会先发生 → 这里的 enter 必须把计时清掉）。 */
+    /* Hovering the panel itself must also cancel the "leave" timer (a fixed panel is still a DOM descendant of wrap,
+       but geometrically no longer intersects it, so mouseleave always fires first → the enter here must clear the timer). */
     panel.addEventListener('mouseenter', () => {
       if(_tbSubTimer){ clearTimeout(_tbSubTimer); _tbSubTimer = null; }
     });
@@ -1098,13 +1098,13 @@ function bindTopBarSub(){
       if(_tbSubTimer){ clearTimeout(_tbSubTimer); _tbSubTimer = null; }
       _tbSubTimer = setTimeout(() => { _tbSubTimer = null; tbCloseSub(); }, 500);
     });
-    /* 键盘：焦点进入大 tab 后按 ↓ 也能展开（不展开就没法 Tab 进二级）。
-       Esc 在 document 层统一关（见下）。 */
-    /* 键盘：焦点进入大 tab 后按 ↓ 也能展开（不展开就没法 Tab 进二级）。
-       Esc 在 document 层统一关（见下）。
-       🔴 10-23 T-001c：Esc 处理里有一句 `if(a) a.focus()`（关掉后把焦点还给 tab）。
-       那个 focus 会再触发本监听 → 150ms 后面板又打开了（探针实测 Esc 后 60ms 关、
-       400ms 又开）。加 `__tbEscJustClosed` 闸：Esc 关掉后 300ms 内忽略 focus 展开。 */
+    /* Keyboard: pressing ↓ after focus enters a primary tab also expands it (without expanding, Tab can't reach the secondary items).
+       Esc is handled globally at document level (see below). */
+    /* Keyboard: pressing ↓ after focus enters a primary tab also expands it (without expanding, Tab can't reach the secondary items).
+       Esc is handled globally at document level (see below).
+       🔴 10-23 T-001c: the Esc handler has `if(a) a.focus()` (return focus to the tab after closing).
+       That focus re-triggers this listener → the panel reopens 150ms later (probe measured: closed 60ms after Esc,
+       open again at 400ms). Added the `__tbEscJustClosed` gate: ignore focus-driven expand for 300ms after an Esc close. */
     a.addEventListener('focus', () => {
       if(!tbCanHover()) return;
       if(a.__tbEscJustClosed && Date.now() - a.__tbEscJustClosed < 300) return;
@@ -1119,8 +1119,8 @@ function bindTopBarSub(){
         if(first) first.focus();
       }
     });
-    /* 二级项点击 → 立刻收起 + 写跨页交接暗号（软导航时 query 读不到，见 tbSubPending 注释）。
-       不 preventDefault：让它走站内软导航那条路（模考锁/自愈刷新都在那套里）。 */
+    /* Secondary item click → close immediately + write the cross-page handoff signal (query can't be read during soft navigation; see the tbSubPending comment).
+       No preventDefault: let it take the in-site soft-navigation path (mock-exam lock / self-healing refresh both live there). */
     panel.querySelectorAll('.tb-sub-item').forEach(item => {
       item.addEventListener('click', () => {
         const page = item.getAttribute('data-sub-page') || '';
@@ -1137,19 +1137,19 @@ function bindTopBarSub(){
       if(e.key === 'Escape' && _tbSubOpenId){
         const a = document.querySelector('.tb-caps .tb-item[data-sub-for="' + _tbSubOpenId + '"]');
         tbCloseSub();
-        /* 🔴 10-23 T-001c：打「刚被 Esc 关掉」的标，让上面的 focus 监听别又把面板展开
-           （ Esc → focus 回 tab → 150ms 后又开 = Esc 按了没关，实测复现过）。 */
+        /* 🔴 10-23 T-001c: mark "just closed by Esc" so the focus listener above doesn't expand the panel again
+           (Esc → focus back to tab → reopen after 150ms = pressing Esc didn't close it; reproduced in testing). */
         if(a){ a.__tbEscJustClosed = Date.now(); a.focus(); }
       }
     });
   }
 }
 
-/* ===== 三级权限（10-22 第二批）：入口显隐 =====
-   🔴 角色**绝不进 DATA**（DATA 整份上云、本机可改）；这里缓存的只是**服务端回的结论**，
-      用途仅限「要不要显示入口」，**不承担鉴权** —— 真正的门在 functions/api/roles.js（fail closed）。
-   缓存键独立（hub_role_v1），服务端回包 no-store；取消管理员后下一次进页面缓存就会被改回 user。
-   为什么要有缓存：injectNav() 是同步渲染，而 /api/roles 是异步的 —— 没有同步值就永远画不出入口。 */
+/* ===== Three-tier permissions (10-22 batch 2): entry visibility =====
+   🔴 The role **never goes into DATA** (the whole DATA object is uploaded to the cloud and locally editable); what is cached here is only **the server's verdict**,
+      used solely for "should we show the entry" and **not for authorization** — the real gate is functions/api/roles.js (fail closed).
+   Separate cache key (hub_role_v1); server responses are no-store; after admin is revoked, the next page entry rewrites the cache back to user.
+   Why cache at all: injectNav() renders synchronously while /api/roles is async — without a synchronous value the entry could never be drawn. */
 const ROLE_CACHE_KEY = 'hub_role_v1';
 let _roleFetching = null, _roleFetchedAt = 0;
 
@@ -1161,12 +1161,12 @@ function hubRoleCached(){
   }catch(e){ return ''; }
 }
 function hubIsAdmin(){ return !!hubRoleCached(); }
-/* 第五批 PERM-ENTRY-1（11-14）：root 判定 —— 「站长面板」入口（预览口径 panel_root）只对它亮 */
+/* Batch 5 PERM-ENTRY-1 (11-14): root check — the Site Admin panel entry (preview convention panel_root) lights up only for root */
 function hubIsRoot(){ return hubRoleCached() === 'root'; }
 
-/* 侧栏「学生数据」右上角那枚「只读」小标签的样式：
-   只为一条导航项动全站 common.css 不值得（要 20 页一起 bump），
-   这里自注入 —— 与 feedback.js 的 #fbStyle 同一套做法。 */
+/* Styles for the small Read Only badge at the top-right of the sidebar's Student Data item:
+   touching global common.css for a single nav item isn't worth it (would require bumping all 20 pages),
+   so inject it locally — same approach as #fbStyle in feedback.js. */
 function injectRoleNavStyle(){
   if(document.getElementById('hubRoleNavStyle')) return;
   try{
@@ -1182,7 +1182,7 @@ function injectRoleNavStyle(){
   }catch(e){}
 }
 
-/* 拉一次自己的角色；变了才重建外壳（避免无谓的侧栏重绘 + 高亮闪烁） */
+/* Fetch our own role once; only rebuild the shell if it changed (avoids needless sidebar repaint + highlight flicker) */
 function hubRefreshRole(force){
   try{
     if(typeof authToken !== 'function' || !authToken()) return Promise.resolve('');
@@ -1215,14 +1215,14 @@ function injectNav(){
   const nav = document.getElementById('mainNav');
   if(!nav) return;
   const current = _hubCurrentFile || normalizePageFile(location.pathname.split('/').pop() || 'home.html');
-  _hubCurrentFile = current;   // 记住真实当前页，供软导航期间被 injectNav 复用（pathname 此时滞后）
+  _hubCurrentFile = current;   // Remember the real current page for injectNav to reuse during soft navigation (pathname lags at that point)
   const pageById = id => PAGES.find(p => p.id === id);
 
-  /* ⭐ 10-22 全站换顶栏（design/116 第 0 批）：壳改成**页面自己声明** ——
-     `<body data-shell="top">` 就是顶栏，没有这个属性就是原 288px 侧栏。
-     旧写法是写死 `current === 'home.html'`，导致每换一页都要改本文件（等于每批都得全站 bump）；
-     现在以后每换一页只改那一页 HTML，本文件不再动。
-     两个概念分开：data-shell = 「用哪种壳」；body.hub-home = 「这是首页驾驶舱」（home.css 的布局靠它）。 */
+  /* ⭐ 10-22 site-wide top-bar switch (design/116 batch 0): the shell is now **declared by the page itself** —
+     `<body data-shell="top">` means top bar; without that attribute, the original 288px sidebar is used.
+     The old approach hardcoded `current === 'home.html'`, so every new page required editing this file (effectively a site-wide bump each batch);
+     from now on, changing a page only touches that page's HTML — this file stays put.
+     Keep the two concepts separate: data-shell = "which shell to use"; body.hub-home = "this is the home cockpit" (home.css layout depends on it). */
   const wantsTop = document.body.getAttribute('data-shell') === 'top';
   if(DATA.settings && DATA.settings.collapsed && !wantsTop) document.body.classList.add('side-collapsed');
 
@@ -1232,34 +1232,34 @@ function injectNav(){
     nav.setAttribute('aria-label', '顶部导航');
     nav.innerHTML = topBarHtml(current);
     bindTopBar();
-    bindSideSearch();     // 顶栏搜索 = 侧栏那套 AI 智能搜索（同 id，逻辑零分叉）
-    renderSideTimer();    // 全局计时徽标（顶栏右侧常驻）
-    /* W-UI-1 公告条：先按已有缓存同步挂一次（软导航换页立刻就在位，不等网络），
-       再拉 json 决定「挂 / 摘」。json 只有 2KB，且同会话只拉一次。 */
+    bindSideSearch();     // Top-bar search = the same AI smart search as the sidebar (same ids, zero logic fork)
+    renderSideTimer();    // Global timer badge (persistent on the right side of the top bar)
+    /* W-UI-1 announcement bar: first mount synchronously from the existing cache (so it's in place immediately on soft navigation, without waiting for the network),
+       then fetch the json to decide mount / remove. The json is only 2KB and is fetched once per session. */
     ancEnsure();
     ancLoad().then(function(){ ancEnsure(); hubRefreshBell(); }).catch(function(){});
-    /* W-UI-1 消息中心：铃铛绑定 + 红点首刷（json 到位后 ancEnsure 的 then 里还会再刷） */
+    /* W-UI-1 message center: bell binding + first red-dot refresh (refreshed again in ancEnsure's then once json arrives) */
     hubBindBell();
     return;
   }
   document.body.classList.remove('hub-home');
-  /* W-UI-1：换回侧栏壳的页面没有顶栏，公告条若从上一页残留要清掉（ancEnsure 内部按
-     data-shell 判定 → 非 top 壳一律摘条）。软导航跨壳时 injectNav 会走到这里。 */
+  /* W-UI-1: pages that switch back to the sidebar shell have no top bar, so a leftover announcement bar from the previous page must be cleared (ancEnsure checks
+     data-shell internally → any non-top shell always removes the bar). injectNav reaches here on cross-shell soft navigation. */
   if(typeof ancEnsure === 'function') ancEnsure();
-  /* ⚠️ 必须显式复位外壳 class：软导航从 home 过来时 nav.className 还是 'hub-topbar'，
-     只换 innerHTML 不换 class → 侧栏内容被塞进 44px 固定顶栏（探针 homea3a 首轮实锤）。 */
+  /* ⚠️ Must explicitly reset the shell class: when soft-navigating from home, nav.className is still 'hub-topbar';
+     changing only innerHTML and not the class → sidebar content gets shoved into the 44px fixed top bar (confirmed by probe homea3a on the first round). */
   nav.className = 'top-nav';
   nav.removeAttribute('aria-label');
 
   let html = '';
-  /* 10/3 头像选择：侧栏品牌位右侧加一枚用户头像（点它跳设置页选头像）。
-     ⚠️ 这里**内联解析**而不是依赖 window.avUserSrc —— 因为 common.js 早于 av-picker.js 执行
-       （av-picker 只在 settings/speaking 引，侧栏是全站 14 页都要显示的）。
-       读 DATA.settings.avatar 存的文件名，非法/未设回退默认；**只存文件名不存图片**。
-     10/13 她无痕截图报「左上角那块有 bug」：根因 = 未登录也渲染默认头像（陌生默认女头像
-       冒出来，且点了跳设置页=未登录用户没有「选头像」的意义）。改为**登录态才显示头像**；
-       未登录 = 同尺寸「登录」入口（人头线条图标，跳 login.html）——侧栏本来没有登录路径，
-       未登录用户只能从落地页/settings 找登录，这个位正好补上。 */
+  /* 10/3 avatar picker: add a user avatar to the right of the brand slot in the sidebar (clicking it jumps to Settings to choose an avatar).
+     ⚠️ Parse inline here instead of relying on window.avUserSrc — because common.js runs before av-picker.js
+       (av-picker is only loaded on settings/speaking, while the sidebar must render on all 14 site pages).
+       Read the filename stored in DATA.settings.avatar; invalid/unset falls back to default; **store only the filename, not the image**.
+     10/13 she sent an incognito screenshot reporting "there's a bug in the top-left area": root cause = rendering the default avatar even when logged out (a stranger's default female avatar
+       showed up, and clicking it went to Settings = meaningless for a logged-out user with no avatar to pick). Changed to **show the avatar only when logged in**;
+       logged out = same-sized Log In entry (line-icon head, jumps to login.html) — the sidebar previously had no login path,
+       so logged-out users could only find login from the landing page/settings; this slot fills that gap. */
   const _AV_SET = new Set(['user-f1','user-f2','user-f3','user-f4','user-m1','user-m2','user-m3','user-m4']);
   const _avRaw = (typeof DATA !== 'undefined' && DATA.settings) ? DATA.settings.avatar : '';
   const _avMe2 = 'img/avatars/' + (_AV_SET.has(_avRaw) ? _avRaw : 'user-f1') + '.svg';
@@ -1273,13 +1273,13 @@ function injectNav(){
     + _meEl
     + '<button id="sideCollapseIn" class="side-collapse-in" type="button" aria-label="收起侧边栏" title="收起侧边栏">⟨</button>'
     + '</div>';
-  /* 🔴 10-23 她「把所有页面计时条去掉」：侧边栏那份计时徽标容器也撤（顶栏那份同批撤）。
-     两个容器都没了 → renderSideTimer()/updateSideTimerBadge() 拿不到 #sideTimer 直接返回，
-     全站不再出现任何计时条/徽标。函数本体保留。 */
-  // AI 智能搜索：输入中文搜站内功能跳转；输入英文单词/词组 AI 查词并自动入词库
-  /* SRCH-UNIFY-1 笔 2（10-28）：侧栏这枚改用统一类 + 侧栏变体 `--side`（45px / 10px 圆角 / 字号 14），
-     替换旧的 `.ui-search` / `.ui-search-icon` / `.ui-search-input`。
-     🔴 `id="sideSearch"` / `ssPanel` / `ssList` 原样保留（bindSideSearch 靠它们取元素）。 */
+  /* 🔴 10-23, she said "remove the timer bar from every page": the sidebar's timer badge container is removed too (the top-bar one went in the same batch).
+     With both containers gone → renderSideTimer()/updateSideTimerBadge() can't find #sideTimer and return immediately,
+     so no timer bar or badge appears anywhere on the site. The function bodies are kept. */
+  // AI smart search: Chinese input searches site features and jumps to them; English words/phrases trigger AI lookup and are auto-added to the word bank
+  /* SRCH-UNIFY-1 change 2 (10-28): the sidebar field now uses the unified class plus the `--side` variant (45px / 10px radius / 14px font),
+     replacing the old `.ui-search` / `.ui-search-icon` / `.ui-search-input`.
+     🔴 `id="sideSearch"` / `ssPanel` / `ssList` stay exactly as they are (bindSideSearch looks up elements by them). */
   html += '<div class="side-search-wrap">'
     + '<label class="ui-field-search ui-field-search--side" for="sideSearch">'
     + '<svg class="ui-field-search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>'
@@ -1288,16 +1288,16 @@ function injectNav(){
     + '<div class="ss-panel" id="ssPanel" hidden><div id="ssList"></div></div>'
     + '</div>';
 
-  // v5：全部平铺无折叠 —— 首页→回顾 一级；设置在分隔线下方
+  // v5: everything flat, no collapsing — Home through Review at top level; Settings below the divider
   html += '<div class="side-primary">';
   for(const pid of PRIMARY_NAV){ const p = pageById(pid); if(p) html += sideItem(p, current); }
   html += '<div class="side-sep" role="separator"></div>';
   for(const pid of MORE_NAV){
-    const p = pageById(pid); if(!p || isNavHidden(p)) continue;   // hidden 页（计时）不进侧栏
+    const p = pageById(pid); if(!p || isNavHidden(p)) continue;   // Hidden page (timer) is not included in the sidebar
     html += sideItem(p, current);
   }
-  /* 三级权限（10-22）：管理员（机构教师 / 系统管理员）才多一格「学生数据」。
-     普通用户 / 未登录 → 一个字都不出现（页面本身另有 fail-closed 门，这里只是别给假入口）。 */
+  /* Three-tier permissions (10-22): only admins (institution teacher / system admin) get the extra Student Data slot.
+     Regular users / logged-out → not a word appears (the page itself has a separate fail-closed gate; this is just about not showing a fake entry). */
   if(hubIsAdmin()){
     const tp = pageById('teacher');
     if(tp){
@@ -1308,8 +1308,8 @@ function injectNav(){
         + '<span class="nav-icon">' + tp.icon + '</span><span class="side-label">' + escapeHtml(tp.name) + '</span>'
         + '<span class="side-ro">只读</span></a>';
     }
-    /* 第五批 PERM-ENTRY-1（11-14）：站长面板 = root 专属（预览口径 panel_root）。
-       teacher 看不到这一格 —— 教师是「看学生」的人，不是「管站」的人。 */
+    /* Batch 5 PERM-ENTRY-1 (11-14): Site Admin panel = root-only (preview convention panel_root).
+       teachers don't see this slot — a teacher is someone who views students, not someone who administers the site. */
     if(hubIsRoot()){
       const ap = pageById('admin');
       if(ap){
@@ -1321,39 +1321,39 @@ function injectNav(){
       }
     }
   }
-  /* 10/5 她 14:36 要求：侧栏/抽屉不再单独挂「意见反馈」入口，**收进设置页最后一个分组**。
-     理由 = 设置页本来就是「个人配置 + 账号 + 反馈」的地方，侧栏条目越加越长反而不是核心功能。
-     ⚠️ 移动端「更多」抽屉（MORE_NAV 那条）**保留** —— 抽屉在窄屏是主导航，
-        反馈从抽屉里挪走会让手机用户找不到入口。桌面侧栏（下面这条）删掉。 */
+  /* 10/5, requested by her at 14:36: no separate Feedback entry in the sidebar/drawer; **fold it into the last group on the Settings page**.
+     Reason = Settings is already the place for personal config + account + feedback; piling more items onto the sidebar just buries the core features.
+     ⚠️ Keep the mobile More drawer (the MORE_NAV one) **as is** — on narrow screens the drawer is the primary navigation,
+        so moving feedback out of it would leave phone users unable to find the entry. Delete the desktop sidebar item (the one below) only. */
   html += '</div>';
   nav.innerHTML = html;
   bindSidebar();
-  bindSideSearch();   // AI 智能搜索（功能跳转 + AI 查词）
-  renderSideTimer();   // 方案1：注入/刷新全局计时徽标（有活动会话才显示）
+  bindSideSearch();   // AI smart search (feature jump + AI word lookup)
+  renderSideTimer();   // Plan 1: inject/refresh the global timer badge (shown only when there's an active session)
 }
 
-/* ===== 侧边栏 AI 智能搜索：中文搜功能跳转 + 英文 AI 查词自动入词库 ===== */
+/* ===== Sidebar AI smart search: Chinese searches features and jumps; English AI lookup auto-adds to the word bank ===== */
 const SIDE_SEARCH_PAGES = [
   { id:'index',     kw:'首页 主页 概览 今日 overview' },
-  /* 10-21 22:4x：'timer' 搜索条目已随入口一起撤掉（搜「计时」不再给出「去计时」结果）。 */
+  /* 10-21 22:4x: the 'timer' search item was removed along with its entry (searching "timer" no longer returns a "go to timer" result). */
   { id:'plans',     kw:'计划 任务 清单 待办 每日 周计划 排程 plan' },
   { id:'practice',  kw:'单词 背单词 背词 词库 词汇 练习 学习 word' },
   { id:'corpus',    kw:'句子 长难句 错题 听写 语料 翻译 解码 sentence' },
   { id:'speaking',  kw:'口语 题库 串题 跟读 影子 part1 part2 part3 speaking' },
   { id:'writing',   kw:'写作 作文 模板 真题 评分 大作文 小作文 task1 task2 writing' },
-  /* NAV-RENAME-2：搜索关键词同时收「机经」与「练习」——她改完显示名，老用户还会照旧习惯搜「练习」，
-     两个词都必须能搜到这一页（搜索结果文案跟随 PAGES.name 显示为「机经」）。 */
+  /* NAV-RENAME-2: accept both "exam recalls" and "practice" as search keywords — after she changed the display name, long-time users will still habitually search "practice",
+     so both terms must find this page (result copy follows PAGES.name and displays as "exam recalls"). */
   { id:'bank',      kw:'机经 模考 题库 机考 刷题 真题 阅读 听力 写作 口语 练习 mock bank' },
   { id:'review',    kw:'回顾 复习 成绩 模考 记录 轨迹 历史 看板 review' },
   { id:'settings',  kw:'设置 配置 同步 api key 账号 数据 导出 导入 settings' },
-  /* 三级权限（10-22）：只对管理员可见，ssMatchPages 里按角色过滤 */
+  /* Three-tier permissions (10-22): visible only to admins, filtered by role in ssMatchPages */
   { id:'teacher',   kw:'学生 数据 学情 老师 教师 机构 管理员 学员 students teacher' },
-  /* 第五批 PERM-ENTRY-1（11-14）：站长面板搜索项，root 专属（ssMatchPages 按 hubIsRoot 过滤） */
+  /* Batch 5 PERM-ENTRY-1 (11-14): Site Admin panel search item, root-only (ssMatchPages filters by hubIsRoot) */
   { id:'admin',     kw:'站长 面板 管理 权限 配置 用户 审计 留痕 admin root' }
 ];
-let _ssAiToken = 0;   // 查词请求序号：过期响应直接丢弃
+let _ssAiToken = 0;   // Word lookup request sequence: drop stale responses outright
 let _ssAiBusy = false;
-let _ssAiQuery = '';  // design/83：在飞请求的查询词（归一后），同词再回车防重复、异词顶替
+let _ssAiQuery = '';  // design/83: query term of the in-flight request (normalized); pressing Enter again with the same term is ignored to avoid duplicates, a different term supersedes it
 
 function ssNormQuery(q){ return String(q || '').trim().toLowerCase().replace(/\s+/g, ' '); }
 function ssHasCn(q){ return /[\u4e00-\u9fff]/.test(q); }
@@ -1362,10 +1362,10 @@ function ssMatchPages(q){
   if(!q) return [];
   const hits = [];
   for(const p of SIDE_SEARCH_PAGES){
-    if(p.id === 'teacher' && !hubIsAdmin()) continue;   // 老师端只对管理员可搜（10-22）
-    if(p.id === 'admin' && !hubIsRoot()) continue;      // 站长面板只对 root 可搜（11-14 第五批）
+    if(p.id === 'teacher' && !hubIsAdmin()) continue;   // Teacher panel is searchable only by admins (10-22)
+    if(p.id === 'admin' && !hubIsRoot()) continue;      // Site Admin panel is searchable only by root (11-14, batch 5)
     const page = PAGES.find(x => x.id === p.id);
-    if(!page || isNavHidden(page)) continue;            // hidden 页（计时）搜不到
+    if(!page || isNavHidden(page)) continue;            // Hidden page (timer) can't be found in search
     const hay = (page.name + ' ' + p.kw + ' ' + (page.desc || '')).toLowerCase();
     if(hay.indexOf(q) !== -1) hits.push(page);
     if(hits.length >= 6) break;
@@ -1373,7 +1373,7 @@ function ssMatchPages(q){
   return hits;
 }
 
-/* 词性归一化（words.js normPos 的内置精简版，全站可用） */
+/* Part-of-speech normalization (built-in slimmed-down version of words.js normPos, available site-wide) */
 function ssNormPos(s){
   s = String(s || '').trim().toLowerCase();
   if(!s) return '';
@@ -1385,15 +1385,15 @@ function ssNormPos(s){
   return Array.from(new Set(out)).join(';');
 }
 
-/* ===== 单词墓碑（9/17）=====
-   背景：practice.js 的「已掌握」与 words.js 的 deleteWord 会往 DATA.deletedIds 写 'en:'+小写
-   作为墓碑，mergeData 的 out.words 每轮合并都按墓碑过滤 → 已掌握/已删的词不会从云端复活。
-   此前只有 words.js 的三条导入路径查墓碑，另外四条「显式加词」入口（corpus/errorbook 的
-   「加入词库」、侧边搜索 AI 查词、通用 ssNewWord 调用方）完全没查 → 后果是「加进去了、
-   toast 也说了成功，下次合并（最长 30s）就被墓碑静默抹掉」，看起来就是同步丢了词。
-   口径（两条并行、不得混用）：
-   - 批量导入（AI 导入 / Excel / 粘贴）→ 命中墓碑就跳过，计数进「跳过已掌握 N 个」；
-   - 显式单个加词（点按钮收这一个词）→ 视为明确的「我要把它加回来」，撤销墓碑再加。 */
+/* ===== Word tombstones (9/17) =====
+   Background: practice.js's Mastered action and words.js's deleteWord write 'en:' + lowercase into DATA.deletedIds
+   as a tombstone; mergeData filters out.words by tombstones on every merge → mastered/deleted words don't resurrect from the cloud.
+   Previously only three import paths in words.js checked tombstones; four other "explicit add" entries (corpus/errorbook's
+   Add to Word Bank, sidebar-search AI lookup, generic ssNewWord callers) checked nothing → result: "it was added,
+   the toast even said success, then the next merge (up to 30s later) silently wiped it by tombstone", which looked like sync lost the word.
+   Rules (two parallel paths, never mix them):
+   - bulk import (AI import / Excel / paste) → skip on tombstone hit, count toward "Skipped N mastered words";
+   - explicit single add (click a button to take this one word) → treat as a clear "I want it back", revoke the tombstone and then add. */
 function wordTombKey(en){ return 'en:' + String(en || '').trim().toLowerCase(); }
 function isWordTombstoned(en){
   return (DATA.deletedIds || []).indexOf(wordTombKey(en)) >= 0;
@@ -1402,7 +1402,7 @@ function addWordTombstone(en){
   const k = wordTombKey(en);
   DATA.deletedIds = Array.isArray(DATA.deletedIds) ? DATA.deletedIds : [];
   if(!DATA.deletedIds.includes(k)) DATA.deletedIds.push(k);
-  // 反向墓碑必须一并撤销：否则这个词一旦「加回来」过，就再也删不掉了
+  // The reverse tombstone must be revoked too: otherwise once a word has been "added back", it can never be deleted again
   if(Array.isArray(DATA.revivedIds)){
     const i = DATA.revivedIds.indexOf(k);
     if(i >= 0) DATA.revivedIds.splice(i, 1);
@@ -1415,15 +1415,15 @@ function clearWordTombstone(en){
     const i = DATA.deletedIds.indexOf(k);
     if(i >= 0){ DATA.deletedIds.splice(i, 1); hit = true; }
   }
-  // 光删本机 deletedIds 不够：另一端那份会在下一次合并里被 union 回来、把词再次抹掉
-  // （探针 ⑨b 复现：A 撤了墓碑，B 一推又回来了）。
-  // revivedIds 与 deletedIds 同口径随同步 union 传播，合并时按 deleted \ revived 生效。
+  // Deleting the local deletedIds alone isn't enough: the other side's copy gets unioned back on the next merge and wipes the word again
+  // (Reproduced by probe ⑨b: A revoked the tombstone, B pushed once and it came back).
+  // revivedIds follows the same convention as deletedIds and propagates via sync union; at merge time the effective rule is deleted \ revived.
   DATA.revivedIds = Array.isArray(DATA.revivedIds) ? DATA.revivedIds : [];
   if(!DATA.revivedIds.includes(k)) DATA.revivedIds.push(k);
   return hit;
 }
 
-/* 新建词条（newWordV12 的内置版，结构与词库 v1.2 完全一致；练习页在线时优先复用） */
+/* Create a word entry (built-in version of newWordV12, structure exactly matches word bank v1.2; reuse the practice page's version when online) */
 function ssNewWord(en, cn){
   if(typeof newWordV12 === 'function'){
     try{ const w = newWordV12(en, cn); if(w) return w; }catch(_){}
@@ -1444,7 +1444,7 @@ function bindSideSearch(){
 
   function renderMatch(){
     const q = ssNormQuery(input.value);
-    /* 10/1 晚（她拍板）：空输入（刚点搜索框还没打字）不弹白色提示框——面板只在有实际内容时出现 */
+    /* Evening of 10/1 (she approved): empty input (just clicked the search box, nothing typed) shows no white hint box — the panel only appears when there is actual content */
     if(!q){ list.innerHTML = ''; hide(); return; }
     const hits = ssMatchPages(q);
     const isEn = q && !ssHasCn(q);
@@ -1461,7 +1461,7 @@ function bindSideSearch(){
     }
     if(!html && !q) html = '<div class="ss-empty">输入中文搜功能跳转；输入英文单词 AI 查词（自动加入词库）</div>';
     else if(!html) html = '<div class="ss-empty">没有匹配的功能' + (isEn ? '，可回车用 AI 查这个词' : '') + '</div>';
-    // design/83：结果卡归属词——输入新词（未回车）时旧词的结果卡丢弃；空 query 不保留任何卡
+    // design/83: result cards belong to a query term — when a new term is typed (before Enter), the old term's cards are discarded; empty query keeps no cards
     const card = list.querySelector('.ss-card');
     const keep = (card && q && card.dataset.word === q) ? card.outerHTML : '';
     list.innerHTML = html + keep;
@@ -1472,18 +1472,18 @@ function bindSideSearch(){
     return '<div class="ss-card"' + (word ? ' data-word="' + escapeHtml(word) + '"' : '') + '>' + inner + '</div>';
   }
 
-  /* ═══ SS-DICT-LOCAL-1（11-04，她报「Ctrl+K 查词太慢」）═══
-     查词提速的第一刀：**先查本地，命中就不发 AI 请求**。
-     为什么值得做：她查的词大部分在六本官方词书里（10154 条去重后 6462 个词），
-     这些词的释义/音标/词性本来就在本地，没必要为它等一次 AI 往返。
-     数据源两条：
-       ① DATA.words —— 她既往 AI 查过、已进词库的词（含她自己加的），最贴近她的记录
-       ② data/official-banks/_index.json —— 六本词书去重合并（418KB raw / 163KB gzip）
-          懒加载：第一次真要用才 fetch；之后常驻内存；失败静默（下次再试）
-     ⚠️ 只做「去掉词尾」方向的变形归一（objections → objection），不做反向派生。
-     命中后**不写词库**：查词卡是「查」不是「加」，她没点「加入词库」就不该动 DATA.words。
-     （原 AI 路径的行为不变：AI 查词仍然自动入词库，那是她早先拍板的产品特性。） */
-  var _ssDictIdx = null;          // null=未加载  [] = 加载完成（可能为空）
+  /* ═══ SS-DICT-LOCAL-1 (11-04, she reported "Ctrl+K word lookup is too slow") ═══
+     First cut at speeding up lookup: **check local data first; on a hit, send no AI request**.
+     Why it's worth doing: most words she looks up are in the six official word books (10,154 entries; 6,462 words after dedupe),
+     whose definitions / IPA / parts of speech are already local — no reason to wait for an AI round trip.
+     Two data sources:
+       ① DATA.words — words she previously looked up with AI and that are in the word bank (including ones she added herself), closest to her own records
+       ② data/official-banks/_index.json — deduped merge of the six word books (418KB raw / 163KB gzip)
+          Lazy-loaded: fetch only on first real use; then kept in memory; failures are silent (retry next time)
+     ⚠️ Only normalize inflections in the "strip suffix" direction (objections → objection); no reverse derivation.
+     On a hit **do not write to the word bank**: a lookup card is for looking up, not adding; unless she clicks Add to Word Bank, DATA.words must not change.
+     (Behavior of the original AI path is unchanged: AI lookup still auto-adds to the word bank — a product decision she approved earlier.) */
+  var _ssDictIdx = null;          // null = not loaded  [] = load complete (may be empty)
   var _ssDictIdxLoading = null;
   var _ssDictIdxFailed = false;
   var _ssDictMap = null;          // Map(lower(en) -> [en,cn,pos,ipa])
@@ -1492,13 +1492,13 @@ function bindSideSearch(){
     if(_ssDictIdx) return Promise.resolve(_ssDictIdx);
     if(_ssDictIdxFailed) return Promise.resolve(null);
     if(_ssDictIdxLoading) return _ssDictIdxLoading;
-    /* 🔴 11-04 B2 红-2（v773 补）：这个 fetch 原来**没有超时**。请求挂住时
-       （连接卡死、弱网掉包但不 RST）_ssDictIdxLoading 永远非空、_ssDictIdxFailed 永远不置位，
-       下面「加载中不落 AI」那条守卫就一直成立 —— 词书内的词永远提示「稍等再回车」，
-       **词书外的词 AI 也永远不触发**，查词整块永久不可用。改前（v769）这个场景至少能落到 AI。
-       修法：AbortController + 20 秒硬超时。20 秒的取法：40KB/s 实测索引要 13 秒（限速下的最慢真实值），
-       30KB/s 极端按比例约 17 秒，取 20 秒覆盖。真挂死的连接不会自己恢复，等 20 秒判失败远好于永久卡死。
-       超时按**失败**处理（_ssDictIdxFailed = true），照原样落 AI —— 宁可走 AI，不能让她查不了词。 */
+    /* 🔴 11-04 B2 red-2 (added in v773): this fetch originally had **no timeout**. When a request hung
+       (connection stalled, weak network dropping packets but no RST), _ssDictIdxLoading stayed non-empty forever and _ssDictIdxFailed was never set,
+       so the "don't fall through to AI while loading" guard below stayed true — words in the word books always showed "wait and press Enter again",
+       and **words outside the books never triggered AI either**, leaving lookup permanently unusable. Before the change (v769), this scenario at least fell through to AI.
+       Fix: AbortController + a hard 20-second timeout. Why 20s: at 40KB/s the index measurably takes 13s (the slowest real value under throttling),
+       at an extreme 30KB/s it's about 17s proportionally, so 20s covers it. A truly dead connection won't recover on its own; failing after 20s is far better than hanging forever.
+       A timeout is treated as **failure** (_ssDictIdxFailed = true) and falls through to AI as before — better to use AI than to leave her unable to look up a word. */
     var dictIdxAbort = typeof AbortController === 'function' ? new AbortController() : null;
     var dictIdxTimer = dictIdxAbort ? setTimeout(function(){ try{ dictIdxAbort.abort(); }catch(e){} }, 20000) : null;
     _ssDictIdxLoading = fetch('data/official-banks/_index.json', dictIdxAbort ? { signal: dictIdxAbort.signal } : undefined)
@@ -1510,17 +1510,17 @@ function bindSideSearch(){
           var row = rows[i];
           if(!row || !row[0]) continue;
           var k = String(row[0]).trim().toLowerCase();
-          if(k && !map[k]) map[k] = row;      // 先出现者优先（六本之间重叠时保留首个）
+          if(k && !map[k]) map[k] = row;      // First seen wins (when the six books overlap, keep the first one)
         }
         _ssDictMap = map;
         _ssDictIdx = rows;
         _ssDictIdxLoading = null;
-        if(dictIdxTimer) clearTimeout(dictIdxTimer);   // 成功也要清，别让页面多挂一个 20 秒定时器
+        if(dictIdxTimer) clearTimeout(dictIdxTimer);   // Clear it on success too; don't leave an extra 20-second timer hanging on the page
         return rows;
       })
       .catch(function(){
-        /* 包含两种：①真失败（HTTP 错/解析错）②20 秒超时被 abort（AbortError）。
-           两种都按失败处理 —— 下一次打开页面会重置 _ssDictIdxFailed 再试一次。 */
+        /* Covers two cases: ① real failure (HTTP error / parse error) ② aborted by the 20-second timeout (AbortError).
+           Both are treated as failure — the next page load resets _ssDictIdxFailed and tries again. */
         _ssDictIdxFailed = true;
         _ssDictIdxLoading = null;
         if(dictIdxTimer) clearTimeout(dictIdxTimer);
@@ -1529,7 +1529,7 @@ function bindSideSearch(){
     return _ssDictIdxLoading;
   }
 
-  /* 常见变形归一：只往「去词尾」一个方向试，最多三轮（unhappiness 这类不追） */
+  /* Common inflection normalization: only try in the strip-suffix direction, at most three rounds (don't chase cases like unhappiness) */
   function _ssDictVariants(w){
     var out = [];
     var seen = {};
@@ -1548,19 +1548,19 @@ function bindSideSearch(){
       else if(/(est)$/.test(base) && base.length > 5) nxt = base.slice(0, -3);
       if(!nxt) break;
       push(nxt);
-      /* 双写辅音（stopped → stop / running → run）：去掉重复的那个字母再试一轮 */
+      /* Doubled consonants (stopped → stop / running → run): drop the duplicated letter and try one more round */
       if(/([b-df-hj-np-tv-z])\1$/.test(nxt)) push(nxt.slice(0, -1));
       base = nxt;
     }
     return out;
   }
 
-  /* 查本地：返回 {en,cn,pos,ipa,src} 或 null */
+  /* Look up locally: returns {en,cn,pos,ipa,src} or null */
   function ssDictLookup(q){
     var key = ssNormQuery(q);
     if(!key) return null;
     var variants = _ssDictVariants(key);
-    /* ① 她的词库（DATA.words）—— 她自己有的记录优先 */
+    /* ① Her word bank (DATA.words) — records she already has take priority */
     var mine = DATA.words || [];
     if(mine.length){
       for(var v = 0; v < variants.length; v++){
@@ -1574,7 +1574,7 @@ function bindSideSearch(){
         }
       }
     }
-    /* ② 官方词书索引（已加载才查；没加载就先返回 null，不阻塞本次查词） */
+    /* ② Official word-book index (query only if loaded; if not loaded, return null first and don't block this lookup) */
     if(_ssDictMap){
       for(var v2 = 0; v2 < variants.length; v2++){
         var row = _ssDictMap[variants[v2]];
@@ -1588,13 +1588,13 @@ function bindSideSearch(){
 
   async function aiLookup(word){
     const wq = ssNormQuery(word);
-    /* SS-DICT-LOCAL-1：先查本地，命中直接出卡、不发请求、不动词库。
-       未命中（或索引还没加载完）就原样走下面的 AI 路径，行为与改动前完全一致。 */
+    /* SS-DICT-LOCAL-1: check local first; on a hit, show the card directly, send no request, and don't touch the word bank.
+       On a miss (or while the index is still loading), fall through to the AI path below exactly as before — behavior is identical to pre-change. */
     if(!ssHasCn(wq)){
       let local = ssDictLookup(wq);
-      /* 第一次查词时索引还没加载：等它一次（上限 1.5 秒），加载完再查一遍。
-         为什么不等到底：线上/弱网 418KB 可能要几秒，不能让她干等；1.5 秒拿不到就走 AI，
-         下次查词索引已经在了（或预热已拉完），照样能本地命中。 */
+      /* Index not loaded yet on the first lookup: wait for it once (cap 1.5s), then query again once loaded.
+         Why not wait indefinitely: 418KB can take several seconds online / on a weak network, and she shouldn't just sit waiting; if it isn't ready in 1.5s, go to AI,
+         and the next lookup will hit locally anyway because the index is then present (or prewarming has finished). */
       if(!local && !_ssDictIdx && !_ssDictIdxFailed){
         await Promise.race([
           ssDictLoadIndex().catch(function(){ return null; }),
@@ -1602,13 +1602,13 @@ function bindSideSearch(){
         ]);
         local = ssDictLookup(wq);
       }
-      /* 🔴 11-04 B2 P2-1：索引**确实正在加载**、只是还没好（_ssDictIdxLoading 非空）时，
-         不能落到 AI 路径。原因：AI 路径会自动把词写进她的词库（她早先拍板的产品特性），
-         于是同一个词「索引就绪前查」和「索引就绪后查」行为不一致 —— 慢网首次查词会写进
-         一条 AI 生成的词条，之后本地命中又不写，词库被污染。B2 在 40KB/s 下实测：
-         索引要 13 秒，这段窗口里连查三个词书内的词，三次全部走了 AI。
-         这里改成给一行提示、不落 AI；索引加载完成后自动恢复本地命中。
-         **只有确实失败（_ssDictIdxFailed）时才按原样落到 AI** —— 那种情况不能让她查不了词。 */
+      /* 🔴 11-04 B2 P2-1: when the index is **genuinely still loading**, just not ready (_ssDictIdxLoading non-empty),
+         we must not fall through to the AI path. Reason: the AI path auto-writes the word into her word bank (a product decision she approved earlier),
+         so the same word behaves differently "before index ready" vs "after index ready" — a first lookup on a slow network writes an AI-generated entry,
+         while later local hits don't write, polluting the word bank. Measured in B2 at 40KB/s:
+         the index takes 13s, and three consecutive lookups of in-book words in that window all went to AI.
+         Changed here to show a one-line hint and not fall through to AI; local hits resume automatically once the index is loaded.
+         **Only on real failure (_ssDictIdxFailed) do we fall through to AI as before** — in that case she must not be left unable to look up a word. */
       if(!local && _ssDictIdxLoading && !_ssDictIdxFailed){
         _ssAiBusy = false;
         var loadingInner = '<div class="sc-head"><span class="sc-en">' + escapeHtml(wq) + '</span></div>'
@@ -1620,10 +1620,10 @@ function bindSideSearch(){
         return;
       }
       if(local){
-        /* 🔴 11-04 B2 红-1：本地命中是新增的提前 return，原来只清 _ssAiBusy、没递增 token。
-           于是还在飞的旧 AI 响应回来时 token 校验仍然通过，会照常渲染卡片**并走 hubSave 写词库**。
-           B2 实测（AI 延迟 3.5s）：查 gewu（AI 等返回）→ 立刻改查 potential（本地命中、卡片正确）
-           → 3.5 秒后卡片被覆盖回 gewu，词库里多出 gewu。递增 token 后过期响应一律丢弃。 */
+        /* 🔴 11-04 B2 red-1: the local hit is a new early return; the old code only cleared _ssAiBusy and didn't increment the token.
+           As a result, when an old AI response still in flight came back, the token check still passed and it rendered the card as usual **and called hubSave to write the word bank**.
+           Measured in B2 (AI delay 3.5s): looked up gewu (waiting on AI) → immediately switched to potential (local hit, correct card)
+           → 3.5s later the card was overwritten back to gewu and gewu appeared in the word bank. Incrementing the token makes stale responses get dropped unconditionally. */
         _ssAiToken++;
         _ssAiBusy = false;
         const lInner = '<div class="sc-head"><span class="sc-en">' + escapeHtml(local.en) + '</span>'
@@ -1641,8 +1641,8 @@ function bindSideSearch(){
         return;
       }
     }
-    // design/83：查词进行中再回车——同词忽略防重复；异词不拦截，新请求顶替旧请求
-    // （旧响应返回时 `token !== _ssAiToken` 判定已会丢弃，finally 也按 token 复位 _ssAiBusy）
+    // design/83: pressing Enter during an active lookup — ignore the same term to avoid duplicates; don't block a different term; the new request supersedes the old one
+    // (When the old response returns, the `token !== _ssAiToken` check already discards it, and finally resets _ssAiBusy by token too)
     if(_ssAiBusy && wq === _ssAiQuery){ return; }
     _ssAiQuery = wq;
     _ssAiBusy = true;
@@ -1658,8 +1658,8 @@ function bindSideSearch(){
 + '{"en":"原词小写","ipa":"英式音标，如 /ɡɪv ʌp/，查不到留空字符串","pos":"词性缩写，多个用;分隔（如 n. 或 n.;v.），词组留空字符串","cn":"简明中文释义；多词性时按词性顺序用；分隔对应"}' },
         { role:'user', content: word }
       ];
-      /* SS-DICT-LOCAL-1：查词开 json_mode —— 让上游走 response_format=json_object，
-         少掉「先解释再输出」的试错，输出 token 少、往返略快。字段不变，aiJson 容错与错误卡路径照旧。 */
+      /* SS-DICT-LOCAL-1: enable json_mode for lookup — make the upstream use response_format=json_object,
+         cutting the "explain first, then output" trial-and-error, with fewer output tokens and a slightly faster round trip. Fields are unchanged; aiJson tolerance and the error-card path are as before. */
       const content = await callRelay('words', messages, 0.3, { json_mode: true, max_tokens: 256 });
       if(token !== _ssAiToken) return;
       const r = aiJson(content);
@@ -1671,9 +1671,9 @@ function bindSideSearch(){
       if(!en) throw new Error('AI 返回的单词为空');
       let existed = false;
       let dup = null;
-      let addedId = null;   // design/83：本次新加入词的 id（撤销按钮用；复活词同样走新增分支）
+      let addedId = null;   // design/83: id of the word newly added this time (for the Undo button; revived words take the add branch too)
       (DATA.words || []).forEach(w => { if(String(w.en || '').trim().toLowerCase() === en) dup = w; });
-      // 已掌握/已删除（墓碑）：显式对它 AI 查词 = 明确的「加回来」→ 撤销墓碑，不再被下次合并抹掉
+      // Mastered/deleted (tombstoned): explicitly running AI lookup on it = a clear "add it back" → revoke the tombstone so the next merge won't wipe it
       const _revived = !dup && isWordTombstoned(en) && clearWordTombstone(en);
       if(dup){
         existed = true;
@@ -1689,7 +1689,7 @@ function bindSideSearch(){
       hubSave();
       const tag = existed ? '✓ 已在词库（释义已补全）'
         : (_revived ? '✓ 已重新加入词库（已从「已掌握」移回）' : '✓ 已自动加入词库（去「单词」页可背诵）');
-      // design/83：喇叭朗读（复用全站 speakQuestion，en-GB）+ 操作行（去背词 / 撤销加入）
+      // design/83: speaker playback (reuse site-wide speakQuestion, en-GB) + action row (Go memorize / Undo add)
       const speakBtn = '<button class="sc-speak" type="button" data-speak="' + escapeHtml(en) + '" aria-label="朗读">'
         + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a9 9 0 0 1 0 12"/></svg></button>';
       const inner = '<div class="sc-head"><span class="sc-en">' + escapeHtml(en) + '</span>' + speakBtn
@@ -1714,14 +1714,14 @@ function bindSideSearch(){
     }
   }
 
-  /* 11-04 SS-DICT-WARM-1（她 11-04 报「搜索个单词出来的太慢了」的收尾）：进站就把查词索引预取出来。
-     B1 实测：页面刚打开就立刻 Ctrl+K 查词要等 0.9~1.2 秒，本地查词本身只有 6~22ms，
-     那段时间全花在首次拉取并解析 data/official-banks/_index.json（六本官方词书去重合并 6462 条，
-     gzip 163KB）上。她正是「进首页马上查」的用法，所以不等她 focus 才开始拉。
-     时机：**等 load 之后**再在 idle 里拉 —— 绝不用预取跟首屏抢带宽
-     （W1 preload 那次就是抢带宽把 FCP 挤慢的教训）。无 requestIdleCallback 的浏览器退 1500ms。
-     失败静默：ssDictLoadIndex 自己 catch 并置 _ssDictIdxFailed，一次失败不反复重试。
-     下面 focus / input 那两处预热一行不动，作为兜底。只预取，不改命中逻辑、不动词库。 */
+  /* 11-04 SS-DICT-WARM-1 (follow-up to her 11-04 report that "looking up a word is too slow"): prefetch the dictionary index on site entry.
+     B1 measurement: hitting Ctrl+K immediately after the page opens takes 0.9~1.2 s, while local lookup itself is only 6~22ms,
+     and that whole gap is spent on the first fetch and parse of data/official-banks/_index.json (six official wordbooks deduplicated/merged into 6462 entries,
+     gzip 163KB). That is exactly her pattern of "searching as soon as the home page loads", so don't wait for focus to start the fetch.
+     Timing: **after load**, fetch in idle only — never let prefetch compete with first paint for bandwidth
+     (the W1 preload incident slowed FCP by doing exactly that). Browsers without requestIdleCallback fall back to 1500ms.
+     Fail silently: ssDictLoadIndex catches on its own and sets _ssDictIdxFailed; one failure does not trigger repeated retries.
+     Leave the two warm-up hooks at focus / input below untouched as a fallback. Prefetch only; don't change match logic and don't touch the wordbook. */
   (function warmDictIndex(){
     function start(){
       if(typeof window.requestIdleCallback === 'function'){
@@ -1736,14 +1736,14 @@ function bindSideSearch(){
 
   input.addEventListener('focus', function(){ renderMatch(); ssDictLoadIndex(); });
   input.addEventListener('input', function(){ renderMatch(); ssDictLoadIndex(); });
-  /* design/83：type=search 原生 × 只触发 search 不触发 input，结果清空后面板要跟着回空态。
-     注意 Chrome 里 Escape 也会清值并触发 search——Escape 分支刚把面板关掉 + blur，
-     此刻 input 已失焦，必须跳过重渲染，否则面板被 search 事件重新弹开。 */
+  /* design/83: native type=search fires only search, not input; when results are cleared the panel must go back to its empty state.
+     Note that in Chrome, Escape also clears the value and fires search — the Escape branch has just closed the panel + blurred,
+     and the input is already unfocused at that point, so skip re-rendering or the search event will pop the panel open again. */
   input.addEventListener('search', () => {
     if(document.activeElement !== input) return;
     renderMatch();
   });
-  // design/83：面板内可键盘选择的项（排除结果卡里的动作按钮，只含 ss-ai 查词条 + 功能跳转项）
+  // design/83: keyboard-selectable items inside the panel (excludes action buttons in result cards; only ss-ai lookup entries + feature-jump items)
   function ssNavItems(){
     return Array.prototype.filter.call(list.querySelectorAll('.ss-item'), el => !el.closest('.ss-card'));
   }
@@ -1753,14 +1753,14 @@ function bindSideSearch(){
   function gotoFile(f){ hide(); input.value = ''; location.href = f; }
 
   input.addEventListener('keydown', (e) => {
-    if(e.isComposing || e.keyCode === 229) return;   // design/83：中文输入法组词中不拦截方向键/回车
+    if(e.isComposing || e.keyCode === 229) return;   // design/83: don't intercept arrow keys/Enter while the Chinese IME is composing
     const nav = ssNavItems();
     if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){
       if(!nav.length) return;
       e.preventDefault();
       let idx = nav.findIndex(el => el.classList.contains('ss-active'));
-      if(e.key === 'ArrowDown') idx = (idx + 1) % nav.length;                       // 循环下移，不越界
-      else idx = (idx <= 0 ? nav.length - 1 : idx - 1);                             // 循环上移
+      if(e.key === 'ArrowDown') idx = (idx + 1) % nav.length;                       // wrap around when moving down; never go out of bounds
+      else idx = (idx <= 0 ? nav.length - 1 : idx - 1);                             // wrap around when moving up
       ssClearActive();
       nav[idx].classList.add('ss-active');
       nav[idx].scrollIntoView({ block:'nearest' });
@@ -1779,7 +1779,7 @@ function bindSideSearch(){
         if(hits[0]){ gotoFile(hits[0].file); }
         return;
       }
-      aiLookup(q);   // 英文：AI 查词
+      aiLookup(q);   // English: AI word lookup
     } else if(e.key === 'Escape'){
       ssClearActive();
       hide(); input.blur();
@@ -1799,10 +1799,10 @@ function bindSideSearch(){
       if(q && !ssHasCn(q)) aiLookup(q);
     }
   });
-  /* design/83：结果卡动作（喇叭朗读 / 撤销加入）——click 委托 + stopPropagation */
+  /* design/83: result-card actions (speaker read-aloud / undo add) — click delegation + stopPropagation */
   panel.addEventListener('click', (e) => {
-    /* SS-DICT-LOCAL-1：本地查词卡的「加入词库」——她不点就不加（查词 != 加词）。
-       走的是全站同一套 ssNewWord + hubSave，字段口径与 AI 路径那条一致，只是不覆盖她已有的值。 */
+    /* SS-DICT-LOCAL-1: "Add to wordbook" on the local-lookup card — nothing is added unless she clicks (lookup != add).
+       It uses the same site-wide ssNewWord + hubSave path, with field semantics identical to the AI path; it just doesn't overwrite values she already has. */
     const addBtn = e.target.closest('[data-local-add]');
     if(addBtn){
       e.stopPropagation();
@@ -1845,23 +1845,23 @@ function bindSideSearch(){
       const wid = undoBtn.dataset.undoId || '';
       if(wid){
         const idx = (DATA.words || []).findIndex(w => w.id === wid);
-        if(idx >= 0) DATA.words.splice(idx, 1);   // 移除本次新增的词条（按 push 时记录的 id）
+        if(idx >= 0) DATA.words.splice(idx, 1);   // remove the entry added this time (by the id recorded at push)
       }
-      addWordTombstone(en);   // 打墓碑（内部同步清 revivedIds），云同步不会把词 union 回来
+      addWordTombstone(en);   // write a tombstone (internally also clear revivedIds) so cloud sync won't union the word back in
       hubSave();
       const c = undoBtn.closest('.ss-card');
       if(c) c.outerHTML = '<div class="ss-card"><div class="sc-cn">已撤销，「' + escapeHtml(en) + '」不会进入背词列表</div></div>';
       toast('已撤销，「' + en + '」不会进入背词列表');
     }
   });
-  /* 🔴 LISTEN-LEAK-1（10-29）：这条原来直接绑在 document 上、无任何闸。
-     软导航每轮 `injectNav()` 重建顶栏/侧栏 → 这里是全新 input/panel 节点 →
-     每轮多一条永摘不掉的 document:click（实测 6 轮后该项从 10 涨到 49）。
-     ⚠️ A2 预警的坑：不能只在 `input` 上挂 `__ssDocBound` 就完事 ——
-        每轮 input 都是新节点、天然没有标记，闸形同虚设，照旧每轮绑一次。
-        而若改成 window 闸 + 闭包捕获当前 panel，闭包里的 panel 下一轮就被 innerHTML 换掉，
-        新搜索框会失去「点外面收起」（修 A 引 B）。
-     正解 = 全局只绑一次，处理器内部按 id 现取当前 panel；新旧节点交替都对着活节点操作。 */
+  /* 🔴 LISTEN-LEAK-1 (10-29): this used to be bound directly on document with no guard at all.
+     Every soft-navigation round, `injectNav()` rebuilds the top bar/sidebar → brand-new input/panel nodes here →
+     one more permanent document:click listener per round (measured: that item went from 10 to 49 after 6 rounds).
+     ⚠️ The trap A2 flagged: putting `__ssDocBound` on `input` alone is not enough —
+        every round's input is a new node with no marker, so the guard does nothing and it still binds once per round.
+        Switching to a window guard + a closure capturing the current panel is no better: that panel is replaced by innerHTML next round,
+        and the new search box loses "click outside to collapse" (fix A, break B).
+     Correct fix = bind once globally and look up the current panel by id inside the handler; whether nodes are old or new, always act on the live node. */
   if(!window.__ssDocBound){
     window.__ssDocBound = true;
     document.addEventListener('click', (e) => {
@@ -1872,11 +1872,11 @@ function bindSideSearch(){
   }
 }
 
-/* ===== 考试页 Option 面板（☰ 菜单：Colour / Size）=====
-   10/12 样子稿 104 v4 统一落地：bank.html 做题页与 writing.html 写作页共用同一份壳
-   （shellHtml/examShellHtml 注入 .ex-menubtn / .ex-option），但 writing.html 不加载 bank.js
-   → 交互必须放 common.js（全站都加载），否则写作页 ☰ 点不动。
-   Colour = name=exCt（整屏反色，类挂 #examRoot）/ Size = name=exTs（三档字号，挂 .ex-split）。*/
+/* ===== Exam-page Option panel (☰ menu: Colour / Size) =====
+   10/12 mockup 104 v4 unified rollout: the bank.html question page and writing.html essay page share the same shell
+   (shellHtml/examShellHtml inject .ex-menubtn / .ex-option), but writing.html does not load bank.js
+   → the interaction must live in common.js (loaded site-wide), or the ☰ on the writing page does nothing.
+   Colour = name=exCt (invert the whole screen; class on #examRoot) / Size = name=exTs (three font-size levels; on .ex-split).*/
 window.showOptSub = function(which){
   var main = document.getElementById('exOptMain');
   var subC = document.getElementById('exOptColour');
@@ -1903,7 +1903,7 @@ document.addEventListener('click', (e) => {
   }
   if(t.closest && t.closest('[data-opback]')){ window.showOptSub(null); return; }
   if((el = t.closest && t.closest('.ex-oprow[data-sub]'))){ window.showOptSub(el.getAttribute('data-sub')); return; }
-  /* 点面板空白处（target 是面板本身，而非列表/按钮）→ 关闭 */
+  /* Click blank area of the panel (target is the panel itself, not a list/button) → close */
   if(t.classList && t.classList.contains('ex-option')){
     t.classList.remove('on');
     return;
@@ -1917,7 +1917,7 @@ document.addEventListener('change', (e) => {
     sp.classList.toggle('ts-xl', t.value === 'xl');
     sp.style.setProperty('--exfs', t.value === 'large' ? '23px' : t.value === 'xl' ? '27px' : '');
     var p1 = document.getElementById('exOptionPanel');
-    if(p1) p1.classList.remove('on');   /* 选完字号立即关面板 —— 面板是 inset:0 全屏覆盖层，不关会挡住后面所有点击（v4 实测踩坑） */
+    if(p1) p1.classList.remove('on');   /* Close the panel immediately after choosing a font size — it is an inset:0 full-screen overlay; leaving it open blocks every click behind it (hit in v4 testing) */
     return;
   }
   if(t.matches && t.matches('#examRoot [name="exCt"]')){
@@ -1930,74 +1930,74 @@ document.addEventListener('change', (e) => {
   }
 });
 
-/* ===== 全站玻璃底栏 dock（移动端 ≤860px 显示，作为移动端主底部导航；桌面用侧栏，不显示）===== */
+/* ===== Site-wide glass bottom dock (shown on mobile ≤860px as the primary bottom navigation; desktop uses the sidebar, so hidden there) ===== */
 /* ==========================================================================
-   10/4 17:55 移动端底部 dock 分组重构（她 17:12 提 + 17:54 拍板「甲版」）
+   10/4 17:55 mobile bottom dock regrouping (raised by her at 17:12 + approved by her at 17:54 as Plan A)
 
-   她的原话（17:12）：
-     「5 个栏…第一个是首页是确定的，然后把剩下的这些栏就是几个归到一个，然后放在一个页面，
-       几个归到一个放一个页面…第二个也可以是计划页，然后第三个页面可以是学习页，
-       学习页面点下去之后可以选择背单词、背口语、写作、句子等等，
-       哦对，然后计划和计时也可以放在一个板块，就是以此类推」
-   拍板（17:54）：**甲版 4 格**；「我的」组**没有错句本**（她不常用），
-     我的组只有 **回顾 / 会员 / 设置** 3 项。
+   Her words (17:12):
+     "5 tabs… the first one is definitely Home, then group a few of the remaining tabs and put them on one page,
+       group a few onto one page… the second could be Plans, the third could be Study,
+       tap into Study and you can choose vocabulary, speaking, writing, sentences, etc.,
+       oh right, and Plans and Timer can go in one section too, and so on"
+   Approval (17:54): **Plan A, 4 slots**; the "Me" group has **no wrongbook** (she doesn't use it often),
+     the Me group has only **Review / VIP / Settings** (3 items).
 
-   ── 为什么改（现状的病）──────────────────────────────────────────────
-   旧 dock = 4 格 +「更多」，13 个页面里 **8 个全藏在「更多」弹层**（vip/review/corpus/
-   writing/timer/settings/wrongbook）—— 句子、写作、计时这些**每天都要用**的页面被埋到
-   第二层，找东西要「点更多 → 再找」。她 12:10 报过一次「入口找不到」，这次是彻底重做。
+   ── Why the change (what's wrong now) ────────────────────────────────────────────
+   Old dock = 4 slots + "More"; of 13 pages, **8 were all buried in the "More" sheet** (vip/review/corpus/
+   writing/timer/settings/wrongbook) — pages like sentences, writing and timer, which are **used every day**, were on the
+   second level, so finding anything meant "tap More → look again". She reported "can't find the entry" at 12:10 once; this is a complete rebuild.
 
-   ── 新的结构（GROUPED_DOCK，单一数据源）──────────────────────────────
-     首页   → 直达 home.html（她 17:12 明确「第一个是首页是确定的」）
-     计划   → 组：plans / timer（她原话「计划和计时也可以放在一个板块」）
-     学习   → 组：practice / speaking / writing / corpus（17:54 拍板：不含计时）
-     我的   → 组：review / vip / settings
+   ── New structure (GROUPED_DOCK, single source of truth) ──────────────────────────
+     Home   → direct to home.html (she made it explicit at 17:12: "the first one is definitely Home")
+     Plans  → group: plans / timer (her words: "Plans and Timer can go in one section too")
+     Study  → group: practice / speaking / writing / corpus (approved at 17:54: no timer)
+     Me     → group: review / vip / settings
 
-   ── 为什么不进组、当场跳页 ───────────────────────────────────────────
-   首页组只有 1 项 → 弹列表是多余的一次点击，直接跳。她 17:54 问「计划要不要也弹列表」，
-   选了「弹」→ 计划组虽然只有 2 项也照样弹，保持 4 格交互一致（点哪格都是同一种行为）。
+   ── Why some groups don't open a list but jump straight to a page ──────────────────
+   Home group has only 1 item → a list would be one pointless extra tap, so jump directly. At 17:54 she asked "should Plans also show a list?",
+   and chose "show it" → the Plans group still shows a list even with only 2 items, keeping all 4 slots consistent (any slot behaves the same way).
 
-   ── 错句本（wrongbook）去哪了 ───────────────────────────────────────
-   她 17:54 明说「我记得我的里面没有这个错句本」—— 但文件真实存在（writing.html 有入口、
-   sidebar 也有）。**本轮按她说的从「我的」组移除**，但**不删页面、不删侧栏入口**
-   （她自己以后想用还能从侧栏/写作页进）。⚠️ 若她之后发现还需要，加回「我的」组即可。
+   ── Where did the wrongbook go ───────────────────────────────────────────────────
+   At 17:54 she said outright, "I don't think my section has this wrongbook" — but the file really exists (entry in writing.html,
+   also in the sidebar). **This round removes it from the "Me" group as she asked**, but **does not delete the page or the sidebar entry**
+   (she can still enter from the sidebar/writing page if she wants it later). ⚠️ If she later finds she needs it again, just add it back to the "Me" group.
    ========================================================================== */
 
-/* 11-12 她点头「错句本不留」：写作页回顾区与 PAGES 兼容条目已一并收干净。 */
+/* 11-12 she approved "don't keep the wrongbook": the writing-page review section and the PAGES compatibility entry have both been cleaned up. */
 
-/* 分组定义：唯一的结构来源。g.page 存在 = 直达；无 page = 弹组面板。 */
+/* Group definitions: the single source of structure. g.page present = direct jump; no page = open the group panel. */
 const GROUPED_DOCK = [
   { id:'index',  label:'首页', icon:'<path d="M3 11l9-8 9 8M5 10v10h14V10"/>', page:'index' },
-  /* 🔴 10-21 22:4x 计时撤掉后，计划组只剩「计划」一项 → 中间层 plans-hub 失去意义（她 22:1x 原话
-     「计划这个模块点进去不应该就是纯是计划吗」）。这里改成**直达 plans.html**，
-     少一次点击；plans-hub.html 变成孤儿页（文件先留着，随时可回滚）。 */
+  /* 🔴 10-21 22:4x after Timer was removed, the Plans group had only "Plans" left → the intermediate plans-hub lost its purpose (her words at 22:1x:
+     "shouldn't tapping the Plans module just take you straight to Plans?"). Changed here to **direct to plans.html**,
+     one fewer tap; plans-hub.html is now an orphan page (keep the file for now, rollback is always available). */
   { id:'plans',  label:'计划', icon:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4"/>',
     page:'plans', members:['plans'] },
-  /* 🔴 11-05 手机端补「回顾」入口（她报的「轨迹页进不去」真因）——
-     手机端整个顶栏 #mainNav 是 display:none，而「回顾 / 成绩 / 轨迹」三个链接只在顶栏二级菜单里，
-     首页那张「回顾」卡在手机上也是 w=0 不可见 → 手机用户**没有任何一步可达**的路径进回顾页，
-     更别说直接落「轨迹」。这里补一格直达入口，插在「计划」之后、「我的」之前。
-     - page:'review'：直达 review.html（本组只有 1 项，无需 members，与首页组同口径）。
-     - icon 取 ICON.review 里的 path 裸串：injectGlobalDock 会用 svgOf() 自己再包一层 <svg viewBox…>，
-       直接传 ICON.review（那本身就是完整 <svg>）会产生嵌套 svg 标签。
-     - ⚠️ 底栏 href 由 PAGES[g.page].file 拼出（见 injectGlobalDock），**链路不吃 query** ——
-       所以这里只能落裸 review.html（落点在概览卡顶部），做不到「一进去就落在记录/轨迹栏」；
-       要带 ?sub=record 需在 injectGlobalDock 的 href 拼接里加 (g.query||'')，属禁区外的一处改动，
-       已报领头牛待裁，本笔不擅自做。 */
+  /* 🔴 11-05 add a "Review" entry on mobile (the real cause of her "can't get to the timeline page" report) —
+     on mobile the entire top bar #mainNav is display:none, and the three links "Review / Scores / Timeline" live only in the top-bar submenu,
+     while the "Review" card on the home page is also invisible at w=0 on mobile → mobile users have **no reachable path at all** to the review page,
+     let alone landing directly on "Timeline". Add a direct slot here, inserted after "Plans" and before "Me".
+     - page:'review': direct to review.html (this group has only 1 item, so no members needed, same rule as the Home group).
+     - icon takes the bare path string from ICON.review: injectGlobalDock wraps it in <svg viewBox…> itself via svgOf(),
+       passing ICON.review directly (already a full <svg>) would produce nested svg tags.
+     - ⚠️ the dock href is built from PAGES[g.page].file (see injectGlobalDock), and **the chain does not accept a query** —
+       so this can only land on bare review.html (at the top of the overview card); it can't land straight on the record/timeline tab;
+       adding ?sub=record would require adding (g.query||'') to the href construction in injectGlobalDock, a change outside the allowed area,
+       already escalated to the lead for a decision; not doing it unilaterally in this pass. */
   { id:'review', label:'回顾', icon:'<path d="M5 4v16h15"/><path d="M9 14v4M13 10v8M17 6v12"/>', page:'review' },
   { id:'study',  label:'学习', icon:'<path d="M4 19.5V6a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-1.5z"/><path d="M4 19.5A2 2 0 0 1 6 18h13"/>',
     page:'study',     members:['practice','speaking','writing','bank','corpus'] },
-  /* timer 早在 10-21 就已从 members 撤掉（commit 47d39f9），这里不动。 */
-  /* 11-05：me.members 移除 'review' —— 防底栏高亮漂移（review.html 现由上面新增的 review 组接住，
-     若两个组都认它，dockGroupOfPage 取先命中的那个，高亮会不稳定）。
-     me 组页（me.html）自身的高亮不受影响：它靠 g.page==='me' 命中（靠 page 不靠 members）；
-     me 组页里那张「回顾」卡片**保留不动** —— 删卡等于砍掉一个她可能已在用的入口，属她没要求的变化。 */
+  /* timer was already removed from members back on 10-21 (commit 47d39f9); leave it alone here. */
+  /* 11-05: remove 'review' from me.members — prevent dock highlight drift (review.html is now caught by the new review group above;
+     if two groups both claim it, dockGroupOfPage takes whichever matches first and the highlight becomes unstable).
+     The Me group page (me.html) itself is unaffected: it matches via g.page==='me' (by page, not members);
+     the "Review" card inside the Me group page is **left untouched** — deleting the card would remove an entry she may already be using, a change she didn't ask for. */
   { id:'me',     label:'我的', icon:'<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
     page:'me',        members:['vip','settings'] }
 ];
 
-/* 当前页属于哪个 dock 组 —— injectGlobalDock（首屏高亮）与 updateActiveNav（软导航高亮）
-   共同用这一个判定，避免两处口径漂移（漂移过一次：探针从学习组点进 writing.html 后 dock 全灰）。 */
+/* Which dock group the current page belongs to — injectGlobalDock (first-paint highlight) and updateActiveNav (soft-nav highlight)
+   share this single check to avoid the two drifting apart (it drifted once: after the probe tapped into writing.html from the Study group, the dock went all grey). */
 function dockGroupOfPage(file){
   if(!file) return null;
   const byId = id => PAGES.find(x => x.id === id);
@@ -2018,9 +2018,9 @@ function injectGlobalDock(){
   let inner = '';
   for(const g of GROUPED_DOCK){
     const on = (g.id === curGroup) ? ' active' : '';
-    /* 10/4 18:42 她拍板「我要一整个界面就行了」-> 四格**全部是 <a> 直达整页**：
-       首页 -> home.html；计划/学习/我的 -> 各自的组页（plans-hub / study / me）。
-       组内模块再由组页里的卡片跳原页面（plans.html / timer.html / …），原页面零改动。 */
+    /* 10/4 18:42 she approved "I just need one whole screen" -> all four slots are **<a> links straight to a full page**:
+       Home -> home.html; Plans/Study/Me -> their own group pages (plans-hub / study / me).
+       Modules inside a group then jump to the original pages via cards on the group page (plans.html / timer.html / …); original pages need zero changes. */
     const file = (pageById(g.page) || {}).file || (g.page + '.html');
     inner += '<a class="ui-menu-item dock-group-item' + on + '" href="' + file + '"'
       + ' data-dock-group="' + g.id + '" data-id="' + g.page + '"'
@@ -2032,19 +2032,19 @@ function injectGlobalDock(){
   dock.className = 'ui-menu ui-menu-grouped';
   dock.setAttribute('aria-label', '快捷导航');
   dock.innerHTML = inner;
-  /* 10/8 晚：仅在「真触屏 + 窄屏」设备注入底栏（与 common.css 的媒体条件同口径）。
-     电脑端放大到 150% 时宽度虽 <860px，但指针是鼠标 → 不注入、不加 has-dock（连净空都不占）。 */
+  /* Evening of 10/8: inject the dock only on devices with a real touchscreen + narrow viewport (same criteria as the media query in common.css).
+     On desktop zoomed to 150%, the width may be <860px but the pointer is still a mouse → don't inject and don't add has-dock (not even the clearance). */
   const isTouchPhone = (() => { try { return window.matchMedia('(max-width:860px) and (hover:none) and (pointer:coarse)').matches; } catch (e) { return false; } })();
   if (!isTouchPhone) return;
   document.body.appendChild(dock);
   document.body.classList.add('has-dock');
 
-  /* 10/2 dock 重设计（她拍板）：实测 dock 真实高度写进 :root 的 --dock-h。
-     全站「内容区净空 / 浮钮锚点 / toast / 额度轻条」一律读这个变量，不写死 88px。
-     为什么必须实测：safe-area（iPhone 34 / iPad 20）+ 系统字号放大都会让高度浮动，
-     写死数字在真机上必然对不上——本批要消灭的正是「dock 上方 20px 幽灵白带」。
-     h > 0 守卫是必须的：沉浸态（模考 / 背词全屏）dock 是 display:none，rect 高 0，
-     照写会把 --dock-h 打成 0px 导致净空塌掉。 */
+  /* 10/2 dock redesign (approved by her): measure the dock's real height and write it into :root as --dock-h.
+     Site-wide "content clearance / floating-button anchor / toast / quota bar" all read this variable; never hard-code 88px.
+     Why it must be measured: safe-area (iPhone 34 / iPad 20) plus system font scaling both make the height fluctuate,
+     and a hard-coded number is guaranteed to mismatch on a real device — this batch exists to kill the "20px ghost white band above the dock".
+     The h > 0 guard is mandatory: in immersive mode (mock exam / full-screen vocabulary) the dock is display:none and rect height is 0,
+     writing that anyway would set --dock-h to 0px and collapse the clearance. */
   const syncDockH = () => {
     const h = Math.round(dock.getBoundingClientRect().height);
     if(h > 0) document.documentElement.style.setProperty('--dock-h', h + 'px');
@@ -2056,14 +2056,14 @@ function injectGlobalDock(){
 }
 
 
-/* ===== 全站 + 浮动按钮（已砍，9/16 之之反馈不知道它是干嘛的：全站仅计划页有 data-fab-add 接杆，
-   且 fab 挂 body 上软导航残留，其他页面点了静默无效 = 死按钮。原 injectFab() 已删。）===== */
+/* ===== Site-wide + floating button (removed; on 9/16 Zhi Zhi said she didn't know what it was for: site-wide only the Plans page had a data-fab-add hook,
+   and the fab hung off body and survived soft navigation; on every other page tapping it silently did nothing = a dead button. The old injectFab() has been deleted.) ===== */
 
-/* ===== S-1（10-24）统一搜索框清空按钮 =====
-   一处绑定、全站生效：监听 `.ui-field-search-in` 的 input → 有值显示 ✕、无值隐藏；
-   点 ✕ → 清空 + **派发 input 事件**（必须派发，否则页面自己的过滤逻辑不知道值已经清了，
-   这是最容易漏的一步）+ 焦点回输入框。
-   ⚠️ 只服务新类 `.ui-field-search`，不碰 `.ui-search-input` 的任何行为（红线）。 */
+/* ===== S-1 (10-24) unified search-box clear button =====
+   Bind once, works site-wide: listen for input on `.ui-field-search-in` → show ✕ when there's a value, hide it when empty;
+   tap ✕ → clear + **dispatch an input event** (dispatching is mandatory, otherwise the page's own filter logic doesn't know the value was cleared,
+   the easiest step to miss) + put focus back in the input.
+   ⚠️ Only serves the new class `.ui-field-search`; do not touch any behavior of `.ui-search-input` (hard line). */
 function initSearchClear(){
   const bindOne = inp => {
     if(inp.__fsBound) return;
@@ -2078,13 +2078,13 @@ function initSearchClear(){
       inp.value = '';
       sync();
       inp.focus();
-      /* 派发 input 让页面过滤逻辑收到「值已清」—— 不派发的话列表会停在筛选后的样子 */
+      /* Dispatch input so the page's filter logic learns "value cleared" — without it the list stays in its filtered state */
       try{ inp.dispatchEvent(new Event('input', { bubbles: true })); }catch(e){}
     });
     sync();
   };
   document.querySelectorAll('.ui-field-search-in').forEach(bindOne);
-  /* 幂等：软导航换 main 会插入新节点，用 MutationObserver 兜住后插入的输入框 */
+  /* Idempotent: soft navigation swaps main and inserts new nodes, so use MutationObserver to catch inputs inserted later */
   if(!window.__fsObserver && window.MutationObserver){
     window.__fsObserver = new MutationObserver(muts => {
       for(const m of muts){
@@ -2101,11 +2101,11 @@ function initSearchClear(){
   }
 }
 
-/* ===== 列表页即时搜索（配合统一搜索框 .ui-field-search 使用） =====
-   用法：<input class="ui-field-search-in" data-search-input data-search-target="#planList" />
-   过滤目标容器内「直接子元素」的文本；空查询恢复全部显示。无匹配选择器时安全跳过。
-   ⚠️ SRCH-UNIFY-1 笔 2（10-28）：本函数按 `[data-search-input]` 属性取元素，与类名无关，
-      所以旧类 `.ui-search-input` 下线不影响它；示例里只把类名换成新的，避免后人照着抄旧类。 */
+/* ===== Instant search on list pages (used with the unified search box .ui-field-search) =====
+   Usage: <input class="ui-field-search-in" data-search-input data-search-target="#planList" />
+   Filters the text of "direct children" inside the target container; an empty query restores everything. Safely no-ops if the selector matches nothing.
+   ⚠️ SRCH-UNIFY-1 item 2 (10-28): this function selects elements by the `[data-search-input]` attribute, independent of class name,
+      so retiring the old class `.ui-search-input` doesn't affect it; the example only swaps in the new class so nobody copies the old one. */
 function initListSearch(){
   document.querySelectorAll('[data-search-input]').forEach(inp => {
     const sel = inp.getAttribute('data-search-target');
@@ -2124,15 +2124,15 @@ function initListSearch(){
   });
 }
 
-/* ===== 方案1 · 全局计时徽标（侧边栏常驻，解决 P1 不可见 + P3 跨页结束） =====
-   设计红线：徽标只读活动会话状态、不新增任何计时实例；计时/恢复逻辑仍在 timer.js，
-   本模块只做"呈现"与"结束"。活动会话来源：优先 window.active（计时页实时对象），
-   否则回退 localStorage（loadActive）以覆盖"从未访问计时页、但会话已持久化"的场景。 */
+/* ===== Option 1 · global timer badge (always in the sidebar; fixes P1 invisible + P3 cross-page stop) =====
+   Design hard line: the badge only reads active-session state and creates no timer instance; timing/resume logic stays in timer.js,
+   this module only does "render" and "stop". Active session source: prefer window.active (the live object on the timer page),
+   otherwise fall back to localStorage (loadActive) to cover "never visited the timer page, but a session was persisted". */
 function getActiveSession(){
   if(window.active) return window.active;
   try { return loadActive(); } catch(e){ return null; }
 }
-/* 轻量刷新：只更新时长数字 + 暂停态，绝不重建 DOM（避免打断停止按钮点击） */
+/* Light refresh: only update the duration number + paused state; never rebuild the DOM (avoids interrupting a stop-button click) */
 function updateSideTimerBadge(){
   const box = document.getElementById('sideTimer');
   if(!box) return;
@@ -2142,7 +2142,7 @@ function updateSideTimerBadge(){
     if(window.__sideTimerTick){ clearInterval(window.__sideTimerTick); window.__sideTimerTick = null; }
     return;
   }
-  /* 显示口径与悬浮条一致：倒计时模式显示剩余时间（floatDisplaySec），否则正计时 */
+  /* Display rule matches the floating bar: in countdown mode show remaining time (floatDisplaySec), otherwise count up */
   const dispSec = floatDisplaySec(a);
   const live = document.getElementById('sideTimerLive');
   if(live) live.textContent = fmtHMS(dispSec);
@@ -2153,7 +2153,7 @@ function ensureSideTimerTick(){
   if(window.__sideTimerTick) return;
   window.__sideTimerTick = setInterval(updateSideTimerBadge, 1000);
 }
-/* 构建/隐藏徽标；仅在"无→有"过渡时重建 DOM 并绑定事件，避免每秒重建丢事件 */
+/* Build/hide the badge; only rebuild the DOM and bind events on the "none → present" transition, so per-second rebuilds don't drop handlers */
 function renderSideTimer(){
   const box = document.getElementById('sideTimer');
   if(!box) return;
@@ -2167,7 +2167,7 @@ function renderSideTimer(){
     box.innerHTML =
       '<div class="side-timer running-badge" id="sideTimerBadge" role="button" tabindex="0" title="点击回到计时页">'
       + '<span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>'
-      + '<span class="st-name">' + escapeHtml(a.subName || a.moduleName || '学习') + '</span>'   /* 9/17 任务名优先 */
+      + '<span class="st-name">' + escapeHtml(a.subName || a.moduleName || '学习') + '</span>'   /* 9/17: task name takes priority */
       + '<span class="st-live" id="sideTimerLive">00:00:00</span>'
       + '<button class="st-stop" id="sideTimerStop" type="button" title="结束本次计时">结束</button>'
       + '</div>';
@@ -2180,15 +2180,15 @@ function renderSideTimer(){
   updateSideTimerBadge();
   ensureSideTimerTick();
 }
-/* 结束按钮：在计时页走 timer.js 原生的 stopSession（保证计时页 UI 一致、零逻辑重复）；
-   其它页用 common.js 的 DOM 安全版 stopActiveSession（数据落库 + 同步计时页 DOM 若存在）。 */
+/* Stop button: on the timer page use timer.js's native stopSession (keeps timer-page UI consistent, zero duplicated logic);
+   on other pages use common.js's DOM-safe stopActiveSession (persist data + sync the timer-page DOM if it exists). */
 function sideStopClick(){
   if(document.getElementById('liveTimer') && typeof stopSession === 'function'){ stopSession(); }
   else if(typeof window.stopActiveSession === 'function'){ window.stopActiveSession(); }
 }
-/* 根据 moduleId/subId 补全 moduleName/subName；本地锚点只存 id 没存名字，
-   跨页结束时若直接从 loadActive() 取，会缺名字导致记录显示成「学习」。
-   以后 persistLocalActive 会同时写名字，但旧锚点和异常数据仍靠这里兜底。 */
+/* Fill in moduleName/subName from moduleId/subId; the local anchor stores only ids, not names,
+   so on a cross-page stop, reading loadActive() directly would lack names and the record would show as "Study".
+   Later persistLocalActive will also write the names, but old anchors and malformed data still rely on this fallback. */
 function resolveTimerNames(a){
   if(!a) return { moduleName:'学习', subName:'学习' };
   let moduleName = a.moduleName || '';
@@ -2202,11 +2202,11 @@ function resolveTimerNames(a){
   }
   return { moduleName: moduleName || '学习', subName: subName || moduleName || '学习' };
 }
-/* 生僻词黑名单（系统规则，全站唯一数据源）：素材生成(materials.js)与串题(speaking.js)两端共用同一份。
-   只用于拼装给 AI 的提示词文本，**禁止对 AI 输出做正则过滤**（删词会把句子删残）。 */
+/* Rare-word blacklist (system rule, single source of truth site-wide): shared by material generation (materials.js) and topic chaining (speaking.js).
+   Only for assembling prompt text sent to the AI; **never regex-filter AI output** (deleting words would mangle sentences). */
 window.FORBIDDEN_WORDS = ['landmark','construct','symbolize','architecture','breathtaking',
   'incredible','entrepreneurship','cognitive','authentic'];
-/* 跨页安全结束：复用 timer.js stopSession 的数据语义，但不依赖计时页 DOM（data.js 全局函数即可完成）。 */
+/* Safe cross-page stop: reuse the data semantics of timer.js stopSession without depending on timer-page DOM (data.js globals are enough). */
 window.stopActiveSession = function(){
   const a = window.active || (function(){ try{ return loadActive(); }catch(e){ return null; } })();
   if(!a) return;
@@ -2217,7 +2217,7 @@ window.stopActiveSession = function(){
   const totalSec = Math.round((endTs - a.startTs)/1000);
   const pauseSec = Math.round(totalPauseMs/1000);
   const durationSec = Math.max(0, totalSec - pauseSec);
-  // 入库去重：同一 timerId 只结算一次（防双端各自结束 → 两段计时叠加进当日统计）
+  // Persist dedupe: settle the same timerId only once (prevents both ends stopping independently → two segments stacking into the day's totals)
   const already = DATA.sessions.some(s => s.timerId && s.timerId === a.timerId);
   if(!already && durationSec > 0 && typeof playChime === 'function') playChime();
   if(!already && durationSec > 0){
@@ -2228,21 +2228,21 @@ window.stopActiveSession = function(){
       startTs: a.startTs, endTs, durationSec, pauseSec
     });
   }
-  // toast 文案需要名字：无条件计算（names 只在上方 if 块内声明的话，出了块就访问不到 → ReferenceError）
+  // toast copy needs names: compute unconditionally (if names were declared only inside the if block above, it would be out of scope → ReferenceError)
   const names = resolveTimerNames(a);
-  clearActive();                                   // 清本地恢复锚 点
-  // 云镜像同步结束（对齐 timer.js stopSession 的口径）：不标记的话浮窗按 DATA.activeTimer
-  // 继续显示幽灵计时，且另一端 30s 轮询合并 _mergeActiveTimer 时拿不到 ended → 不清态、可二次入库
+  clearActive();                                   // clear the local restore anchor
+  // sync the "ended" state to the cloud mirror (aligned with timer.js stopSession): without the marker the floating bar follows DATA.activeTimer
+  // and keeps showing a ghost timer; the other end's 30s poll merge _mergeActiveTimer won't see ended → state isn't cleared and a second persist becomes possible
   if(DATA.activeTimer && !DATA.activeTimer.ended && (!DATA.activeTimer.timerId || DATA.activeTimer.timerId === a.timerId)){
     DATA.activeTimer = { timerId: a.timerId, ended: true, updatedAt: Date.now(), lastBeat: 0 };
   }
-  // 广播 ended：计时页恢复逻辑见此即清态、不二次入库。
-  // broadcastEnded 定义在 timer.js（仅计时页加载）；其他页跨页结束时不存在，必须守卫，
-  // 否则此处 ReferenceError 会中断后续 window.active 清理 + hubSave 落盘 + toast（实测崩溃路径）。
+  // Broadcast ended: the timer-page restore logic sees it and clears state without a second persist.
+  // broadcastEnded is defined in timer.js (loaded only on the timer page); it doesn't exist on other pages during a cross-page stop, so guard it,
+  // otherwise a ReferenceError here would abort the following window.active cleanup + hubSave persist + toast (crash path confirmed in testing).
   if(typeof broadcastEnded === 'function') broadcastEnded(a.timerId);
   window.active = null;
   hubSave();
-  // 同步计时页 DOM（仅在计时页有效，避免回看时还显示旧的"进行中"）
+  // sync timer-page DOM (only effective on the timer page; avoids still showing the old "in progress" on revisit)
   const liveTimer = document.getElementById('liveTimer');
   if(liveTimer){ liveTimer.textContent = '00:00:00'; liveTimer.style.color = ''; }
   const stopBtn = document.getElementById('stopBtn'); if(stopBtn) stopBtn.disabled = true;
@@ -2263,13 +2263,13 @@ function sideItem(p, current){
 }
 function bindSidebar(){
   const nav = document.getElementById('mainNav');
-  // 移动端抽屉：点击任一导航项后自动收起
+  // Mobile drawer: auto-collapse after tapping any nav item
   nav.querySelectorAll('.side-item').forEach(a => {
     a.addEventListener('click', () => {
       if(window.matchMedia('(max-width:860px)').matches){ document.body.classList.remove('nav-open'); syncNavToggle(); }
     });
   });
-  // 桌面展开态常驻「收起」按钮
+  // Persistent "Collapse" button in the desktop expanded state
   const cin = document.getElementById('sideCollapseIn');
   if(cin){ cin.addEventListener('click', toggleSidebar); }
   ensureMobileChrome();
@@ -2285,19 +2285,19 @@ function syncNavToggle(){
 }
 
 function ensureMobileChrome(){
-  // 移动端：「更多」弹层（底部导航已由全站 dock 接管，旧 tabbar 组件 2026-09-08 删除）
+  // Mobile: "More" sheet (bottom nav is now handled by the site-wide dock; old tabbar component deleted 2026-09-08)
   if(!document.getElementById('moreSheet')){
     const pageById = id => PAGES.find(p => p.id === id);
     const cur = _hubCurrentFile;
 
-    /* 🔴 10/4 17:55 dock 分组重构：底部 dock 已经是 GROUPED_DOCK（首页/计划/学习/我的），
-       **每个页面都有组可归**，所以「更多」弹层**不再需要收纳入口**。
-       改法：moreIds 直接算空 → 弹层只剩「意见反馈」一个按钮（她 10/2 拍板要有）。
-       ⚠️ 为什么不是删掉整个弹层：openMoreSheet() 还被别处引用（侧栏 / 反馈入口），
-         删函数会连带炸 3 处调用点。这里让它退化成「只放反馈」，风险最小。
-       ⚠️ 错句本 wrongbook 按她 17:54 的话从「我的」组移除，但**侧栏仍是 13 项全列**
-         （desktopSidebarIds 没动）—— 她自己以后想用还能从侧栏进。 */
-    const moreIds = [];   // 分组 dock 后不再需要收纳任何页面
+    /* 🔴 10/4 17:55 dock regrouping: the bottom dock is already GROUPED_DOCK (Home/Plans/Study/Me),
+       **every page belongs to a group**, so the "More" sheet **no longer needs to hold any entries**.
+       Change: compute moreIds as empty → the sheet is left with only the "Feedback" button (she approved on 10/2 that it must be there).
+       ⚠️ Why not delete the whole sheet: openMoreSheet() is still referenced elsewhere (sidebar / feedback entry),
+          deleting the function would break 3 call sites. Letting it degrade to "feedback only" is the lowest-risk move.
+       ⚠️ The wrongbook was removed from the "Me" group per her 17:54 words, but **the sidebar still lists all 13 items**
+          (desktopSidebarIds untouched) — she can still get in from the sidebar if she wants it later. */
+    const moreIds = [];   // With the grouped dock there's nothing left to tuck away
     let sh = '<div class="sheet-head"><span>更多功能</span>'
       + '<button class="sheet-close" type="button" aria-label="关闭">✕</button></div>'
       + '<div class="sheet-list">';
@@ -2307,8 +2307,8 @@ function ensureMobileChrome(){
       sh += `<a class="sheet-item ${active}" href="${p.file}" data-id="${p.id}">`
         + `<span class="nav-icon">${p.icon}</span><span class="side-label">${p.name}</span></a>`;
     }
-    /* 10/2 意见反馈入口（她拍板「更多抽屉 + 设置页各一个」）：非跳转项，所以是 button 不是 a。
-       点击由 js/feedback.js 的 [data-fb-open] 委托接管（打开全站共用弹层）。 */
+    /* 10/2 feedback entry (approved by her: "one in the More drawer + one on the Settings page"): not a navigation item, so it's a button, not an a.
+       Clicks are handled by delegation on [data-fb-open] in js/feedback.js (opens the site-wide shared sheet). */
     sh += '<button class="sheet-item" data-fb-open type="button">'
       + '<span class="nav-icon">💬</span><span class="side-label">许愿站</span></button>';
     sh += '</div>';
@@ -2321,7 +2321,7 @@ function ensureMobileChrome(){
     sheet.querySelectorAll('.sheet-item').forEach(a => a.addEventListener('click', closeMoreSheet));
   }
 
-  // 收起后左上角的展开按钮（桌面浮出）—— 保持不动
+  // Expand button at top-left when collapsed (floats in on desktop) — leave untouched
   if(!document.getElementById('sideCollapse')){
     const col = document.createElement('button');
     col.id = 'sideCollapse'; col.className = 'side-collapse';
@@ -2342,13 +2342,13 @@ function toggleSidebar(){
 
 function syncCollapseIcon(){
   const collapsed = document.body.classList.contains('side-collapsed');
-  // 收起后浮出的「展开」按钮
+  // Floating "Expand" button when collapsed
   const col = document.getElementById('sideCollapse');
   if(col){
     col.textContent = collapsed ? '☰' : '⟨';
     col.setAttribute('aria-label', collapsed ? '展开侧边栏' : '收起侧边栏');
   }
-  // 展开态常驻在侧栏头部的「收起」按钮
+  // Persistent "Collapse" button in the sidebar header when expanded
   const cin = document.getElementById('sideCollapseIn');
   if(cin){
     cin.textContent = collapsed ? '☰' : '⟨';
@@ -2356,9 +2356,9 @@ function syncCollapseIcon(){
   }
 }
 
-/* 侧栏滚动位置记忆：跳转子页面后导航栏保持原位、不跳回顶部
-   pagehide 在导航离开当前页前触发（含 bfcache 场景），写入 sessionStorage；
-   新页面加载后（injectNav 注入完条目、有真实高度时）再恢复 scrollTop。 */
+/* Sidebar scroll-position memory: after jumping to a subpage the nav stays where it was instead of snapping back to top.
+   pagehide fires before navigation leaves the current page (including bfcache cases); write to sessionStorage;
+   restore scrollTop only after the new page loads and injectNav has inserted the items with real height. */
 const SIDE_SCROLL_KEY = 'hub_side_scroll';
 function saveSideScroll(){
   const nav = document.getElementById('mainNav');
@@ -2375,8 +2375,8 @@ function restoreSideScroll(){
 }
 window.addEventListener('pagehide', saveSideScroll);
 
-/* 图表/状态栏配色：深浅第一位、三套外观第二位（THEME-2，10-26）。
-   ink 就是品牌青墨（与 manifest.json 的 theme_color 一致，缺省态靠它兜底）。 */
+/* Chart/status-bar colors: light/dark takes priority, the three appearance schemes come second (THEME-2, 10-26).
+   ink is the brand teal-ink (matches theme_color in manifest.json; it backs the default state). */
 var SCHEME_TC = { ink: '#3a9a93', cool: '#54748d', warm: '#6d785f' };
 function schemeNow(){
   try{ return document.documentElement.getAttribute('data-scheme') || 'ink'; }catch(e){ return 'ink'; }
@@ -2385,52 +2385,52 @@ function applyTheme(theme){
   theme = theme || DATA.settings.theme || 'light';
   if(theme === 'auto') theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', theme);
-  /* 状态栏/安装窗口标题栏配色随主题联动。
-     🔴 THEME-2（10-26）：浅色下**不再写死青墨** —— 读当前外观（data-scheme）。
-        她原话：「要么白色要么主题色，我现在改了主题它还是这个颜色」。
-        深色仍压倒外观（#0e1c1b 优先）：深浅是第一位，外观是第二位。 */
+  /* Status bar / installed-window title bar colors follow the theme.
+     🔴 THEME-2 (10-26): in light mode **no longer hard-code teal-ink** — read the current appearance (data-scheme).
+         Her words: "either white or the theme color; I changed the theme and it's still this color".
+         Dark mode still overrides appearance (#0e1c1b wins): light/dark first, appearance second. */
   var tc = document.querySelector('meta[name="theme-color"]');
   if(tc) tc.setAttribute('content', theme === 'dark' ? '#0e1c1b' : (SCHEME_TC[schemeNow()] || SCHEME_TC.ink));
 }
 
-/* ═══ KIMI-THEME-1（10-26）· 三套「外观主题」跨页生效 ═══
-   三套外观 = 青墨学术 ink（默认，= :root 原值）/ 学术冷色 cool / 纸感暖灰 warm，
-   CSS 变量组在 css/common.css 开头那两块 [data-scheme="cool"] / [data-scheme="warm"]。
+/* ═══ KIMI-THEME-1 (10-26) · three "appearance themes" work across pages ═══
+   Three appearances = academic teal-ink ink (default, = original :root value) / academic cool / paper-warm warm,
+   CSS variable groups are in the two blocks at the top of css/common.css: [data-scheme="cool"] / [data-scheme="warm"].
 
-   🔴 为什么必须挂在这里：勾选控件住在 settings.html 的 js/settings.js，而那个文件**只有设置页引用**
-      → 只在设置页写 data-scheme，软导航（同一个 document）看着正常，硬刷或从别页进站就丢。
-      同款先例：上面 initThemeAutoWatch（TH-SYS）与 applyFontScale 的注释都写了「跨页生效必须挂公共链」。
+   🔴 Why this must live here: the checkboxes are in js/settings.js on settings.html, and that file is **only referenced by the settings page**
+      → writing data-scheme only there looks fine under soft navigation (same document), but is lost on hard refresh or when entering from another page.
+      Same precedent: the comments above for initThemeAutoWatch (TH-SYS) and applyFontScale both say "cross-page behavior must be on the shared chain".
 
-   口径：
-     · cool / warm → 写 data-scheme
-     · ink / 没存过 / 非法值 → **删掉属性**（回到 :root 青墨，老用户零感知）
-     · 🔴 bank.html 一律删属性、不写（她 10-25 定：考场不许跟外观主题联动）
-     · 整块 try/catch：localStorage 被禁用也不许把 boot 链打断
+   Rules:
+     · cool / warm → write data-scheme
+     · ink / never stored / invalid value → **remove the attribute** (back to :root teal-ink, zero impact for existing users)
+     · 🔴 bank.html always removes the attribute and never writes it (decided by her 10-25: the exam room must not follow appearance themes)
+     · whole block in try/catch: even if localStorage is disabled, the boot chain must not break
 
-   参数 file：软导航里 location 还没换（runPageScript 先于 pushState），
-   必须由调用方把目标文件名传进来；不传才回落到 location。 */
+   file parameter: under soft navigation location hasn't changed yet (runPageScript runs before pushState),
+   the caller must pass the target filename in; only fall back to location when it isn't passed. */
 function applyScheme(file){
   try{
     var v = null;
     try{ v = localStorage.getItem('hub_theme_scheme'); }catch(e){ v = null; }
     if(v === 'cool' || v === 'warm') document.documentElement.setAttribute('data-scheme', v);
     else document.documentElement.removeAttribute('data-scheme');
-    /* THEME-3（10-26）：原来这里对 bank.html **整页摘属性**（KIMI-THEME-1 那批的红线），
-       她今天报「模考页没有跟主题色适配」→ 那条边界收窄为「**列表态跟主题、考场态不跟**」：
-       整页摘除这一支删掉了。考场隔离不再靠属性、靠**元素层**保证 ——
-       考场（#examRoot / body.exam-fullscreen）里的颜色是 10-22 官方复刻批写死的 hex，
-       一个 var(--primary-*) 都没用（_probe_examroot_1026 实测逐值比对为证）。
-       ⚠️ 以后谁在考场里加 var(--primary-*) 都会被三套外观带偏 —— 那里请继续写死官方色。
-       参数 file 保留（调用方仍在传），暂时不参与判定。 */
+    /* THEME-3 (10-26): this used to **strip the attribute from the whole page** on bank.html (a hard line from the KIMI-THEME-1 batch),
+       but today she reported "the mock exam page doesn't adapt to the theme color" → that boundary was narrowed to "**list view follows the theme, exam view doesn't**":
+       the whole-page strip branch is gone. Exam isolation no longer relies on the attribute, it's guaranteed at the **element level** —
+       colors inside the exam (#examRoot / body.exam-fullscreen) are hard-coded hex from the 10-22 official-replica batch,
+       not a single var(--primary-*) is used (_probe_examroot_1026 verified value by value).
+       ⚠️ Anyone adding var(--primary-*) inside the exam from now on will get dragged around by the three appearances — keep writing the official colors there.
+       The file parameter stays (callers still pass it) but isn't part of the decision for now. */
     void file;
-    /* THEME-2（10-26）：切外观时同步状态栏/安装窗口标题栏色。
-       深浅仍压倒外观 —— 深色下保持 applyTheme 写好的 #0e1c1b。 */
+    /* THEME-2 (10-26): when switching appearance, sync the status bar / installed-window title bar color.
+       Light/dark still overrides appearance — in dark mode keep the #0e1c1b written by applyTheme. */
     syncSchemeThemeColor();
   }catch(e){}
 }
-/* 按「当前外观 + 当前深浅」写 meta theme-color。
-   调用点：applyScheme（切外观 / 每次进页面）与 applyTheme（深浅变了）。
-   依赖顺序：boot 链是 applyTheme() → applyScheme()，所以两者都写一遍，谁后跑都对。 */
+/* Write meta theme-color from "current appearance + current light/dark mode".
+   Callers: applyScheme (appearance switch / every page entry) and applyTheme (light/dark changed).
+   Order dependency: the boot chain is applyTheme() → applyScheme(), so both write it; whichever runs last is correct. */
 function syncSchemeThemeColor(){
   try{
     var tc = document.querySelector('meta[name="theme-color"]');
@@ -2439,9 +2439,9 @@ function syncSchemeThemeColor(){
     tc.setAttribute('content', dark ? '#0e1c1b' : (SCHEME_TC[schemeNow()] || SCHEME_TC.ink));
   }catch(e){}
 }
-/* 设置页点三选一时，data-scheme 是 js/settings.js（页面层）**直接写**的，不走 applyScheme →
-   状态栏色不会跟着变（她报的就是这个现场）。这里挂一个属性观察者兜住所有写入方，
-   共用层不用去改页面层文件。幂等：window 标记挡重复绑。 */
+/* When picking one of the three on the Settings page, data-scheme is written **directly** by js/settings.js (page layer), bypassing applyScheme →
+   the status bar color doesn't follow (exactly what she reported). Hook an attribute observer here to catch every writer,
+   so the shared layer doesn't have to modify the page-layer file. Idempotent: a window flag blocks duplicate binding. */
 (function initSchemeColorWatch(){
   try{
     if(window.__schemeColorWatchBound) return;
@@ -2457,14 +2457,14 @@ function syncSchemeThemeColor(){
   }catch(e){}
 })();
 
-/* ═══ TH-SYS（10-25）：主题「跟随系统」—— 监听系统偏好变化 ═══
-   背景：applyTheme 里 'auto' 这一档**早就支持**（上面 :1621-1622），但只在调用那一刻读一
-   次系统偏好。用户中途把系统切深色，页面纹丝不动，要刷新才生效 —— 她 01:4x 要的就是这个。
+/* ═══ TH-SYS (10-25): theme "follow system" — listen for system preference changes ═══
+   Background: the 'auto' mode in applyTheme was **supported ages ago** (see :1621-1622 above), but it only read the system preference once,
+   at call time. If the user switched the system to dark midway, the page did nothing and needed a refresh — that's exactly what she wanted at 01:4x.
 
-   🔴 放这里（common.js，20 页共用）而不是 settings.js：跨页生效必须挂公共链。
-   🔴 只加监听，不动 applyTheme 原有分支（施工书 §四 边界）。
-   ⚠️ 只有 DATA.settings.theme === 'auto' 时才跟；手动 light/dark 时系统怎么切都不动。
-   ⚠️ 幂等：软导航只换 <main> 不重跑本文件，但万一重跑，用 window 标记挡住重复绑。 */
+   🔴 Put it here (common.js, shared by 20 pages) rather than settings.js: cross-page behavior must be on the shared chain.
+   🔴 Add the listener only; don't touch applyTheme's existing branches (boundary from §4 of the build spec).
+   ⚠️ Follow only when DATA.settings.theme === 'auto'; with manual light/dark, system changes do nothing.
+   ⚠️ Idempotent: soft navigation only swaps <main> and doesn't re-run this file, but just in case it does, use a window flag to block duplicate binding. */
 (function initThemeAutoWatch(){
   try{
     if(window.__themeAutoWatchBound) return;
@@ -2473,7 +2473,7 @@ function syncSchemeThemeColor(){
     window.__themeAutoWatchBound = true;
     var onChange = function(){
       try{
-        if(!DATA || !DATA.settings || DATA.settings.theme !== 'auto') return;   // 只有 auto 档才跟
+        if(!DATA || !DATA.settings || DATA.settings.theme !== 'auto') return;   // follow only in auto mode
         var t = mq.matches ? 'dark' : 'light';
         document.documentElement.setAttribute('data-theme', t);
         var tc2 = document.querySelector('meta[name="theme-color"]');
@@ -2481,19 +2481,19 @@ function syncSchemeThemeColor(){
       }catch(e){}
     };
     if(mq.addEventListener) mq.addEventListener('change', onChange);
-    else if(mq.addListener) mq.addListener(onChange);   // 老 Safari
+    else if(mq.addListener) mq.addListener(onChange);   // older Safari
   }catch(e){}
 })();
 
-/* ===== 10-23 T-002 步5：正文字号三档 + 减少动效（全站级，每页生效）=====
-   之所以放 common.js 而不是 settings.js：settings.js 只有设置页引用，
-   「跨页生效」必须挂在每页都加载的公共链上（与 applyTheme 同一个道理、同一个入口）。
-   启动时由 common-pwa.js 的 boot 链调用（applyTheme() 旁边）；
-   设置页切换时由 js/settings.js 调用并落库。 */
+/* ===== 10-23 T-002 step 5: three body-font sizes + reduced motion (site-wide, effective on every page) =====
+   Why common.js instead of settings.js: settings.js is only referenced by the Settings page,
+   so "cross-page effect" must hang off the shared chain loaded by every page (same reasoning and same entry point as applyTheme).
+   At startup it's called from the boot chain in common-pwa.js (right next to applyTheme());
+   when toggled on the Settings page it's called by js/settings.js and persisted. */
 function applyFontScale(mode){
   try{
     if(mode === 'sm' || mode === 'lg'){ document.documentElement.setAttribute('data-font', mode); }
-    else { document.documentElement.removeAttribute('data-font'); }   // md = 标准 = 无属性
+    else { document.documentElement.removeAttribute('data-font'); }   // md = standard = no attribute
   }catch(e){}
 }
 function applyReduceMotion(on){
@@ -2512,43 +2512,43 @@ function applyStep5Prefs(){
 function toast(msg){
   let t = document.getElementById('toast');
   if(!t){ t = document.createElement('div'); t.id='toast'; t.className='toast'; }
-  /* ═══ TOAST-TOP-LAYER-1（11-03 B1 夜查 P3：回顾页录入成绩空值提示「看不见」）═══
-     根因：<dialog> 用 showModal() 打开后会进入浏览器的 **top layer**，
-     而 #toast 一直是 document.body 里的普通 fixed 元素 —— top layer 整层盖在普通文档之上，
-     于是 dialog 开着的时候，所有 toast 都**画在弹层下面**，用户看到的就是「点了一下，什么都没发生」。
-     实测（回顾页录入成绩，输入留空点保存）：toast 确实被调用、文案也对（「请填写答对题数」），
-     但 document.elementFromPoint 落在 toast 中心位置上命中的是 #rv2AddDialog —— 它被整个盖住了。
-     
-     修法：toast 出现时若有打开的 dialog，就把 toast 节点挂进那个 dialog 里。
-     节点跟着进 top layer，对话框关掉后 toast 自然随它一起消失；下一次 toast 若无 dialog 会挂回 body。
-     只改挂载位置，不改文案、不改时长、不改样式 —— 没有 dialog 的页面行为与以前完全一致。
-     ⚠️ 不要改成 popover：popover 会抢焦点，弹窗里的输入框会失焦（她最烦输入时跳）。 */
+  /* ═══ TOAST-TOP-LAYER-1 (11-03 B1 night check P3: "invisible" empty-score warning on the Review page) ═══
+     Root cause: a <dialog> opened with showModal() enters the browser's **top layer**,
+     while #toast has always been a plain fixed element in document.body — the top layer sits entirely above the normal document,
+     so while the dialog is open every toast is **painted under the sheet**, and what the user sees is "I tapped it and nothing happened".
+     Reproduced (Review page, entering a score, leaving the field empty and tapping Save): the toast really is called and the copy is right ("please enter the number of correct answers"),
+     but document.elementFromPoint at the toast's center hits #rv2AddDialog — it's completely covered.
+
+     Fix: when a toast appears and a dialog is open, mount the toast node inside that dialog.
+     The node follows it into the top layer, and disappears naturally with the dialog when it closes; the next toast with no dialog mounts back on body.
+     Only the mount location changes — no copy, duration, or style changes — page behavior without a dialog is exactly as before.
+     ⚠️ Don't switch to popover: popovers steal focus and would blur the input inside the sheet (she hates focus jumping while typing). */
   const dlg = document.querySelector('dialog[open]');
   const host = dlg || document.body;
   if(t.parentNode !== host) host.appendChild(t);
-  /* 保存成功那条 toast 是在 dialog **关闭之前**弹出的（关窗是保存回调里 setTimeout 50ms 之后的事），
-     挂进 dialog 的节点会随它一起不渲染 → 用户看不到「已保存」。关窗那一刻把它接回 body 继续显示完。
-     ⚠️ 只接这一条：监听里判 t.parentNode === dlg，toast 已经挪走就不会被它拽回来。 */
+  /* The "saved" toast fires **before** the dialog closes (closing happens after a setTimeout 50ms in the save callback),
+     so a node mounted inside the dialog stops rendering with it → the user never sees "Saved". At the moment of closing, move it back to body to finish displaying.
+     ⚠️ Only reattach this one: the listener checks t.parentNode === dlg, so a toast already moved away won't be dragged back. */
   if(dlg && !t._hostWatch){
     t._hostWatch = 1;
     dlg.addEventListener('close', function(){
       if(t.parentNode === dlg){ document.body.appendChild(t); }
     }, { once: true });
   }else if(!dlg && t._hostWatch){
-    t._hostWatch = 0;   /* 回到普通页面：旧监听已随 dialog 用完，标记复位 */
+    t._hostWatch = 0;   /* Back to a normal page: the old listener is done with along with the dialog, so reset the flag */
   }
   t.textContent = msg; t.hidden = false;
   clearTimeout(toast._t); toast._t = setTimeout(() => t.hidden = true, 2400);
 }
 
-/* 10/1 免费额度/会员专属轻条（她拍板口径：不打扰——不用大弹窗不自动跳页，
-    8 秒自动消失，可手动关）。会员到额只提示，不再引导开会员。 */
+/* 10/1 free-quota / members-only slim bar (approved rule from her: non-intrusive — no big modal, no auto page jump,
+    8 seconds and can be closed manually). Members hitting their limit get a notice only; no more upsell to membership. */
 function limitStrip(msg, errCode){
   try{
-    /* 🔴 10/20 模考锁：模考中不弹额度条。
-       它是 fixed 底栏（bottom:26px），会盖住模考底部的题号行/操作条，
-       8 秒后自己消失 → 她感知到的「页面乱动 + 莫名弹出一条」。
-       额度用完在模考里由 AI 失败提示承接，不该在这里打断。 */
+    /* 🔴 10/20 mock-exam lock: don't show the quota bar during a mock exam.
+       It's a fixed bottom bar (bottom:26px) that covers the question-number row/action bar at the bottom of the exam,
+       then disappears by itself after 8 seconds → to her it reads as "the page is moving around + a bar popped up for no reason".
+       In a mock exam, running out of quota is handled by the AI failure message; it shouldn't interrupt here. */
     if(typeof hubExamLocked === 'function' && hubExamLocked()) return;
     if(document.body && document.body.classList.contains('hub-exam-locked')) return;
     const old = document.getElementById('hubLimitStrip');
@@ -2572,14 +2572,14 @@ function limitStrip(msg, errCode){
   }catch(e){}
 }
 
-/* === 全站统一「回车即提交」（9/22 之之）===
-   Enter（无 Shift、非输入法组词态）→ 触发该输入框对应提交按钮的 click；
-   Shift+Enter = 换行；按钮 disabled（AI 忙碌/已判定）时 click 天然无效，防连击。
-   submitBtn 传当前状态下的主行动按钮——按钮 onclick 被状态改写的模块（pd/sd/sent）
-   传按钮元素本身即可，Enter 永远跟按钮当前行为一致，不会绕过状态机。 */
+/* === Site-wide "Enter submits" (9/22 Zhi Zhi) ===
+   Enter (no Shift, not while the IME is composing) → trigger click on the submit button paired with that input;
+   Shift+Enter = newline; when the button is disabled (AI busy / already graded), click is naturally a no-op, preventing double submits.
+   submitBtn receives the primary action button for the current state — modules whose button onclick is rewritten by state (pd/sd/sent)
+   can just pass the button element itself; Enter always follows the button's current behavior and never bypasses the state machine. */
 function bindEnterSubmit(input, submitBtn){
   if(!input || !submitBtn || typeof input.addEventListener !== 'function') return;
-  if(input.__enterSubmitBound) return;          // 防重复绑定（软导航重建后是新节点，不受影响）
+  if(input.__enterSubmitBound) return;          // Prevent duplicate binding (soft-nav rebuild produces new nodes, so unaffected)
   input.__enterSubmitBound = true;
   input.addEventListener('keydown', function(e){
     if(e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
@@ -2588,10 +2588,10 @@ function bindEnterSubmit(input, submitBtn){
   });
 }
 
-/* === 题目语音播放（Web Speech API，浏览器内置、离线可用，无需 API key）===
-   雅思口语题目为英文，默认 en-GB 英音，贴合雅思考试。
-   speakQuestion.speak(text, btn)：朗读文本并切换按钮 playing 态；btn 可选。
-   说明：speechSynthesis 在用户已与页面交互后即可自动播放（不强制每次点击），满足“进入题目自动播一次 + 点按钮重播”。 */
+/* === Question audio playback (Web Speech API, built into the browser, works offline, no API key needed) ===
+   IELTS Speaking questions are in English; default to en-GB British pronunciation to match the exam.
+   speakQuestion.speak(text, btn): read the text aloud and toggle the button's playing state; btn is optional.
+   Note: speechSynthesis can auto-play once the user has interacted with the page (no forced click each time), covering "auto-play once on entering the question + tap to replay". */
 var speakQuestion = (function(){
   function pickVoice(){
     try{
@@ -2622,7 +2622,7 @@ var speakQuestion = (function(){
   return { speak, stop };
 })();
 
-/* 题目播放按钮 HTML（单色线性 SVG，stroke=currentColor 继承全站 teal 调性，不用 emoji） */
+/* Question play-button HTML (monochrome line SVG, stroke=currentColor inherits the site-wide teal tone; no emoji) */
 function ttsBtnHtml(extraClass){
   return '<button class="sp-tts' + (extraClass ? ' ' + extraClass : '') + '" type="button" aria-label="播放题目语音">'
     + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="tts-icon">'
@@ -2635,25 +2635,25 @@ function ttsBtnHtml(extraClass){
 function daysUntil(dateStr){
   if(!dateStr) return null;
   const d = new Date(dateStr + 'T00:00:00');
-  if(isNaN(d)) return null;                 // 非法/非 ISO 格式（如 2026/8/25）直接判空，避免渲染 NaN
+  if(isNaN(d)) return null;                 // Invalid / non-ISO formats (e.g. 2026/8/25) are treated as empty to avoid rendering NaN
   const now = new Date(); now.setHours(0,0,0,0);
   return Math.ceil((d - now) / 86400000);
 }
 
-/* 取"下一次考试"：优先用户显式设置的单个 examDate，再回退 examDates 数组（多场日程）。
-   选今天及之后最早的一场；若全部已过，返回最近一场（供"已结束"提示）。 */
+/* Get the "next exam": prefer the single examDate explicitly set by the user, then fall back to the examDates array (multi-date schedule).
+   Pick the earliest one from today onward; if all are past, return the most recent one (for the "already ended" hint). */
 function nextExamDate(){
   const today0 = new Date(); today0.setHours(0,0,0,0);
   const push = v => { if(!v) return null; const d = new Date(v + 'T00:00:00'); if(isNaN(d)) return null; return { raw:v, d }; };
 
-  // 用户通过「设置/回顾」显式设置的"下次考试日期"优先级最高
+  // The "next exam date" set explicitly by the user via Settings/Review has highest priority
   const single = push(DATA.settings.examDate);
   if(single){
     if(single.d >= today0) return { raw:single.raw, passed:false };
     return { raw:single.raw, passed:true };
   }
 
-  // 回退到历史多场日程
+  // fall back to the historical multi-date schedule
   const arr = (DATA.settings.examDates || []).map(push).filter(Boolean);
   if(arr.length === 0) return null;
   const upcoming = arr.filter(x => x.d >= today0).sort((a,b) => a.d - b.d);
@@ -2662,8 +2662,8 @@ function nextExamDate(){
   return { raw: past[0].raw, passed:true };
 }
 
-/* 倒计时文案：修复原"已过 天"格式 bug（负数时不应再拼" 天"）。
-   返回 { raw, md(MM-DD), daysLeft, label, hasExam }，label 为"还有"之后的部分。 */
+/* Countdown copy: fix the old "passed N days" format bug (a negative number shouldn't get " days" appended).
+   Returns { raw, md(MM-DD), daysLeft, label, hasExam }, where label is the part after "in". */
 function examCountdown(){
   const ne = nextExamDate();
   if(!ne) return { raw:'', md:'', daysLeft:null, label:'--', hasExam:false };
@@ -2679,8 +2679,8 @@ function examCountdown(){
 function expireStr(ts){ const d=new Date(ts+MED_DURATION_MS); return pad2(d.getHours())+':'+pad2(d.getMinutes()); }
 function pad2(n){ return String(n).padStart(2,'0'); }
 
-/* 日期偏移：输入 'YYYY-MM-DD'，返回 +/- n 天后的 'YYYY-MM-DD'。
-   原在 practice.js，plans.js 软导航时因 practice.js 未加载而崩溃，故上提到 common.js。 */
+/* Date offset: input 'YYYY-MM-DD', return 'YYYY-MM-DD' +/- n days.
+   Used to live in practice.js; soft navigation in plans.js crashed because practice.js wasn't loaded, so it was hoisted to common.js. */
 function addDays(dateStr, n){
   const d = new Date(dateStr + 'T00:00:00');
   d.setDate(d.getDate() + n);
@@ -2688,9 +2688,9 @@ function addDays(dateStr, n){
   return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate());
 }
 
-/* 连续学习天数（今天往前数连续有 session 的天数）。首页与计时页共用一份实现。
-   - 用 addDays 做纯字符串日期算术：new Date('YYYY-MM-DD') 按 UTC 解析，非东八区会错位断档；
-   - filter(Boolean) 丢弃缺 date 的脏记录：undefined 经 sort+reverse 排首位会把整条 streak 误判 0。 */
+/* Study streak (consecutive days with a session counting back from today). Shared by the home page and the timer page.
+   - Use addDays for pure string date arithmetic: new Date('YYYY-MM-DD') parses as UTC and shifts days outside UTC+8, breaking the streak;
+   - filter(Boolean) drops dirty records missing date: undefined sorts to the front via sort+reverse and would wrongly make the whole streak 0. */
 function calcStreak(){
   const sessions = DATA.sessions || [];
   if(sessions.length === 0) return 0;
@@ -2703,11 +2703,11 @@ function calcStreak(){
   return count;
 }
 
-/* Cloudflare Pages 会开启 Pretty URLs，把 /plans.html 改写成 /plans。
-   软导航与直接访问的 pathname 可能不带 .html，但 PAGES 中统一存 .html。
-   用此函数把文件名标准化，保证高亮匹配不出错。 */
+/* Cloudflare Pages enables Pretty URLs, rewriting /plans.html to /plans.
+   The pathname under soft navigation or direct access may lack .html, while PAGES stores .html uniformly.
+   Use this function to normalize filenames so highlight matching stays correct. */
 function normalizePageFile(file){
-  if(!file || file === '/' || file === '') return 'home.html';   // 9/30：/ 现在是落地页，学习主页是 home.html
+  if(!file || file === '/' || file === '') return 'home.html';   // 9/30: / is now the landing page; the study home is home.html
   if(!/\.html$/i.test(file)) return file + '.html';
   return file;
 }
@@ -2726,10 +2726,10 @@ function progressBar(label, percent, color){
   </div>`;
 }
 
-/* ===== EMPTY-SYSTEM-1（11-09 她「空态设计的挺好看的全部都做上去吧」）=====
-   全站统一空态工厂 + renderEmpty 升级。全部用函数声明（提升），不依赖任何顶层 var 或 const，
-   避开 TDZ 铁律。文案沿用各页原句，只装进卡里；不编新话术、不新增 DATA 字段、不加交互。
-   renderEmpty 旧签名（一句话）不变；传结构化 HTML 的调用（words.js 的「去导入」按钮）原样保留。 */
+/* ===== EMPTY-SYSTEM-1 (11-09: she said "the empty states look nice, put them all in") =====
+   Site-wide unified empty-state factory + renderEmpty upgrade. Everything uses function declarations (hoisted), no top-level var or const,
+   to respect the TDZ hard rule. Copy reuses each page's original sentences, just wrapped in the card; no new wording, no new DATA fields, no new interactions.
+   renderEmpty's old signature (single string) is unchanged; calls passing structured HTML (the "Go import" button in words.js) are preserved as-is. */
 function esysIcon(k){
   var p = {
     book:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -2765,8 +2765,8 @@ var EMPTY = {
 window.EMPTY = EMPTY;
 function renderEmpty(msg){
   var s = String(msg == null ? '' : msg);
-  /* 结构化 HTML（words.js 的 .empty-t / .empty-s / .empty-acts + 「去导入」按钮）原样保留内容，
-     只套一层统一卡壳，那个按钮的 id 与后续绑定一个不动。 */
+  /* Structured HTML (words.js's .empty-t / .empty-s / .empty-acts + "Go import" button) keeps its content as-is,
+     only wrapped in one unified card shell; that button's id and its later binding are both untouched. */
   if(/<[a-z][\s\S]*>/i.test(s)) return '<div class="esys esys--inline esys--auto esys--compat">' + s + '</div>';
   var kind = 'inline';
   if(/没加载出来|没读出来|读不出|加载失败|读不出来/.test(s)) kind = 'error';
@@ -2778,7 +2778,7 @@ function renderEmpty(msg){
   return h.replace('esys--' + kind, 'esys--' + kind + ' esys--auto');
 }
 
-/* ===== AI 不可用提示（10/1 商业化改造）=====
-   站内通道（/api/ai，Key 只在站长服务端）成为默认路径，「用户自备 Key」概念随设置页 AI 模块
-   一起下线，design/81 的「去设置填 Key」引导卡整套退役。AI 不可用时只提示稍后再试。 */
+/* ===== AI-unavailable notice (10/1 monetization rework) =====
+   The in-site channel (/api/ai, key only on the site owner's server) is now the default; the "bring your own Key" concept went offline together with the
+   Settings-page AI module, and the whole design/81 "go to Settings to enter a Key" guidance card is retired. When AI is unavailable, only prompt a later retry. */
 function notifyNoKey(){ toast('AI 服务暂时不可用，请稍后再试'); }

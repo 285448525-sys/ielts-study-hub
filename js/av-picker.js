@@ -1,36 +1,36 @@
 /* ============================================================
-   10/3 头像选择（A窗口实现，她拍板：open-peeps 男4女4 = 用户 8 个可选）
-   —— 素材来源：DiceBear（https://www.dicebear.com/styles/）
-      · open-peeps（Pablo Stanley, CC0 1.0）= 用户 8 个（img/avatars/user-*.svg）
-      · avataaars（Pablo Stanley, CC0 1.0）= 陪练 2 个卡通（img/avatars/exam-*.svg）
-      两者均免署名可商用，SVG 已剥掉 <metadata> RDF 块，落在 img/avatars/。
-   🔴🔴 10/20 晚她暴怒修（原话「考官用真人陪练用卡通头像啊我真服了你给我改了干嘛」）：
-      根因 = 白天把「考官」从卡通换成 4 张真人照时，**陪练气泡头像一直复用 avExamSrc()**
-      → 陪练也跟着变成真人。**现在三套彻底分开，字段互不影响**：
-      · 我（用户）= USER_AVATARS 8 个 → 字段 settings.avatar（陪练聊天 / 侧栏 / 账户卡）
-      · 陪练 = COACH_AVATARS 8 个卡通 → 字段 settings.coachAvatar（只给口语陪练页气泡用）
-      · 考官 = mock.js 自己的 EXAMINERS 8 张真人照（img/examiner/*.jpg）—— **纯随机、不可选**
-        （10/22 T-006 起：弹层「考官」页签已删，settings.examAvatar 已无任何界面读取）
-   —— **只存文件名**（avatar / coachAvatar），云同步只带几十字节，不存图片本身
-   —— 两个字段都已登记 SYNC_SETTINGS_FIELDS（common-sync.js），保存自打 _fieldTs
-   —— 暴露 window.avUser()/avUserSrc()、window.avCoach()/avCoachSrc()
-       （window.avExam()/avExamSrc() 仍导出但已无产品调用方，随 EXAM_AVATARS 一并下批清理）
-   🔴🔴 11-07 AV-BLANK-FIX-1（她「我想换头像另外几个都显示不出来」）：弹层 8 个形象
-      只有当前选中那张显示、其余 7 个是空圆角框。根因 = USER_AVATARS 8 张 svg 一直用裸路径
-      （renderGrid 的 a.src 缺省走 DIR+f+'.svg'），而 COACH_AVATARS 自 10/20 起就带 ?v= 缓存串。
-      10/20 那次事故原文见下方 COACH_AVATARS 注释：Pages 对一度缺失的 .svg 返回「200 + 落地页
-      HTML」且 max-age=86400，缓存里躺着内容是 HTML 的 .svg → 解码失败 naturalWidth=0 →
-      onerror 的 visibility:hidden = 空框。当前选中那张因账户卡/侧栏已提前用同 URL 加载过、
-      内存是干净副本，故只有它显示。另：弹层 img 带 loading="lazy"，网格在弹层 hidden 时
-      就由 boot() 填好，部分浏览器对「初始不可见容器里的 lazy img」显示后不触发加载。
-      修法（两层都盖住、同 10/20 已验证口径）：① USER_AVATARS 每项补 src 全路径带
-      '?v=20261107a' 干净缓存键（renderGrid 已支持 a.src）；② 去掉 loading="lazy"。
-      不动 userSrc()/账户卡/侧栏、save 存文件名口径、云同步字段、CSS。
+   10/3 Avatar picker (implemented by window B, she approved: open-peeps 4 men + 4 women = 8 user options)
+   — Assets from DiceBear (https://www.dicebear.com/styles/)
+      · open-peeps (Pablo Stanley, CC0 1.0) = 8 user avatars (img/avatars/user-*.svg)
+      · avataaars (Pablo Stanley, CC0 1.0) = 2 cartoon coaches (img/avatars/exam-*.svg)
+     Both are attribution-free and commercially usable; the <metadata> RDF blocks were stripped from the SVGs, stored in img/avatars/.
+   🔴🔴 Late on 10/20 she angrily demanded a fix (her words: "the examiner uses a real photo and the coach uses a cartoon avatar, I really don't get why you changed it, fix it for me"):
+       Root cause = earlier that day, when changing the "examiner" from cartoons to 4 real photos, **the coach bubble avatar kept reusing avExamSrc()**
+       → the coach became a real photo too. **Now all three sets are completely separate, with independent fields**:
+      · Me (user) = 8 USER_AVATARS → field settings.avatar (coach chat / sidebar / account card)
+      · Coach = 8 COACH_AVATARS cartoons → field settings.coachAvatar (only for bubbles on the speaking coach page)
+      · Examiner = mock.js's own 8 EXAMINERS real photos (img/examiner/*.jpg) — **purely random, not selectable**
+        (from 10/22 T-006: the "examiner" tab in the popup was removed; settings.examAvatar is no longer read by any UI)
+   — **Only the file name is stored** (avatar / coachAvatar); cloud sync carries only a few dozen bytes, not the image itself
+   — Both fields are registered in SYNC_SETTINGS_FIELDS (common-sync.js), with _fieldTs stamped on save
+   — Exposes window.avUser()/avUserSrc(), window.avCoach()/avCoachSrc()
+       (window.avExam()/avExamSrc() are still exported but have no product caller; to be removed along with EXAM_AVATARS in a later cleanup batch)
+   🔴🔴 11-07 AV-BLANK-FIX-1 (her: "I want to change my avatar but the other ones won't display"): of the 8 figures in the popup,
+       only the currently selected one displayed; the other 7 were empty rounded boxes. Root cause = all 8 USER_AVATARS SVGs still used bare paths
+       (renderGrid's a.src defaults to DIR+f+'.svg'), while COACH_AVATARS have carried a ?v= cache-buster since 10/20.
+       See the COACH_AVATARS comment below for the original account of the 10/20 incident: Pages returned "200 + landing page
+       HTML" for a once-missing .svg with max-age=86400, so the cache held a .svg whose content was HTML → decode failure naturalWidth=0 →
+       onerror's visibility:hidden = empty box. The currently selected one displayed because the account card/sidebar had already loaded the same URL earlier,
+       leaving a clean copy in memory. Also: popup images have loading="lazy"; the grid is filled by boot() while the popup is hidden,
+       and some browsers do not trigger loading for "lazy imgs in an initially invisible container" once it becomes visible.
+       Fix (covers both layers, same verified approach as 10/20): ① add a full src path with a clean cache key '?v=20261107a' to each USER_AVATARS entry
+       (renderGrid already supports a.src); ② remove loading="lazy".
+       Do not touch userSrc()/account card/sidebar, the file-name-on-save convention, sync fields, or CSS.
    ============================================================ */
 (function(){
   'use strict';
 
-  /* 用户可选 8 个（open-peeps）：女 4 + 男 4 */
+  /* 8 selectable avatars for the user (open-peeps): 4 women + 4 men */
   var USER_AVATARS = [
     { f: 'user-f1', label: '女生 1', src: 'img/avatars/user-f1.svg?v=20261107a' },
     { f: 'user-f2', label: '女生 2', src: 'img/avatars/user-f2.svg?v=20261107a' },
@@ -41,34 +41,34 @@
     { f: 'user-m3', label: '男生 3', src: 'img/avatars/user-m3.svg?v=20261107a' },
     { f: 'user-m4', label: '男生 4', src: 'img/avatars/user-m4.svg?v=20261107a' }
   ];
-  /* 🔴 10/20 她报：「口语模考用的图不是考官的头像…考官的图片精度高一些要真实生动」
-     → 考官从 2 个 avataaars（Q 版卡通）+ 2 个 SVG 插画，全部换成 **4 张 AI 实拍级照片**。
-     目录 img/examiner/、扩展名 .jpg（用户头像仍是 img/avatars/*.svg，两者路径不同，
-     所以这里用 src 字段显式给全路径，不再靠 DIR 拼接）。
-     ⚠️ 老用户 localStorage 里存的 exam-f / exam-m 会走 valid() 失配 → 自动回落 FALLBACK_EXAM，不会白图。 */
-  /* 🔴 10/22 T-006：考官**不再供选择** —— 弹层里的「考官」页签已删（见 TABS）。
-     这个池子暂时保留（avOpen('exam') 的旧调用若漏改不至于抛错），但没有任何 UI 能触达。
-     若后续确认无引用，可在下一批清理时删。 */
+  /* 🔴 On 10/20 she reported: "the image used for the speaking mock isn't the examiner's avatar… the examiner's image is higher resolution and should look more lifelike"
+     → examiners changed from 2 avataaars (chibi cartoons) + 2 SVG illustrations to **4 AI photorealistic photos**.
+     Directory img/examiner/, extension .jpg (user avatars remain img/avatars/*.svg; the paths differ,
+     so the src field gives the full path explicitly here instead of relying on DIR concatenation).
+     ⚠️ exam-f / exam-m stored in old users' localStorage will fail valid() → automatically fall back to FALLBACK_EXAM, no blank image. */
+  /* 🔴 10/22 T-006: examiners are **no longer selectable** — the "examiner" tab in the popup was removed (see TABS).
+     This pool is kept for now (so a missed old caller of avOpen('exam') will not throw), but no UI can reach it.
+     If later confirmed unreferenced, it can be removed in the next cleanup batch. */
   var EXAM_AVATARS = [
     { f: 'ex-sophia', label: 'Sophia', src: 'img/examiner/ex-sophia.jpg' },
     { f: 'ex-daniel', label: 'Daniel', src: 'img/examiner/ex-daniel.jpg' },
     { f: 'ex-emily',  label: 'Emily',  src: 'img/examiner/ex-emily.jpg' },
     { f: 'ex-james',  label: 'James',  src: 'img/examiner/ex-james.jpg' }
   ];
-  /* 🔴 10/20 晚她暴怒修：「考官用真人陪练用卡通头像」—— 陪练与考官从此分开。
-     陪练 = 白天被删的 2 个 avataaars Q 版卡通（已从 git b76cc35^ 恢复），只给口语陪练页用。
-     ⚠️ 与 EXAM_AVATARS 字段/目录/扩展名全不同；老用户 localStorage 没有 coachAvatar
-     → valid() 失配自动回落 FALLBACK_COACH，不会白图。 */
-  /* 🔴 10/20 深夜 加 `?v=20261020` 缓存破坏串（不是审美，是修 bug）：
-     这两张图在 b76cc35 被删过、c1b848d 又恢复回来，中间那段时间这个 URL 是被
-     「Pages 找不到文件 → 返回 200 + 落地页 HTML」应答的，而那个响应带着
-     `Cache-Control: public, max-age=86400` → 边缘缓存里躺着一条**内容是 HTML 的 .svg**，
-     浏览器按图片解码失败 → 陪练头像空白圆圈（实测 naturalWidth=0）。
-     换一个带查询串的 URL 就等于换一个干净的缓存键，秒好；文件本身没改过。 */
-  /* 🔴 10/22 T-006（她：「多加一些陪练的图」）：池子 2 → 8。
-     原 2 项 exam-f / exam-m **原样留在最前**（老用户 localStorage 存的就是这两个文件名，
-     顺序一动 fallback 语义虽不变，但保持稳定更省心）；新增 6 个 coach-f2/f3/f4/f5/m2/m3。
-     新增文件同样带 `?v=20261020` 缓存串，与原有两项保持一致。 */
+  /* 🔴 Late on 10/20 she angrily demanded a fix: "examiner real photo, coach cartoon avatar" — coach and examiner are separate from now on.
+     Coach = the 2 avataaars chibi cartoons deleted earlier that day (restored from git b76cc35^), only used on the speaking coach page.
+     ⚠️ Different fields/directory/extension from EXAM_AVATARS; old users' localStorage has no coachAvatar
+     → valid() mismatch falls back to FALLBACK_COACH automatically, no blank image. */
+  /* 🔴 Late on 10/20 added `?v=20261020` cache-busting string (not aesthetics, this fixes a bug):
+     these two images were deleted in b76cc35 and restored in c1b848d; during the interval this URL was served by
+     "Pages can't find the file → returns 200 + landing page HTML", and that response carried
+     `Cache-Control: public, max-age=86400` → the edge cache held a **.svg whose content was HTML**,
+     the browser failed to decode it as an image → coach avatar was a blank circle (measured naturalWidth=0).
+     Switching to a URL with a query string means a clean cache key, and it fixed the issue instantly; the files themselves never changed. */
+  /* 🔴 10/22 T-006 (her: "add more coach images"): pool expanded 2 → 8.
+     The original 2 entries exam-f / exam-m **remain untouched at the front** (old users stored exactly those file names in localStorage;
+     changing the order would not alter fallback semantics, but keeping it stable is less error-prone); added 6 more: coach-f2/f3/f4/f5/m2/m3.
+     New files also carry the `?v=20261020` cache string, consistent with the original two. */
   var COACH_AVATARS = [
     { f: 'exam-f', label: '陪练 1', src: 'img/avatars/exam-f.svg?v=20261020' },
     { f: 'exam-m', label: '陪练 2', src: 'img/avatars/exam-m.svg?v=20261020' },
@@ -90,18 +90,18 @@
   }
   function cur(){ return (DATA && DATA.settings) || {}; }
 
-  /** 当前用户头像文件名（无设置/非法值 → 默认第一个） */
+  /** Current user avatar file name (no setting / invalid value → default to the first one) */
   function avUser(){
     var f = cur().avatar;
     return valid(USER_AVATARS, f) ? f : FALLBACK_USER;
   }
-  /** 当前考官头像文件名 */
+  /** Current examiner avatar file name */
   function avExam(){
     var f = cur().examAvatar;
     return valid(EXAM_AVATARS, f) ? f : FALLBACK_EXAM;
   }
   function userSrc(){ return DIR + avUser() + '.svg'; }
-  /* 考官 = 照片，路径与扩展名都跟用户头像不同 → 按 src 字段取，取不到才退回老规则 */
+  /* Examiner = photo, path and extension both differ from user avatars → take from the src field, fall back to the old rule only if absent */
   function examSrc(){
     var f = avExam();
     for(var i = 0; i < EXAM_AVATARS.length; i++){
@@ -109,12 +109,12 @@
     }
     return DIR + f + '.svg';
   }
-  /** 当前陪练头像文件名（卡通，与考官真人照分开） */
+  /** Current coach avatar file name (cartoon, separate from the examiner's real photo) */
   function avCoach(){
     var f = cur().coachAvatar;
     return valid(COACH_AVATARS, f) ? f : FALLBACK_COACH;
   }
-  /* 陪练 = 卡通 SVG，按 src 字段取全路径，取不到退回 DIR 拼接 */
+  /* Coach = cartoon SVG, take the full path from the src field, fall back to DIR concatenation if absent */
   function coachSrc(){
     var f = avCoach();
     for(var i = 0; i < COACH_AVATARS.length; i++){
@@ -134,11 +134,11 @@
   function renderGrid(boxId, list, curFn, field){
     var box = document.getElementById(boxId);
     if(!box) return;
-    /* 10/13 她截图要求「头像下面不要写男生女生 1234，直接显示头像让人选」：
-       .av-lb 文字标签整块删；title/alt 改中性文案（alt 不能空——读屏需要）。 */
+    /* 10/13 she sent a screenshot requesting "don't write male/female 1234 under the avatars, just show the avatars for selection":
+       removed the entire .av-lb text label; title/alt changed to neutral wording (alt must not be empty — screen readers need it). */
     box.innerHTML = list.map(function(a){
       var on = (curFn() === a.f) ? ' on' : '';
-      /* 10/20：考官是照片（a.src 给全路径），用户头像是 SVG（走 DIR 拼接） */
+      /* 10/20: examiners are photos (a.src gives the full path), user avatars are SVGs (via DIR concatenation) */
       var src = a.src || (DIR + a.f + '.svg');
       return '<button type="button" class="av-opt' + on + '" data-av="' + a.f + '" role="radio"'
         + ' aria-checked="' + (curFn() === a.f ? 'true' : 'false') + '" title="选择这个头像">'
@@ -151,7 +151,7 @@
       var f = b.getAttribute('data-av');
       if(!f) return;
       save(field, f);
-      // 本页重渲染选中态 + 顶部账户卡 + 侧栏头像
+      // Re-render the selected state on this page + top account card + sidebar avatar
       renderAll();
       syncAccountCard();
       syncSide();
@@ -161,16 +161,16 @@
   function renderAll(){
     renderGrid('avUserGrid', USER_AVATARS, avUser, 'avatar');
     renderGrid('avCoachGrid', COACH_AVATARS, avCoach, 'coachAvatar');
-    /* 10/3 22:55：设置页把「头像」整卡缩成弹层后，网格按页签互斥显示 */
+    /* 10/3 22:55: after the settings page shrank the entire "avatar" card into a popup, the grid is shown mutually exclusively by tab */
     var _tab0 = document.body.getAttribute('data-avtab');
     avSwitchTab((_tab0 === 'coach') ? _tab0 : 'user');
   }
 
-  /* ==== 10/3 22:55：头像从「一整卡网格」改成「点头像弹层」 ====
-     她拍板：「不要摊开在下面，希望点头像才弹出来」。设置页点头像弹（kind='user'）；
-     口语陪练页点气泡头像走同一个（kind='coach'，从 coach.js 调 window.avOpen）。 */
-  /* 🔴 10/22 T-006：只剩「我 / 陪练」两个页签（考官页签删 —— 模考考官不再供选择）。
-     tab 传入 'exam' 或任何未知值时按 'user' 处理（老调用方不会炸）。 */
+  /* ==== 10/3 22:55: avatar changed from "a whole grid card" to "click avatar to open a popup" ====
+     She approved: "don't spread it out below, I want a popup when I click the avatar". Clicking avatar on the settings page opens the popup (kind='user');
+     clicking the bubble avatar on the speaking coach page uses the same one (kind='coach', called from coach.js via window.avOpen). */
+  /* 🔴 10/22 T-006: only the "Me / Coach" tabs remain (examiner tab removed — mock examiners are no longer selectable).
+     When tab is passed 'exam' or any unknown value, treat it as 'user' (old callers will not break). */
   function avSwitchTab(tab){
     var u = document.getElementById('avUserGrid'), k = document.getElementById('avCoachGrid');
     var isCoach = (tab === 'coach');
@@ -193,14 +193,14 @@
   function avOpen(kind){
     var card = document.getElementById('avatarCard');
     if(!card) return;
-    /* 陪练页可能是 coach.js 后建的空壳 → 先确保弹层结构在（探针抓过：#avatarPop 为 null） */
+    /* The coach page may be an empty shell created later by coach.js → ensure the popup structure exists first (a probe caught #avatarPop being null) */
     ensurePop(card);
     if(!card.querySelector('#avUserGrid').children.length) renderAll();
     card.hidden = false;
     avSwitchTab(kind || 'user');
     var btn = document.getElementById('acctAvatarBtn');
     if(btn) btn.setAttribute('aria-expanded', 'true');
-    /* 陪练页顶栏那个也要置上——coach.js initCoachAv 的轮询靠它判断弹层是否开着 */
+    /* The one in the coach page's top bar must also be set — coach.js's initCoachAv polling relies on it to tell whether the popup is open */
     var cb = document.getElementById('coachExamAvBtn');
     if(cb) cb.setAttribute('aria-expanded', 'true');
   }
@@ -209,14 +209,14 @@
     if(card) card.hidden = true;
     var btn = document.getElementById('acctAvatarBtn');
     if(btn) btn.setAttribute('aria-expanded', 'false');
-    /* 陪练页顶栏那个也要同步（initCoachAv 的轮询靠它判断弹层是否还开着） */
+    /* The one in the coach page's top bar must also be synced (initCoachAv's polling relies on it to tell whether the popup is still open) */
     var cb = document.getElementById('coachExamAvBtn');
     if(cb) cb.setAttribute('aria-expanded', 'false');
   }
   function avBind(){
-    /* ⚠️ 幂等按「元素」打标记，不能用全局 __avBound 一次性封死：
-       第一次跑时陪练页的头像按钮还没被 coach.js 插进来，标记会把它永远排除在外。
-       改成逐元素判断（el.__avBound），元素换了（新节点）就重新绑一次。 */
+    /* ⚠️ Idempotence is marked per **element**, not by a global one-time __avBound lock:
+       on the first run the coach page's avatar button has not yet been inserted by coach.js, and a global mark would exclude it forever.
+       Changed to per-element checks (el.__avBound); when the element is replaced (new node), bind again. */
     function once(el, fn){ if(!el) return; if(el.__avBound) return; el.__avBound = true; el.addEventListener('click', fn); }
     var btn = document.getElementById('acctAvatarBtn');
     once(btn, function(){ avOpen('user'); });
@@ -231,7 +231,7 @@
     if(!document.__avEscBound){ document.__avEscBound = true; document.addEventListener('keydown', function(e){ if(e.key === 'Escape') avClose(); }); }
   }
 
-  /** 顶部账户卡（52px）跟随选择 */
+  /** Top account card (52px) follows the selection */
   function syncAccountCard(){
     var img = document.getElementById('acctAvatarImg');
     if(img){
@@ -239,8 +239,8 @@
       if(img.getAttribute('src') !== want) img.setAttribute('src', want);
     }
   }
-  /* 侧栏头像：common.js 注入的是静态 HTML（injectNav 只在首次 ready 跑一次），
-     选完头像必须手动换 src，否则要刷新页面才生效。 */
+  /* Sidebar avatar: what common.js injects is static HTML (injectNav only runs once on first ready),
+     so after selecting an avatar you must change src manually, otherwise a page refresh is required for it to take effect. */
   function syncSide(){
     var img = document.querySelector('.side-me img');
     if(img){
@@ -249,7 +249,7 @@
     }
   }
 
-  /* 挂到 window：陪练气泡（coach.js）、模考考官（mock.js）都从这里取 */
+  /* Mounted on window: coach bubbles (coach.js) and mock examiners (mock.js) both take from here */
   window.avUser = avUser;
   window.avExam = avExam;
   window.avCoach = avCoach;
@@ -258,12 +258,12 @@
   window.avCoachSrc = coachSrc;
   window.avSyncAccountCard = syncAccountCard;
   window.avSyncSide = syncSide;
-  window.avOpen = avOpen;      // 10/3 22:55：陪练页顶栏点考官头像走这个开弹层
+  window.avOpen = avOpen;      // 10/3 22:55: clicking the examiner avatar in the coach page's top bar opens the popup via this
   window.avClose = avClose;
 
-  /* 弹层骨架：设置页与陪练页各有一个 #avatarCard 空容器，本函数把同一份结构塞进去。
-     ⚠️ 10/3 22:55：陪练页（coach.js build）只输出 `<div id="avatarCard" hidden></div>` 空壳，
-     若不注入内容，avOpen() 会把空 div 显示出来而点不出任何东西 —— 探针实测 #avatarPop 为 null。 */
+  /* Popup skeleton: the settings page and the coach page each have a #avatarCard empty container; this function injects the same structure into both.
+     ⚠️ 10/3 22:55: the coach page (built by coach.js) only outputs an empty shell `<div id="avatarCard" hidden></div>`;
+     without injecting content, avOpen() would show the empty div and nothing would be clickable — a probe measured #avatarPop as null. */
   var POP_HTML =
       '<div class="av-pop" id="avatarPop" role="dialog" aria-modal="true" aria-label="更换头像">'
     +   '<div class="av-pop-head">'
@@ -279,17 +279,17 @@
     +   '<div class="av-pop-foot"><span id="avPopCount"></span>'
     +     '<button class="av-pop-done" id="avPopDone" type="button">完成</button></div>'
     + '</div>';
-  /* 只在容器为空时注入（设置页 HTML 已内联过同一份结构，不重复插） */
+  /* Inject only when the container is empty (the settings page HTML already inlines the same structure, do not insert a duplicate) */
   function ensurePop(card){
     if(!card) return;
     if(!card.querySelector('#avatarPop')) card.innerHTML = POP_HTML;
   }
 
-  /* 设置页 ready 后渲染一次；其它页只做账户卡同步（若页面上有这个元素） */
+  /* Render once after the settings page is ready; other pages only sync the account card (if the element exists on the page) */
   function boot(){
     var box = document.getElementById('avatarCard');
-    /* ⚠️ box 现在是 hidden 的弹层容器，**不能因为 hidden 就跳过渲染** ——
-       弹层里的网格要先填好，点开时才不会空白。 */
+    /* ⚠️ box is now a hidden popup container, **do not skip rendering just because it is hidden** —
+       fill the grid inside the popup first so it is not blank when opened. */
     if(box){
       ensurePop(box);
       renderAll();
@@ -302,23 +302,23 @@
   else if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  /* 10/4 10:20 加固（她 01:44 报「设置页头像点了没反应 / 弹层里完成和✕ 点不动」）
-     —— 探针 _diag_nav.cjs 抓到线上 `/settings.html` 会被 CF Pages 301 到 `/settings`（3 次导航），
-        弱网下 boot() 可能跑在导航前的旧文档里 → 事件绑在已被丢弃的节点上，点击毫无反应。
-     —— 两道保险：
-        ① avBind 幂等（__avBound 标记），可重复调用
-        ② 延迟兜底再绑一次（覆盖「DOM 已被换掉」的情况），并用事件委托挂在 document 上，
-           这样即便按钮节点被重建，委托依然生效。 */
+  /* 10/4 10:20 hardening (she reported at 01:44: "clicking the avatar on the settings page does nothing / the Done and ✕ in the popup aren't clickable")
+     — the probe _diag_nav.cjs caught that online `/settings.html` is 301-redirected by CF Pages to `/settings` (3 navigations);
+         on a weak network boot() may run in the pre-navigation old document → events are bound to discarded nodes, so clicks do nothing.
+     — Two safeguards:
+        ① avBind is idempotent (marked with __avBound), safe to call repeatedly
+        ② a delayed fallback binds once more (covers the case where the DOM has been replaced), plus event delegation on document,
+           so delegation remains effective even if the button nodes are rebuilt. */
   function avBindDelegated(){
     if(window.__avDelegated) return;
-    /* 🚨 10/4 10:45 二次修（她 10:08 图1「完成/✕ 点不动」）：
-       上一版我加了「本页要有任一头像入口才绑」的守卫 —— 但**陪练页的头像按钮是切 tab 时
-       才由 coach.js build() 动态插进去的**，而 av-picker 的 ready 早于那一刻 →
-       守卫判定「无入口」→ **委托从未绑定** → 完成/✕/页签全点不动。
-       探针 _diag_av_dbg.cjs 实锤：切 tab 前 coachExamAvBtn/avatarCard 全不存在，
-       `__avDelegated` 一直是 undefined。
-       正确做法：**无条件绑定**，靠 `closest()` 命中判断（没匹配到就什么都不做）。
-       这样无论元素何时被插进来，委托都已经在 document 上了。 */
+    /* 🚨 10/4 10:45 second fix (her 10:08 image 1: "Done/✕ not clickable"):
+       the previous version added a guard requiring "this page must have at least one avatar entry to bind" — but **the coach page's avatar button is inserted dynamically by coach.js's build() only when a tab is switched**,
+       while av-picker's ready runs earlier → the guard judged "no entry" → **delegation was never bound** → Done/✕/tabs all unclickable.
+       The probe _diag_av_dbg.cjs confirmed: before switching tabs coachExamAvBtn/avatarCard did not exist at all,
+       and `__avDelegated` stayed undefined.
+       Correct approach: **bind unconditionally** and rely on `closest()` to decide on a hit (do nothing when nothing matches).
+       That way delegation is already on document no matter when the elements are inserted.
+*/
     window.__avDelegated = true;
     document.addEventListener('click', function(e){
       var t = e.target;
@@ -326,12 +326,12 @@
       if(t.closest('#acctAvatarBtn')){ avOpen('user'); return; }
       if(t.closest('#coachExamAvBtn')){ avOpen('coach'); return; }
       if(t.closest('#avPopClose') || t.closest('#avPopDone')){ avClose(); return; }
-      /* 🔴 AV-PICKER-NARROW-1（10-28）：原来这里是裸 `.av-tab`，一条全局委托把**全站任何挂了这个类名
-         的按钮**都当成头像页签劫持 —— 设置页三组分段控件（主题外观/正文字号等）当时也挂了 .av-tab
-         却没有 data-avtab → 每点一下都跑 avSwitchTab(null)，把全组 data 为空的一起 toggle 成 on
-         （实测三档全亮、aria-selected 全写 false）。那是 SET-RE-BRK-1 的真根因之一。
-         ⇒ 收窄成只认带 data-avtab 的：命中不到就什么都不做，谁复用类名都不会再被劫持。
-         页面层那三组已改专属类 .set-seg，本行是补掉「雷本体」，防下次有人复用又踩。 */
+      /* 🔴 AV-PICKER-NARROW-1 (10-28): this used to be a bare `.av-tab`; one global delegation hijacked **any button anywhere on the site with that class**
+         as an avatar tab — the three segmented controls on the settings page (theme appearance / body font size etc.) also had .av-tab
+         but no data-avtab → every click ran avSwitchTab(null), toggling the whole group with empty data to on
+         (measured: all three options lit up, aria-selected all written false). That was one real root cause of SET-RE-BRK-1.
+         ⇒ Narrowed to only recognize elements with data-avtab: if there is no match, do nothing; nobody reusing the class will be hijacked again.
+         The three groups at the page level have been changed to the dedicated class .set-seg; this line removes the "root of the landmine" so a future reuse cannot step on it again. */
       var tab = t.closest('.av-tab[data-avtab]');
       if(tab){ avSwitchTab(tab.getAttribute('data-avtab')); }
     }, true);
@@ -347,7 +347,7 @@
   if(typeof ready === 'function') ready(avBindLate);
   setTimeout(avBindLate, 1200);
   window.addEventListener('load', avBindLate);
-  /* 第三道保险：陪练页的头像按钮是切 tab 时动态插入的，隔一小段时间再补一次
-     （委托已无条件绑上，这里只是把「直接绑定」也补齐，让 aria 状态与弹层同步）。 */
+  /* Third safeguard: the coach page's avatar button is inserted dynamically on tab switch, so add one more delayed pass
+     (delegation is already bound unconditionally; this just also completes the "direct binding" so aria state stays in sync with the popup). */
   [2000, 4000, 6000].forEach(function(ms){ setTimeout(avBindLate, ms); });
 })();

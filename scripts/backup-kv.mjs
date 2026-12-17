@@ -1,50 +1,50 @@
 #!/usr/bin/env node
 /**
- * scripts/backup-kv.mjs — Cloudflare KV 备份导出（DATA-01）
+ * scripts/backup-kv.mjs — Cloudflare KV backup export (DATA-01)
  *
- * 用途
- *   通过 Cloudflare REST API 把 KV 命名空间里指定前缀的键逐条导出为 JSONL，
- *   用于「误删、误改、账号丢失」后的回灌恢复。不依赖 wrangler，可在任意装了
- *   Node.js 20+ 的机器上跑。
+ * Purpose
+ *   Export keys with the specified prefixes from a KV namespace one by one as JSONL via the Cloudflare REST API,
+ *   for restore/re-import after "accidental deletion, accidental modification, or account loss". Doesn't depend on wrangler; runs on any machine with
+ *   Node.js 20+ installed.
  *
- * 用法
- *   # 1) 准备环境变量（只在当前 shell 里设置，绝不写进仓库/脚本）
- *   export CLOUDFLARE_ACCOUNT_ID=<32 位账号 ID>
- *   export CLOUDFLARE_API_TOKEN=<API Token，备份只需 KV:Read>
+ * Usage
+ *   # 1) Prepare environment variables (set only in the current shell; never write them into the repo/scripts)
+ *   export CLOUDFLARE_ACCOUNT_ID=<32-character account ID>
+ *   export CLOUDFLARE_API_TOKEN=<API Token; backup only needs KV:Read>
  *   export CLOUDFLARE_KV_NAMESPACE_ID=<KV namespace ID>
  *
- *   # 2) 全量（默认 8 个前缀）
+ *   # 2) Full export (default 8 prefixes)
  *   node scripts/backup-kv.mjs
  *
- *   # 3) 指定前缀 / 输出目录 / namespace（命令行参数优先于环境变量）
+ *   # 3) Specify prefixes / output directory / namespace (command-line args take precedence over environment variables)
  *   node scripts/backup-kv.mjs --prefix user: --prefix sync: --out ~/kv-backups
  *   node scripts/backup-kv.mjs --prefix vip:,order: --namespace <id> --concurrency 2
  *
- * 参数
- *   --prefix <p>        可重复，也支持逗号分隔。缺省导出 user: sync: meta: vip:
- *                       order: inv: inv2e: invst: 八个前缀（会自动包含 user:e: 等变体）
- *   --out <dir>         输出目录，默认 ./backups/（脚本会创建）
- *   --namespace <id>    KV namespace ID；缺省读 CLOUDFLARE_KV_NAMESPACE_ID
- *   --concurrency <n>   并发 get 数，默认 4（免费版注意读配额，别开太大）
- *   --help              打印本说明
+ * Parameters
+ *   --prefix <p>        Repeatable, comma-separated also supported. Defaults to exporting user: sync: meta: vip:
+ *                       order: inv: inv2e: invst: eight prefixes (automatically includes variants like user:e:)
+ *   --out <dir>         Output directory, default ./backups/ (the script creates it)
+ *   --namespace <id>    KV namespace ID; defaults to reading CLOUDFLARE_KV_NAMESPACE_ID
+ *   --concurrency <n>   Number of concurrent gets, default 4 (watch read quota on the free plan; don't set it too high)
+ *   --help              Print this description
  *
- * 输出
- *   <out>/kv-backup-YYYY-MM-DDTHH-MM-SSZ.jsonl，每行一个键：
+ * Output
+ *   <out>/kv-backup-YYYY-MM-DDTHH-MM-SSZ.jsonl, one key per line:
  *   {"key":"user:e:a@b.com","prefix":"user:","value":"...","metadata":{...},"expiration":...}
- *   value 原样保存（字符串）；含 metadata / expiration 时一并保留，供恢复时参考。
- *   文件权限固定 0600，且必须留在本机/加密介质——备份里有密码哈希与用户同步数据。
+ *   value is stored as-is (string); metadata / expiration are kept when present, for reference during restore.
+ *   File permissions are fixed at 0600 and the file must stay on the local machine/encrypted media — the backup contains password hashes and user sync data.
  *
- * 安全注意（务必读）
- *   - API Token 用最小权限：备份只要「Account → Workers KV Storage → Read」；
- *     恢复才需要 Edit。建议把 Token 限定到单个账号/单个 namespace。
- *   - 环境变量只放本机 shell 或密码管理器，不要写进 .env 后提交、不要贴聊天群、
- *     不要写进命令行历史（可用 `read -s` 或 CI secrets）。
- *   - 备份目录已在 .gitignore 中排除（/backups/、*.jsonl），仍请自己复核
- *     `git status`，任何情况下都不得把备份提交进 Git。
- *   - 脚本不打印 Token、不打印请求头；失败信息只含 HTTP 状态与 Cloudflare 错误码。
+ * Security notes (must read)
+ *   - Use a least-privilege API Token: backup only needs "Account → Workers KV Storage → Read";
+ *     restore requires Edit. Prefer scoping the Token to a single account/single namespace.
+ *   - Keep environment variables only in the local shell or a password manager; don't write them into .env and commit, don't paste them into chat groups,
+ *     don't write them into command-line history (use `read -s` or CI secrets).
+ *   - The backup directory is already excluded in .gitignore (/backups/, *.jsonl), but still double-check
+ *     `git status`; under no circumstances commit backups to Git.
+ *   - The script doesn't print the Token or request headers; failure messages contain only the HTTP status and Cloudflare error code.
  *
- * 退出码
- *   0 成功；1 有键导出失败/配置错误；130 被 Ctrl-C 中断。
+ * Exit codes
+ *   0 success; 1 some key export failed/config error; 130 interrupted by Ctrl-C.
  */
 
 import { createWriteStream } from 'node:fs';
@@ -205,7 +205,7 @@ async function getValue(namespaceId, keyName, accountId, token) {
   const path = `/accounts/${encodeURIComponent(accountId)}/storage/kv/namespaces/${encodeURIComponent(namespaceId)}/values/${encodeURIComponent(keyName)}`;
   const res = await apiFetch(path, { token });
   if (!res.ok) {
-    // 不回显响应体，避免把内部错误细节写进备份日志。
+    // Don't echo the response body, to avoid writing internal error details into the backup log.
     throw new Error(`get 失败 HTTP ${res.status}`);
   }
   return await res.text();
@@ -225,7 +225,7 @@ async function forEachLimit(items, limit, worker) {
 }
 
 function utcStamp(date = new Date()) {
-  // 2026-12-15T03:12:45Z → 2026-12-15T03-12-45Z（filename 安全，保留 UTC 日期）
+  // 2026-12-15T03:12:45Z → 2026-12-15T03-12-45Z (filename-safe, keeps the UTC date)
   return date.toISOString().replace(/:/g, '-').replace(/\.\d+Z$/, 'Z');
 }
 
