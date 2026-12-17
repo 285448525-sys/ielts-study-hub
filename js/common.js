@@ -2000,6 +2000,9 @@ const GROUPED_DOCK = [
    share this single check to avoid the two drifting apart (it drifted once: after the probe tapped into writing.html from the Study group, the dock went all grey). */
 function dockGroupOfPage(file){
   if(!file) return null;
+  /* Group landing pages are their own dock groups; without this alias none of the five slots lit up on them. */
+  const GROUP_PAGE_ALIAS = { 'plans-hub.html':'plans', 'study.html':'study', 'me.html':'me' };
+  if(GROUP_PAGE_ALIAS[file]) return GROUP_PAGE_ALIAS[file];
   const byId = id => PAGES.find(x => x.id === id);
   for(const g of GROUPED_DOCK){
     if(g.page && (byId(g.page) || {}).file === file) return g.id;
