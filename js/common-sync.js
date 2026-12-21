@@ -426,12 +426,12 @@ async function cloudUpload(showToast, force, opts){
       return false;
     }
     const _payload = stripCloudFields(DATA);   // v7.1：先落变量——成功后记它的哈希做「自回声」基线
-    const putBody = { data: _payload, ts: Date.now(), deviceId: getDeviceId() };
+    const putBody = { data: _payload, ts: Date.now(), deviceId: getDeviceId(), dataHash: hashData(_payload) };
     // ⭐ 乐观锁：已知云端版本才带 baseTs（0=还不知道 → 不带，维持老的无条件覆盖语义）
     if(_cloudBaseTs && !opts.noLock) putBody.baseTs = _cloudBaseTs;
     const [res, body] = await syncApi('PUT', putBody);
     if(res.status === 404) throw new Error('云端未启用（需先部署 Functions）');
-    if(res.status === 503) throw new Error('云端存储未绑定（Cloudflare 后台需绑定 SYNC_KV）');
+    if(res.status === 503) throw new Error((body && body.msg) || '云端同步暂时不可用（服务繁忙或超时），本机数据不受影响，稍后会自动重试');
     if(res.status === 401){
       setAuthToken('');   // token 已失效，清掉让设置页显示「需要登录」；本机数据绝不动
       throw new Error('登录已过期，请到「设置 → 云端同步」重新登录');

@@ -203,17 +203,25 @@ async function handleRequest(context, json) {
     const hasBase = (body.baseTs != null && body.baseTs !== '' && !isNaN(Number(body.baseTs)));
     const baseTs = hasBase ? Number(body.baseTs) : 0;
     if (hasBase) {
-      const cur = await env.SYNC_KV.get(key);
-      if (cur) {
-        let curTs = 0;
-        try { const o = JSON.parse(cur); curTs = (o && o.ts != null && !isNaN(Number(o.ts))) ? Number(o.ts) : 0; } catch (e) {}
-        if (curTs !== baseTs) {
-          return json({
-            ok: false, error: 'conflict', conflict: true,
-            ts: curTs,   // 客户端拿它当新的 baseTs（也可先拉云merge）
-            updatedAt: Date.now(),
-          }, 409);
+      /* 2026-12-22 性能修复：优先从 meta 影子键（~200B）读 ts，不再整份读取/JSON.parse 3MB 云端数据；
+         meta 缺失时再回退读主键（老数据兼容）。大账号 3MB 时旧写法会把 Workers CPU 打满报 1102。 */
+      let curTs = 0;
+      try {
+        const mRaw = await env.SYNC_KV.get(metaKey);
+        if (mRaw) { const m = JSON.parse(mRaw); curTs = (m && m.ts != null && !isNaN(Number(m.ts))) ? Number(m.ts) : 0; }
+      } catch (e) {}
+      if (!curTs) {
+        const cur = await env.SYNC_KV.get(key);
+        if (cur) {
+          try { const o = JSON.parse(cur); curTs = (o && o.ts != null && !isNaN(Number(o.ts))) ? Number(o.ts) : 0; } catch (e) {}
         }
+      }
+      if (curTs && curTs !== baseTs) {
+        return json({
+          ok: false, error: 'conflict', conflict: true,
+          ts: curTs,   // 客户端拿它当新的 baseTs（也可先拉云merge）
+          updatedAt: Date.now(),
+        }, 409);
       }
     }
 
@@ -237,7 +245,9 @@ async function handleRequest(context, json) {
       await env.SYNC_KV.put(key, value);
       // meta 影子键：给轮询做 200B 级探测用。写入失败不影响主流程（下次按需重算）。
       try {
-        const m = { ts: stored.ts, bytes: value.length, hash: djb2(JSON.stringify(stored.data)) };
+        // 2026-12-22：客户端已带 dataHash 时直接复用，避免服务端再 JSON.stringify(3MB)+逐字符 djb2 超 CPU
+        const metaHash = (typeof body.dataHash === 'string' && body.dataHash) ? body.dataHash : djb2(JSON.stringify(stored.data));
+        const m = { ts: stored.ts, bytes: value.length, hash: metaHash };
         const p = env.SYNC_KV.put(metaKey, JSON.stringify(m));
         if (context && typeof context.waitUntil === 'function') context.waitUntil(p);
         return json({ ok: true, ts: stored.ts, bytes: m.bytes, hash: m.hash });

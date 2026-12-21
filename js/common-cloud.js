@@ -68,7 +68,7 @@ async function cloudDownload(silent){
       syncTipHide();   // 404 早退也要收起提示
       return false;
     }
-    if(res.status === 503) throw new Error('云端存储未绑定（Cloudflare 后台需绑定 SYNC_KV）');
+    if(res.status === 503) throw new Error((data && data.msg) || '云端同步暂时不可用（服务繁忙或超时），本机数据不受影响，稍后会自动重试');
     if(res.status === 401){
       setAuthToken('');
       throw new Error('登录已过期，请到「设置 → 云端同步」重新登录');
@@ -273,7 +273,7 @@ async function syncDiagnose(){
     } else if(res.status === 401){
       syncSetStatus('探测结果：HTTP 401 —— 登录已过期，请重新登录。', 'error');
     } else if(res.status === 503){
-      syncSetStatus('探测结果：HTTP 503 —— 云端存储未绑定。Cloudflare Pages 项目未绑定 KV 命名空间「SYNC_KV」。需在后台 Settings → Storage/KV 绑定一个名为 SYNC_KV 的命名空间。', 'error');
+      syncSetStatus('探测结果：HTTP 503 —— ' + ((data && data.msg) || '云端同步暂时不可用（服务繁忙或超时），本机数据不受影响，稍后再试。'), 'error');
     } else     if(res.ok){
       const size = Math.round(JSON.stringify(DATA).length / 1024);
       syncSetStatus('探测结果：HTTP 200 ✅ 云端连通正常。本机数据约 ' + size + ' KB。若仍显示「尚未同步」，点一下「绑定并同步」或刷新页面即可。', 'ok');

@@ -13,7 +13,7 @@
      MDN：media-src 管 <audio>/<video>/<track>，缺省回落 default-src；多个来源口径一致：
      新增第三方媒体/图片域必须显式加进 media-src / img-src，而不是放宽 default-src）。
      只放这一个域，不写通配；该域仅用于 img/media，不会执行脚本，风险面最小。 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://static.9fnnn.com; media-src 'self' https://static.9fnnn.com; font-src 'self' data:; connect-src 'self' https://api.deepseek.com; object-src 'none'; base-uri 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://static.9fnnn.com; media-src 'self' https://static.9fnnn.com; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com https://api.deepseek.com; object-src 'none'; base-uri 'none'" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
@@ -3198,9 +3198,9 @@ html[data-theme="dark"] .bk2-empty .bk2-empty-act{color:#06211f}
 <script defer src="js/analytics.js?v=20261215a"></script>
 <script defer src="js/common.js?v=20261221f"></script>
 <script defer src="js/common-ai.js?v=20261215c"></script>
-<script defer src="js/common-sync.js?v=20261215c"></script>
+<script defer src="js/common-sync.js?v=20261222a"></script>
 <script defer src="js/common-merge.js?v=20261215c"></script>
-<script defer src="js/common-cloud.js?v=20261215c"></script>
+<script defer src="js/common-cloud.js?v=20261222a"></script>
 <script defer src="js/common-shell.js?v=20261129b"></script>
 <script defer src="js/common-pwa.js?v=20261129b"></script>
 <script defer src="js/exam-timer.js?v=20261102c"></script>
