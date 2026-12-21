@@ -149,12 +149,14 @@
   #studyView:not(.wd-exam), #bankView{max-width:none}
   .hub-shell, .hub-main{min-height:0}
   body.has-dock:has(main.container > .hub-shell) main.container{flex:1 1 auto!important;min-height:0!important;height:auto!important;overflow-y:auto!important}
-  .wb-mobile-tabs{display:flex;gap:7px;margin:0 0 12px;padding:8px;border:1px solid #e0e8e4;border-radius:14px;background:#fff}
+  .wb-mobile-tabs{display:flex;gap:4px;margin:0 0 12px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
   .hub-main>.wb-mobile-tabs{margin:0 12px 12px}
   #bankView .wb-mobile-tabs{margin-bottom:12px}
-  .wb-mobile-tabs>button{flex:1;min-height:44px;border:0;border-radius:9px;background:#fff;color:#67746f;font:inherit;font-size:12px}
-  .wb-mobile-tabs>button.on{background:#edf7f4;color:#267c73;font-weight:750}
-  .wb-mobile-tabs>.wb-mobile-set{flex:0 0 44px;width:44px;border:1px solid #e0e8e4;border-radius:50%}.wb-mobile-set svg{width:18px;height:18px}
+  .wb-mobile-tabs>button{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:1 1 0;min-width:0;min-height:44px;padding:8px 4px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
+  .wb-mobile-tabs>button.on{background:var(--primary-soft);color:var(--primary-text);font-weight:750}
+  .wb-mobile-tabs>button>svg{width:18px;height:18px;flex:0 0 18px}
+  .wb-mobile-tabs>button>span{min-width:0}
+  .wb-mobile-tabs>.wb-mobile-set{flex:1 1 0;width:auto;min-width:0;border:0;border-radius:9px}
   #studyView:not(.wd-exam) #preStart{display:flex;flex-direction:column;height:auto;gap:12px}
   #studyView:not(.wd-exam) .wd-today-card{grid-template-columns:1fr;grid-template-rows:auto auto auto auto 190px;padding:17px 18px 15px;border-radius:15px}
   .wv-hero-h{font-size:22px}#studyView:not(.wd-exam) .wd-today-card .wv-hero-h b{font-size:38px}
@@ -171,6 +173,10 @@
   .wv-word-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding-top:7px;border-top:1px solid #eef2f0}.wv-word-actions button{width:100%;height:44px;gap:6px;font-size:12px}.wv-word-actions button span{display:inline}
   .wv-setting-row{min-height:62px}.wv-setting-row>.wv-seg button{min-height:40px}.wv-modal-close{width:44px;height:44px}.wv-remove-text{min-height:44px}
   .wv-stat-bars{gap:3px;padding:24px 14px 16px}.wv-stat-bar span{font-size:8px}.wv-dist{padding:16px}.wv-stat-prow{grid-template-columns:minmax(0,1fr) 74px 28px}
+}
+@media(max-width:360px){
+  .wb-mobile-tabs>button{flex-direction:column;gap:2px;min-height:54px;padding:5px 2px}
+  .wb-mobile-tabs>button>svg{width:16px;height:16px;flex-basis:16px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 html[data-theme="dark"] .wd-today-card, html[data-theme="dark"] .wv-study-side, html[data-theme="dark"] .wv-current, html[data-theme="dark"] .wv-word, html[data-theme="dark"] .wv-book-list, html[data-theme="dark"] .wv-book-row, html[data-theme="dark"] .wv-book-detail, html[data-theme="dark"] .wv-book-import, html[data-theme="dark"] .wv-stat-panel, html[data-theme="dark"] .wv-modal-card, html[data-theme="dark"] .wv-mode-grid button, html[data-theme="dark"] .wv-step button{background:#202725;color:#dce5e1;border-color:#38443f}

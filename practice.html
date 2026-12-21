@@ -853,6 +853,64 @@ html[data-theme="dark"] .wn-btn.ghost{background:var(--surface);border-color:var
 html[data-theme="dark"] .wn-btn.danger{color:#f08a7e;border-color:#5a2c28}
 html[data-theme="dark"] .wv-stat-bar span{color:var(--muted)}
 
+/* ===== 2026-12-21 任务3：单词模块深色 / 三外观 / 移动交互修复 ===== */
+#studyView:not(.wd-exam) .wv-new-study .wn-hero{border-color:var(--line);background:radial-gradient(120% 150% at 100% 0%,var(--primary-soft-2) 0%,var(--surface) 54%)}
+.wn-ring{background:conic-gradient(var(--primary) calc(var(--p)*1%),var(--primary-soft-2) 0)}
+.wn-ring:after{background:var(--surface)}
+.wn-ring-in b{color:var(--ink)}
+.wn-eyebrow,.wn-hero-foot,.wn-forecast-note{color:var(--muted)}
+.wn-eyebrow i{background:var(--n-400)}
+.wn-pill,.wn-row,.wn-row-acts button,.wn-mini>div,.wn-filter button{background:var(--surface);border-color:var(--line)}
+.wn-pill.rev b,.wn-pill.new b{color:var(--primary-text)}
+.wn-pill.wrong b{color:var(--danger-text)}
+.wn-primary{background:var(--primary);color:var(--on-bright-primary)}
+.wn-primary:hover{background:var(--primary-d)}
+.wn-primary:disabled{opacity:1;background:var(--n-100);color:var(--muted);box-shadow:none}
+.wn-btn{background:var(--surface);border-color:var(--primary-300);color:var(--primary-text)}
+.wn-btn:hover{background:var(--primary-soft-2);border-color:var(--primary)}
+.wn-btn.ghost{background:var(--surface);border-color:var(--line);color:var(--muted)}
+.wn-btn.danger,.wn-weak{color:var(--danger-text);border-color:var(--danger)}
+.wn-row-side{background:var(--surface-2);color:var(--muted)}
+.wn-row-side.warn{background:var(--warn-soft);color:var(--warn-ink)}
+.wn-row-side.bad{background:var(--danger-soft);color:var(--danger-text)}
+.wn-src.rd,.wn-tag.rd{background:var(--vocab-soft);color:var(--vocab-text)}
+.wn-src.li,.wn-tag.li{background:var(--corpus-soft);color:var(--corpus-text)}
+.wn-row-acts button{color:var(--muted)}
+.wn-row-acts button.del{color:var(--danger-text);border-color:var(--danger)}
+.wn-weak{background:var(--surface)}
+.wn-barcol i,.wn-book-bar i{background:var(--primary-300)}
+.wn-barcol.today i{background:var(--primary)}
+.wn-filter button{color:var(--muted)}
+.wn-filter button.on{background:var(--primary-soft);border-color:var(--primary-300);color:var(--primary-text)}
+.wn-book.cur{background:var(--primary-soft-2);border-color:var(--primary-300)}
+.wn-tag{background:var(--primary-soft);color:var(--primary-text)}
+.wn-set-card h4{color:var(--muted)}
+.wn-seg{background:var(--surface-2);border-color:var(--line)}
+.wn-seg button.on{background:var(--surface);color:var(--primary-text)}
+.wn-switch.on{background:var(--primary)}
+
+/* 错词行在手机上分为“词与释义 + 错误次数 / 三个操作”两层，不再把释义压成几个像素。 */
+@media(max-width:560px){
+  .wn-wrong-card .wn-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+  .wn-wrong-card .wn-row-main{grid-column:1;grid-row:1}
+  .wn-wrong-card .wn-row-main span{overflow:visible;text-overflow:clip;white-space:normal;line-height:1.5}
+  .wn-wrong-card .wn-row-side{grid-column:2;grid-row:1}
+  .wn-wrong-card .wn-row-acts{grid-column:1 / -1;grid-row:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}
+  .wn-wrong-card .wn-row-acts button{min-width:0;min-height:44px;width:100%;padding:7px 5px}
+}
+
+/* 手机答题头部改为工具组独占一行，消除绝对定位覆盖，并保住 44px 命中区。 */
+@media(max-width:700px){
+  #practiceArea #wdWordHeader{flex-wrap:wrap;gap:8px}
+  #practiceArea .ws-wh-left{flex:1 1 100%;min-width:0}
+  #practiceArea .ws-wh-home{flex:0 0 auto;min-height:44px;max-width:100%}
+  #practiceArea .ws-prev{min-height:44px}
+  #practiceArea .ws-wh-tools{position:static;flex:1 1 100%;min-width:0;max-width:none;justify-content:flex-end;gap:6px}
+  #practiceArea .wd-modes{flex:0 0 auto;min-width:0}
+  #practiceArea .wd-modes #wdModeBtn{height:44px;min-height:44px}
+  #practiceArea .ws-tool-btn{width:44px;height:44px;flex:0 0 44px}
+}
+
 /* ===== 2026-12-21 --expand 点击区：错词/统计/设置 面板里的小按钮补命中区 ===== */
 .wn-seg button,.wn-filter button,.wn-switch,.wv-stat-bar,[data-wb-range],#wbWrongGoStudy,.wn-btn{position:relative}
 .wn-btn::before{content:'';position:absolute;inset:-5px -4px}
