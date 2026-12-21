@@ -685,3 +685,225 @@ html[data-theme="dark"] body.hub-home .rc-sub b{color:var(--warn)}
 body.hub-home .metric:has(.track){display:flex;flex-direction:column}
 body.hub-home .metric:has(.track) .sub{margin-bottom:10px}
 body.hub-home .metric:has(.track) .track{margin-top:auto}
+
+/* =========================================================================
+   2026-12-21 官网级视觉对齐（第二轮）：内页首页沿用落地页的松石深色 Hero、
+   大字号排版、20–24px 圆角、松石/青柠按钮与更舒展的卡片节奏。
+   只做 CSS 覆盖，不改任何 DOM / id / JS 逻辑；三套主题与深色模式继续走公共 token。
+   ========================================================================= */
+body.hub-home .container{max-width:1320px;padding:18px 28px 18px}
+body.hub-home .hlayout{grid-template-columns:minmax(0,1fr) 320px;gap:20px}
+body.hub-home .hmain{gap:14px}
+body.hub-home .hrail,body.hub-home .hrail-body{gap:14px}
+
+/* Hero：深松石 + 细网格 + 青柠光晕，和落地页首屏同一套语言 */
+body.hub-home .hero{
+  min-height:164px;padding:26px 30px;border-radius:24px;
+  background:
+    radial-gradient(620px 300px at 88% -24%,rgba(217,242,119,.22),transparent 66%),
+    radial-gradient(520px 300px at 2% 122%,rgba(35,124,115,.48),transparent 66%),
+    var(--pl-gradient-pine);
+  box-shadow:0 28px 54px -34px rgba(8,40,35,.68),inset 0 1px 0 rgba(255,255,255,.15);
+}
+body.hub-home .hero::before{background-size:52px 52px;-webkit-mask-image:radial-gradient(130% 140% at 86% 0%,#000 8%,transparent 72%);mask-image:radial-gradient(130% 140% at 86% 0%,#000 8%,transparent 72%)}
+body.hub-home .hero::after{right:-72px;top:-152px;width:384px;height:384px;background:radial-gradient(circle,rgba(217,242,119,.27),rgba(217,242,119,0) 68%)}
+body.hub-home .hero>div:first-child{display:flex;flex-direction:column;justify-content:center}
+body.hub-home .hero .eyebrow{display:inline-flex;align-items:center;gap:9px;margin-bottom:10px;font-family:"Manrope",ui-sans-serif,system-ui,sans-serif;font-size:11px;font-weight:800;letter-spacing:.15em;color:var(--pl-lime)}
+body.hub-home .hero .eyebrow::before{content:"";width:22px;height:2px;border-radius:2px;background:currentColor;flex:none}
+body.hub-home .hero h1{font-size:clamp(32px,3vw,40px);line-height:1.12;letter-spacing:-.045em;font-weight:850;color:#fff}
+body.hub-home .hero-sub{margin-top:14px;gap:9px}
+body.hub-home .hero .streak-chip{min-height:28px;padding:4px 12px;border-color:rgba(255,255,255,.24);background:rgba(255,255,255,.12);font-size:12px;color:#fff}
+body.hub-home .hero .vip-chip{display:inline-flex;align-items:center;min-height:28px;font-size:12px}
+body.hub-home .hero .countdown{font-size:13px}
+body.hub-home .hero .countdown b{font-size:56px;letter-spacing:-.055em;color:var(--pl-lime)}
+body.hub-home .hero .countdown span{font-size:12px;color:#cfe7e2}
+body.hub-home .hero .countdown .hero-setdate{min-height:44px;padding:0 18px;border-radius:999px;background:var(--pl-gradient-lime);color:#123a35;font-size:13px;font-weight:800;box-shadow:0 12px 26px -16px rgba(0,0,0,.55)}
+body.hub-home .hero .countdown .hero-setdate .hs-t{font-size:13px;font-weight:800}
+body.hub-home .hero .countdown .hero-setdate .hs-a{font-size:12px;font-weight:750}
+
+/* 四格指标卡 */
+body.hub-home .metrics{gap:14px}
+body.hub-home .metric{padding:17px 20px 16px;border-radius:20px;border-color:var(--line);background:var(--surface);box-shadow:0 1px 2px rgba(16,24,40,.03),0 14px 32px -26px rgba(10,40,35,.3);transition:transform .22s var(--ds-ease),box-shadow .22s ease,border-color .22s ease}
+body.hub-home .metric:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--primary-400) 46%,var(--line));box-shadow:0 2px 4px rgba(16,24,40,.04),0 18px 36px -24px rgba(10,40,35,.34)}
+body.hub-home .metric .label{gap:10px;font-size:12.5px;font-weight:700;color:var(--ink-2)}
+body.hub-home .metric .label svg{width:28px;height:28px;padding:6px;border-radius:9px;background:var(--primary-50);color:var(--primary-700);box-sizing:border-box}
+body.hub-home .metric .value{margin:11px 0 5px;font-size:34px;line-height:1.05;letter-spacing:-.045em;color:var(--ink)}
+body.hub-home .metric .sub{font-size:12px;line-height:1.55;color:var(--muted)}
+body.hub-home .metric .track{height:5px;margin-top:12px;background:color-mix(in srgb,var(--primary-100) 58%,var(--n-100))}
+body.hub-home .metric .track i{background:linear-gradient(90deg,var(--primary-400),var(--primary-700))}
+
+/* 今日任务 / 三件事 */
+body.hub-home .dash-tasks,body.hub-home .three-card{border-color:var(--line);border-radius:22px;background:var(--surface);box-shadow:0 1px 2px rgba(16,24,40,.03),0 18px 44px -34px rgba(10,40,35,.28)}
+body.hub-home .three-h{padding:17px 22px 9px}
+body.hub-home .three-h h3{font-size:16px;font-weight:800;letter-spacing:-.02em}
+body.hub-home .three-foldbtn{min-height:32px;padding:0 10px;border-radius:999px;font-size:12px}
+body.hub-home .three-row{gap:15px;min-height:70px;padding:13px 22px;border-top-color:var(--line)}
+body.hub-home .three-row:hover{background:color-mix(in srgb,var(--primary-50) 70%,var(--surface))}
+body.hub-home .three-ic{width:42px;height:42px;border-radius:13px;box-shadow:0 10px 20px -12px rgba(12,54,47,.6)}
+body.hub-home .three-ic svg{width:20px;height:20px}
+body.hub-home .three-t{font-size:15px;font-weight:750;letter-spacing:-.015em}
+body.hub-home .three-s{margin-top:2px;font-size:12.5px;line-height:1.5;color:var(--muted)}
+body.hub-home .three-go{min-height:44px;padding:0 18px;border:0;border-radius:999px;background:var(--pl-gradient-cta);color:#fff;font-size:13px;font-weight:800;box-shadow:0 12px 24px -16px rgba(12,54,47,.65);transition:filter .18s ease,transform .18s var(--ds-ease)}
+body.hub-home .three-row:hover .three-go{background:var(--pl-gradient-cta);border-color:transparent;filter:brightness(1.05);transform:translateY(-1px)}
+html[data-theme="dark"] body.hub-home .three-go,
+html[data-theme="dark"] body.hub-home .three-row:hover .three-go{background:var(--pl-lime);color:var(--on-lime);box-shadow:0 12px 26px -16px rgba(217,242,119,.45)}
+body.hub-home .three-plan{gap:10px;padding:13px 22px 15px;border-top:1px dashed var(--line)}
+body.hub-home .three-plan-t{font-size:12.5px}
+body.hub-home .three-plan-b{min-height:44px;padding:0 17px;border-radius:999px;background:var(--surface-2);font-size:12.5px;font-weight:700}
+body.hub-home .three-plan-b:hover{border-color:var(--primary-400);background:var(--primary-50);color:var(--primary-700)}
+
+body.hub-home .dash-tasks{padding:17px 22px 12px}
+body.hub-home .dash-tasks-h{margin-bottom:8px}
+body.hub-home .dash-tasks-h h3{font-size:16px;font-weight:800;letter-spacing:-.02em}
+body.hub-home .dash-tasks-count{font-size:12px}
+body.hub-home .dash-tasks-bar{height:6px;margin-bottom:8px}
+body.hub-home .dash-tasks-tip{padding:9px 0 10px;font-size:12px}
+body.hub-home .dash-tasks .plan-item{gap:10px;padding:10px 0;font-size:13.5px;align-items:center}
+body.hub-home .dash-tasks .plan-item input{width:18px;height:18px;margin:0}
+body.hub-home .dash-tasks-empty .tip{font-size:13px;padding:8px 0 10px}
+body.hub-home .dash-tasks-empty .btn{min-height:40px;padding:0 16px;border-radius:10px;font-size:13px}
+
+/* 常用模块 */
+body.hub-home .hmods{gap:14px}
+body.hub-home .hmod{min-height:112px;padding:17px 20px;gap:12px;border-radius:20px;border-color:var(--line);background:var(--surface);box-shadow:0 1px 2px rgba(16,24,40,.03),0 14px 32px -26px rgba(10,40,35,.3);transition:transform .22s var(--ds-ease),box-shadow .22s ease,border-color .22s ease}
+body.hub-home .hmod:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--primary-400) 46%,var(--line));box-shadow:0 2px 4px rgba(16,24,40,.04),0 18px 36px -24px rgba(10,40,35,.34)}
+body.hub-home .hmod .ic{width:42px;height:42px;border-radius:13px;box-shadow:0 10px 20px -12px rgba(12,54,47,.6)}
+body.hub-home .hmod .ic svg{width:20px;height:20px}
+body.hub-home .hmod b{font-size:15.5px;letter-spacing:-.01em}
+body.hub-home .hmod .arrow{right:18px;top:19px;width:16px;height:16px;color:var(--muted)}
+
+/* 右侧轨：完成度 / 快速入口 / 开工三步 */
+body.hub-home .rail-card,body.hub-home .rail-quick{padding:18px 20px;border-color:var(--line);border-radius:22px;background:var(--surface);box-shadow:0 1px 2px rgba(16,24,40,.03),0 18px 44px -34px rgba(10,40,35,.28)}
+body.hub-home .rc-cap{margin-bottom:14px;font-size:12px;font-weight:750;letter-spacing:.05em;color:var(--muted)}
+body.hub-home .ringwrap{width:116px;height:116px}
+body.hub-home .ringwrap svg{width:116px;height:116px}
+body.hub-home .ringtxt b{font-size:29px}
+body.hub-home .rc-sub{margin-top:12px;font-size:12.5px}
+body.hub-home .week7{gap:6px;margin-top:15px}
+body.hub-home .w7 .d{font-size:11px}
+body.hub-home .w7 .c{margin-top:5px;padding:8px 0;border-radius:10px;font-size:12.5px}
+body.hub-home .rq-edit{min-height:30px;padding:0 9px;border-radius:999px;font-size:11.5px}
+body.hub-home .rq-list{gap:2px}
+body.hub-home .qk{min-height:52px;padding:9px 8px;border-radius:12px}
+body.hub-home .qk .ic{width:36px;height:36px;border-radius:11px;background:var(--primary-50);color:var(--primary-700)}
+body.hub-home .qk .ic svg{width:17px;height:17px}
+body.hub-home .qk .tx b{font-size:13.5px}
+body.hub-home .qk .tx span{margin-top:2px;font-size:11px}
+body.hub-home .gd-card{padding:18px 20px;border-color:var(--line);border-radius:22px;background:var(--surface);box-shadow:0 1px 2px rgba(16,24,40,.03),0 18px 44px -34px rgba(10,40,35,.28)}
+body.hub-home .gd-top{margin-bottom:12px}
+body.hub-home .gd-cap{font-size:12px;font-weight:750;letter-spacing:.04em}
+body.hub-home .gd-num{font-size:11.5px}
+body.hub-home .gd-bar{height:4px;margin-bottom:14px}
+body.hub-home .gd-step{gap:10px;min-height:46px;padding:12px 0}
+body.hub-home .gd-name{font-size:13.5px;font-weight:700}
+body.hub-home .gd-state{font-size:11.5px}
+body.hub-home .gd-actions{gap:10px;margin-top:14px}
+body.hub-home .gd-primary{min-height:44px;border-radius:12px;background:var(--pl-gradient-cta);color:#fff;font-size:13px;font-weight:800;box-shadow:0 12px 24px -16px rgba(12,54,47,.65)}
+body.hub-home .gd-primary:hover{background:var(--pl-gradient-cta);filter:brightness(1.05)}
+html[data-theme="dark"] body.hub-home .gd-primary,
+html[data-theme="dark"] body.hub-home .gd-primary:hover{background:var(--pl-lime);color:var(--on-lime);box-shadow:0 12px 26px -16px rgba(217,242,119,.45)}
+body.hub-home .gd-skip{min-height:44px;padding:0 12px;font-size:12.5px}
+body.hub-home .gd-beginner{margin-top:10px;font-size:12px;color:var(--primary-700);font-weight:650}
+
+/* 桌面一屏高度：跟随新版上下留白精确扣减 */
+@media (min-width:861px){
+  body.hub-home .hmain,body.hub-home .hrail{min-height:calc(100vh - 44px - 18px - 18px - env(safe-area-inset-top))}
+}
+
+/* 窄桌面：主列变宽一点，指标仍用 2×2；右轨保留 */
+@media (min-width:861px) and (max-width:1279px){
+  body.hub-home .hlayout{grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+  body.hub-home .container{padding:16px 20px 22px}
+  body.hub-home .hmain,body.hub-home .hrail{min-height:calc(100vh - 44px - 16px - 22px - env(safe-area-inset-top))}
+}
+
+/* 矮屏（≤800 高）：保持一屏，收紧 hero / 卡片内距，不改变层级 */
+@media (min-width:861px) and (max-height:800px){
+  body.hub-home .container{padding-top:10px;padding-bottom:12px}
+  body.hub-home .hmain,body.hub-home .hrail{gap:10px;min-height:calc(100vh - 44px - 10px - 12px - env(safe-area-inset-top))}
+  body.hub-home .hero{min-height:136px;padding:17px 24px;border-radius:20px}
+  body.hub-home .hero h1{font-size:32px}
+  body.hub-home .hero-sub{margin-top:10px}
+  body.hub-home .hero .countdown b{font-size:44px}
+  body.hub-home .hero .countdown .hero-setdate{min-height:40px;padding:0 15px;font-size:12px}
+  body.hub-home .metric{padding:12px 16px 11px;border-radius:16px}
+  body.hub-home .metric .label svg{width:23px;height:23px;padding:4px;border-radius:7px}
+  body.hub-home .metric .value{margin:7px 0 4px;font-size:28px}
+  body.hub-home .metric .track{margin-top:9px}
+  body.hub-home .three-h{padding:12px 18px 6px}
+  body.hub-home .three-row{gap:12px;min-height:54px;padding:9px 18px}
+  body.hub-home .three-ic{width:36px;height:36px;border-radius:11px}
+  body.hub-home .three-ic svg{width:17px;height:17px}
+  body.hub-home .three-t{font-size:14px}
+  body.hub-home .three-go{min-height:36px;padding:0 15px;font-size:12px}
+  body.hub-home .three-plan{padding:8px 18px 10px}
+  body.hub-home .three-plan-b{min-height:36px}
+  body.hub-home .hmods{gap:12px}
+  body.hub-home .hmod{min-height:84px;padding:11px 16px;border-radius:16px}
+  body.hub-home .hmod .ic{width:34px;height:34px;border-radius:10px}
+  body.hub-home .hmod .ic svg{width:17px;height:17px}
+  body.hub-home .hmod .arrow{top:14px;right:14px}
+  body.hub-home .rail-card,body.hub-home .rail-quick{padding:13px 16px;border-radius:16px}
+  body.hub-home .rc-cap{margin-bottom:9px}
+  body.hub-home .ringwrap,body.hub-home .ringwrap svg{width:98px;height:98px}
+  body.hub-home .ringtxt b{font-size:25px}
+  body.hub-home .week7{margin-top:10px}
+  body.hub-home .gd-card{padding:12px 16px;border-radius:16px}
+  body.hub-home .gd-top{margin-bottom:8px}
+  body.hub-home .gd-bar{margin-bottom:8px}
+  body.hub-home .gd-step{min-height:42px;padding:9px 0}
+  body.hub-home .gd-actions{margin-top:10px}
+}
+
+/* 手机 / 平板 */
+@media (max-width:860px){
+  body.hub-home .container{padding:14px 16px 28px}
+  body.hub-home .hlayout{grid-template-columns:1fr;gap:14px}
+  body.hub-home .hmain,body.hub-home .hrail,body.hub-home .hrail-body{gap:12px}
+  body.hub-home .hero{min-height:0;gap:16px;padding:22px 20px;border-radius:20px}
+  body.hub-home .hero h1{font-size:28px}
+  body.hub-home .hero .countdown b{font-size:42px}
+  body.hub-home .hero .countdown .hero-setdate{min-height:44px}
+  body.hub-home .metrics{gap:12px}
+  body.hub-home .metric{padding:14px 15px 13px;border-radius:17px}
+  body.hub-home .metric .label svg{width:25px;height:25px;padding:5px;border-radius:8px}
+  body.hub-home .metric .value{margin:9px 0 4px;font-size:28px}
+  body.hub-home .three-card,body.hub-home .dash-tasks,body.hub-home .rail-card,body.hub-home .rail-quick,body.hub-home .gd-card{border-radius:18px}
+  body.hub-home .three-h{padding:15px 18px 8px}
+  body.hub-home .three-row{gap:12px;min-height:64px;padding:12px 18px}
+  body.hub-home .three-ic{width:38px;height:38px;border-radius:12px}
+  body.hub-home .three-t{font-size:14.5px}
+  body.hub-home .three-go{min-height:44px;padding:0 16px;font-size:12.5px}
+  body.hub-home .three-foldbtn{min-height:44px;padding:0 12px}
+  body.hub-home .rq-edit{min-height:44px;padding:0 12px}
+  body.hub-home .dash-tasks-empty .btn{min-height:44px}
+  body.hub-home .three-plan{padding:11px 18px 13px}
+  body.hub-home .three-plan-b{min-height:44px}
+  body.hub-home .dash-tasks{padding:15px 18px 10px}
+  body.hub-home .hmods{gap:12px}
+  body.hub-home .hmod{min-height:104px;padding:14px 16px;border-radius:17px}
+  body.hub-home .hmod .ic{width:38px;height:38px;border-radius:12px}
+  body.hub-home .hmod .ic svg{width:18px;height:18px}
+  body.hub-home .hmod b{font-size:14.5px}
+  body.hub-home .hmod .arrow{top:16px;right:15px}
+  body.hub-home .hrail-toggle{min-height:48px;padding:10px 14px;border-radius:14px}
+  body.hub-home .gd-card{padding:16px 18px}
+  body.hub-home .gd-primary{min-height:44px}
+}
+@media (max-width:420px){
+  body.hub-home .hero{padding:20px 17px}
+  body.hub-home .hero h1{font-size:25px}
+  body.hub-home .hero .countdown b{font-size:38px}
+  body.hub-home .metric{padding:13px 13px 12px}
+  body.hub-home .metric .label{gap:8px;font-size:12px}
+  body.hub-home .metric .label svg{width:23px;height:23px;padding:4px}
+  body.hub-home .metric .value{font-size:25px}
+  body.hub-home .three-h{padding:14px 15px 7px}
+  body.hub-home .three-row{gap:10px;padding:11px 15px;min-height:62px}
+  body.hub-home .three-ic{width:36px;height:36px;border-radius:11px}
+  body.hub-home .three-go{min-height:44px;padding:0 13px;font-size:12px}
+  body.hub-home .three-plan{padding:10px 15px 12px}
+  body.hub-home .hmod{padding:13px 14px;min-height:100px}
+  body.hub-home .hmod .arrow{right:13px;top:15px}
+  body.hub-home .gd-card{padding:14px 16px}
+}
