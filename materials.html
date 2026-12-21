@@ -30,7 +30,7 @@
 })();
 </script>
 <title>万能素材生成器 · 雅思备考 Hub</title>
-<link rel="stylesheet" href="css/common.min.css?v=20261221k" />
+<link rel="stylesheet" href="css/common.min.css?v=20261221m" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7" />
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=7">
 <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=7">
@@ -53,7 +53,7 @@
 <script defer src="js/materials.js?v=20261215c"></script>
 <style>
   /* === 万能素材生成器（沿用全站 Teal Token） === */
-  .mat-intro{ padding:14px 16px; background:var(--primary); color:#fff; border-radius:var(--radius); font-size:13.5px; line-height:1.7; margin:12px 0; box-shadow:var(--shadow); }
+  .mat-intro{ padding:14px 16px; background:var(--primary); color:var(--on-bright-primary); border-radius:var(--radius); font-size:13.5px; line-height:1.7; margin:12px 0; box-shadow:var(--shadow); }
   .mat-intro b{ font-weight:700; }
   .mat-sec-title{ font-size:15px; font-weight:700; margin:18px 0 8px; color:var(--ink); letter-spacing:-.01em; }
   .mat-sec-title .tag{ font-size:12px; font-weight:600; color:var(--muted); margin-left:6px; }
@@ -112,8 +112,8 @@
   .mat-mat-actions .mat-mini{ background:var(--surface); }
   .mat-mat-actions .spacer{ flex:1; }
   /* T-017c：操作条统一白底会盖掉置顶态的 primary 底 → 白底白字，这里救回来 */
-  .mat-mat-actions .mat-mini.mat-pin-on{ background:var(--primary-500); border-color:var(--primary-500); color:#fff; }
-  html[data-theme="dark"] .mat-mat-actions .mat-mini.mat-pin-on{ background:var(--primary-600); border-color:var(--primary-600); color:#fff; }
+  .mat-mat-actions .mat-mini.mat-pin-on{ background:var(--primary-500); border-color:var(--primary-500); color:var(--on-bright-primary); }
+  html[data-theme="dark"] .mat-mat-actions .mat-mini.mat-pin-on{ background:var(--primary-600); border-color:var(--primary-600); color:var(--on-bright-primary); }
 
   /* 两列网格（T-017c）：1280 两列、≤960 单列 */
   .mat-mgrid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:16px; align-items:start; }
@@ -127,7 +127,7 @@
   .mat-edit-area{ min-height:120px; resize:vertical; line-height:1.7; white-space:pre-wrap; }
   .mat-edit-hint{ font-size:12px; color:var(--muted); margin:8px 0 2px; }
   .mat-edit-hint b{ color:var(--primary); }
-  .mat-mini.btn-save{ background:var(--primary); color:#fff; border-color:var(--primary); }
+  .mat-mini.btn-save{ background:var(--primary); color:var(--on-bright-primary); border-color:var(--primary); }
   .mat-mini.btn-save:hover{ filter:brightness(1.05); color:#fff; }
   .mat-mini.mat-pin-on{ color:var(--primary); border-color:var(--primary); background:var(--primary-soft); }
   .mat-chip{ display:inline-block; font-size:12px; line-height:1; padding:7px 9px; border-radius:999px; border:1px solid var(--line); color:var(--muted); background:var(--surface); }
@@ -165,7 +165,7 @@
   .mat-chips{ display:flex; flex-wrap:wrap; gap:8px; }
   .mat-chip.pick{ cursor:pointer; font:inherit; font-size:12.5px; padding:8px 13px; transition:border-color .15s, background .15s, color .15s; }
   .mat-chip.pick:hover{ border-color:var(--primary); color:var(--primary); }
-  .mat-chip.pick.on{ background:var(--primary); border-color:var(--primary); color:#fff; }
+  .mat-chip.pick.on{ background:var(--primary); border-color:var(--primary); color:var(--on-bright-primary); }
   .mat-nohint{ font-size:12.5px; color:var(--muted); line-height:1.6; margin-top:6px; }
   /* 10/2 她拍板：串题前先讲清串题的优势（简单填几个问题 → 几个专属题材 → 尽量串多题）。
      用主色浅底 + 左描边，与下面的白卡片拉开层次，但不抢人设卡的注意力。 */
@@ -179,7 +179,7 @@
     border-radius:var(--radius); padding:12px 15px; margin:8px 0 12px; font-size:13px; line-height:1.7; }
   .mat-why-link.on::after{ content:' ▴'; }
   .mat-step-n{ display:inline-flex; align-items:center; justify-content:center; width:19px; height:19px;
-    border-radius:50%; background:var(--primary); color:#fff; font-size:11px; font-weight:800;
+    border-radius:50%; background:var(--primary); color:var(--on-bright-primary); font-size:11px; font-weight:800;
     margin-right:7px; vertical-align:1px; flex:none; }
   .mat-sec-title{ display:flex; align-items:center; }
   .mat-why-l{ font-size:13px; line-height:1.75; color:var(--ink); }
@@ -207,7 +207,7 @@
   .mat-logic{ counter-reset:lg86; margin:0; padding:0; background:none; border:0; }
   .mat-logic li{ counter-increment:lg86; position:relative; padding-left:24px; font-size:13px; line-height:1.7; color:var(--ink-2); margin:4px 0; list-style:none; }
   .mat-logic li::before{ content:counter(lg86); position:absolute; left:0; top:1px; width:16px; height:16px; border-radius:50%; background:var(--n-100); color:var(--n-600); font-size:9.5px; font-weight:800; line-height:16px; text-align:center; }
-  .mat-mini.armed-danger{ background:var(--danger); border-color:var(--danger); color:#fff; }
+  .mat-mini.armed-danger{ background:var(--danger); border-color:var(--danger); color:var(--on-bright-primary); }
   /* MAT-BULK-EDIT-1（她：「一次性加太多进去，删也删不完」）：素材区标题行右侧的批量入口
      + 批量态的勾选方块。方块照本站既有口径（1px 边 / 选中实心），不引入新的视觉语言；
      卡片选中态只加一圈主色描边，不换底色（卡片底色已经承担层级）。 */
@@ -513,7 +513,7 @@
      🔴 将来改本页样式时注意：若新增「内联故意输给 css/p/materials.css」的同特异度规则，
         软导航进来会与直开不一致 —— 那种情况要把规则写进 materials.css 而不是内联。 -->
 <link rel="stylesheet" href="css/p/materials.css?v=20261221c" />
-<link rel="stylesheet" href="css/p/materials-workbench.css?v=20261221c" />
+<link rel="stylesheet" href="css/p/materials-workbench.css?v=20261221d" />
 <link rel="stylesheet" href="css/shell-unify.css?v=20261221a" />
 </head>
 <body class="shell-unify" data-shell="top">

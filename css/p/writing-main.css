@@ -30,7 +30,7 @@ body[data-shell="top"]:not(.exam-fullscreen) main.container>.hub-shell>.hub-main
 .wr-qrow-title{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;line-height:1.5;overflow-wrap:anywhere}
 .wr-qrow-en{font-size:14px;line-height:1.55;font-weight:650;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .wr-qrow-cn{font-size:12px;font-weight:400;color:var(--muted)}
-.wr-qstart{display:inline-flex;align-items:center;gap:4px;min-width:92px;justify-content:center;min-height:38px;padding:0 10px;border:0;border-radius:10px;background:var(--primary);color:#fff;font-size:12.5px;font-weight:700;box-shadow:0 1px 2px rgba(16,24,40,.08);flex:none}
+.wr-qstart{display:inline-flex;align-items:center;gap:4px;min-width:92px;justify-content:center;min-height:38px;padding:0 10px;border:0;border-radius:10px;background:var(--primary);color:var(--on-bright-primary);font-size:12.5px;font-weight:700;box-shadow:0 1px 2px rgba(16,24,40,.08);flex:none}
 .wr-qrow:hover .wr-qstart{background:var(--primary-700)}
 .wr-qstart svg, .wr-record-go svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .wr-qempty{padding:50px 20px;text-align:center;color:var(--muted);font-size:12px}

@@ -48,7 +48,7 @@ html[data-theme="dark"] .finish-zero-card{background:rgba(70,168,131,.16)}
 /* 视觉尺寸 28px 不变，用伪元素把触摸热区撑到 44px（iOS/Android 建议值），不影响列表排版 */
 .wl-del{position:relative;width:28px;height:28px;border-radius:7px;border:1.5px solid var(--danger);background:var(--surface);color:var(--danger);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:.12s;flex:none;margin-top:1px}
 .wl-del::after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:44px;height:44px}
-.wl-del:hover{background:var(--danger);color:#fff}
+.wl-del:hover{background:var(--danger);color:var(--on-bright-primary)}
 .wl-group-head{display:flex;align-items:center;gap:8px;width:100%;padding:10px 6px;background:none;border:none;border-radius:8px;cursor:pointer;font:inherit;text-align:left;transition:background .12s}
 .wl-group-head:hover{background:var(--bg)}
 .wl-group-name{font-size:14px;font-weight:700;color:var(--ink)}
@@ -242,7 +242,7 @@ html[data-theme="dark"] .rw-row + .rw-row{ border-top-color:rgba(255,255,255,.14
 .wl-stats-seg.s-mid{background:var(--primary-200)}
 .wl-stats-seg.s-new{background:var(--line)}
 /* design/78：官方词库「重置进度」两步确认武装态（3 秒未复点由 words.js 还原） */
-.wb-danger-armed{background:var(--danger)!important;border-color:var(--danger)!important;color:var(--on-primary)!important}
+.wb-danger-armed{background:var(--danger)!important;border-color:var(--danger)!important;color:var(--on-bright-primary)!important}
 /* ===== 10-23 4-4 进书视图 =====
    面包屑 + 书名/统计 + 一行状态胶囊（全部/待复习/已过期/答错/已掌握）+ 搜索 + 列表。
    替代原来「类型 / 错误」两级展开（层级从两层压成一层）。 */
@@ -739,8 +739,8 @@ html[data-theme="dark"] .rw-row + .rw-row{ border-top-color:rgba(255,255,255,.14
   min-height:36px; padding:0 16px; border-radius:var(--radius-sm); border:1px solid var(--wb2-line);
   background:var(--surface); color:var(--ink-2); font:inherit; font-size:13px; font-weight:650; cursor:pointer; }
 .wb2-btn:hover{ border-color:var(--primary); }
-.wb2-btn-p{ background:var(--primary); border-color:var(--primary); color:var(--on-primary); }
-.wb2-btn-p:hover{ background:var(--primary-600); border-color:var(--primary-600); color:var(--on-primary); }
+.wb2-btn-p{ background:var(--primary); border-color:var(--primary); color:var(--on-bright-primary); }
+.wb2-btn-p:hover{ background:var(--primary-600); border-color:var(--primary-600); color:var(--on-bright-primary); }
 .wb2-btn:disabled{ cursor:not-allowed; opacity:.55; }
 
 /* 折叠钩子（默认收起，点标题条展开） */
@@ -748,7 +748,7 @@ html[data-theme="dark"] .rw-row + .rw-row{ border-top-color:rgba(255,255,255,.14
   margin-top:14px; background:var(--primary-50); }
 .wb2-hook-h{ display:flex; align-items:center; gap:11px; width:100%; padding:14px 17px;
   background:none; border:0; font:inherit; text-align:left; cursor:pointer; color:var(--ink); }
-.wb2-hook-ic{ width:30px; height:30px; border-radius:9px; background:var(--primary); color:#fff;
+.wb2-hook-ic{ width:30px; height:30px; border-radius:9px; background:var(--primary); color:var(--on-bright-primary);
   display:flex; align-items:center; justify-content:center; flex:none; }
 .wb2-hook-ic svg{ width:16px; height:16px; }
 .wb2-hook-tx{ flex:1; min-width:0; }
@@ -1700,7 +1700,7 @@ main.container:has(> #bankView:not([hidden]) #vMall:not([hidden])) > #bankView{
   min-height:44px; padding:0 16px; border-radius:10px; cursor:pointer;
 }
 #vMall .wm-edit:hover{ border-color:var(--primary); color:var(--primary-700); }
-#vMall .wm-start{ background:var(--primary); border-color:var(--primary); color:#fff; }
+#vMall .wm-start{ background:var(--primary); border-color:var(--primary); color:var(--on-bright-primary); }
 #vMall .wm-start:hover{ filter:brightness(.95); }
 #vMall .wm-start:disabled{ opacity:.55; cursor:not-allowed; filter:none; }
 
@@ -1834,7 +1834,7 @@ main.container:has(> #bankView:not([hidden]) #vMall:not([hidden])) > #bankView{
 #vMall .wm-dr-row input{ width:18px; height:18px; accent-color:var(--primary); flex:none; }
 #vMall .wm-dr-nm{ font-size:13.5px; color:var(--ink); font-weight:650; }
 #vMall .wm-dr-mt{ font-size:11.5px; color:var(--muted); margin-left:auto; }
-#vMall .wm-drawer-done{ margin-top:14px; width:100%; background:var(--primary); border-color:var(--primary); color:#fff; }
+#vMall .wm-drawer-done{ margin-top:14px; width:100%; background:var(--primary); border-color:var(--primary); color:var(--on-bright-primary); }
 #vMall .wm-drawer-count{ font-size:12px; color:var(--muted); text-align:right; margin-top:8px; }
 
 /* 背词态「‹ 回书架」入口：钉在 #studyView 右上角，开始前/答题态都可见 */

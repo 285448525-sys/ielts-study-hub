@@ -348,7 +348,7 @@
 .lsr-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:9px 17px;font-weight:600;font-size:13px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
 .lsr-btn:hover{border-color:var(--primary);color:var(--primary-d)}
 .lsr-btn-primary{background:var(--primary-d);border-color:var(--primary-d);color:var(--on-primary)}
-.lsr-btn-primary:hover{background:var(--primary-800);color:var(--on-primary)}
+.lsr-btn-primary:hover{background:var(--primary-800);color:var(--on-bright-primary)}
 /* 深色下 --primary-d 是中档青，白字不够，改深墨字（hover 亮青底同样适用） */
 [data-theme="dark"] .lsr-btn-primary,[data-theme="dark"] .lsr-btn-primary:hover{color:#081512}
 .lsr-btn-sm{padding:5px 12px;min-height:34px;font-size:12px}

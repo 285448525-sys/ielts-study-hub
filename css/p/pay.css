@@ -37,7 +37,7 @@
         浅档 --primary-700 #2c7873 + 白字 ≈ 6.5:1
         深档 钉 #235e5a + 白字 ≈ 7.4:1（深色下 700 是亮青，白字在上面照样糊，见 DK-4b 段） */
 .pay-acts{margin-top:14px}
-.pay-primary{width:100%;height:48px;border-radius:10px;border:none;background:var(--primary-700);color:#fff;font-size:15px;font-weight:600;cursor:pointer;transition:background .15s}
+.pay-primary{width:100%;height:48px;border-radius:10px;border:none;background:var(--primary-700);color:var(--on-bright-primary);font-size:15px;font-weight:600;cursor:pointer;transition:background .15s}
 .pay-primary:hover{background:var(--primary-d)}
 [data-theme="dark"] .pay-primary{background:#235e5a}
 [data-theme="dark"] .pay-primary:hover{background:#1d4f4c}

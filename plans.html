@@ -30,9 +30,9 @@
 })();
 </script>
 <title>计划 · 雅思备考 Hub</title>
-<link rel="stylesheet" href="css/common.min.css?v=20261221k" />
-  <link rel="stylesheet" href="css/p/plans.css?v=20261221b" />
-<link rel="stylesheet" href="css/p/route.css?v=20261221a" />
+<link rel="stylesheet" href="css/common.min.css?v=20261221m" />
+  <link rel="stylesheet" href="css/p/plans.css?v=20261221c" />
+<link rel="stylesheet" href="css/p/route.css?v=20261221b" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7" />
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=7">
 <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=7">
@@ -146,7 +146,7 @@
 /* ===== AI 个性化评定区（commit2）：teal 同色系，全部 #dgAi id 作用域 ===== */
 #diagOverlay #dgAi.dg-ai{background:rgba(58,154,147,.06);border-color:rgba(58,154,147,.28)}
 #diagOverlay .dg-ai-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
-#diagOverlay .dg-ai-badge{background:var(--primary);color:#fff;font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;letter-spacing:.5px}
+#diagOverlay .dg-ai-badge{background:var(--primary);color:var(--on-bright-primary);font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;letter-spacing:.5px}
 #diagOverlay .dg-ai-free{margin-left:auto;font-size:11px;color:var(--primary);background:rgba(58,154,147,.12);border-radius:999px;padding:2px 9px;font-weight:700;white-space:nowrap}
 #diagOverlay .dg-ai-loading{color:var(--muted);font-size:13.5px;display:flex;align-items:center;gap:9px;line-height:1.6}
 #diagOverlay .dg-spinner{width:15px;height:15px;border:2px solid rgba(58,154,147,.25);border-top-color:var(--primary);border-radius:50%;animation:dgs .8s linear infinite;flex:none}
@@ -168,7 +168,7 @@
    层级按站内规范来：靠**字重与颜色**分主次，不靠字号；分隔用虚线（与报告内其它块一致）。 */
 #diagOverlay .dg-pro-sec-t{font-size:12.5px;font-weight:700;color:var(--ink-2);margin:18px 0 8px;display:flex;align-items:center;gap:8px}
 #diagOverlay .dg-pro-sec-t::after{content:'';flex:1;height:1px;background:var(--line)}
-#diagOverlay .dg-pro-tag{display:inline-block;font-size:10.5px;font-weight:800;color:#fff;background:var(--primary-500);border-radius:6px;padding:2px 8px;margin-bottom:8px}
+#diagOverlay .dg-pro-tag{display:inline-block;font-size:10.5px;font-weight:800;color:var(--on-bright-primary);background:var(--primary-500);border-radius:6px;padding:2px 8px;margin-bottom:8px}
 /* ① 老师评语：一整段，左侧 teal 条 + 浅底 —— 刻意不做成条目列表 */
 #diagOverlay .dg-pro-verdict{border-left:3px solid var(--primary);background:rgba(58,154,147,.06);border-radius:0 var(--radius-sm) var(--radius-sm) 0;padding:12px 14px;margin:0 0 4px}
 #diagOverlay .dg-pro-verdict p{margin:0;font-size:14.5px;line-height:1.85;color:var(--ink)}
@@ -529,8 +529,8 @@
 .m-addbtn{flex:none;height:36px;padding:0 14px;border:1px solid var(--n-300);border-radius:9px;background:var(--surface);
   color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
 .m-addbtn:hover{border-color:var(--primary-300);color:var(--primary-700)}
-.m-addbtn.m-pri{background:var(--primary-600);border-color:var(--primary-600);color:#fff}
-.m-addbtn.m-pri:hover{background:var(--primary-700);border-color:var(--primary-700);color:#fff}
+.m-addbtn.m-pri{background:var(--primary-600);border-color:var(--primary-600);color:var(--on-bright-primary)}
+.m-addbtn.m-pri:hover{background:var(--primary-700);border-color:var(--primary-700);color:var(--on-bright-primary)}
 .m-addbtn:disabled{opacity:.55;cursor:default}
 /* 任务行的编辑 / 删除：只在 hover 或触屏常驻时露出来，不挤占正文 */
 .m-task .m-act{flex:none;display:flex;align-items:center;gap:4px;margin-left:auto}

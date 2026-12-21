@@ -183,7 +183,7 @@ main.tch-wrap{max-width:1280px}
 .tch-state b{font-size:14.5px;font-weight:800}
 .tch-state p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.7;max-width:420px}
 .tch-state .acts{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;justify-content:center}
-.tch-btn{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;color:#fff;
+.tch-btn{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;color:var(--on-bright-primary);
   background:var(--primary);border:1px solid var(--primary);border-radius:9px;padding:8px 16px;
   text-decoration:none;cursor:pointer;font-family:inherit}
 .tch-btn:hover{background:var(--primary-600);border-color:var(--primary-600)}

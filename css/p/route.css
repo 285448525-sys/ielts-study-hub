@@ -18,8 +18,8 @@
 #routeOverlay .rt-btn:hover{border-color:var(--primary);color:var(--primary)}
 #routeOverlay .rt-btn:focus-visible{outline:none;box-shadow:0 0 0 3.5px var(--primary-soft);border-color:var(--primary)}
 #routeOverlay .rt-btn:active{transform:translateY(0) scale(.97)}
-#routeOverlay .rt-btn.primary{background:var(--primary-700);border-color:var(--primary-700);color:var(--on-primary)}
-#routeOverlay .rt-btn.primary:hover{background:var(--primary-800);border-color:var(--primary-800);color:var(--on-primary)}
+#routeOverlay .rt-btn.primary{background:var(--primary-700);border-color:var(--primary-700);color:var(--on-bright-primary)}
+#routeOverlay .rt-btn.primary:hover{background:var(--primary-800);border-color:var(--primary-800);color:var(--on-bright-primary)}
 html[data-theme="dark"] #routeOverlay .rt-btn.primary{background:var(--primary);border-color:var(--primary);color:#123f3a}
 html[data-theme="dark"] #routeOverlay .rt-btn.primary:hover{background:var(--primary-600);border-color:var(--primary-600);color:#123f3a}
 #routeOverlay .rt-btn[disabled],#routeOverlay .rt-btn[disabled]:hover,
@@ -276,7 +276,7 @@ html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] 
 #routeOverlay .rt-self-step b{font-size:13px;line-height:1.5}
 #routeOverlay .rt-self-step small{font-size:10px;line-height:1.5}
 #routeOverlay .rt-self-step.active{border-color:var(--primary-200);background:var(--primary-50);color:var(--primary-text)}
-#routeOverlay .rt-self-step.active>span{border-color:var(--primary);background:var(--primary);color:var(--on-primary)}
+#routeOverlay .rt-self-step.active>span{border-color:var(--primary);background:var(--primary);color:var(--on-bright-primary)}
 #routeOverlay .rt-self-step:disabled{cursor:default;opacity:.65}
 #routeOverlay .rt-self-editor{display:flex;flex-direction:column;min-width:0;min-height:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--sh-1);overflow:hidden}
 #routeOverlay .rt-self-editor>header{flex:none;padding:18px 22px 12px;border-bottom:1px solid var(--line)}

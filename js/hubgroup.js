@@ -113,7 +113,7 @@ const HUBG_CSS = `
 .hg-loginbar span{display:block;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.5}
 .hg-loginbar a.lb-a{
   flex:none;display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 14px;
-  background:var(--primary);color:var(--on-primary);border-radius:999px;
+  background:var(--primary);color:var(--on-bright-primary);border-radius:999px;
   font-size:13px;font-weight:600;text-decoration:none;transition:background .16s;
 }
 .hg-loginbar a.lb-a:hover{background:var(--primary-800)}
@@ -179,7 +179,7 @@ const HUBG_CSS = `
 .ln-resume .tx{flex:1;min-width:0}
 .ln-resume .tx small{display:block;font-size:11.5px;color:var(--n-500)}
 .ln-resume .tx b{display:block;font-size:14.5px;font-weight:700;color:var(--n-800);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ln-resume .go{flex:none;background:var(--primary-700);color:#fff;border-radius:999px;padding:8px 15px;font-size:12.5px;font-weight:700;text-decoration:none}
+.ln-resume .go{flex:none;background:var(--primary-700);color:var(--on-bright-primary);border-radius:999px;padding:8px 15px;font-size:12.5px;font-weight:700;text-decoration:none}
 .sec-t{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 10px}
 .sec-t b{font-size:14px;font-weight:700;color:var(--n-800)}
 .sec-t span{font-size:11.5px;color:var(--n-500)}
@@ -199,7 +199,7 @@ const HUBG_CSS = `
 .me-id .tx span{display:block;font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:2px}
 .me-id .go{flex:none;border:1px solid var(--primary-500);color:var(--primary-700);border-radius:999px;padding:7px 13px;font-size:12px;font-weight:700;text-decoration:none}
 .me-vip{display:flex;align-items:center;gap:12px;border-radius:16px;padding:15px 16px;margin:0 2px 18px;background:linear-gradient(120deg,var(--primary-50) 0%,#f2f9f7 62%,#fff 100%);border:1px solid #dceeea;box-shadow:var(--sh-1)}
-.me-vip .ic{width:40px;height:40px;flex:none;border-radius:12px;background:var(--primary-700);color:#fff;display:flex;align-items:center;justify-content:center}
+.me-vip .ic{width:40px;height:40px;flex:none;border-radius:12px;background:var(--primary-700);color:var(--on-bright-primary);display:flex;align-items:center;justify-content:center}
 .me-vip .ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .me-vip .tx{flex:1;min-width:0}
 .me-vip .tx b{display:block;font-size:14px;font-weight:700;color:var(--n-800)}

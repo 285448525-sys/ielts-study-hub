@@ -86,7 +86,7 @@ body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:aut
 #spList .sp-card-row .sp-card-tags{display:flex;gap:6px;margin:0!important;align-items:center}
 #spList .sp-card-row .sp-tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:10.5px;font-weight:650;white-space:nowrap}
 #spList .sp-card-row .sp-tag.sp-tag-p{background:var(--primary-50);color:var(--primary-700)}
-.spt-bank-go{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;min-width:78px;height:36px;padding:0 12px;border:0;border-radius:10px;background:var(--primary);color:#fff;font:inherit;font-size:12.5px;font-weight:700;box-shadow:0 1px 2px rgba(16,24,40,.08);cursor:pointer;transition:.15s}
+.spt-bank-go{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;min-width:78px;height:36px;padding:0 12px;border:0;border-radius:10px;background:var(--primary);color:var(--on-bright-primary);font:inherit;font-size:12.5px;font-weight:700;box-shadow:0 1px 2px rgba(16,24,40,.08);cursor:pointer;transition:.15s}
 .spt-bank-go svg{width:11px;height:11px;max-width:11px;max-height:11px;flex:0 0 11px}
 .sp-card-row:hover .spt-bank-go{background:var(--primary-700)}
 #spList .sp-card-row:hover .spt-bank-go{opacity:1}
@@ -168,7 +168,7 @@ body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:aut
 .spt-mat-toolbar{flex-wrap:nowrap;height:38px;margin-bottom:12px}
 .spt-mat-toolbar .spt-btn{display:inline-flex;align-items:center;gap:6px;height:36px;min-height:36px;padding:0 13px;border-radius:9px}
 .spt-mat-toolbar .spt-btn svg{width:14px;height:14px;max-width:14px;max-height:14px;flex:0 0 14px}
-.spt-mat-toolbar .spt-btn.primary{background:var(--primary-700);border-color:var(--primary-700);color:#fff}
+.spt-mat-toolbar .spt-btn.primary{background:var(--primary-700);border-color:var(--primary-700);color:var(--on-bright-primary)}
 .spt-mat-toolbar .spt-btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
 .spt-mat-toolbar-sp{flex:1}
 .spt-mat-search{flex:0 1 340px;width:min(340px,32vw);min-width:160px;max-width:none;height:38px;border-radius:10px;padding:0 12px}
@@ -214,7 +214,7 @@ body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:aut
 #sptMatShell .spt-me-copy p{margin:10px 0 0;font-size:12.5px;line-height:1.75;color:var(--muted);max-width:540px}
 #sptMatShell .spt-me-actions{display:flex;align-items:center;gap:8px;margin-top:22px}
 #sptMatShell .spt-me-actions .spt-btn{display:inline-flex;align-items:center;justify-content:center;height:38px;min-height:38px;padding:0 16px;border-radius:9px;font-size:12px}
-#sptMatShell .spt-me-actions .spt-btn.primary{background:var(--primary-700);border-color:var(--primary-700);color:#fff}
+#sptMatShell .spt-me-actions .spt-btn.primary{background:var(--primary-700);border-color:var(--primary-700);color:var(--on-bright-primary)}
 #sptMatShell .spt-me-actions .spt-btn:not(.primary){border:1px solid var(--line);background:var(--surface);color:var(--ink-2)}
 #sptMatShell .spt-me-stat{flex:none;position:relative;z-index:1;text-align:right;padding-right:8px}
 #sptMatShell .spt-me-stat b{display:block;font-size:clamp(72px,10vw,132px);line-height:.9;letter-spacing:-.07em;font-weight:800;color:var(--primary-200)}
@@ -222,7 +222,7 @@ body[data-shell="top"] .hub-main{min-width:0;padding:16px 22px 40px;overflow:aut
 #sptMatShell .spt-me-flow{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);background:var(--surface-2)}
 #sptMatShell .spt-me-step{padding:17px 22px;display:flex;align-items:center;gap:11px;min-width:0}
 #sptMatShell .spt-me-step+.spt-me-step{border-left:1px solid var(--line-soft,var(--line))}
-#sptMatShell .spt-me-step i{font-style:normal;width:23px;height:23px;border-radius:50%;background:var(--primary-700);color:#fff;font-size:10px;font-weight:750;display:grid;place-items:center;flex:none}
+#sptMatShell .spt-me-step i{font-style:normal;width:23px;height:23px;border-radius:50%;background:var(--primary-700);color:var(--on-bright-primary);font-size:10px;font-weight:750;display:grid;place-items:center;flex:none}
 #sptMatShell .spt-me-step b{display:block;font-size:12px;color:var(--ink-2);font-weight:700}
 #sptMatShell .spt-me-step span{display:block;margin-top:2px;font-size:10px;color:var(--muted)}
 #sptMatShell .spt-me-foot{flex:none;min-height:46px;padding:0 24px;display:flex;align-items:center;gap:12px;border-top:1px solid var(--line-soft,var(--line));font-size:10.5px;color:var(--muted)}
