@@ -180,6 +180,7 @@ js/data.js.bak_*
 /scripts/*
 !/scripts/backup-kv.mjs
 !/scripts/check-health.mjs
+!/scripts/build-css.cjs
 
 # ========================================================================
 # DATA-01：KV 备份导出（含用户账号、密码哈希、同步数据、订单/VIP/邀请码）

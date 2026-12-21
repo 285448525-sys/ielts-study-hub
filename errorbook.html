@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <script src="js/theme-boot.js?v=20261221a"></script>
-<link rel="stylesheet" href="css/common-theme.css?v=20261221a" />
+<link rel="stylesheet" href="css/common-theme.css?v=20261221b" />
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; base-uri 'none'" />
 <!-- frame-ancestors 只由 HTTP 响应头下发（CF Pages 根目录 _headers）：按 CSP 规范它写在 meta 里会被浏览器忽略 -->
@@ -15,10 +15,10 @@
 <style>
   /* 纯跳转页仍保留原 CSP / 自动跳转；颜色改由 common-theme.css 的公共变量层提供。 */
   :root{
-    --bg:var(--n-200);--card:var(--n-0);--soft:var(--n-50);--line:var(--n-300);--ink:var(--n-800);--muted:var(--n-600);--title:var(--n-900);
+    /* 2026-12-21 第1批：--bg/--line/--ink/--muted 与公共层同值已删；--shadow 改在引用处直接写 var(--pl-shadow-card) */
+    --card:var(--n-0);--soft:var(--n-50);--title:var(--n-900);
     --teal:var(--primary-500);--teal-d:var(--primary);--teal-s:var(--primary-50);--light:var(--primary-300);
     --on-btn:var(--on-bright-primary);
-    --shadow:var(--pl-shadow-card);
   }
   *{box-sizing:border-box}
   body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);
@@ -28,7 +28,7 @@
   button:focus-visible,a:focus-visible{outline:3px solid var(--light);outline-offset:3px}
   .wrap{max-width:1040px;margin:auto;padding:0 24px}
   .stage{min-height:calc(100vh - 120px);display:flex;align-items:flex-start;justify-content:center;padding:48px 0 36px}
-  .box{width:100%;max-width:620px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:36px;box-shadow:var(--shadow)}
+  .box{width:100%;max-width:620px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:36px;box-shadow:var(--pl-shadow-card)}
   .topline{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:30px}
   .label{font-size:12px;color:var(--teal-d);font-weight:700;letter-spacing:.07em}
   .icon{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--teal-s);color:var(--teal-d);font-size:24px;margin-bottom:20px;line-height:1}

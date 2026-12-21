@@ -345,6 +345,68 @@ const swr = checkSyntax('sw.js');
 swr.ok ? ok('sw.js 语法通过') : red('sw.js 语法错误', swr.err);
 
 /* ==========================================================================
+   ④ CSS 产物与 token 单源（2026-12-21 第1批）
+   背景：common.min.css 与 common-theme.css 曾是手工副本，改了 common.css 容易忘同步；
+   现在两份产物只由 scripts/build-css.cjs 生成，本段校验它们没有落后，并守住两条约定：
+     · 页面样式 / 内联 <style> 不许在 :root 里覆盖全局 token（过渡期白名单见 ALLOW）；
+     · 外观选择器不许写 html[data-scheme] 去压 [data-theme="dark"]（红线）。
+   ========================================================================== */
+section('④ CSS 产物与 token 单源（common.css → common-theme.css / common.min.css）');
+(function checkCssSingleSource() {
+  let builder;
+  try { builder = require('../scripts/build-css.cjs'); }
+  catch (e) { red('scripts/build-css.cjs 无法加载', String(e.message || e).slice(0, 160)); return; }
+  const commonCss = read('css/common.css');
+  builder.generateThemeCSS(commonCss) === read('css/common-theme.css')
+    ? ok('css/common-theme.css 与 common.css 变量块一致（脚本产物）')
+    : red('css/common-theme.css 落后：运行 node scripts/build-css.cjs');
+  builder.minifyCSS(commonCss) === read('css/common.min.css')
+    ? ok('css/common.min.css 与 common.css 压缩结果一致（脚本产物）')
+    : red('css/common.min.css 落后：运行 node scripts/build-css.cjs');
+
+  /* 全局 token 名：顶层 :root / 深色 / 两套外观块里定义的变量 */
+  const globalTokens = new Set();
+  for (const r of builder.topLevelRules(builder.stripComments(commonCss))) {
+    if (!/^(:root|\[data-theme="dark"\]|:root\[data-scheme=)/.test(r.prelude)) continue;
+    for (const m of r.body.matchAll(/(--[a-zA-Z0-9-]+)\s*:/g)) globalTokens.add(m[1]);
+  }
+
+  /* 过渡期白名单：同名但值不同、留到所属批次迁（admin 第5批，review 第4批） */
+  const ALLOW = { 'admin.html': ['--ink', '--warn', '--ok'], 'review.html': ['--radius', '--shadow'] };
+  const offenders = [];
+  const scanRoot = (label, text) => {
+    const clean = builder.stripComments(text);
+    for (const m of clean.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
+      const sel = m[1].trim().replace(/\s+/g, ' ');
+      if (!/^:root(\b|\[|$)/.test(sel)) continue;
+      const hit = [...m[2].matchAll(/(--[a-zA-Z0-9-]+)\s*:/g)].map(x => x[1]).filter(x => globalTokens.has(x));
+      const bad = hit.filter(x => !(ALLOW[label] || []).includes(x));
+      if (bad.length) offenders.push(label + ':' + bad.join(','));
+    }
+  };
+  for (const f of fs.readdirSync(path.join(ROOT, 'css/p')).filter(x => x.endsWith('.css'))) scanRoot('css/p/' + f, read('css/p/' + f));
+  const htmlFiles = fs.readdirSync(ROOT).filter(f => f.endsWith('.html')).sort();
+  for (const h of htmlFiles) {
+    for (const m of read(h).matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)) scanRoot(h, m[1]);
+  }
+  offenders.length
+    ? red('页面样式在 :root 里覆盖了全局 token（应直接用公共变量）', offenders.slice(0, 8).join(' · '))
+    : ok('页面 CSS / 内联样式没有 :root 级全局 token 覆盖（白名单 2 页待所属批次清）');
+
+  const redline = [];
+  const scanRed = (label, text) => { if (/html\[data-scheme/.test(text)) redline.push(label); };
+  for (const f of ['css/common.css', 'css/common-theme.css', ...fs.readdirSync(path.join(ROOT, 'css/p')).map(x => 'css/p/' + x)]) scanRed(f, read(f));
+  for (const h of htmlFiles) scanRed(h, read(h));
+  redline.length
+    ? red('出现 html[data-scheme] 高优先级选择器（会压掉深色）', redline.join(' · '))
+    : ok('外观/深色选择器红线未触碰（无 html[data-scheme]）');
+
+  /* 已迁移页硬编码检查：第 1 批尚未迁移任何页面；第 3 批起逐页把页名加进列表后再启用 */
+  const MIGRATED_PAGES = [];
+  if (!MIGRATED_PAGES.length) ok('迁移页硬编码色值检查：第 1 批无迁移页，跳过');
+})();
+
+/* ==========================================================================
    汇总
    ========================================================================== */
 console.log('\n结果：' + pass + ' 过 / ' + fail + ' 阻断 / ' + warn + ' 警告');

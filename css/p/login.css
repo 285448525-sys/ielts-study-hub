@@ -1,11 +1,10 @@
 /* 登录页只保留结构样式；颜色与深浅色阶统一继承 common.css。 */
 
 :root{
-  --bg:var(--n-200); --card:var(--n-0); --surface:var(--n-0); --soft:var(--n-50); --line:var(--n-300);
-  --ink:var(--n-800); --muted:var(--n-600); --title:var(--n-900);
+  /* 2026-12-21 第1批：与公共层同名同值的 --bg/--surface/--line/--ink/--muted 已删，统一取 css/common.css；
+     --danger / --shadow 改为在引用处直接用公共变量，此处只保留登录页自己的别名。 */
+  --card:var(--n-0); --soft:var(--n-50); --title:var(--n-900);
   --teal:var(--primary); --teal-d:var(--primary-800); --teal-s:var(--primary-50); --light:var(--primary-300);
-  --danger:var(--err-text);
-  --shadow:var(--pl-shadow-card);
 }
 *{box-sizing:border-box}
 body{
@@ -65,7 +64,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .lg-page{
   --lg-teal-d:var(--teal-d);
   --lg-line:var(--line);
-  --lg-shadow:var(--shadow);
+  --lg-shadow:var(--pl-shadow-card);
   --lg-title:var(--title);
   --lg-muted:var(--muted);
   --lg-ink:var(--ink);
@@ -133,7 +132,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
    设计稿自己补了 [data-theme=dark] .btn:not(.btn-ghost){color:#173e3a} —— 这里同款照搬。 */
 [data-theme="dark"] .lg-page .lg-btn:not(.lg-btn-ghost){ color: #173e3a; }
 /* 出错提示与错误码（T-007 的真页功能，稿子没画） */
-.lg-note.lg-bad{ color: var(--danger); }
+.lg-note.lg-bad{ color: var(--err-text); }
 .lg-note-code{ font-size: 11px; margin-top: 2px; opacity: .72; font-variant-numeric: tabular-nums; }
 /* 加固：导出件把设计稿的 button/a/input{font:inherit}（0,0,1）提成了 .lg-page button（0,1,1），
    会反过来压掉 .lg-btn / .lg-text-link 的 font-weight:650 → 按钮和链接字重变 400。
