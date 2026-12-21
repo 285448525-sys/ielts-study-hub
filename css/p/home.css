@@ -103,7 +103,7 @@ body.hub-home .hero::before{ display:none; }
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .metric .value .u{font:600 12px/1.4 system-ui,-apple-system,"Segoe UI","PingFang SC",sans-serif;
   letter-spacing:0;color:var(--muted)}
-.metric .sub{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.metric .sub{font-size:11.5px;line-height:1.35;color:var(--muted);white-space:normal;overflow:visible}
 .metric .track{height:6px;border-radius:999px;background:var(--n-100);overflow:hidden;margin-top:10px;display:flex}
 .metric .track i{display:block;height:100%;background:linear-gradient(90deg,var(--primary-400),var(--primary-500));border-radius:999px}
 .metric .track i.g{background:var(--warn)}
@@ -674,3 +674,14 @@ html[data-theme="dark"] body.hub-home .rc-sub b{color:var(--warn)}
   body.hub-home .metric,body.hub-home .hmod{transition:none!important}
   body.hub-home .metric:hover,body.hub-home .hmod:hover{transform:none!important}
 }
+
+/* 2026-12-21 首页窄桌面（861–1264）：右侧轨仍占 300px 时主列不足 900px，
+   四格指标卡挤一行会把副文案（今天目标/常错等）压成省略号 → 指标卡改 2×2，副文案完整显示。 */
+@media (min-width:861px) and (max-width:1279px){
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* 副文案换行后（如常错词 3 位数），带进度条的指标卡把进度条压到卡片底部，四卡进度条仍对齐 */
+body.hub-home .metric:has(.track){display:flex;flex-direction:column}
+body.hub-home .metric:has(.track) .sub{margin-bottom:10px}
+body.hub-home .metric:has(.track) .track{margin-top:auto}
