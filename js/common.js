@@ -2068,8 +2068,11 @@ function injectGlobalDock(){
      h > 0 守卫是必须的：沉浸态（模考 / 背词全屏）dock 是 display:none，rect 高 0，
      照写会把 --dock-h 打成 0px 导致净空塌掉。 */
   const syncDockH = () => {
-    const h = Math.round(dock.getBoundingClientRect().height);
-    if(h > 0) document.documentElement.style.setProperty('--dock-h', h + 'px');
+    const r = dock.getBoundingClientRect();
+    if(r.height <= 0) return;
+    // 2026-12-22 浮动玻璃底栏：--dock-h 需含「底部悬浮间隙 + safe-area」，否则内容会被浮动 dock 压住
+    const gap = Math.max(0, window.innerHeight - r.bottom);
+    document.documentElement.style.setProperty('--dock-h', Math.round(r.height + gap) + 'px');
   };
   syncDockH();
   if(window.ResizeObserver) new ResizeObserver(syncDockH).observe(dock);

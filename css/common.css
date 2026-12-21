@@ -1995,11 +1995,10 @@ body.has-dock main.container{ padding-bottom:0; }
   .streak-chip.boost,.finish-medal{animation:none !important}
 }
 
-/* ===== design/56 · 移动端底部 dock（B 通栏扁平 · 之之 10/2 拍板）=====
-   改造前：68px 浮空玻璃卡片（左右各 8px 缝 + 20px 上圆角 + 大投影），而内容区净空写死 88px
-           → dock 上方恒定 20px 幽灵白带，且「贴底 + 留边距 + 圆角 + 投影」四重自相矛盾。
-   改造后：56px 通栏 tab bar（iOS/微信原生观感）：无圆角、1px 顶分隔线、active 只染色不加药丸。
-   净空与所有浮层锚点统一读 --dock-h（common.js injectGlobalDock 实测写入），不再有魔法数字。 */
+/* ===== 2026-12-22 · Apple Glass 浮动底栏 dock（移动端触屏）=====
+   由“贴底通栏扁平”升级为 iOS 26 风格液态玻璃胶囊：
+   悬浮居中、左右留边、毛玻璃高光描边、active 胶囊，随深浅主题与三套外观自动换 token。
+   高度同步仍由 common.js 实测写入 --dock-h（含底部悬浮间隙），内容净空与浮层锚点无需改魔法数字。 */
 #hubDock{
   width:100%; max-width:none;
   background:rgba(255,255,255,.88);
@@ -2013,7 +2012,6 @@ body.has-dock main.container{ padding-bottom:0; }
   gap:0;
 }
 #hubDock::after{ display:none; }
-/* 5 槽同构（9/15 起中央凸起已撤）；active 只染主色、不给药丸底 —— iOS Tab Bar 观感 */
 #hubDock .ui-menu-item{
   color:var(--n-500); text-shadow:none;
   padding:7px 0 6px; border-radius:0;
@@ -2024,7 +2022,6 @@ body.has-dock main.container{ padding-bottom:0; }
 #hubDock .ui-menu-item.active{ background:none; color:var(--primary-600); }
 #hubDock .ui-menu-item.active > span{ font-weight:700; }
 #hubDock .ui-menu-item:active{ background:rgba(20,22,26,.05); }
-/* 暗色：浅玻璃是浅色专属，同构图换深玻璃；顶线用白 10% 维持 1px 分隔可辨 */
 [data-theme="dark"] #hubDock{
   background:rgba(22,24,28,.9);
   border-top-color:rgba(255,255,255,.1);
@@ -2032,30 +2029,99 @@ body.has-dock main.container{ padding-bottom:0; }
 }
 [data-theme="dark"] #hubDock .ui-menu-item:hover{ background:rgba(255,255,255,.06); color:var(--n-800); }
 
-@media (max-width:860px){
-  /* 10/2 B 方案：真通栏。left/right 归 0、transform 撤掉、圆角归 0；
-     safe-area 只并入内部 padding 一次（9/15 修过的双重叠加坑不要再犯）。 */
+@media (max-width:860px) and (hover:none) and (pointer:coarse){
   #hubDock{
-    left:0; right:0; transform:none;
-    width:auto; max-width:none;
-    bottom:0;
-    border-radius:0;
-    padding:4px 0 calc(4px + env(safe-area-inset-bottom, 0px));
+    left:50%; right:auto; bottom:calc(10px + env(safe-area-inset-bottom, 0px));
+    transform:translateX(-50%);
+    width:min(calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)), 430px);
+    max-width:430px; height:auto;
+    display:flex; align-items:stretch; gap:4px;
+    padding:5px;
+    border-radius:30px;
+    background:rgba(255,255,255,.72);
+    background:color-mix(in srgb, var(--surface) 66%, transparent);
+    -webkit-backdrop-filter:blur(28px) saturate(190%);
+    backdrop-filter:blur(28px) saturate(190%);
+    border:1px solid rgba(255,255,255,.72);
+    border:1px solid color-mix(in srgb, var(--line) 55%, rgba(255,255,255,.9));
+    box-shadow:0 16px 38px -12px rgba(8,30,27,.28), 0 2px 8px rgba(8,30,27,.06), inset 0 1px 0 rgba(255,255,255,.85), inset 0 -1px 0 rgba(255,255,255,.22);
+    overflow:visible; isolation:isolate;
   }
-  /* 浮钮 / 吐司 / 额度轻条锚点：一律 = dock 实测高 + 各自呼吸值。
-     safe-area 已含在 --dock-h 里（实测的是含 padding 的 border-box 高），此处严禁再叠加。 */
+  #hubDock::before{
+    content:''; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:-1;
+    background:linear-gradient(180deg, rgba(255,255,255,.38), rgba(255,255,255,0) 48%);
+  }
+  #hubDock .ui-menu-item{
+    position:relative; flex:1 1 0; min-width:0; min-height:50px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    padding:6px 4px 5px; border-radius:24px;
+    color:rgba(28,38,36,.56);
+    color:color-mix(in srgb, var(--ink) 58%, transparent);
+    background:transparent; box-shadow:none; text-shadow:none;
+    transition:transform .22s cubic-bezier(.23,1,.32,1), color .2s ease, background .2s ease, box-shadow .2s ease;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+  }
+  #hubDock .ui-menu-item svg{ width:22px; height:22px; stroke-width:1.9; transition:transform .22s cubic-bezier(.23,1,.32,1); }
+  #hubDock .ui-menu-item > span{ font-size:10.5px; font-weight:600; line-height:1.15; margin-top:0; letter-spacing:.01em; }
+  #hubDock .ui-menu-item:hover{ background:transparent; color:color-mix(in srgb, var(--ink) 72%, transparent); transform:none; }
+  #hubDock .ui-menu-item:active{ transform:scale(.93); background:color-mix(in srgb, var(--ink) 6%, transparent); }
+  #hubDock .ui-menu-item:focus-visible{ outline:2px solid var(--primary); outline-offset:-2px; }
+  #hubDock .ui-menu-item.active,
+  #hubDock .ui-menu-item.active:hover{
+    color:var(--primary-700);
+    background:linear-gradient(180deg, rgba(255,255,255,.94), rgba(255,255,255,.66));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.96), 0 0 0 1px color-mix(in srgb, var(--primary) 18%, transparent), 0 6px 14px -8px color-mix(in srgb, var(--primary) 55%, transparent);
+  }
+  #hubDock .ui-menu-item.active svg{ transform:translateY(-1px) scale(1.04); }
+  #hubDock .ui-menu-item.active > span{ font-weight:700; }
+  [data-theme="dark"] #hubDock{
+    background:rgba(26,28,32,.66);
+    background:color-mix(in srgb, var(--surface) 62%, transparent);
+    border-color:rgba(255,255,255,.14);
+    border-color:color-mix(in srgb, var(--line) 62%, rgba(255,255,255,.18));
+    box-shadow:0 18px 40px -12px rgba(0,0,0,.62), 0 2px 8px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(255,255,255,.05);
+  }
+  [data-theme="dark"] #hubDock::before{ background:linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,0) 50%); }
+  [data-theme="dark"] #hubDock .ui-menu-item{ color:rgba(242,242,244,.58); color:color-mix(in srgb, var(--ink) 58%, transparent); }
+  [data-theme="dark"] #hubDock .ui-menu-item:hover{ background:transparent; color:var(--ink); }
+  [data-theme="dark"] #hubDock .ui-menu-item.active,
+  [data-theme="dark"] #hubDock .ui-menu-item.active:hover{
+    color:var(--primary-600);
+    background:linear-gradient(180deg, rgba(255,255,255,.17), rgba(255,255,255,.07));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.24), 0 0 0 1px color-mix(in srgb, var(--primary) 30%, transparent), 0 6px 16px -8px rgba(0,0,0,.5);
+  }
+  /* 浮钮 / 吐司 / 额度轻条锚点：一律 = dock 实测占位高（含底部悬浮间隙）+ 呼吸值 */
   .float-timer{
-    bottom:calc(var(--dock-h, 56px) + 10px);
+    bottom:calc(var(--dock-h, 70px) + 10px);
     background:var(--primary-700);
     padding:5px 6px 5px 11px;
     font-size:11.5px;
   }
-  #hubFab{ bottom:calc(var(--dock-h, 56px) + 18px); }
-  .toast{ bottom:calc(var(--dock-h, 56px) + 16px); }
-  #hubLimitStrip{ bottom:calc(var(--dock-h, 56px) + 14px); }
-  /* 沉浸态（模考 mock-immerse / 背词全屏）维持原 118px 不动；
-     非沉浸态由文件末尾 App Shell 块接管（那里才用 --dock-h）。 */
+  #hubFab{ bottom:calc(var(--dock-h, 70px) + 16px); }
+  .toast{ bottom:calc(var(--dock-h, 70px) + 14px); }
+  #hubLimitStrip{ bottom:calc(var(--dock-h, 70px) + 12px); }
   body.has-dock main.container{ padding-bottom:118px; }
+}
+
+/* ===== 2026-12-22 · 触屏手机适配增强（安全区 / 触控 / 内滚手感）===== */
+@media (max-width:860px) and (hover:none) and (pointer:coarse){
+  html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+  /* 手机已摘掉顶栏 → 刘海/灵动岛安全区由 body 顶部补，不再压进内容 */
+  body[data-shell="top"]{ padding-top:env(safe-area-inset-top, 0px); }
+  body.has-dock{ -webkit-tap-highlight-color:transparent; }
+  body.has-dock a, body.has-dock button, body.has-dock summary, body.has-dock label,
+  body.has-dock input, body.has-dock select, body.has-dock textarea{ touch-action:manipulation; }
+  body.has-dock main.container{ overscroll-behavior:contain; scrollbar-width:none; }
+  body.has-dock main.container::-webkit-scrollbar{ display:none; }
+  .hub-main{ overscroll-behavior:contain; scrollbar-width:none; }
+  .hub-main::-webkit-scrollbar{ display:none; }
+  /* 素材工作台自带 44px 顶栏：同样让出安全区 */
+  .wb-topbar{
+    height:calc(44px + env(safe-area-inset-top, 0px)) !important;
+    padding-top:env(safe-area-inset-top, 0px) !important;
+  }
+  /* 触屏按下反馈（替代桌面 hover 的迟滞） */
+  .btn:active, .hub-sub:active, .set-nav-item:active, .su-chip:active, .pill-tab:active, .br-tab:active{ transform:scale(.985); }
 }
 
 /* ===== 回顾·分项记录列表 紧凑化（9/10 方案 A：单行高密度，Part 明细跟标题同行）===== */
