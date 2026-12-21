@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7">
 <meta name="theme-color" content="#0c352f">
-<meta name="description" content="雅思机考备考站：627 篇阅读与听力练习、89 条口语题卡、42 套写作模板，加上每日清单、AI 批改和成绩回顾。">
+<meta name="description" content="雅思机考备考站：627 篇阅读与听力练习、89 条当季口语题卡、42 套写作模板、4389 个真题高频词，加上每日清单、AI 批改和成绩回顾。">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://yasihub.com/">
 <meta property="og:title" content="雅思备考 Hub｜今天该练什么，打开就知道">
-<meta property="og:description" content="627 篇阅读与听力练习、89 条口语题卡、42 套写作模板，加上每日清单、AI 批改和成绩回顾。">
+<meta property="og:description" content="627 篇阅读与听力练习、89 条当季口语题卡、42 套写作模板、4389 个真题高频词，加上每日清单、AI 批改和成绩回顾。">
 <meta property="og:image" content="https://yasihub.com/img/landing/plans-demo.png?v=933">
 <meta property="og:image:alt" content="雅思备考 Hub 今日计划真实界面">
 <meta property="og:site_name" content="雅思备考 Hub">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="雅思备考 Hub｜今天该练什么，打开就知道">
-<meta name="twitter:description" content="627 篇阅读与听力练习、89 条口语题卡、42 套写作模板，加上每日清单、AI 批改和成绩回顾。">
+<meta name="twitter:description" content="627 篇阅读与听力练习、89 条当季口语题卡、42 套写作模板、4389 个真题高频词，加上每日清单、AI 批改和成绩回顾。">
 <meta name="twitter:image" content="https://yasihub.com/img/landing/plans-demo.png?v=933">
 <link rel="canonical" href="https://yasihub.com/">
 <title>雅思备考 Hub｜今天该练什么，打开就知道</title>
@@ -26,535 +26,570 @@
 </script>
 <link rel="stylesheet" href="css/common-theme.css?v=20261221e">
 <link rel="stylesheet" href="css/p/landing-fonts.css?v=20261221a">
-<style>
-:root{
-  /* 公共色由 common.css 经 common-theme.css 注入；这里只保留落地页语义别名。 */
-  --pine-800:var(--primary-800);--pine-700:var(--primary-700);
-  --teal:var(--primary);--teal-deep:var(--primary-800);--lime:var(--pl-lime);--lime-2:var(--pl-lime-2);
-  --paper:var(--bg);--paper-2:var(--pl-mint);--card:var(--surface);--line-2:var(--n-400);--mint:var(--pl-mint);
-  --hero-text:var(--pl-hero-text);--hero-muted:var(--pl-hero-muted);--hero-faint:var(--pl-hero-faint);
-  --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
-  --num:"Manrope","Noto Sans SC",system-ui,sans-serif;
-  --ease:cubic-bezier(.23,1,.32,1);
-  --shadow-card:var(--pl-shadow-card);
-  --shadow-hover:var(--pl-shadow-hover);
-}
-
-*{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:88px}
-body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden}
-a{color:inherit;text-decoration:none}
-button{font:inherit}
-img{display:block;max-width:100%;height:auto}
-h1,h2,h3{text-wrap:balance}
-::selection{background:rgba(35,124,115,.24)}
-.wrap{width:min(1240px,calc(100% - 56px));margin-inline:auto}
-.mobile-only{display:none}
-
-/* ── 按钮 ── */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 22px;border:1px solid transparent;border-radius:14px;font-weight:700;font-size:14.5px;cursor:pointer;transition:transform .2s var(--ease),box-shadow .2s ease,background .2s ease,border-color .2s ease,color .2s ease;position:relative;white-space:nowrap}
-.btn svg{width:18px;height:18px;flex:none;transition:transform .2s var(--ease)}
-.btn:hover{transform:translateY(-2px)}
-.btn:hover svg{transform:translateX(3px)}
-.btn:active{transform:translateY(0) scale(.98)}
-.btn-lime{background:linear-gradient(135deg,var(--lime-2) 0%,var(--lime) 62%,var(--pl-lime) 100%);color:var(--on-lime);box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 14px 28px -14px rgba(217,242,119,.6)}
-.btn-lime:hover{box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 18px 32px -14px rgba(217,242,119,.75)}
-.btn-dine{background:linear-gradient(135deg,var(--pine-800) 0%,var(--pine-700) 52%,var(--teal) 100%);color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 12px 22px -12px rgba(11,50,44,.6)}
-html[data-theme="dark"] .btn-dine{background:var(--pl-gradient-pine);color:#fff}
-.btn-dine:hover{box-shadow:0 16px 28px -12px rgba(11,50,44,.72)}
-.btn-ghost-light{background:rgba(8,38,34,.55);color:#fff;border-color:rgba(255,255,255,.26)}
-.btn-ghost-light:hover{background:rgba(8,38,34,.8);border-color:rgba(255,255,255,.42)}
-.btn-small{min-height:44px;padding:0 17px;font-size:13px;border-radius:12px}
-.btn-lg{min-height:54px;padding:0 26px;font-size:15px;border-radius:16px}
-
-/* ── 顶栏 ── */
-.nav{position:fixed;top:0;left:0;right:0;z-index:60;height:72px;background:color-mix(in srgb,var(--paper) 94%,transparent);-webkit-backdrop-filter:saturate(160%) blur(18px);backdrop-filter:saturate(160%) blur(18px);border-bottom:1px solid color-mix(in srgb,var(--ink) 8%,transparent)}
-.nav .wrap{height:100%;display:flex;align-items:center;gap:22px}
-.brand{display:inline-flex;align-items:center;gap:11px;font-family:var(--num);font-weight:800;letter-spacing:-.03em;font-size:18px;flex:none;min-height:44px}
-.brand img{width:34px;height:34px;border-radius:10px;box-shadow:0 6px 14px -8px rgba(12,53,47,.55)}
-.nav-links{display:flex;align-items:center;gap:2px;margin-left:14px}
-.nav-links a{display:inline-flex;align-items:center;min-height:44px;padding:0 13px;border-radius:999px;font-size:13.5px;font-weight:600;color:var(--muted);transition:color .18s ease,background .18s ease}
-.nav-links a:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,transparent)}
-.nav-actions{margin-left:auto;display:flex;align-items:center;gap:10px;flex:none}
-.nav-login{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;font-size:13.5px;font-weight:650;color:var(--ink-2)}
-.nav-login:hover{color:var(--teal-deep);background:color-mix(in srgb,var(--ink) 5%,transparent)}
-
-/* ── Hero ── */
-.hero{position:relative;padding:146px 0 136px;overflow:hidden;color:var(--hero-text);
-  background:
-    radial-gradient(1100px 600px at 86% -12%,rgba(217,242,119,.20),transparent 56%),
-    radial-gradient(900px 560px at -12% 112%,rgba(35,124,115,.50),transparent 62%),
-    var(--pl-gradient-pine)}
-.hero::before{content:"";position:absolute;inset:0;pointer-events:none;
-  background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
-  background-size:54px 54px;
-  -webkit-mask-image:radial-gradient(120% 110% at 78% 0%,#000 8%,transparent 68%);
-  mask-image:radial-gradient(120% 110% at 78% 0%,#000 8%,transparent 68%)}
-.hero::after{content:"";position:absolute;left:-8%;bottom:-46%;width:64%;height:80%;border-radius:50%;background:radial-gradient(closest-side,rgba(217,242,119,.14),transparent 72%);pointer-events:none}
-.hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1.06fr);gap:54px;align-items:center}
-.kicker{display:inline-flex;align-items:center;gap:10px;padding:8px 14px;border-radius:999px;border:1px solid rgba(217,242,119,.34);background:rgba(8,38,34,.55);color:var(--lime);font-family:var(--num);font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
-.kicker i{width:7px;height:7px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 4px rgba(217,242,119,.18)}
-.hero h1{font-size:clamp(46px,5vw,74px);line-height:1.14;letter-spacing:-.055em;margin:24px 0 22px;font-weight:900;color:#fff}
-.hero h1 .hl{color:var(--lime);white-space:nowrap;text-shadow:0 10px 40px rgba(217,242,119,.28)}
-.lead{font-size:17px;line-height:1.9;color:var(--hero-muted);max-width:480px;margin:0}
-.cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
-.trust{list-style:none;display:flex;flex-wrap:wrap;gap:8px 22px;padding:0;margin:24px 0 0;font-size:12.5px;color:var(--hero-faint)}
-.trust li{display:inline-flex;align-items:center;gap:7px;line-height:1.5}
-.trust svg{width:14px;height:14px;flex:none;color:var(--lime)}
-
-/* 右侧产品舞台 */
-.hero-stage{position:relative;min-width:0}
-.stage-glow{position:absolute;inset:6% -4% -10% 2%;border-radius:40px;background:radial-gradient(closest-side,rgba(217,242,119,.30),transparent 72%);filter:blur(28px);pointer-events:none}
-.shot-frame{position:relative;margin:0;background:#fbfdfb;border-radius:20px;border:1px solid rgba(255,255,255,.42);overflow:hidden;box-shadow:0 44px 96px -34px rgba(0,0,0,.62),0 0 0 1px rgba(8,38,34,.08);transform:rotate(.35deg)}
-.shot-top{height:46px;display:flex;align-items:center;gap:7px;padding:0 16px;background:#f2f6f2;border-bottom:1px solid #e2eae3;font-family:var(--num);font-size:10.5px;font-weight:800;letter-spacing:.1em;color:#445d57}
-.shot-top .dots{display:flex;gap:6px;margin-right:10px}
-.shot-top .dots i{width:9px;height:9px;border-radius:50%;background:#f28b82}
-.shot-top .dots i:nth-child(2){background:#f7c948}
-.shot-top .dots i:nth-child(3){background:#57c26a}
-.shot-url{letter-spacing:.12em}
-.shot-live{margin-left:auto;display:inline-flex;align-items:center;gap:7px;font-family:var(--sans);font-weight:700;font-size:11px;letter-spacing:0;color:#1b5f57}
-.shot-live i{width:7px;height:7px;border-radius:50%;background:#237c73}
-.shot-frame img{width:100%}
-.float-chip{position:absolute;z-index:2;display:flex;align-items:center;gap:10px;padding:11px 15px;border-radius:16px;background:rgba(9,40,35,.78);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.18);color:#fff;box-shadow:0 22px 42px -18px rgba(0,0,0,.65);white-space:nowrap;animation:floaty 6s ease-in-out infinite}
-.float-chip b{font-family:var(--num);font-size:22px;font-weight:800;letter-spacing:-.03em;color:var(--lime);line-height:1}
-.float-chip span{font-size:11.5px;color:#cfe6e0;line-height:1.4}
-.float-chip em{font-style:normal;font-size:12.5px;font-weight:700;color:#fff}
-.float-chip .dot{width:8px;height:8px;border-radius:50%;background:var(--lime);flex:none}
-.chip-a{left:-28px;bottom:54px;animation-delay:-1s}
-.chip-b{right:-18px;top:-50px}
-.chip-c{right:34px;bottom:-18px}
-@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
-
-/* ── 数据带 ── */
-.stats-band{position:relative;z-index:5}
-.stats{margin-top:-66px;background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow-card);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:hidden}
-.stat{padding:24px 26px 22px;border-left:1px solid var(--line);position:relative}
-.stat:first-child{border-left:0}
-.stat b{display:block;font-family:var(--num);font-size:40px;font-weight:800;letter-spacing:-.045em;line-height:1.02;color:var(--ink);font-variant-numeric:tabular-nums}
-.stat b i{font-style:normal;font-size:16px;font-weight:700;color:var(--teal-deep);margin-left:4px;letter-spacing:0}
-.stat span{display:block;margin-top:8px;font-size:13.5px;font-weight:750;color:var(--ink)}
-.stat small{display:block;margin-top:3px;font-size:11.5px;line-height:1.6;color:var(--muted)}
-
-/* ── 通用 section ── */
-.section{padding:96px 0}
-.section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:36px;margin-bottom:38px}
-.eyebrow{display:inline-flex;align-items:center;gap:10px;font-family:var(--num);font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--teal-deep)}
-.eyebrow::before{content:"";width:24px;height:2px;border-radius:2px;background:currentColor}
-.section-head h2,.band-head h2{font-size:clamp(32px,3.4vw,48px);line-height:1.2;letter-spacing:-.045em;margin:14px 0 0;font-weight:900;color:var(--ink)}
-.section-head p{margin:0;max-width:360px;color:var(--muted);font-size:14.5px;line-height:1.85}
-
-/* ── 三步循环 ── */
-.loop-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.loop-card{position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:26px;box-shadow:var(--shadow-card);overflow:hidden;transition:transform .25s var(--ease),box-shadow .25s ease,border-color .25s ease}
-.loop-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-hover);border-color:color-mix(in srgb,var(--teal) 35%,var(--line))}
-.step-tag{display:inline-flex;align-items:center;gap:8px;font-family:var(--num);font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--teal-deep)}
-.step-tag i{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;background:var(--mint);color:var(--teal-deep);font-style:normal;font-size:11.5px;letter-spacing:0}
-.loop-card h3{font-size:21px;line-height:1.4;letter-spacing:-.025em;margin:16px 0 10px;color:var(--ink);font-weight:800}
-.loop-card p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.8}
-.mini{margin-top:20px;height:118px;border-radius:16px;background:var(--paper-2);border:1px solid var(--line);position:relative;overflow:hidden;padding:14px}
-.mini-row{display:flex;align-items:center;gap:9px;height:26px}
-.mini-row + .mini-row{margin-top:7px}
-.mini-dot{width:15px;height:15px;border-radius:5px;border:1.5px solid color-mix(in srgb,var(--teal) 45%,var(--line));flex:none;background:var(--card)}
-.mini-row.done .mini-dot{background:var(--teal);border-color:var(--teal)}
-.mini-bar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 12%,transparent);flex:1}
-.mini-row.done .mini-bar{background:color-mix(in srgb,var(--teal) 26%,transparent)}
-.mini-tag{margin-left:auto;font-size:9.5px;font-weight:700;color:var(--teal-deep);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:2px 7px}
-.mini-chips{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
-.mini-chip{font-size:10.5px;font-weight:650;color:var(--ink-2);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px;line-height:1.4}
-.mini-chip.on{background:var(--teal);border-color:var(--teal);color:var(--on-bright-primary)}
-.mini-note{margin-top:10px;font-size:10px;color:var(--muted);line-height:1.5}
-.mini-bars{position:absolute;left:16px;right:16px;bottom:14px;height:62px;display:flex;align-items:flex-end;gap:9px}
-.mini-bars i{flex:1;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,color-mix(in srgb,var(--teal) 55%,transparent),color-mix(in srgb,var(--teal) 18%,transparent))}
-.mini-bars i:nth-child(1){height:34%}
-.mini-bars i:nth-child(2){height:46%}
-.mini-bars i:nth-child(3){height:40%}
-.mini-bars i:nth-child(4){height:60%}
-.mini-bars i:nth-child(5){height:74%}
-.mini-bars i:nth-child(6){height:88%;background:linear-gradient(180deg,var(--teal),color-mix(in srgb,var(--teal) 55%,transparent))}
-.mini-arrow{position:absolute;right:15px;top:13px;font-family:var(--num);font-size:11px;font-weight:800;color:var(--teal-deep);letter-spacing:.02em}
-
-/* ── 机考与工具 bento ── */
-.band{background:var(--paper-2);padding:96px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);position:relative}
-.bento{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px}
-.b-card{position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:26px;box-shadow:var(--shadow-card);overflow:hidden;transition:transform .25s var(--ease),box-shadow .25s ease,border-color .25s ease}
-.b-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-hover);border-color:color-mix(in srgb,var(--teal) 32%,var(--line))}
-.b-ic{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,var(--pine-800),var(--pine-700) 55%,var(--teal));color:#fff;box-shadow:0 10px 18px -12px rgba(12,53,47,.6);flex:none}
-html[data-theme="dark"] .b-ic{background:var(--pl-gradient-pine);color:#fff}
-.b-ic svg{width:20px;height:20px}
-.b-card h3{font-size:21px;line-height:1.35;letter-spacing:-.03em;margin:16px 0 8px;color:var(--ink);font-weight:800}
-.b-card p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.8}
-.b-list{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
-.b-list li{display:flex;gap:8px;font-size:12.5px;line-height:1.65;color:var(--ink-2)}
-.b-list li::before{content:"";flex:0 0 6px;width:6px;height:6px;margin-top:7px;border-radius:50%;background:var(--teal)}
-.b-shot{margin:18px 0 0;border-radius:16px;border:1px solid var(--line);overflow:hidden;background:#fbfdfb;box-shadow:0 18px 36px -26px rgba(12,45,40,.4)}
-.b-shot img{width:100%}
-.b-shot figcaption{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;background:var(--card);border-top:1px solid var(--line);font-size:10.5px;color:var(--muted)}
-.b-exam{grid-column:span 4}
-.b-speak{grid-column:span 2}
-.b-write{grid-column:span 2}
-.b-review{grid-column:span 2}
-.b-review .b-shot,.b-speak .b-shot{margin-top:auto}
-.b-vocab{grid-column:span 2;background:linear-gradient(160deg,#0b312b 0%,#10433c 52%,#175a52 100%);border-color:transparent;color:#e8f7f1;box-shadow:0 26px 54px -30px rgba(7,35,31,.75)}
-.b-vocab:hover{border-color:rgba(217,242,119,.32)}
-.b-vocab .b-ic{background:rgba(217,242,119,.16);color:var(--lime);box-shadow:none}
-html[data-theme="dark"] .b-vocab .b-ic{background:rgba(217,242,119,.16);color:var(--lime)}
-.b-vocab h3{color:#fff}
-.b-vocab p{color:#b7d6ce}
-.vocab-stats{display:flex;gap:22px;margin:16px 0 4px}
-.vocab-stats span{font-size:11px;color:#a3c4bc;line-height:1.5}
-.vocab-stats b{display:block;font-family:var(--num);font-size:23px;font-weight:800;color:var(--lime);letter-spacing:-.03em}
-.word-list{margin-top:14px;border-top:1px solid rgba(255,255,255,.14)}
-.word{display:grid;grid-template-columns:88px 1fr;gap:10px;align-items:baseline;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.1)}
-.word:last-child{border-bottom:0;padding-bottom:2px}
-.word b{font-family:var(--num);font-size:15.5px;font-weight:800;color:#fff}
-.word p{margin:0;color:#c3dcd5;font-size:11px;line-height:1.55}
-.word mark{background:transparent;color:var(--lime);font-weight:750}
-.vocab-cta{display:inline-flex;align-items:center;align-self:flex-start;gap:8px;min-height:44px;margin-top:14px;padding:0 17px;border-radius:12px;background:linear-gradient(135deg,var(--lime-2),var(--lime));color:#0d302b;font-size:12.5px;font-weight:800;box-shadow:0 12px 24px -14px rgba(217,242,119,.65);transition:transform .2s var(--ease)}
-.vocab-cta:hover{transform:translateY(-2px)}
-.b-tools{grid-column:span 6;padding:24px 26px}
-.tools-head{display:flex;align-items:baseline;justify-content:space-between;gap:20px;flex-wrap:wrap}
-.tools-head h3{margin:0}
-.tools-head p{margin:0}
-.tools-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}
-.tool{display:flex;gap:11px;align-items:flex-start;padding:14px;border-radius:16px;background:var(--paper-2);border:1px solid var(--line)}
-.tool-ic{width:30px;height:30px;border-radius:10px;flex:none;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);color:var(--teal-deep)}
-.tool-ic svg{width:15px;height:15px}
-.tool b{display:block;font-size:13.5px;font-weight:800;color:var(--ink);line-height:1.4}
-.tool span{display:block;margin-top:3px;font-size:11.5px;line-height:1.65;color:var(--muted)}
-
-/* ── 免费边界 ── */
-.boundary-grid{display:grid;grid-template-columns:.78fr 1.22fr;gap:54px;align-items:start}
-.boundary-copy p{font-size:14.5px;line-height:1.9;color:var(--muted);margin:18px 0 0}
-.author{display:flex;align-items:center;gap:14px;margin-top:24px;padding:16px 18px;background:var(--paper-2);border:1px solid var(--line);border-radius:16px}
-.author-mark{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:13px;background:linear-gradient(135deg,var(--pine-800),var(--pine-700) 55%,var(--teal));color:#fff;font-weight:800;font-size:16px;box-shadow:0 8px 16px -10px rgba(12,53,47,.55)}
-.author p{margin:0;font-size:12.5px;line-height:1.75;color:var(--muted)}
-.author b{color:var(--ink)}
-.plan-table{border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--card);box-shadow:var(--shadow-card)}
-.plan-row{display:grid;grid-template-columns:1.5fr .72fr 1.12fr;border-bottom:1px solid var(--line)}
-.plan-row:last-child{border-bottom:0}
-.plan-row > div{padding:15px 18px;font-size:13.5px;line-height:1.55;color:var(--ink)}
-.plan-row > div + div{border-left:1px solid var(--line)}
-.plan-row.head{background:color-mix(in srgb,var(--teal) 9%,var(--card))}
-.plan-row.head > div{font-size:11.5px;font-weight:800;letter-spacing:.09em;color:var(--teal-deep);text-transform:uppercase}
-.yes{color:var(--teal-deep);font-weight:750}
-.lock{color:var(--muted)}
-
-/* ── 收尾 CTA ── */
-.final{position:relative;padding:88px 0;overflow:hidden;color:#f4fbf8;
-  background:
-    radial-gradient(820px 420px at 88% 0%,rgba(217,242,119,.20),transparent 58%),
-    radial-gradient(700px 420px at 0% 100%,rgba(35,124,115,.42),transparent 62%),
-    linear-gradient(140deg,#092722 0%,#0e3a33 52%,#16554d 100%)}
-.final::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:54px 54px;-webkit-mask-image:radial-gradient(100% 100% at 78% 0%,#000,transparent 72%);mask-image:radial-gradient(100% 100% at 78% 0%,#000,transparent 72%)}
-.final .wrap{position:relative;display:flex;align-items:center;justify-content:space-between;gap:40px}
-.final .eyebrow{color:var(--lime)}
-.final h2{font-size:clamp(32px,3.6vw,50px);line-height:1.24;letter-spacing:-.045em;margin:14px 0 12px;color:#fff;font-weight:900}
-.final p{margin:0;color:var(--hero-muted);font-size:14.5px;line-height:1.8}
-.final .btn{flex:0 0 auto}
-
-/* ── 页脚 ── */
-.footer{padding:26px 0 30px;background:var(--paper);color:var(--muted);font-size:12.5px}
-.footer-row{display:flex;align-items:center;justify-content:space-between;gap:18px 28px;flex-wrap:wrap}
-.footer-brand{display:inline-flex;align-items:center;gap:9px;font-family:var(--num);font-weight:800;color:var(--ink);font-size:14px}
-.footer-brand img{width:24px;height:24px;border-radius:7px}
-.footer nav{display:flex;flex-wrap:wrap;gap:2px 4px}
-.footer nav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 10px;border-radius:10px;color:var(--muted)}
-.footer nav a:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,transparent)}
-.footer small{display:block;margin-top:6px;font-size:11.5px;color:var(--muted)}
-
-/* ── 响应式 ── */
-@media(max-width:1120px){
-  .wrap{width:min(100% - 44px,1240px)}
-  .nav-links{display:none}
-  .hero-grid{grid-template-columns:1fr;gap:44px}
-  .hero-copy{max-width:720px}
-  .hero-stage{max-width:860px;width:100%;margin-inline:auto}
-  .loop-grid{grid-template-columns:1fr 1fr}
-  .loop-card:last-child{grid-column:1/-1}
-  .bento{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .b-exam,.b-tools{grid-column:span 2}
-  .b-speak,.b-write,.b-review,.b-vocab{grid-column:span 1}
-  .tools-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .boundary-grid{grid-template-columns:1fr;gap:34px}
-}
-@media(max-width:760px){
-  html{scroll-padding-top:74px}
-  .wrap{width:calc(100% - 32px)}
-  .nav{height:62px}
-  .brand{font-size:16.5px}
-  .brand img{width:30px;height:30px;border-radius:9px}
-  .nav-login{display:none}
-  .hero{padding:108px 0 104px}
-  .hero h1{font-size:clamp(38px,10.4vw,48px);line-height:1.18;margin:18px 0 16px}
-  .hero h1 .hl{white-space:normal}
-  .lead{font-size:15px;line-height:1.85}
-  .lead br{display:none}
-  .cta-row{margin-top:26px}
-  .btn-lg{min-height:50px;padding:0 20px;font-size:14px}
-  .trust{margin-top:18px;font-size:11.5px;gap:6px 16px}
-  .float-chip{padding:8px 11px;border-radius:13px;gap:8px}
-  .float-chip b{font-size:18px}
-  .float-chip span{font-size:10.5px}
-  .chip-a{left:10px;bottom:12px}
-  .chip-b{display:none}
-  .chip-c{right:10px;bottom:-16px}
-  .stats{margin-top:-52px;grid-template-columns:1fr 1fr}
-  .stat{padding:17px 16px 15px;border-left:0}
-  .stat:nth-child(even){border-left:1px solid var(--line)}
-  .stat:nth-child(n+3){border-top:1px solid var(--line)}
-  .stat b{font-size:30px}
-  .stat b i{font-size:13px}
-  .stat span{font-size:12px}
-  .stat small{display:none}
-  .section,.band{padding:64px 0}
-  .section-head{display:block;margin-bottom:26px}
-  .section-head p{margin-top:12px;font-size:13.5px}
-  .section-head h2,.band-head h2{font-size:31px}
-  .loop-grid{grid-template-columns:1fr}
-  .loop-card:last-child{grid-column:auto}
-  .loop-card{padding:22px}
-  .bento{grid-template-columns:1fr}
-  .b-exam,.b-speak,.b-write,.b-review,.b-vocab,.b-tools{grid-column:auto}
-  .b-card{padding:22px}
-  .tools-grid{grid-template-columns:1fr}
-  .plan-row{grid-template-columns:1.25fr .78fr .97fr}
-  .plan-row > div{padding:12px 10px;font-size:12px}
-  .plan-row.head > div{font-size:10.5px}
-  .final{padding:64px 0}
-  .final .wrap{display:block}
-  .final h2{font-size:31px}
-  .final .btn{margin-top:24px}
-  .mobile-only{display:inline}
-  .footer-row{align-items:flex-start;flex-direction:column;gap:6px}
-}
-@media(max-width:360px){
-  .shot-top{gap:5px;padding:0 11px}
-  .shot-url{display:none}
-  .shot-live{font-size:10px}
-}
-@media(prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
-  .btn,.btn svg,.loop-card,.b-card,.vocab-cta{transition:none!important}
-  .btn:hover,.btn:active,.loop-card:hover,.b-card:hover,.vocab-cta:hover{transform:none!important}
-  .float-chip{animation:none}
-}
-</style>
+<link rel="stylesheet" href="css/p/landing.css?v=20261221a">
+<link rel="preload" as="image" href="img/landing/plans-demo.png?v=933">
 </head>
-<body>
-<header class="nav">
+<body id="top">
+<a class="skip-link" href="#main">跳到正文</a>
+
+<header class="nav" id="siteNav">
   <div class="wrap">
-    <a class="brand" href="#top" aria-label="雅思备考 Hub 首页"><img src="/favicon.svg?v=7" alt="" width="34" height="34">雅思备考 Hub</a>
+    <a class="brand" href="#top" aria-label="雅思备考 Hub 首页">
+      <img src="/favicon.svg?v=7" alt="" width="34" height="34">
+      <span>雅思备考 Hub</span><small>IELTS</small>
+    </a>
     <nav class="nav-links" aria-label="页面导航">
-      <a href="#loop">怎么练</a>
-      <a href="#hub">机考与题库</a>
-      <a href="#vocab">真题词库</a>
+      <a href="#loop">学习闭环</a>
+      <a href="#hub">产品模块</a>
+      <a href="#progress">学习成果</a>
       <a href="#free">免费权益</a>
+      <a href="#faq">常见问题</a>
     </nav>
     <div class="nav-actions">
-      <a class="nav-login" href="/login">登录</a>
-      <a class="btn btn-dine btn-small" href="/home">进站用用看<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg></a>
+      <a class="nav-login" href="/login.html">登录</a>
+      <a class="btn btn-dark nav-cta" href="/home.html">进站用用看</a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="mobileNav" aria-label="打开页面导航">
+        <svg class="i-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg class="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
     </div>
   </div>
 </header>
 
-<main id="top">
-<section class="hero">
-  <div class="wrap hero-grid">
-    <div class="hero-copy">
-      <span class="kicker"><i></i>IELTS · 今天该练什么，打开就知道</span>
-      <h1>雅思机考，<br>今天该练什么，<br><span class="hl">打开就知道。</span></h1>
-      <p class="lead">阅读听力、口语、写作、单词和成绩回顾，<br>都收在一个站里，不用自己拼。</p>
-      <div class="cta-row">
-        <a class="btn btn-lime btn-lg" href="/home">进站练今天这一项<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg></a>
-        <a class="btn btn-ghost-light btn-lg" href="#loop">看看怎么练</a>
-      </div>
-      <ul class="trust">
-        <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10 4 4 8-9"/></svg>学习功能免费</li>
-        <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10 4 4 8-9"/></svg>不用注册也能先试</li>
-        <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10 4 4 8-9"/></svg>数据留本机，可云同步</li>
-      </ul>
-    </div>
-    <div class="hero-stage">
-      <div class="stage-glow" aria-hidden="true"></div>
-      <figure class="shot-frame">
-        <div class="shot-top"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="shot-url">YASIHUB / TODAY</span><span class="shot-live"><i></i>今天 2 / 4 已完成</span></div>
-        <img src="img/landing/plans-demo.png?v=933" width="1160" height="520" alt="雅思备考 Hub 今日计划真实界面，显示待练任务、剩余时间和完成进度" fetchpriority="high">
-      </figure>
-      <div class="float-chip chip-a"><b>627</b><span>篇阅读与听力练习</span></div>
-      <div class="float-chip chip-b"><b>89</b><span>条当季口语题卡</span></div>
-      <div class="float-chip chip-c"><span class="dot"></span><em>交卷即出分</em></div>
-    </div>
-  </div>
-</section>
-
-<div class="stats-band">
-  <div class="wrap">
-    <div class="stats" role="group" aria-label="站内真实内容数量">
-      <div class="stat"><b>627</b><span>篇阅读与听力练习</span><small>阅读 280 · 听力 347 · 交卷即出分</small></div>
-      <div class="stat"><b>89</b><span>条当季口语题卡</span><small>P1 37 话题 · P2 52 张卡</small></div>
-      <div class="stat"><b>42</b><span>套写作模板</span><small>结构提示 · 骨架首句 · 填空练习</small></div>
-      <div class="stat"><b>4389</b><span>个真题高频词</span><small>阅读原文 2651 · 听力原文 1738</small></div>
-    </div>
-  </div>
+<div class="mobile-panel" id="mobileNav">
+  <a href="#loop">学习闭环<span>01</span></a>
+  <a href="#hub">产品模块<span>02</span></a>
+  <a href="#progress">学习成果<span>03</span></a>
+  <a href="#free">免费权益<span>04</span></a>
+  <a href="#faq">常见问题<span>05</span></a>
+  <a class="mobile-cta" href="/home.html">进站练今天这一项</a>
 </div>
 
-<section class="section" id="loop">
-  <div class="wrap">
-    <div class="section-head">
-      <div><span class="eyebrow">THE DAILY LOOP</span><h2>从今天的清单，<br>回到自己的进步。</h2></div>
-      <p>不是把功能堆在一起。做什么、怎么练、练完看什么，接上同一条轨迹。</p>
+<main id="main">
+<!-- 01 · Hero -->
+<section class="hero">
+  <div class="wrap hero-inner">
+    <span class="eyebrow">IELTS · DAILY STUDY SYSTEM</span>
+    <h1>
+      <span class="line">雅思机考，<br class="m-br">今天该练什么，</span>
+      <span class="line hl">打开就知道。</span>
+    </h1>
+    <p class="hero-lead">阅读听力、口语、写作、单词和成绩回顾，都收在一个站里。<br>先做今天最上面那一项，剩下的交给清单。</p>
+    <div class="hero-cta">
+      <a class="btn btn-lime btn-lg" href="/home.html">进站练今天这一项<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg></a>
+      <a class="btn btn-ghost-light btn-lg" href="#loop">看看怎么练</a>
     </div>
-    <div class="loop-grid">
-      <article class="loop-card">
-        <span class="step-tag"><i>01</i>TODAY</span>
-        <h3>今天该练什么，不用临时起意。</h3>
-        <p>首屏这张清单，就是每天的起点。每项写清内容和时长，做完打勾；没做完的顺延，不会悄悄丢掉。</p>
-        <div class="mini" aria-hidden="true">
-          <div class="mini-row done"><span class="mini-dot"></span><span class="mini-bar" style="max-width:44%"></span><span class="mini-tag">已做</span></div>
-          <div class="mini-row"><span class="mini-dot"></span><span class="mini-bar" style="max-width:62%"></span><span class="mini-tag">30 分钟</span></div>
-          <div class="mini-row"><span class="mini-dot"></span><span class="mini-bar" style="max-width:36%"></span><span class="mini-tag">25 分钟</span></div>
+    <ul class="hero-trust">
+      <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10 4 4 8-9"/></svg>学习功能免费</li>
+      <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10 4 4 8-9"/></svg>不用注册也能先试</li>
+      <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10 4 4 8-9"/></svg>数据留本机，可云同步</li>
+    </ul>
+  </div>
+
+  <div class="hero-stage-wrap">
+    <div class="wrap">
+      <div class="hero-stage">
+        <figure class="stage-main">
+          <div class="stage-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>YASIHUB / TODAY</span><span class="stage-live"><i></i>今天 2 / 4 已完成</span></div>
+          <img src="img/landing/plans-demo.png?v=933" width="1160" height="520" alt="雅思备考 Hub 今日计划真实界面，显示待练任务、剩余时间和完成进度" fetchpriority="high">
+        </figure>
+        <div class="stage-float stage-float--next">
+          <span class="f-label"><i></i>下一项</span>
+          <b>口语 P2 素材串题</b>
+          <span>20 分钟 · 今日还剩 1 小时 55 分</span>
         </div>
-      </article>
-      <article class="loop-card">
-        <span class="step-tag"><i>02</i>PRACTICE</span>
-        <h3>52 道题，不用写 52 篇素材。</h3>
-        <p>先整理自己的经历，再看同一段经历能接住哪些当季题。新题来了，不必从零开始。</p>
-        <div class="mini" aria-hidden="true">
-          <div class="mini-chips">
-            <span class="mini-chip on">一段经历</span>
-            <span class="mini-chip">Work or studies</span>
-            <span class="mini-chip">Hometown</span>
-            <span class="mini-chip">A person you admire</span>
-            <span class="mini-chip">A quiet place</span>
+        <div class="stage-float stage-float--score">
+          <span class="f-label"><i></i>交卷即出分</span>
+          <div class="score-line">听力 <em>7.0</em><i></i>阅读 <em>8.0</em></div>
+          <span>成绩自动进回顾</span>
+        </div>
+      </div>
+      <div class="stage-mobile-meta" aria-hidden="true">
+        <span><i></i>今日 2 / 4 已完成</span>
+        <span><i></i>剩余 1 小时 55 分</span>
+        <span><i></i>交卷即出分</span>
+      </div>
+      <p class="stage-note">站内今日计划真实页面 · 桌面端界面</p>
+    </div>
+  </div>
+</section>
+
+<!-- 02 · 品牌大标 -->
+<section class="wordmark-band" aria-label="IELTS Hub 品牌字标">
+  <div class="wrap">
+    <div class="wordmark-head">
+      <span>雅思备考 · 每日学习系统</span>
+      <span>YASIHUB.COM</span>
+    </div>
+    <div class="wordmark" aria-label="IELTS HUB">
+      <span aria-hidden="true">IELTS</span><span class="outline" aria-hidden="true">HUB</span>
+    </div>
+    <div class="wordmark-foot">
+      <span>每天一件具体的小事</span>
+      <b>PREPARATION, ORGANIZED.</b>
+      <span>最后连成完整进步</span>
+    </div>
+  </div>
+</section>
+
+<!-- 03 · 真实数据 -->
+<section class="section stats-section" aria-labelledby="statsTitle">
+  <div class="wrap">
+    <div class="stats-head">
+      <div>
+        <span class="eyebrow">INSIDE THE HUB</span>
+        <h2 class="display-h2" id="statsTitle">站里现在有什么。</h2>
+      </div>
+      <p class="section-lead">全部是当前站内可用的真实内容，不是演示数字。点进去就能开始练。</p>
+    </div>
+    <div class="stats-card" role="group" aria-label="站内真实内容数量">
+      <div class="stat"><b>627</b><span>篇阅读与听力练习</span><p>阅读 280 · 听力 347 · 交卷即出分</p></div>
+      <div class="stat"><b>89</b><span>条当季口语题卡</span><p>P1 37 个话题 · P2 52 张卡</p></div>
+      <div class="stat"><b>42</b><span>套写作模板</span><p>结构提示 · 骨架首句 · 填空练习</p></div>
+      <div class="stat"><b>4389</b><span>个真题高频词</span><p>阅读原文 2651 · 听力原文 1738</p></div>
+    </div>
+    <p class="stats-note">内容数量与站内题库、题卡、模板和词库条目一致。</p>
+  </div>
+</section>
+
+<!-- 04 · 备考痛点 -->
+<section class="section" aria-labelledby="painTitle">
+  <div class="wrap pain-grid">
+    <div class="pain-copy">
+      <span class="eyebrow">WHY THIS HUB</span>
+      <h2 class="display-h2" id="painTitle">备考最累的，不是学不会，是每天都要重新决定学什么。</h2>
+      <p>资料收藏了一堆，计划写了好几版，真正打开电脑那一刻还是要先想半小时。这里把决定、练习和复盘接成同一条线。</p>
+      <div class="pain-note">不是再多一个资料库，而是每天打开就知道下一步的系统。</div>
+    </div>
+    <ol class="pain-list">
+      <li class="pain-item">
+        <span class="idx">01</span>
+        <div><h3>收藏了很多资料，今天先学什么？</h3><p><b>今日清单已经排好。</b>每项写清内容和时长，做完打勾；没做完的顺延，不会悄悄丢掉。</p></div>
+      </li>
+      <li class="pain-item">
+        <span class="idx">02</span>
+        <div><h3>题做完了，错题和生词就散了。</h3><p><b>答案和记录都有人接住。</b>交卷立即出分，成绩进回顾；背过的词按间隔重复，错词再排回来。</p></div>
+      </li>
+      <li class="pain-item">
+        <span class="idx">03</span>
+        <div><h3>口语题卡背了很多，开口还是卡住。</h3><p><b>先串自己的经历，再开口练。</b>一段素材接住多道当季题，配上 AI 陪练，不用硬背几十篇答案。</p></div>
+      </li>
+      <li class="pain-item">
+        <span class="idx">04</span>
+        <div><h3>练了两周，看不出自己有没有变好。</h3><p><b>四科分数和目标差放在同一页。</b>最近一次考多少、哪科最弱、先补哪一科，打开就知道。</p></div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- 05 · 每日学习闭环 -->
+<section class="section section--mint" id="loop" aria-labelledby="loopTitle">
+  <div class="wrap">
+    <div class="loop-head">
+      <div>
+        <span class="eyebrow">THE DAILY LOOP</span>
+        <h2 class="display-h2" id="loopTitle">从打开，到合上，<br>只走一条线。</h2>
+      </div>
+      <p class="section-lead">不是把功能堆在一起。做什么、怎么练、练完看什么，接上同一条轨迹。点开四步看看。</p>
+    </div>
+
+    <div class="loop-demo" data-loop>
+      <div class="loop-tabs" role="tablist" aria-label="每日学习闭环步骤">
+        <button class="loop-tab" type="button" role="tab" id="loop-tab-1" aria-selected="true" aria-controls="loop-pane-1" data-loop-tab="1">
+          <span class="n">01</span><span><b>打开今天</b><span class="tab-desc">清单写清内容、时长和优先级。</span></span>
+        </button>
+        <button class="loop-tab" type="button" role="tab" id="loop-tab-2" aria-selected="false" aria-controls="loop-pane-2" tabindex="-1" data-loop-tab="2">
+          <span class="n">02</span><span><b>进入练习</b><span class="tab-desc">阅读听力机考，口语写作按题练。</span></span>
+        </button>
+        <button class="loop-tab" type="button" role="tab" id="loop-tab-3" aria-selected="false" aria-controls="loop-pane-3" tabindex="-1" data-loop-tab="3">
+          <span class="n">03</span><span><b>交卷出分</b><span class="tab-desc">分数当场出来，弱项直接标出。</span></span>
+        </button>
+        <button class="loop-tab" type="button" role="tab" id="loop-tab-4" aria-selected="false" aria-controls="loop-pane-4" tabindex="-1" data-loop-tab="4">
+          <span class="n">04</span><span><b>回到回顾</b><span class="tab-desc">趋势、目标差和下一步接在下面。</span></span>
+        </button>
+      </div>
+
+      <div class="loop-panes">
+        <div class="loop-pane is-active" id="loop-pane-1" role="tabpanel" aria-labelledby="loop-tab-1">
+          <div class="mock-window">
+            <div class="mock-bar"><b>12月21日 · 周一</b><span class="mock-pill"><i></i>今天 2 / 4 已完成</span></div>
+            <div class="mock-next">
+              <div><span class="mini-label">下一项</span><b>口语 P2 素材串题</b><span>20 分钟 · 今日还剩 1 小时 55 分</span></div>
+              <span class="go">去练</span>
+            </div>
+            <div class="task-list">
+              <div class="task-row done"><span class="task-check"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 6 2.6 2.6L10 3"/></svg></span><span class="task-name">阅读真题 1 篇</span><span class="task-time">已完成</span></div>
+              <div class="task-row done"><span class="task-check"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 6 2.6 2.6L10 3"/></svg></span><span class="task-name">听力精听 1 套</span><span class="task-time">已完成</span></div>
+              <div class="task-row active"><span class="task-check"></span><span class="task-name">口语 P2 素材串题</span><span class="task-time">20 分钟</span></div>
+              <div class="task-row"><span class="task-check"></span><span class="task-name">写作 Task 2 提纲</span><span class="task-time">25 分钟</span></div>
+            </div>
+            <div class="mock-progress" aria-hidden="true"><i style="width:50%"></i></div>
+            <div class="mock-foot"><span>时间分配</span><span>听力 40 · 阅读 30 · 写作 25 · 口语 20 分钟</span></div>
           </div>
-          <p class="mini-note">一段素材 → 串起多道 P1 / P2 题</p>
         </div>
-      </article>
-      <article class="loop-card">
-        <span class="step-tag"><i>03</i>PROGRESS</span>
-        <h3>练完有没有进步，别凭感觉。</h3>
-        <p>模考成绩、四科分数和练习记录收在一处。最近一次考多少、哪科最弱，打开就知道。</p>
-        <div class="mini" aria-hidden="true">
-          <span class="mini-arrow">6.0 → 7.0</span>
-          <div class="mini-bars"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+        <div class="loop-pane" id="loop-pane-2" role="tabpanel" aria-labelledby="loop-tab-2" hidden>
+          <div class="mock-window">
+            <div class="mock-bar"><b>Reading · 机考练习</b><span class="mock-pill"><i></i>剩余 58:00</span></div>
+            <div class="exam-split">
+              <div class="exam-col">
+                <span class="mini-label">READING PASSAGE 1</span>
+                <p class="exam-title">左侧原文，右侧题目</p>
+                <span class="sk w90"></span><span class="sk w78"></span><span class="sk w84"></span><span class="sk w62"></span><span class="sk w70"></span>
+              </div>
+              <div class="exam-col">
+                <span class="mini-label">QUESTIONS 1–4</span>
+                <div class="q-row"><b>01</b><span>TRUE / FALSE / NOT GIVEN</span></div>
+                <div class="q-row"><b>02</b><span>TRUE / FALSE / NOT GIVEN</span></div>
+                <div class="q-row"><b>03</b><span>TRUE / FALSE / NOT GIVEN</span></div>
+                <div class="q-row"><b>04</b><span>TRUE / FALSE / NOT GIVEN</span></div>
+              </div>
+            </div>
+            <div class="exam-nav" aria-hidden="true"><i class="ok">1</i><i class="on">2</i><i>3</i><i>4</i><i>5</i><i>6</i><i>7</i><i>8</i><i>9</i><i>10</i><i>11</i><i>12</i><i>13</i></div>
+          </div>
         </div>
-      </article>
+
+        <div class="loop-pane" id="loop-pane-3" role="tabpanel" aria-labelledby="loop-tab-3" hidden>
+          <div class="mock-window">
+            <div class="mock-bar"><b>最近一次 · 2026-11-18</b><span class="mock-pill">目标 6.0</span></div>
+            <div class="score-top">
+              <div class="score-big"><span>总分</span><b>6.5<small>/ 9</small></b></div>
+              <div class="score-callout"><i></i>口语还差 0.5 分，先补这一科</div>
+            </div>
+            <div class="subject-list">
+              <div class="subject-row"><span>听力</span><span class="subject-track"><i style="width:78%"></i></span><b>7.0</b></div>
+              <div class="subject-row"><span>阅读</span><span class="subject-track"><i style="width:89%"></i></span><b>8.0</b></div>
+              <div class="subject-row"><span>写作</span><span class="subject-track"><i style="width:67%"></i></span><b>6.0</b></div>
+              <div class="subject-row low"><span>口语</span><span class="subject-track"><i style="width:61%"></i></span><b>5.5</b></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="loop-pane" id="loop-pane-4" role="tabpanel" aria-labelledby="loop-tab-4" hidden>
+          <div class="mock-window">
+            <div class="trend-top"><b>最近变化</b><span>最近 5 次 · 目标线 6.0</span></div>
+            <svg class="trend-svg" viewBox="0 0 560 200" role="img" aria-label="成绩趋势示意：从 10 月 20 日的 5.5 分到 11 月 18 日的 6.5 分，目标线 6.0">
+              <g stroke="currentColor" stroke-opacity=".1" stroke-width="1">
+                <line x1="34" y1="30" x2="540" y2="30"/><line x1="34" y1="65" x2="540" y2="65"/><line x1="34" y1="100" x2="540" y2="100"/><line x1="34" y1="135" x2="540" y2="135"/><line x1="34" y1="170" x2="540" y2="170"/>
+              </g>
+              <line x1="34" y1="100" x2="540" y2="100" stroke="currentColor" stroke-opacity=".32" stroke-width="1.5" stroke-dasharray="5 6"/>
+              <path d="M48 135 L166 135 L284 100 L402 100 L520 65 L520 170 L48 170 Z" fill="currentColor" fill-opacity=".08"/>
+              <polyline points="48,135 166,135 284,100 402,100 520,65" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <g fill="var(--surface)" stroke="currentColor" stroke-width="2.5">
+                <circle cx="48" cy="135" r="4.5"/><circle cx="166" cy="135" r="4.5"/><circle cx="284" cy="100" r="4.5"/><circle cx="402" cy="100" r="4.5"/><circle cx="520" cy="65" r="5.5" fill="currentColor"/>
+              </g>
+              <g fill="currentColor" fill-opacity=".55" font-family="Manrope,Arial,sans-serif" font-size="10" font-weight="700">
+                <text x="10" y="34">7.0</text><text x="10" y="104">6.0</text><text x="10" y="174">5.0</text>
+              </g>
+            </svg>
+            <div class="trend-axis"><span>10-20 · 5.5</span><span>目标 6.0</span><span>11-18 · 6.5</span></div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="band" id="hub">
+<!-- 06 · 核心产品模块 -->
+<section class="section" id="hub" aria-labelledby="hubTitle">
+  <div class="wrap">
+    <div class="modules-head">
+      <span class="eyebrow">INSIDE THE HUB</span>
+      <h2 class="display-h2" id="hubTitle">题目、答案、复盘，<br>在同一条线上。</h2>
+    </div>
+
+    <article class="module">
+      <div class="module-copy">
+        <span class="module-index">01 / EXAM</span>
+        <h3>把机考考场，<br>搬进浏览器。</h3>
+        <p>在电脑上熟悉真正的做题节奏：左侧原文，右侧题目，底部题号导航。交卷立即出分，成绩自动进回顾。</p>
+        <ul class="module-points">
+          <li><b>627 篇练习</b><span>阅读 280 篇 · 听力 347 篇，整套模考随时开</span></li>
+          <li><b>真机考布局</b><span>左原文右题目，底部题号导航，适应屏幕阅读节奏</span></li>
+          <li><b>交卷即出分</b><span>答完当场看到分数，错题和成绩一起进记录</span></li>
+        </ul>
+        <a class="module-link" href="/bank.html">去题库做一套<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg></a>
+      </div>
+      <div class="module-visual">
+        <figure class="product-frame">
+          <div class="frame-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">yasihub.com/bank.html</span></div>
+          <img src="img/landing/exam-reading.png?v=933" width="1440" height="900" loading="lazy" alt="阅读机考真实界面，左侧文章右侧题目，底部题号导航">
+        </figure>
+      </div>
+    </article>
+
+    <article class="module flip" id="speaking">
+      <div class="module-copy">
+        <span class="module-index">02 / SPEAKING</span>
+        <h3>不背 52 篇答案，<br>练会自己的经历。</h3>
+        <p>当季 P1 37 个话题、P2 52 张题卡。先整理自己的经历，再看同一段经历能接住哪些题；开口练完，有 AI 陪练反馈。</p>
+        <ul class="module-points">
+          <li><b>89 条题卡</b><span>P1 37 个话题 · P2 52 张当季题卡</span></li>
+          <li><b>串题素材</b><span>一段经历接住多道题，新题来了不用从零写</span></li>
+          <li><b>AI 陪练</b><span>按话题开口练，再照着反馈重说一遍</span></li>
+        </ul>
+        <a class="module-link" href="/speaking.html">去练当季口语<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg></a>
+      </div>
+      <div class="module-visual">
+        <figure class="product-frame">
+          <div class="frame-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">yasihub.com/speaking.html</span></div>
+          <img src="img/landing/speaking-materials.png?v=933" width="1160" height="836" loading="lazy" alt="口语素材真实页面，用个人经历串起当季口语题">
+        </figure>
+      </div>
+    </article>
+
+    <article class="module" id="writing">
+      <div class="module-copy">
+        <span class="module-index">03 / WRITING</span>
+        <h3>模板给结构，<br>批改落到每一句。</h3>
+        <p>42 套 Task 1 / Task 2 模板，从骨架首句到填空练习；写完成稿，再按句拿到 AI 批改，知道下一遍该改哪里。</p>
+        <ul class="module-points">
+          <li><b>42 套模板</b><span>分题型、分段落，先把文章骨架搭起来</span></li>
+          <li><b>语料归档</b><span>按话题整理可替换表达，不用临时硬凑</span></li>
+          <li><b>逐句批改</b><span>免费每月 3 篇 · 会员不限篇</span></li>
+        </ul>
+        <a class="module-link" href="/writing.html">去写一篇<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg></a>
+      </div>
+      <div class="module-visual">
+        <div class="writing-mock">
+          <div class="writing-bar"><span class="pill-dark">WRITING · TASK 2</span><span>结构示例</span></div>
+          <h4>Some people think… Discuss both views and give your own opinion.</h4>
+          <div class="outline-list">
+            <div class="outline-row"><span class="o-n">01</span><b>开头改写题目</b><em>骨架首句</em></div>
+            <div class="outline-row"><span class="o-n">02</span><b>表明自己的立场</b><em>填空练习</em></div>
+            <div class="outline-row"><span class="o-n">03</span><b>主体段 A · 观点与例子</b><em>语料块</em></div>
+            <div class="outline-row"><span class="o-n">04</span><b>主体段 B · 让步与回应</b><em>语料块</em></div>
+            <div class="outline-row"><span class="o-n">05</span><b>结论回扣立场</b><em>骨架首句</em></div>
+          </div>
+          <div class="writing-foot"><span>写完成稿</span><i></i><span>逐句 AI 批改</span><i></i><span>回到草稿再改一遍</span></div>
+        </div>
+      </div>
+    </article>
+
+    <article class="module flip" id="vocab">
+      <div class="module-copy">
+        <span class="module-index">04 / VOCABULARY</span>
+        <h3>先背最常出现的，<br>再背你没记住的。</h3>
+        <p>题干、阅读原文、听力原文按出现频率分层。每个词配真题原句，背完按间隔重复；错词会再排回来。</p>
+        <ul class="module-points">
+          <li><b>4389 个词</b><span>阅读原文 2651 · 听力原文 1738</span></li>
+          <li><b>真题原句</b><span>在句子里记，而不是只记一个中文意思</span></li>
+          <li><b>错词回练</b><span>没记住的词，下一轮继续出现</span></li>
+        </ul>
+        <a class="module-link" href="/practice.html">去背今天的词<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg></a>
+      </div>
+      <div class="module-visual">
+        <div class="vocab-visual">
+          <div class="vocab-top">
+            <div><span>阅读原文高频词</span><b>2651</b></div>
+            <div><span>听力原文高频词</span><b>1738</b></div>
+          </div>
+          <div class="vocab-list">
+            <div class="vocab-word"><b>species</b><p>Most <mark>species</mark> use camouflage to some extent.</p></div>
+            <div class="vocab-word"><b>design</b><p>Eventually, traditional <mark>design</mark>s fell out of favour.</p></div>
+            <div class="vocab-word"><b>actually</b><p><mark>Actually</mark>, there is one more thing.</p></div>
+          </div>
+          <div class="vocab-tags"><span>真题原句</span><span>间隔重复</span><span>错词回练</span></div>
+        </div>
+      </div>
+    </article>
+
+    <article class="module" id="review">
+      <div class="module-copy">
+        <span class="module-index">05 / REVIEW</span>
+        <h3>交卷不是结束，<br>先补哪科才重要。</h3>
+        <p>模考成绩、四科分数、目标差和最近变化收在同一页。弱项直接告诉你先补哪一科，不用对着一堆数字自己猜。</p>
+        <ul class="module-points">
+          <li><b>目标差</b><span>最近一次和目标分数差多少，一眼看清</span></li>
+          <li><b>四科对比</b><span>听、说、读、写分开看，哪科最弱直接排出来</span></li>
+          <li><b>回到练习</b><span>从回顾页直接去补那一科，不用重新找入口</span></li>
+        </ul>
+        <a class="module-link" href="/review.html">打开成绩回顾<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg></a>
+      </div>
+      <div class="module-visual">
+        <figure class="product-frame">
+          <div class="frame-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">yasihub.com/review.html</span></div>
+          <img src="img/landing/review-demo.png?v=933" width="1160" height="822" loading="lazy" alt="成绩回顾真实页面，展示四科成绩、目标差和最近变化趋势">
+        </figure>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- 07 · 学习成果 -->
+<section class="section section--mint" id="progress" aria-labelledby="progressTitle">
   <div class="wrap">
     <div class="section-head">
-      <div><span class="eyebrow">INSIDE THE HUB</span><h2>题目、答案、复盘，<br>在同一条线上。</h2></div>
-      <p>机考界面不稀奇，重要的是练完以后，答案和记录都能接住。</p>
+      <div>
+        <span class="eyebrow">WHAT STAYS</span>
+        <h2 class="display-h2" id="progressTitle">练过的，都会留下来。</h2>
+      </div>
+      <p class="section-lead">不是做完就散的记录。分数、错词和当天完成情况，下一次打开还在，也直接告诉你下一步做什么。</p>
     </div>
-    <div class="bento">
-      <article class="b-card b-exam">
-        <span class="b-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7V3z"/><path d="M14 3v5h5"/><path d="M10 12h6M10 16h6"/></svg></span>
-        <h3>真机考界面：左原文，右题目</h3>
-        <p>在电脑上熟悉真正的做题节奏，而不是只刷手机选择题。答案随题配置，交卷立即出分。</p>
-        <figure class="b-shot">
-          <img src="img/landing/exam-reading.png?v=933" width="1440" height="900" alt="阅读机考真实界面，左侧文章右侧题目，底部题号导航">
-          <figcaption><span>阅读 · 听力整套模考</span><span>交卷即出分 · 成绩进回顾</span></figcaption>
-        </figure>
-      </article>
-      <article class="b-card b-vocab" id="vocab">
-        <span class="b-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z"/><path d="M9 8h6M9 12h6"/></svg></span>
-        <h3>真题词库，按频率背</h3>
-        <p>题干、阅读原文、听力原文按出现频率分层。先背最常出现的，每词配真题原句。</p>
-        <div class="vocab-stats"><span><b>2651</b>阅读原文高频词</span><span><b>1738</b>听力原文高频词</span></div>
-        <div class="word-list">
-          <div class="word"><b>species</b><p>Most <mark>species</mark> use camouflage to some extent.</p></div>
-          <div class="word"><b>design</b><p>Eventually, traditional <mark>design</mark>s fell out of favour.</p></div>
-          <div class="word"><b>actually</b><p><mark>Actually</mark>, there is one more thing.</p></div>
+    <div class="outcome-grid">
+      <article class="outcome-card">
+        <span class="outcome-label">最近一次模考</span>
+        <div class="outcome-big">6.5<small>/ 9</small></div>
+        <h3>分数和目标差，放在最上面</h3>
+        <p>四科分数、是否达标和还差多少，打开回顾页就能看到，不用自己拿计算器算。</p>
+        <div class="outcome-visual" aria-hidden="true">
+          <div class="mini-subjects">
+            <div class="mini-subject"><span>听力</span><i style="--w:78%"></i><b>7.0</b></div>
+            <div class="mini-subject"><span>阅读</span><i style="--w:89%"></i><b>8.0</b></div>
+            <div class="mini-subject"><span>写作</span><i style="--w:67%"></i><b>6.0</b></div>
+            <div class="mini-subject low"><span>口语</span><i style="--w:61%"></i><b>5.5</b></div>
+          </div>
         </div>
-        <a class="vocab-cta" href="/practice.html">去背今天的词 →</a>
       </article>
-      <article class="b-card b-speak">
-        <span class="b-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
-        <h3>当季口语题库</h3>
-        <p>P1 37 个话题、P2 52 张题卡。用个人经历串题，配 AI 陪练，开口就有反馈。</p>
-        <figure class="b-shot">
-          <img src="img/landing/speaking-materials.png?v=933" width="1160" height="836" alt="口语素材真实页面，用个人经历串起当季口语题">
-        </figure>
+      <article class="outcome-card">
+        <span class="outcome-label">先补哪一科</span>
+        <div class="outcome-big">0.5<small>分</small></div>
+        <h3>弱项直接给结论</h3>
+        <p>比如口语还差 0.5 分，页面直接写「先补这一科」，并给去练的入口，不用自己从表格里猜。</p>
+        <div class="outcome-visual">
+          <div class="outcome-callout">口语还差 0.5 分，先补这一科</div>
+        </div>
       </article>
-      <article class="b-card b-write">
-        <span class="b-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13 5l4 4"/></svg></span>
-        <h3>写作：模板到批改</h3>
-        <p>42 套写作模板，结构提示、骨架首句和填空练习。写完成稿，逐句 AI 批改。</p>
-        <ul class="b-list">
-          <li>Task 1 / Task 2 分题型模板</li>
-          <li>语料和高分表达按话题归档</li>
-          <li>免费每月 3 篇批改，会员不限篇</li>
-        </ul>
-      </article>
-      <article class="b-card b-review">
-        <span class="b-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 5-6"/></svg></span>
-        <h3>成绩回顾</h3>
-        <p>模考成绩、四科分数和目标差收在一处，也能看到自己的练习记录。</p>
-        <figure class="b-shot">
-          <img src="img/landing/review-demo.png?v=933" width="1160" height="822" alt="成绩回顾真实页面，展示四科成绩、目标差和趋势">
-        </figure>
-      </article>
-      <article class="b-card b-tools">
-        <div class="tools-head"><h3>其它日常工具，也在同一个站里</h3><p>背词、拆句、写作和记录，不用来回切换。</p></div>
-        <div class="tools-grid">
-          <div class="tool"><span class="tool-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h8"/></svg></span><div><b>背词与错词</b><span>七本词书，间隔重复，错词再排进来。</span></div></div>
-          <div class="tool"><span class="tool-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h13"/></svg></span><div><b>句子拆解</b><span>长难句拆结构，配听写当场对答案。</span></div></div>
-          <div class="tool"><span class="tool-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><b>专注计时</b><span>自动记录练了多久，归到对应模块。</span></div></div>
-          <div class="tool"><span class="tool-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg></span><div><b>每日计划</b><span>今天、本周、往日一张表，做完打勾。</span></div></div>
+      <article class="outcome-card">
+        <span class="outcome-label">今天已完成</span>
+        <div class="outcome-big">2<small>/ 4</small></div>
+        <h3>今天做到哪，一眼看清</h3>
+        <p>清单写清内容和时长，做完打勾；没做完的顺延，不会悄悄丢掉，明天也不用重新列一遍。</p>
+        <div class="outcome-visual" aria-hidden="true">
+          <div class="mini-checklist">
+            <div class="mini-check done">阅读真题 1 篇</div>
+            <div class="mini-check done">听力精听 1 套</div>
+            <div class="mini-check">口语 P2 素材串题</div>
+          </div>
         </div>
       </article>
     </div>
+    <p class="outcome-note">以上分数、进度与题卡名称均为站内页面示例，用于说明界面呈现，不代表学习效果承诺。</p>
   </div>
 </section>
 
-<section class="section" id="free">
-  <div class="wrap boundary-grid">
-    <div class="boundary-copy">
+<!-- 08 · 免费与会员 -->
+<section class="section" id="free" aria-labelledby="freeTitle">
+  <div class="wrap free-grid">
+    <div class="free-copy">
       <span class="eyebrow">FREE &amp; MEMBERSHIP</span>
-      <h2>先把边界说清楚。</h2>
+      <h2 class="display-h2" id="freeTitle">先把边界<br>说清楚。</h2>
       <p>不是进站之后才告诉你什么都要解锁。学习功能免费，会员主要解锁高耗 AI 能力。</p>
-      <div class="author"><span class="author-mark" aria-hidden="true">芝</span><p><b>作者本人每天在用。</b><br>这是自己备考时做出来的工具站，功能从真实练习里长出来。</p></div>
+      <div class="author-card"><span class="author-mark" aria-hidden="true">芝</span><p><b>作者本人每天在用。</b>这是自己备考时做出来的工具站，功能从真实练习里长出来。</p></div>
     </div>
-    <div class="plan-table">
-      <div class="plan-row head"><div>你能用什么</div><div>免费</div><div>会员</div></div>
-      <div class="plan-row"><div>单词 · 句子 · 口语题库 · 写作 · 回顾</div><div class="yes">全部可用</div><div class="yes">全部可用</div></div>
-      <div class="plan-row"><div>多设备云同步 · 数据导出</div><div class="yes">永久免费</div><div class="yes">包含</div></div>
-      <div class="plan-row"><div>写作 AI 批改</div><div>每月 3 篇</div><div class="yes">不限篇</div></div>
-      <div class="plan-row"><div>口语模考 · 串题素材生成 · 完整备考计划</div><div class="lock">会员专属</div><div class="yes">模考每周 10 场 · 重活每月 5 次</div></div>
-      <div class="plan-row"><div>其他 AI 辅助</div><div>每周共享 5 次</div><div class="yes">不限次</div></div>
+    <div>
+      <div class="plan-card" role="table" aria-label="免费与会员权益对比">
+        <div class="plan-row head" role="row"><div role="columnheader">你能用什么</div><div role="columnheader">免费</div><div role="columnheader">会员</div></div>
+        <div class="plan-row" role="row"><div role="cell">单词 · 句子 · 口语题库 · 写作 · 回顾</div><div role="cell" class="yes">全部可用</div><div role="cell" class="yes">全部可用</div></div>
+        <div class="plan-row" role="row"><div role="cell">多设备云同步 · 数据导出</div><div role="cell" class="yes">永久免费</div><div role="cell" class="yes">包含</div></div>
+        <div class="plan-row" role="row"><div role="cell">写作 AI 批改</div><div role="cell">每月 3 篇</div><div role="cell" class="yes">不限篇</div></div>
+        <div class="plan-row" role="row"><div role="cell">口语模考 · 串题素材生成 · 完整备考计划</div><div role="cell" class="lock">会员专属</div><div role="cell" class="yes">模考每周 10 场 · 重活每月 5 次</div></div>
+        <div class="plan-row" role="row"><div role="cell">其他 AI 辅助</div><div role="cell">每周共享 5 次</div><div role="cell" class="yes">不限次</div></div>
+      </div>
+      <p class="free-foot">学习功能不设必付墙；高耗 AI 能力按次数限量，具体以会员页说明为准。</p>
     </div>
   </div>
 </section>
 
-<section class="final">
+<!-- 09 · FAQ -->
+<section class="section section--mint" id="faq" aria-labelledby="faqTitle">
+  <div class="wrap faq-grid">
+    <div class="faq-copy">
+      <span class="eyebrow">QUESTIONS</span>
+      <h2 class="display-h2" id="faqTitle">还有几个问题，<br>先说清楚。</h2>
+      <p>没找到想问的，可以直接进站看帮助页；先试着做一项，比继续比较更快。</p>
+      <a class="btn btn-outline btn-sm" href="/help.html">去帮助页</a>
+    </div>
+    <div class="faq-list">
+      <details class="faq-item">
+        <summary>免费账号能用到什么程度？<span class="faq-plus" aria-hidden="true"></span></summary>
+        <div class="faq-body">单词、句子、口语题库、写作、回顾这些学习功能都免费；多设备云同步和数据导出也永久免费。会员主要解锁<b>写作 AI 批改不限篇、口语模考、串题素材生成和完整备考计划</b>等高耗 AI 能力。</div>
+      </details>
+      <details class="faq-item">
+        <summary>不注册可以先试吗？<span class="faq-plus" aria-hidden="true"></span></summary>
+        <div class="faq-body">可以。进站后不用先注册就能试用学习功能；需要云同步或多设备使用时再登录即可。</div>
+      </details>
+      <details class="faq-item">
+        <summary>我的数据存在哪里？<span class="faq-plus" aria-hidden="true"></span></summary>
+        <div class="faq-body">默认留在本机；登录后可开启云同步，也可以导出数据。换设备前建议先同步，避免记录只留在旧电脑里。</div>
+      </details>
+      <details class="faq-item">
+        <summary>它适合什么阶段的考生？<span class="faq-plus" aria-hidden="true"></span></summary>
+        <div class="faq-body">适合想把每天练什么安排清楚、需要熟悉机考节奏、想把口语和写作练成自己表达的考生。题量按站内真实题库提供，<b>不承诺保分，也不预测考试分数</b>。</div>
+      </details>
+      <details class="faq-item">
+        <summary>模板和 AI 批改能代替老师吗？<span class="faq-plus" aria-hidden="true"></span></summary>
+        <div class="faq-body">不能。写作模板给的是结构和骨架，AI 批改帮你逐句看问题；它们用来缩短你从草稿到下一版的距离，不是保分承诺，也代替不了老师。</div>
+      </details>
+      <details class="faq-item">
+        <summary>每天一定要把所有任务做完吗？<span class="faq-plus" aria-hidden="true"></span></summary>
+        <div class="faq-body">不用。今日清单按内容和时长拆开，做完打勾；没做完的会顺延到后面，不会悄悄丢掉。先从最上面那一项开始就行。</div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 10 · 最终 CTA -->
+<section class="final-cta">
   <div class="wrap">
-    <div><span class="eyebrow">START WITH ONE TASK</span><h2>进去以后，<br class="mobile-only">先做最上面那一项。</h2><p>不用先研究备考方法。打开今日清单，做完一项再说。</p></div>
-    <a class="btn btn-lime btn-lg" href="/home">打开今日清单<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg></a>
+    <span class="eyebrow">START WITH ONE TASK</span>
+    <h2>先做最上面那一项。</h2>
+    <p>不用先研究备考方法。打开今日清单，做完一项再说。</p>
+    <div class="cta-row">
+      <a class="btn btn-lime btn-lg" href="/home.html">打开今日清单<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg></a>
+      <a class="btn btn-ghost-light btn-lg" href="#free">先看免费权益</a>
+    </div>
+    <p class="final-note">学习功能免费 · 不用注册也能先试 · 数据留本机，可云同步</p>
   </div>
 </section>
 </main>
 
-<footer class="footer">
-  <div class="wrap footer-row">
-    <div>
-      <span class="footer-brand"><img src="/favicon.svg?v=7" alt="" width="24" height="24">雅思备考 Hub</span>
-      <small>给雅思机考考生的练习站 · 作者本人每天在用</small>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-top">
+      <div class="footer-brand-col">
+        <a class="footer-brand" href="#top"><img src="/favicon.svg?v=7" alt="" width="32" height="32">雅思备考 Hub</a>
+        <p class="footer-desc">给雅思机考考生的练习站。阅读听力、口语、写作、单词和回顾，都收在一个站里；作者本人每天在用。</p>
+        <div class="footer-actions">
+          <a class="btn btn-dark btn-sm" href="/home.html">免费开始</a>
+          <a class="btn btn-outline btn-sm" href="/login.html">登录</a>
+        </div>
+      </div>
+      <nav class="footer-col" aria-label="开始学习">
+        <h4>开始学习</h4>
+        <a href="/home.html">首页</a>
+        <a href="/bank.html">题库</a>
+        <a href="/speaking.html">口语</a>
+        <a href="/writing.html">写作</a>
+        <a href="/practice.html">单词</a>
+      </nav>
+      <nav class="footer-col" aria-label="学习系统">
+        <h4>学习系统</h4>
+        <a href="/plans.html">每日计划</a>
+        <a href="/review.html">成绩回顾</a>
+        <a href="/vip.html">会员</a>
+        <a href="/help.html">帮助</a>
+      </nav>
+      <nav class="footer-col" aria-label="关于">
+        <h4>关于</h4>
+        <a href="/legal.html">服务条款</a>
+        <a href="/help.html">使用帮助</a>
+        <a href="/login.html">登录</a>
+        <a href="/home.html">进站</a>
+      </nav>
     </div>
-    <nav aria-label="页脚导航">
-      <a href="/home">首页</a>
-      <a href="/bank.html">题库</a>
-      <a href="/speaking.html">口语</a>
-      <a href="/writing.html">写作</a>
-      <a href="/practice.html">单词</a>
-      <a href="/plans.html">计划</a>
-      <a href="/vip.html">会员</a>
-      <a href="/help.html">帮助</a>
-      <a href="/legal.html">条款</a>
-    </nav>
+    <div class="footer-wordmark" aria-hidden="true">IELTS HUB</div>
+    <div class="footer-bottom">
+      <span>© 2026 雅思备考 Hub · yasihub.com</span>
+      <nav aria-label="页脚快捷链接">
+        <a href="/help.html">帮助</a>
+        <a href="/legal.html">条款</a>
+        <a href="/vip.html">会员</a>
+      </nav>
+    </div>
   </div>
 </footer>
+
+<script src="js/landing.js?v=20261221a" defer></script>
 </body>
 </html>
