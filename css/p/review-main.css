@@ -3,7 +3,7 @@
   --rva-teal:var(--primary);--rva-teal-d:var(--primary-800);--rva-teal-50:var(--primary-50);
   --rva-amber:var(--warn-ink);--rva-amber-50:var(--warn-soft);
   --rva-ink:var(--ink);--rva-ink-2:var(--ink-2);--rva-muted:var(--muted);--rva-muted-2:var(--muted-2);
-  --rva-line:var(--line);--rva-line-2:var(--n-100);--rva-bg:var(--bg);--rva-surface:var(--surface);--rva-soft:var(--surface-2);
+  --rva-line:var(--line);--rva-line-2:var(--n-100);--rva-surface:var(--surface);--rva-soft:var(--surface-2);
   --rva-radius:16px;--rva-shadow:var(--pl-shadow-card);
 }
 body{background:var(--bg);background-image:none!important}

@@ -309,7 +309,6 @@ html[data-theme="dark"] #routeOverlay .rt-btn-vip:hover,html[data-theme="dark"] 
 #routeOverlay .rt-self-duration{display:flex;align-items:center;gap:3px;margin:0;font-size:11px}
 #routeOverlay .rt-self-duration input{width:52px;height:36px;padding:0 5px;font-size:12px;text-align:center}
 #routeOverlay .rt-self-task select{height:36px;padding:0 5px;font-size:12px}
-#routeOverlay .rt-self-add{width:100%;min-height:40px;margin-top:10px;border-style:dashed;font-size:12px}
 #routeOverlay .rt-self-summary{display:flex;flex-direction:column;min-width:0;min-height:0;padding:14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--sh-1);overflow:hidden}
 #routeOverlay .rt-self-summary>.rt-kv{padding:5px 0;border-bottom:0;font-size:11px}
 #routeOverlay .rt-self-summary section{padding:8px 0;border-top:1px solid var(--line)}

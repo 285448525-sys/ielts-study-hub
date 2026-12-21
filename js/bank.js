@@ -3481,17 +3481,6 @@ window.__reportExamState = reportExamState;
     });
   }
 
-  /* 阅读 raw score（40 题）→ 总分换算（Academic Reading 通用对照） */
-  /* 听力 raw score（40 题）→ 总分换算。听力表与阅读表**不一样**（门槛更低），别混用。
-     来源：ieltsworldly.com/ielts-ac-gt-listening-faq-paper-based-and-computer-based
-     （与 IDP 官方换算口径一致，两个独立来源核对过） */
-  function bandOfListening(raw){
-    var t = [[39,9],[37,8.5],[35,8],[32,7.5],[30,7],[26,6.5],[23,6],[18,5.5],
-             [16,5],[13,4.5],[11,4],[8,3.5],[6,3],[4,2.5],[3,2],[2,1.5],[1,1],[0,0]];
-    for(var i = 0; i < t.length; i++){ if(raw >= t[i][0]) return t[i][1]; }
-    return 0;
-  }
-  function isListen(){ return !!(EX && EX.channel === 'listening'); }
 
   /* LISTEN-RESULT-1118：听力复盘沿用阅读的双栏题区与底部答题卡。
      左栏只承载音频与逐句原文，右栏仍是原题 + 既有固定解析；不复制判分/作答/讲解逻辑。 */

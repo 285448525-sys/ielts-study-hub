@@ -2,7 +2,7 @@
 body[data-shell="top"]:not(.exam-fullscreen) main.container>.hub-shell>.hub-main{padding:16px 22px 40px}
 #writeTabs, .page-head-row:has(>#writeTabs){display:none!important}
 .wr-mobile-tabs{display:none}
-.wr-pane, .wr-mobile-tabs, #tplPanel, #bankPanel, #scorePanel, #dictationPanel{--wt-ink:var(--ink);--wt-ink-2:var(--ink-2);--wt-muted:var(--muted);--wt-line:var(--line);--wt-soft:var(--line-soft,var(--line));--wt-surface:var(--surface);--wt-teal:var(--primary);--wt-teal-700:var(--primary-700);--wt-teal-50:var(--primary-50);color:var(--ink)}
+.wr-pane, .wr-mobile-tabs, #tplPanel, #bankPanel, #scorePanel, #dictationPanel{--wt-ink:var(--ink);--wt-ink-2:var(--ink-2);--wt-muted:var(--muted);--wt-line:var(--line);--wt-surface:var(--surface);--wt-teal:var(--primary);--wt-teal-700:var(--primary-700);--wt-teal-50:var(--primary-50);color:var(--ink)}
 .wr-pane, #tplPanel, #bankPanel, #scorePanel, #dictationPanel{width:100%;max-width:1180px;margin:0 auto}
 .wr-pane[hidden], #tplPanel[hidden], #bankPanel[hidden], #scorePanel[hidden], #dictationPanel[hidden]{display:none!important}
 #wrPaneExam .wr-vhead, #wrPaneRecords .wr-vhead, #tplPanel>.wrv-head, #bankPanel>.wrv-head, #scorePanel>.wrv-head, #tplPanel .lst-hd h3, #tplCountText, #tplView, #bankPanel>section>h2, #bankPanel>section>p.muted, #scorePanel>section>h2, #scorePanel>section>p.muted{display:none!important}
@@ -219,7 +219,6 @@ body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen):not(.hub-exa
 .wr-empty{min-height:max(340px,calc(100dvh - 108px));padding:52px 24px}
 .wr-empty b{font-size:16px;margin-bottom:7px}
 .wr-empty-actions{margin-top:18px}
-.wr-empty-actions .wr-btn{min-height:40px}
 html[data-theme="dark"] .wr-mobile-tabs button.on, html[data-theme="dark"] #wrQKind button.on{background:var(--primary-50);border-color:var(--primary-100);box-shadow:none}
 @media(max-width:860px){
   .wr-empty{min-height:max(320px,calc(100dvh - 150px))}

@@ -195,7 +195,7 @@
 .kc-page .kc-view-switch{ display: flex; gap: 4px; width: max-content; max-width: 100%; margin-bottom: 16px; padding: 4px; background: var(--surface); border: 1px solid var(--kc-line); border-radius: 12px; }
 .kc-page .kc-view-switch button{ border: 0px; background: transparent; color: var(--kc-muted); padding: 0px 22px; font-size: 13px; }
 .kc-page .kc-view-switch button.kc-active{ background: var(--kc-ps); color: var(--kc-pd); font-weight: 700; }
-.kc-page [hidden]{ display: none !important; }
+
 .kc-page .kc-card{ background: var(--surface); border: 1px solid var(--kc-line); border-radius: 14px; box-shadow: var(--kc-sh); padding: 24px 26px; }
 .kc-page .kc-card + .kc-card{ margin-top: 16px; }
 .kc-page .kc-card-head{ display: flex; align-items: center; justify-content: space-between; gap: 16px; }

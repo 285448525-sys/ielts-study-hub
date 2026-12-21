@@ -125,7 +125,6 @@
    本文件里 (0,2,1) 的规则打不过它们 → 输入框出现「外框包一层、内层又多一个框」，
    字号也会被压成 13px。这一段靠提高具体度 + 排在最后来压住。
    🔴 别删：删了输入框立刻变双层框。 */
-.kt-page button:disabled{ cursor: not-allowed; opacity: 0.48; }
 .kt-page .kt-card{ background: var(--surface); border: 1px solid var(--kt-line); border-radius: 14px; box-shadow: var(--kt-sh); }
 .kt-page .kt-stage{ padding: 28px 32px 24px; }
 .kt-page .kt-stage-top{ display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-right: 112px; font-size: 13px; }

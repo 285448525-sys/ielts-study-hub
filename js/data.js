@@ -324,8 +324,6 @@ const HUB_FACTORY = window.HUB_FACTORY = window.HUB_FACTORY || {
 };
 /* 第二步：未就绪是「常态」——需要它的入口主动 ensureWriting()（见 js/common.js 的 loadWriting）。 */
 
-const MED_DURATION_MS = 12 * 3600 * 1000;
-
 let DATA = {
   sessions: [],
   notes: [],

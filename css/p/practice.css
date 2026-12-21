@@ -327,7 +327,6 @@ html[data-theme="dark"] .rw-row + .rw-row{ border-top-color:rgba(255,255,255,.14
   --wd-muted:#5f6871;
   --wd-p300:#8fc9c2;
   --wd-warn:#c2703a;
-  --wd-bg:#f6f7f7;
   font-size:15px;
   line-height:1.7;
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
@@ -516,8 +515,6 @@ html[data-theme="dark"] .rw-row + .rw-row{ border-top-color:rgba(255,255,255,.14
 
 .wm-page, .wm-page *{ box-sizing: border-box; }
 .wm-note{ background: var(--n-100); border-radius: var(--radius-sm); padding: 11px 14px; font-size: 12px; color: var(--ink-2); line-height: 1.75; margin-top: 14px; }
-@media (max-width: 560px){
-}
 .wm-filters{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
 .wm-frow{ display: flex; gap: 5px; flex-wrap: wrap; }
 .wm-f{ border: 1px solid var(--wm-line); background: var(--surface); color: var(--ink-2); border-radius: 20px; padding: 5px 13px; font-size: 12.5px; cursor: pointer; font-family: inherit; }
@@ -567,8 +564,6 @@ html[data-theme="dark"] .rw-row + .rw-row{ border-top-color:rgba(255,255,255,.14
    字号也会被压成 13px。这一段靠提高具体度 + 排在最后来压住。
    🔴 别删：删了输入框立刻变双层框。 */
 .wm-page .wm-note{ background: var(--n-100); border-radius: var(--radius-sm); padding: 11px 14px; font-size: 12px; color: var(--ink-2); line-height: 1.75; margin-top: 14px; }
-@media (max-width: 560px){
-}
 .wm-page .wm-filters{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
 .wm-page .wm-frow{ display: flex; gap: 5px; flex-wrap: wrap; }
 .wm-page .wm-f{ border: 1px solid var(--wm-line); background: var(--surface); color: var(--ink-2); border-radius: 20px; padding: 5px 13px; font-size: 12.5px; cursor: pointer; font-family: inherit; }
@@ -693,8 +688,6 @@ html[data-theme="dark"] .rw-row + .rw-row{ border-top-color:rgba(255,255,255,.14
 
 .wb2-page, .wb2-page *{ box-sizing: border-box; }
 .wb2-card{ background: var(--surface); border: 1px solid var(--wb2-line); border-radius: var(--radius); padding: 20px 22px; }
-@media (max-width: 560px){
-}
 
 /* ===== 站点全局标签规则（common.css:470 input / :490 label）的冲突钉死 =====
    这两条标签选择器直接写在元素上，会盖掉未显式声明的 font-size / line-height。
@@ -709,8 +702,6 @@ html[data-theme="dark"] .rw-row + .rw-row{ border-top-color:rgba(255,255,255,.14
    字号也会被压成 13px。这一段靠提高具体度 + 排在最后来压住。
    🔴 别删：删了输入框立刻变双层框。 */
 .wb2-page .wb2-card{ background: var(--surface); border: 1px solid var(--wb2-line); border-radius: var(--radius); padding: 20px 22px; }
-@media (max-width: 560px){
-}
 /* BACK-BTN-PAGES-1（10-31）：上面 ① 段是**设计稿 1:1 导出原文**，那段里的 .wb2-back 三条
    一律不动（改导出块就破了 1:1 这个约定）。本文件已无元素引用 .wb2-back（#wb2BackMall 已接线
    .site-back），所以这两条**加固副本**里的 .wb2-back 重写删掉 —— 留着会变成：
@@ -1220,7 +1211,6 @@ html[data-theme="dark"] .rw-row + .rw-row{ border-top-color:rgba(255,255,255,.14
 
 /* 被顶部「今日已学」占位：原先 JS 从没写过，现在写真实值 */
 .ws-wh-progress{ font-size: 12.5px; color: var(--ws-muted); white-space: nowrap; }
-.ws-wh-progress b{ color: var(--ws-title); font-weight: 700; }
 
 /* ── 手机档（终稿 @media(max-width:700px)：四宫格 → 四条横排） ── */
 @media (max-width: 700px){

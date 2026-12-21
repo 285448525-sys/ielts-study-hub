@@ -5,7 +5,6 @@
   "description": "雅思学习站（Cloudflare Pages 静态站 + Pages Functions/KV）。tests/ 下行 Playwright 探针做体检与回归。",
   "scripts": {
     "serve": "node tests/_static_server.cjs",
-    "probe": "node tests/_with_server.cjs tests/_probe_nightly_smoke_1215.cjs",
     "probe:one": "node tests/_with_server.cjs",
     "probe:all": "node tests/_ci_static.cjs && node tests/_gate_gitignore_whitelist_1031.cjs",
     "smoke": "npm test",

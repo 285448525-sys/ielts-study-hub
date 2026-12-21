@@ -15,8 +15,7 @@ const PORT = Number(process.argv[3]) || 8778;
    直接报错，看不出怎么用。这里给出用法示例后退出，避免「一跑就崩」的困惑。 */
 if (!target) {
   console.error('用法：node tests/_with_server.cjs <探针脚本> [端口]');
-  console.error('示例：node tests/_with_server.cjs tests/_probe_nightly_smoke_1215.cjs');
-  console.error('      （package.json 的 npm run probe 已内置默认探针，可直接跑）');
+  console.error('示例：node tests/_with_server.cjs tests/_probe_homea3a_1021.cjs');
   process.exit(1);
 }
 

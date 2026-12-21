@@ -1,5 +1,5 @@
 /* RV-REBUILD-FULL-1：回顾页唯一展示层。只作用于 .rv2-wrap，不再叠加旧 rvx/rp 面板。 */
-.rv2-wrap{--rv2-bg:var(--bg);--rv2-surface:var(--surface);--rv2-ink:var(--ink);--rv2-muted:var(--muted);--rv2-line:var(--line);max-width:1160px;padding-top:26px;padding-bottom:64px;color:var(--rv2-ink)}.rv2-wrap *{box-sizing:border-box}.rv2-wrap button, .rv2-dialog button{font:inherit;cursor:pointer}/* PAGEHEAD-SLIM-1 第 2 笔（11-04，她点头定版第 5 节）：去掉 60px 装饰页头，成绩概览顶头。
+.rv2-wrap{--rv2-surface:var(--surface);--rv2-ink:var(--ink);--rv2-muted:var(--muted);--rv2-line:var(--line);max-width:1160px;padding-top:26px;padding-bottom:64px;color:var(--rv2-ink)}.rv2-wrap *{box-sizing:border-box}.rv2-wrap button, .rv2-dialog button{font:inherit;cursor:pointer}/* PAGEHEAD-SLIM-1 第 2 笔（11-04，她点头定版第 5 节）：去掉 60px 装饰页头，成绩概览顶头。
    只藏文字不删节点 —— h1 是本页唯一一级标题，视觉隐藏后仍留在无障碍树里。
    「录入成绩」按钮 DOM 原地不动（事件委托按 [data-rv2-add] 认，见 js/rvx-data.js:221），
    只在 CSS 里绝对定位到概览卡右上角；不加底色/阴影/圆角，按钮本身样式一个字没改。 */

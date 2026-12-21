@@ -36,7 +36,7 @@
 <link rel="preload" as="script" href="js/speaking.js?v=20261117c" /> <!-- W1-PRELOAD-1 (29KB)：与下方 defer 同串防双下载 -->
 <link rel="preload" as="script" href="js/common-shell.js?v=20261129b" /> <!-- W1-PRELOAD-1 (113KB)：与下方 defer 同串防双下载 -->
 <link rel="stylesheet" href="css/common.min.css?v=20261221i" />
-<link rel="stylesheet" href="css/p/speaking.css?v=20261129b" />
+<link rel="stylesheet" href="css/p/speaking.css?v=20261221a" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7" />
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=7">
 <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=7">
@@ -46,12 +46,12 @@
 
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
-  <script defer src="js/data.js?v=20261201a"></script>
+  <script defer src="js/data.js?v=20261221a"></script>
   <!-- DATA-1（10-26）：口语题库（89 条官方题）已从 data.js 搬到本文件 —— 只有口语页首屏真的用它，
        其余页面由 js/common-pwa.js 在「页面可用之后」按需拉（首屏关键路径少 ~21KB brotli）。 -->
   <script defer src="js/data-static.js?v=20261117a"></script>
   <script defer src="js/pricing.js?v=20261116a"></script>
-  <script defer src="js/common.js?v=20261221a"></script>
+  <script defer src="js/common.js?v=20261221b"></script>
   <script defer src="js/common-ai.js?v=20261215c"></script>
   <script defer src="js/common-sync.js?v=20261215c"></script>
   <script defer src="js/common-merge.js?v=20261215c"></script>
@@ -2692,10 +2692,10 @@ html[data-theme="dark"] .sp-core-fail .sp-cf-d{color:#c8cbd0}
 .spt-pane, .spt-mobile-tabs{--st-teal:var(--primary,#5cb3ab);--st-teal-700:var(--primary-700,#2f7d76);
   --st-teal-50:var(--primary-50,#e8f3f1);--st-ink:var(--ink,#1f2328);
   --st-ink-2:var(--ink-2,#3f464d);--st-muted:var(--muted,#5f6871);
-  --st-muted-2:var(--muted-2,#9aa0a6);--st-line:var(--line,#e6e9ea);
-  --st-surface:var(--surface,#fff);--st-bg:var(--bg,#f6f9fb);
+  --st-line:var(--line,#e6e9ea);
+  --st-surface:var(--surface,#fff);
   --st-amber:var(--warn,#b3792c);--st-amber-50:var(--warn-soft,#fbf1e3);
-  --st-radius:14px;--st-shadow:0 1px 2px rgba(24,40,48,.04),0 6px 18px -12px rgba(24,40,48,.18)}
+  --st-radius:14px}
 .spt-pane[hidden]{display:none!important}
 #hubSubs{display:none!important}
 .spt-vhead{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:2px 0 18px;flex-wrap:wrap}
@@ -2758,7 +2758,7 @@ body.mock-immerse .spt-pane, body.exam-fullscreen .spt-pane{display:none!importa
 .spv-head, .spt-pane{--sv-teal:var(--primary,#5cb3ab);--sv-teal-700:var(--primary-700,#2f7d76);
   --sv-teal-50:var(--primary-50,#e8f3f1);--sv-ink:var(--ink,#1f2328);
   --sv-muted:var(--muted,#5f6871);--sv-line:var(--line,#e6e9ea);
-  --sv-surface:var(--surface,#fff);--sv-warn:var(--warn,#b3792c)}
+  --sv-warn:var(--warn,#b3792c)}
 .spv-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:2px 0 16px}
 .spv-head[hidden]{display:none!important}
 body.mock-immerse .spv-head, body.exam-fullscreen .spv-head{display:none!important}

@@ -2698,7 +2698,6 @@ function examCountdown(){
   return { raw: ne.raw, md: ne.raw.slice(5), daysLeft, label, hasExam:true };
 }
 
-function expireStr(ts){ const d=new Date(ts+MED_DURATION_MS); return pad2(d.getHours())+':'+pad2(d.getMinutes()); }
 function pad2(n){ return String(n).padStart(2,'0'); }
 
 /* 日期偏移：输入 'YYYY-MM-DD'，返回 +/- n 天后的 'YYYY-MM-DD'。

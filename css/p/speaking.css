@@ -236,7 +236,6 @@
    只改变承载与外观；真正模考的沉浸规则保持在最后单独覆盖。
    ========================================================================== */
 /* 11-16 定版：左栏恢复；板上那排 tab 收进左栏（手机左栏不可见，仍用板上这排） */
-.spt-board, .spt-pane{--spt-line-2:var(--n-100);--spt-soft:var(--primary-50)}
 .spt-pane[hidden]{display:none!important}
 #tabs, .page-head-row:has(> #tabs), #spvHead{display:none!important}
 .spt-mobile-tabs.spt-mobile-tabs{display:none;margin:0}
