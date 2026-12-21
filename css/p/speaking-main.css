@@ -477,3 +477,87 @@ html[data-theme="dark"] .spt-mock-hero h1{color:var(--ink)}
 html[data-theme="dark"] .spt-mock-hero p{color:var(--muted)}
 html[data-theme="dark"] .spt-mock-clock{color:rgba(124,202,194,.14)}
 html[data-theme="dark"] .spt-mock-part:before{color:rgba(124,202,194,.07)}
+
+/* =========================================================================
+   2026-12-21 官网级视觉对齐（口语）：工具栏 44px、板块 20px 圆角、青柠主按钮，
+   与落地页/内页首页/写作页统一松石+青柠语言；只覆写外观，不动 DOM/JS 与考场态。
+   ========================================================================= */
+body[data-shell="top"] .hub-main{padding:22px 28px 48px}
+#listView .sp-toolbar{gap:12px;margin-bottom:16px}
+#listView .sp-toolbar .sp-part-seg{height:46px;padding:4px;border-radius:13px;background:var(--surface-2)}
+#listView .sp-toolbar .sp-part-seg button,#listView .sp-toolbar .sp-part-seg button+button{height:36px;min-height:36px;min-width:78px;border-radius:9px;font-size:12.5px}
+#listView .sp-toolbar .sp-search-wrap{height:46px;border-radius:12px}
+#listView .sp-toolbar .sp-search-wrap .sp-search{height:44px;font-size:13.5px}
+#listView .sp-toolbar .sp-fsel .sp-select{height:46px;border-radius:12px;font-size:12.5px}
+#spList.sp-list{gap:14px}
+#spList .sp-panel{border-radius:20px;box-shadow:0 1px 2px rgba(16,24,40,.03),0 20px 44px -34px rgba(10,40,35,.3)}
+#spList .sp-panel-head{min-height:60px;padding:0 22px}
+#spList .sp-panel-head h3{font-size:16px}
+#spList .sp-card-row{min-height:64px;padding:14px 22px;gap:16px;transition:background .16s ease}
+#spList .sp-card-row .sp-card-title{font-size:15px}
+.spt-bank-go{min-width:92px;height:44px;border-radius:999px;background:var(--pl-gradient-cta);color:#fff;font-size:13px;font-weight:750;box-shadow:0 12px 24px -16px rgba(12,54,47,.6)}
+.sp-card-row:hover .spt-bank-go{background:var(--pl-gradient-cta);filter:brightness(1.05)}
+html[data-theme="dark"] .spt-bank-go,html[data-theme="dark"] .sp-card-row:hover .spt-bank-go{background:var(--pl-lime);color:var(--on-lime);box-shadow:0 12px 26px -16px rgba(217,242,119,.42)}
+#spEmpty.sp-empty{border-radius:20px}
+
+#sptPaneRecords .spt-record-tabs{height:44px;padding:4px;gap:3px;border-radius:12px;background:var(--surface-2)}
+#sptPaneRecords .spt-record-tabs button{height:36px;min-height:36px;padding:0 16px;border-radius:9px;font-size:12.5px}
+.spt-record-toolbar{gap:10px;margin-bottom:12px}
+.spt-record-toolbar .spt-seg{height:38px;border-radius:10px}
+.spt-record-toolbar .spt-seg button{height:30px;min-height:30px;border-radius:7px;font-size:11.5px}
+.spt-record-toolbar .spt-select{height:38px;min-height:38px;border-radius:10px;font-size:11.5px}
+.spt-record-list{border-radius:20px}
+#sptPaneRecords .spt-record-empty{min-height:320px;padding:42px 24px;border-radius:22px;box-shadow:0 1px 2px rgba(16,24,40,.03),0 20px 44px -34px rgba(10,40,35,.3)}
+#sptPaneRecords .spt-record-empty .spt-empty-ic{width:52px;height:52px;border-radius:16px;margin-bottom:15px;background:var(--pl-gradient-pine);color:#fff}
+#sptPaneRecords .spt-record-empty .spt-empty-ic svg{width:24px;height:24px;max-width:24px;max-height:24px}
+#sptPaneRecords .spt-record-empty b{font-size:18px}
+#sptPaneRecords .spt-record-empty p{font-size:13px;margin:8px 0 20px}
+
+.spt-mat-toolbar .spt-btn{height:44px;min-height:44px;border-radius:12px;font-size:12.5px}
+.spt-mat-toolbar .spt-btn.primary{background:var(--pl-gradient-cta);border-color:transparent;color:#fff;box-shadow:0 12px 24px -16px rgba(12,54,47,.6)}
+html[data-theme="dark"] .spt-mat-toolbar .spt-btn.primary{background:var(--pl-lime);color:var(--on-lime)}
+.spt-mat-search{height:44px;border-radius:12px;padding:0 14px}
+.spt-mat-search input,#sptMatSearch{font-size:12.5px}
+.spt-mat-index,.spt-mat-detail{border-radius:18px;box-shadow:0 1px 2px rgba(16,24,40,.03),0 18px 40px -32px rgba(10,40,35,.3)}
+.spt-mat-detail-title h2{font-size:22px}
+.spt-mat-actions button{min-height:38px;border-radius:10px;font-size:11.5px}
+#sptMatShell .spt-mat-empty{border-radius:22px}
+#sptMatShell .spt-me-actions .spt-btn{height:44px;min-height:44px;border-radius:12px;font-size:12.5px}
+#sptMatShell .spt-me-actions .spt-btn.primary{background:var(--pl-gradient-cta);border-color:transparent;color:#fff}
+html[data-theme="dark"] #sptMatShell .spt-me-actions .spt-btn.primary{background:var(--pl-lime);color:var(--on-lime)}
+
+.spt-mock-shell{border-radius:22px}
+.spt-mock-hero{padding:36px 34px 32px}
+.spt-mock-hero h1{font-size:32px;letter-spacing:-.04em}
+.spt-mock-hero p{font-size:12.5px}
+.spt-mock-hero .spt-btn{min-height:44px;padding:0 18px;border-radius:999px;background:var(--pl-gradient-cta);color:#fff;font-size:13px;font-weight:750;box-shadow:0 12px 24px -16px rgba(12,54,47,.6)}
+html[data-theme="dark"] .spt-mock-hero .spt-btn.primary{background:var(--pl-lime);border-color:transparent;color:var(--on-lime)}
+
+@media(max-width:860px){
+  body[data-shell="top"] .hub-main{padding:12px 14px 30px}
+  #listView .sp-toolbar{gap:10px;margin-bottom:14px}
+  #listView .sp-toolbar .sp-part-seg{height:44px}
+  #listView .sp-toolbar .sp-part-seg button{height:36px;min-height:36px;padding:0 14px}
+  #listView .sp-toolbar .sp-search-wrap{height:44px}
+  #listView .sp-toolbar .sp-search-wrap .sp-search{height:42px}
+  #listView .sp-toolbar .sp-fsel .sp-select{height:44px}
+  #spList.sp-list{gap:12px}
+  #spList .sp-panel{border-radius:18px}
+  #spList .sp-panel-head{min-height:56px;padding:0 16px}
+  #spList .sp-card-row{min-height:84px;padding:13px 14px;gap:10px}
+  .spt-bank-go{min-width:78px;height:44px;padding:0 12px;font-size:12px}
+  #sptPaneRecords .spt-record-tabs{height:42px}
+  #sptPaneRecords .spt-record-tabs button{height:34px;min-height:34px;padding:0 13px}
+  .spt-record-toolbar .spt-seg{height:40px}
+  .spt-record-toolbar .spt-seg button{height:32px;min-height:32px}
+  .spt-record-toolbar .spt-select{height:40px;min-height:40px}
+  #sptPaneRecords .spt-record-empty{min-height:280px;border-radius:18px}
+  .spt-mat-toolbar .spt-btn{min-height:42px;height:42px}
+  .spt-mat-search{height:42px}
+  .spt-mat-index,.spt-mat-detail{border-radius:16px}
+  .spt-mat-actions button{min-height:40px}
+  .spt-mock-shell{border-radius:18px}
+  .spt-mock-hero{padding:26px 20px}
+  .spt-mock-hero h1{font-size:24px}
+  .spt-mock-hero .spt-btn{min-height:44px}
+}
