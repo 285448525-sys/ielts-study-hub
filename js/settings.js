@@ -511,9 +511,9 @@ function renderAuthUI(){
 /* ═══ ACCT-01（12-15）· 账号自助注销 ═══
    后端 functions/api/auth.js 的 delete_account：登录态 + 二次验证（当前密码或 6 位邮箱验证码）。
    界面分两层：
-     · settings.html「危险操作 · 注销账号」卡（#deleteAcctCard）—— 说明会删哪些数据；
-     · 二次确认弹层（#deleteAcctPop）—— 必须先选「密码 / 邮箱验证码」并填写，确认键才可用。
-   🔴 绝不自动调用删除：只有用户主动点「确认注销」且验证字段合法时才 POST。
+     · settings.html 只留一颗红色「注销账号」按钮（#deleteAcctBtn）；
+     · 二次确认弹层（#deleteAcctPop）—— 内含注销影响说明、密码/邮箱验证码校验与「确定注销」。
+   🔴 绝不自动调用删除：只有用户主动点「确定注销」且验证字段合法时才 POST。
    🔴 幂等标记打元素上（软导航会 window.eval 重跑本文件，换的是新节点；window 级标记会挡住重绑）。 */
 function acctDeleteLoggedIn(){
   return !!(DATA && DATA.settings && DATA.settings.syncCode &&
@@ -526,9 +526,10 @@ function paintDeleteAcctEntry(){
   const on = acctDeleteLoggedIn();
   btn.disabled = !on;
   btn.setAttribute('aria-disabled', on ? 'false' : 'true');
-  if(hint) hint.textContent = on
-    ? '注销前需要用密码或邮箱验证码确认；操作不可恢复。本机学习记录不会自动删除，如需清空请自行清除本站数据。'
-    : '登录后才能注销账号。';
+  if(hint){
+    hint.hidden = on;
+    hint.textContent = on ? '' : '登录后才能注销账号。';
+  }
 }
 
 function bindDeleteAccount(){
@@ -542,7 +543,7 @@ function bindDeleteAccount(){
   const pass = $('#deleteAcctPass'), code = $('#deleteAcctCode');
   const send = $('#deleteAcctSendCode'), go = $('#deleteAcctGo');
   const cancel = $('#deleteAcctCancel'), err = $('#deleteAcctErr');
-  const emailEl = $('#deleteAcctEmail');
+  const closeBtn = $('#deleteAcctClose'), emailEl = $('#deleteAcctEmail');
   let mode = 'password';
   let busy = false;
   let cdTimer = null;
@@ -556,7 +557,7 @@ function bindDeleteAccount(){
     const ok = mode === 'password' ? v.length > 0 : /^\d{6}$/.test(v);
     if(go){
       go.disabled = busy || !ok;
-      go.textContent = busy ? '正在注销…' : '确认注销';
+      go.textContent = busy ? '正在注销…' : '确定注销';
     }
   }
   function setMode(m){
@@ -727,6 +728,7 @@ function bindDeleteAccount(){
 
   trigger.addEventListener('click', open);
   if(cancel) cancel.addEventListener('click', close);
+  if(closeBtn) closeBtn.addEventListener('click', close);
   back.addEventListener('click', close);
   if(go) go.addEventListener('click', doDelete);
   if(send) send.addEventListener('click', sendCode);
