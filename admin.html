@@ -28,8 +28,8 @@
 <style>
 :root{
   /* 颜色：只有 teal 一个强调色（按钮/链接/图表线），其余全是中性灰 + 三个状态色 */
-  --teal:#5cb3ab; --teal-d:#2f867f; --teal-50:#eef7f6; --teal-bd:#cfe8e5;
-  --ink:#141a1c; --ink2:#5b6570; --ink3:#8b949e;
+  --teal:#2c7873; --teal-d:#235e5a; --teal-50:#eef7f6; --teal-bd:#cfe8e5;
+  --ink:#141a1c; --ink2:#5b6570; --ink3:#5f6871;
   --line:#e6eaec; --line2:#dfe4e6; --bg:#f5f7f8; --surface:#fbfcfc;
   --warn:#8a6318; --warn-bg:#fdf6e7; --warn-bd:#f0e0bd;
   --bad:#b3352a; --bad-bg:#fdf0ee; --ok:#2e8b57; --ok-bg:#f3faf5;
@@ -78,7 +78,7 @@ body{
 #gate{max-width:400px;margin:14vh auto 0;text-align:center;padding:26px 26px 22px}
 #gate h2{font-size:17px;margin:0 0 4px}
 #gate .desc{margin:4px 0 16px}
-#gate input{width:100%;height:44px;border:1px solid var(--line2);border-radius:9px;padding:0 13px;font-size:15px;outline:none;margin-top:14px;
+#gate input{width:100%;height:44px;border:1px solid var(--line2);border-radius:9px;padding:0 13px;font-size:16px;outline:none;margin-top:14px;
   background:var(--surface);color:var(--ink)}   /* B-NEW-DARK3b：原来没设底色 → 深色下是浏览器默认白框 */
 #gate input:focus{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-50)}
 #gate .btn{margin-top:12px;width:100%;height:42px}
@@ -316,7 +316,7 @@ button.mini.danger:hover{background:var(--bad-bg);border-color:var(--bad)}
       stroke="var(--line)" 浏览器不认（属性值不解析 var，等于没设）。所以只能改 class + CSS。
    浅色值 = 改动前逐字不变（零回归）；深色值 = 提亮一档，避免亮白网格线刺眼、深灰刻度看不清。 */
 .adm-grid{stroke:#e8ebed}
-.adm-axis-text{fill:#8b949e}
+.adm-axis-text{fill:#5f6871}
 .adm-area{fill:rgba(92,179,171,.14)}
 .adm-line{stroke:#5cb3ab}
 .adm-dot{fill:#5cb3ab}
@@ -408,6 +408,13 @@ details.more .body{padding:0 16px 8px}
   .mx td{padding:8px 6px}
   .mx td.pn{font-size:12.5px}
 }
+
+/* 2026-12-21 ui_check 6.10 点击区兜底 */
+summary{position:relative}
+summary::before{content:'';position:absolute;inset:-12px 0}
+#gateBtn{min-height:44px}
+/* 2026-12-21 ui_check：尊重系统「减弱动效」 */
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>

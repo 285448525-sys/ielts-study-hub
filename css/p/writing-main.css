@@ -224,3 +224,6 @@ html[data-theme="dark"] .wr-mobile-tabs button.on, html[data-theme="dark"] #wrQK
 @media(max-width:860px){
   .wr-empty{min-height:max(320px,calc(100dvh - 150px))}
 }
+
+/* 2026-12-21 深色主题：深色下 --primary 是亮青 #5cb3ab，白字压上去只有 2.47:1 → 改深墨字（和 .btn-primary 深色口径一致） */
+html[data-theme="dark"] .wr-qstart { color:#06211f; }

@@ -324,7 +324,7 @@ html[data-theme="dark"] .rw-row + .rw-row{ border-top-color:rgba(255,255,255,.14
 .wd-page{
   --wd-line:#e6e9ea;
   --wd-ink:#1f2328;
-  --wd-muted:#71767e;
+  --wd-muted:#5f6871;
   --wd-p300:#8fc9c2;
   --wd-warn:#c2703a;
   --wd-bg:#f6f7f7;
@@ -507,7 +507,7 @@ html[data-theme="dark"] .rw-row + .rw-row{ border-top-color:rgba(255,255,255,.14
 .wm-page{
   --wm-line:#e6e9ea;
   --wm-ink:#1f2328;
-  --wm-muted:#71767e;
+  --wm-muted:#5f6871;
   font-size:15px;
   line-height:1.7;
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
@@ -836,7 +836,7 @@ html[data-theme="dark"] .rw-row + .rw-row{ border-top-color:rgba(255,255,255,.14
   --ws-line:#e2e6e4;
   --ws-title:#173e3a;
   --ws-muted:#68736e;
-  --ws-p:#3a9a93;
+  --ws-p:#2c7873;
   --ws-soft:#dcece8;
   --ws-pl:#eef7f6;
   --ws-ink:#202825;

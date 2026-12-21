@@ -1,8 +1,8 @@
 /* 回顾 · 成品框架 1116：三页按使用动作组织，不再每页套右侧说明模块。 */
 :root{
-  --rva-teal:#3a9a93;--rva-teal-d:#2f7d76;--rva-teal-50:#eef7f6;
+  --rva-teal:#2c7873;--rva-teal-d:#235e5a;--rva-teal-50:#eef7f6;
   --rva-amber:#b3792c;--rva-amber-50:#fbf4e8;
-  --rva-ink:#1f2328;--rva-ink-2:#3f4147;--rva-muted:#71767e;--rva-muted-2:#9aa0a6;
+  --rva-ink:#1f2328;--rva-ink-2:#3f4147;--rva-muted:#5f6871;--rva-muted-2:#5f6871;
   --rva-line:#e6e9ea;--rva-line-2:#eef1f2;--rva-bg:var(--bg);--rva-surface:#fff;--rva-soft:#fafbfc;
   --rva-radius:16px;--rva-shadow:0 1px 2px rgba(24,40,48,.04),0 12px 30px -26px rgba(24,40,48,.24);
 }
@@ -287,3 +287,6 @@ html[data-theme="light"] body{background:var(--bg);background-image:none!importa
   .rva-seg{height:36px}
   .rva-panel-head .rva-seg button{height:28px;min-height:28px}
 }
+/* 2026-12-21 --expand 点击区 */
+.rva-primary{position:relative}
+.rva-primary::before{content:'';position:absolute;inset:-5px -2px}

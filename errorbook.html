@@ -65,6 +65,10 @@
     .btn{width:100%}
   }
   @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* 2026-12-21 ui_check 6.10 点击区兜底 */
+.kc-btn{position:relative}
+.kc-btn::before{content:'';position:absolute;inset:-6px -4px}
 </style>
 </head>
 <body>

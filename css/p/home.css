@@ -80,7 +80,7 @@ body.hub-home .hero::before{ display:none; }
   vertical-align:middle}
 .countdown .hero-setdate:hover{border-color:var(--primary-300);text-decoration:none}
 .countdown .hero-setdate .hs-t,.countdown .hero-setdate .hs-a{display:inline;white-space:nowrap}
-.countdown .hero-setdate .hs-a{font-size:12px;color:var(--primary-600)}
+.countdown .hero-setdate .hs-a{font-size:12px;color:var(--primary-700)}
 
 /* ===== 设置补齐条（W-UI-1 原结构：.ic + .tx + .bar，见 js/index.js homeSetupItems） =====
    样式定义在下方「W-UI-1 第 2 批」段，这里只保留显隐藏行为。 */
@@ -130,11 +130,11 @@ body.hub-home .hero::before{ display:none; }
 .three-l{flex:1;min-width:0}
 .three-t{font-size:14px;font-weight:750;color:var(--ink);line-height:1.4;overflow-wrap:anywhere}
 .three-s{font-size:12px;color:var(--muted);margin-top:1px;line-height:1.45}
-.three-go{font-size:12.5px;font-weight:750;color:#fff;background:var(--primary-600);
-  border:1px solid var(--primary-600);border-radius:999px;padding:7px 16px;white-space:nowrap;text-decoration:none;
+.three-go{font-size:12.5px;font-weight:750;color:#fff;background:var(--primary-700);
+  border:1px solid var(--primary-700);border-radius:999px;padding:7px 16px;white-space:nowrap;text-decoration:none;
   display:inline-flex;align-items:center;gap:5px;flex:none;
   box-shadow:0 6px 14px -8px rgba(58,154,147,.8);transition:background .16s,transform .16s}
-.three-row:hover .three-go{background:var(--primary-700);border-color:var(--primary-700);transform:translateY(-1px)}
+.three-row:hover .three-go{background:var(--primary-800);border-color:var(--primary-800);transform:translateY(-1px)}
 /* 收起态 */
 .three-fold{display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;
   background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:9px 13px;font:inherit;color:var(--muted)}
@@ -525,9 +525,9 @@ body.hub-home .w7 .c{font-variant-numeric:tabular-nums;font-feature-settings:"tn
 .gd-state{font-size:11px;color:var(--muted);max-width:78px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
 .gd-chev{width:12px;height:12px;flex:none;color:var(--n-500)}
 .gd-actions{display:flex;align-items:center;gap:8px;margin-top:11px}
-.gd-primary{flex:1;height:32px;border:0;border-radius:9px;background:var(--primary-600);color:#fff;
+.gd-primary{flex:1;height:32px;border:0;border-radius:9px;background:var(--primary-700);color:#fff;
   font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s}
-.gd-primary:hover{background:var(--primary-700)}
+.gd-primary:hover{background:var(--primary-800)}
 .gd-primary:disabled{background:var(--n-300);color:var(--n-500);cursor:not-allowed}
 .gd-skip{border:0;background:none;color:var(--muted);font:inherit;font-size:11.5px;padding:6px 2px;cursor:pointer;flex:none}
 .gd-skip:hover{color:var(--ink)}
@@ -570,3 +570,7 @@ body.hub-home .w7 .c{font-variant-numeric:tabular-nums;font-feature-settings:"tn
 @media (prefers-reduced-motion:reduce){
   .gd-bar i{transition:none}
 }
+
+/* 2026-12-21 深色主题：hero-setdate 原来写死白底（深色下白胶囊 + 浅灰字 2.8:1）；主色按钮白字压亮青 1.89:1 → 深墨字 */
+[data-theme="dark"] .countdown .hero-setdate{background:var(--surface);border-color:var(--line)}
+[data-theme="dark"] .three-go,[data-theme="dark"] .gd-primary{color:#06211f}

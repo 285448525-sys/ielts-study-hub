@@ -29,7 +29,7 @@
 })();
 </script>
 <title>写作 · 雅思备考 Hub</title>
-<link rel="stylesheet" href="css/common.min.css?v=20261215c" />
+<link rel="stylesheet" href="css/common.min.css?v=20261221d" />
 <link rel="stylesheet" href="css/p/writing.css?v=20261129b" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7" />
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=7">
@@ -96,7 +96,7 @@
   .wb-filters{display:flex;align-items:center;gap:7px;margin:11px 0 0;padding:0 0 11px;
     border-bottom:1px solid var(--line);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .wb-filters::-webkit-scrollbar{display:none}
-  .wb-filters .flb{font-size:10.5px;font-weight:700;color:var(--n-400);letter-spacing:.04em;white-space:nowrap;flex:none}
+  .wb-filters .flb{font-size:10.5px;font-weight:700;color:var(--muted);letter-spacing:.04em;white-space:nowrap;flex:none}
   .wb-filters .fsep{width:1px;height:16px;background:var(--line);flex:none;margin:0 2px}
   .fchip{font-size:11.5px;font-weight:600;padding:5px 11px;border-radius:999px;
     border:1px solid var(--line);color:var(--ink-2);white-space:nowrap;background:var(--surface);
@@ -612,7 +612,7 @@ body.exam-fullscreen .hub-topbar{display:none !important}
    用站点变量跟随深色主题；既有 .write-* / #tplPanel 等样式一字不动，新组件全用 .wr-* 独立类名。 */
 .wr-pane, .wr-mobile-tabs{--wt-teal:var(--primary,#5cb3ab);--wt-teal-700:var(--primary-700,#2f7d76);
   --wt-teal-50:var(--primary-50,#e8f3f1);--wt-ink:var(--ink,#1f2328);
-  --wt-ink-2:var(--ink-2,#3f464d);--wt-muted:var(--muted,#71767e);
+  --wt-ink-2:var(--ink-2,#3f464d);--wt-muted:var(--muted,#5f6871);
   --wt-muted-2:var(--muted-2,#9aa0a6);--wt-line:var(--line,#e6e9ea);
   --wt-surface:var(--surface,#fff);--wt-bg:var(--bg,#f6f9fb);
   --wt-amber:var(--warn,#b3792c);--wt-amber-50:var(--warn-soft,#fbf1e3);
@@ -707,6 +707,10 @@ body.exam-fullscreen .wr-pane{display:none!important}
 .full-card .btn-primary{background:#fff;color:var(--primary-800);box-shadow:0 4px 14px rgba(0,0,0,.18)}
 .full-card .btn-primary:hover{background:#f0faf9}
 @media(max-width:860px){.full-card{flex-direction:column;align-items:stretch;gap:12px}.full-card .btn-primary{width:100%}}
+/* 2026-12-21：common.css 的 html:not([data-theme="dark"]) .btn-primary（0,2,1）压过 .full-card .btn-primary（0,2,0）→ 白底被换成深青底、字还是深青（1.43:1）。这里用同级特异性覆盖回来 */
+html:not([data-theme="dark"]) .full-card .btn-primary{background:#fff;color:var(--primary-800)}
+html:not([data-theme="dark"]) .full-card .btn-primary:hover{background:#f0faf9}
+
 
 .exam-filter-bar{flex-wrap:wrap;overflow:visible;gap:6px 14px}
 .wrt-chips{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
@@ -722,7 +726,7 @@ body.exam-fullscreen .wr-pane{display:none!important}
    DOM / ID / 数据落点 / 事件绑定一个不删不改；练习记录栏另在 wr-tabs.js 按稿补足内容。 */
 .wrv-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:2px 0 16px}
 .wrv-head h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;color:var(--ink,#1f2328)}
-.wrv-hint{font-size:12.5px;color:var(--muted,#71767e)}
+.wrv-hint{font-size:12.5px;color:var(--muted,#5f6871)}
 .wrv-stat{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--primary-700,#2f7d76);
   background:var(--primary-50,#e8f3f1);padding:4px 11px;border-radius:999px;white-space:nowrap}
 #tplPanel:has(#detailCard:not([hidden])) > .wrv-head{display:none}
@@ -743,13 +747,13 @@ body.exam-fullscreen .wr-pane{display:none!important}
 #tplPanel #tplList.grid .tpl-card .tpl-lv, #tplPanel #tplList.grid .tpl-card .tpl-cat{
   font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:999px;
   background:var(--primary-50,#e8f3f1);color:var(--primary-700,#2f7d76)}
-#tplPanel #tplList.grid .tpl-card .tpl-cat{background:var(--bg,#f6f9fb);color:var(--muted,#71767e)}
-#tplPanel #tplList.grid .tpl-card .tpl-sk{font-size:11.5px;color:var(--muted,#71767e);line-height:1.55;
+#tplPanel #tplList.grid .tpl-card .tpl-cat{background:var(--bg,#f6f9fb);color:var(--muted,#5f6871)}
+#tplPanel #tplList.grid .tpl-card .tpl-sk{font-size:11.5px;color:var(--muted,#5f6871);line-height:1.55;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #tplPanel #tplList.grid .tpl-card .tpl-foot{margin-top:auto}
 #tplPanel #tplList.grid .tpl-card .tpl-go{color:var(--primary-700,#2f7d76);font-weight:700}
 #bankPanel .bank-table{border-collapse:collapse;width:100%}
-#bankPanel .bank-table th{text-align:left;font-size:11px;color:var(--muted,#71767e);font-weight:650;
+#bankPanel .bank-table th{text-align:left;font-size:11px;color:var(--muted,#5f6871);font-weight:650;
   padding:10px 14px;border-bottom:1px solid var(--line,#e6e9ea);background:#fbfdfc}
 #bankPanel .bank-table td{padding:12px 14px;border-bottom:1px solid var(--line-2,#eef1f2);vertical-align:top}
 #bankPanel .bank-table tr:last-child td{border-bottom:0}
@@ -757,10 +761,10 @@ body.exam-fullscreen .wr-pane{display:none!important}
 #bankPanel .bank-td-en{font-size:14px;font-weight:700}
 #bankPanel .bank-tag{font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:999px;
   background:var(--primary-50,#e8f3f1);color:var(--primary-700,#2f7d76);white-space:nowrap}
-#bankPanel .bank-detail{font-size:12.5px;color:var(--muted,#71767e);margin-top:3px}
+#bankPanel .bank-detail{font-size:12.5px;color:var(--muted,#5f6871);margin-top:3px}
 #bankPanel .bank-ex{font-size:11.5px;color:var(--muted-2,#9aa0a6);margin-top:4px;font-style:italic}
 #bankPanel .bank-del{border:1px solid var(--line,#e6e9ea);border-radius:8px;background:var(--surface,#fff);
-  color:var(--muted,#71767e);font:inherit;font-size:11.5px;padding:4px 10px;cursor:pointer}
+  color:var(--muted,#5f6871);font:inherit;font-size:11.5px;padding:4px 10px;cursor:pointer}
 #bankPanel .bank-del:hover{border-color:var(--primary,#5cb3ab);color:var(--primary-700,#2f7d76)}
 #scorePanel .sr-scorehead .sr-overall{font-size:32px;font-weight:800;color:var(--primary-700,#2f7d76);letter-spacing:-.03em}
 #scorePanel .score-result{border-radius:14px}
@@ -876,6 +880,15 @@ body.exam-fullscreen .wr-pane{display:none!important}
 .p0-tag{display:inline-block;font-size:11px;font-weight:700;color:var(--warn-ink);background:var(--warn-soft);border:1px solid var(--line);border-radius:6px;padding:2px 8px;letter-spacing:.02em}
 .p0-tip-b .p0-tag{margin-right:2px}
 .p0-lock-b{width:44px;height:44px;border-radius:50%;background:var(--primary-50);display:flex;align-items:center;justify-content:center;margin:0 auto}
+
+/* 2026-12-21 --expand 深色：亮青底主按钮白字对比 1.9~2.5:1 → 深墨字 */
+html[data-theme="dark"] :is(.wr-btn.primary){color:#06211f}
+
+/* ===== 2026-12-21 --expand 点击区：记录/语料 视图的小按钮补命中区 ===== */
+.bank-del,.wr-btn{position:relative}
+#bankAddBtn{min-height:44px!important;height:44px!important}
+.bank-del::before{content:'';position:absolute;inset:-6px -4px}
+.wr-btn::before{content:'';position:absolute;inset:-2px -2px}
 </style>
 <link rel="stylesheet" href="css/exam-shell.css?v=20261127a" />
 </head>
@@ -1265,9 +1278,9 @@ body.exam-fullscreen .wr-pane{display:none!important}
     <section id="examPractice" hidden></section>
   </div>
 </main>
-<link rel="stylesheet" href="css/p/hub-shell.css?v=20261129b" />
-  <link rel="stylesheet" href="css/p/writing-main.css?v=20261210c" />
+<link rel="stylesheet" href="css/p/hub-shell.css?v=20261221a" />
+  <link rel="stylesheet" href="css/p/writing-main.css?v=20261221b" />
 <script defer src="js/hub-side-shell.js?v=20261215c"></script>
 <script defer src="js/wr-tabs.js?v=20261118a"></script>
-  <script defer src="js/es-b.js?v=20261127a"></script>
+  <script defer src="js/es-b.js?v=20261221a"></script>
 

@@ -464,3 +464,5 @@ html[data-theme="dark"] .spt-mobile-tabs.spt-mobile-tabs button.on, html[data-th
 @media(max-width:380px){
   .spt-mobile-tabs button{font-size:12px;padding:0 2px}
 }
+/* 2026-12-21 dark：深色 --primary-700 是亮青 #7ccac2，白字仅 1.89:1 → 深墨字 */
+html[data-theme="dark"] #sptMatShell .spt-me-actions .spt-btn.primary{color:#06211f}

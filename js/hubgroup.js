@@ -95,11 +95,11 @@ const HUBG_CSS = `
 .hg-ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .hg-tx{min-width:0;flex:1}
 .hg-tx b{display:block;font-size:15.5px;font-weight:600;color:var(--n-800);line-height:1.3;letter-spacing:-.01em}
-.hg-tx span{display:block;font-size:12.5px;color:var(--n-500);margin-top:3px;line-height:1.5}
+.hg-tx span{display:block;font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.5}
 .hg-ar{color:var(--n-400);flex:none}
 .hg-ar svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .hg-card:hover .hg-ar{color:var(--primary-600)}
-.hg-note{margin:18px 2px 0;font-size:12.5px;line-height:1.75;color:var(--n-500)}
+.hg-note{margin:18px 2px 0;font-size:12.5px;line-height:1.75;color:var(--muted)}
 /* ===== 10-23 第一批 1-1：手机组页首屏补两处入口（她 17:0x「要我点头的都默认可以」）=====
    背景：手机端 ≤860 整条顶栏不渲染（B-1d），原来顶栏里的搜索框与头像登录入口在手机没有了。
    实测口径（1-1 示意图已给她看过）：手机端从来没搜过（.tb-search 自 T-011 起就 display:none），
@@ -110,13 +110,13 @@ const HUBG_CSS = `
 }
 .hg-loginbar .lb-tx{min-width:0;flex:1}
 .hg-loginbar b{display:block;font-size:13.5px;font-weight:600;color:var(--n-800);line-height:1.35}
-.hg-loginbar span{display:block;font-size:12px;color:var(--n-500);margin-top:2px;line-height:1.5}
+.hg-loginbar span{display:block;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.5}
 .hg-loginbar a.lb-a{
   flex:none;display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 14px;
-  background:var(--primary-500);color:var(--on-primary);border-radius:999px;
+  background:var(--primary);color:var(--on-primary);border-radius:999px;
   font-size:13px;font-weight:600;text-decoration:none;transition:background .16s;
 }
-.hg-loginbar a.lb-a:hover{background:var(--primary-600)}
+.hg-loginbar a.lb-a:hover{background:var(--primary-800)}
 /* 搜索卡：与 hg-card 同构，只多一个「新」角标与按下去的浮层 */
 .hg-search-card{cursor:pointer}
 .hg-newbadge{
@@ -188,7 +188,7 @@ const HUBG_CSS = `
 .ln-tile .ic{width:30px;height:30px;border-radius:10px;background:var(--primary-50);color:var(--primary-700);display:flex;align-items:center;justify-content:center}
 .ln-tile .ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .ln-tile b{font-size:13.5px;font-weight:700;color:var(--n-800)}
-.ln-tile span{font-size:11px;color:var(--n-500);line-height:1.45}
+.ln-tile span{font-size:11px;color:var(--muted);line-height:1.45}
 .ln-tile.soft{background:transparent;border-style:dashed;box-shadow:none}
 .ln-login{margin:16px 2px 0}
 .me-id{display:flex;align-items:center;gap:13px;background:var(--n-0);border:1px solid var(--n-300);border-radius:16px;padding:16px;margin:2px 2px 12px;box-shadow:var(--sh-1)}
@@ -196,7 +196,7 @@ const HUBG_CSS = `
 .me-av svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .me-id .tx{flex:1;min-width:0}
 .me-id .tx b{display:block;font-size:16px;font-weight:700;color:var(--n-800)}
-.me-id .tx span{display:block;font-size:11.5px;color:var(--n-500);line-height:1.5;margin-top:2px}
+.me-id .tx span{display:block;font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:2px}
 .me-id .go{flex:none;border:1px solid var(--primary-500);color:var(--primary-700);border-radius:999px;padding:7px 13px;font-size:12px;font-weight:700;text-decoration:none}
 .me-vip{display:flex;align-items:center;gap:12px;border-radius:16px;padding:15px 16px;margin:0 2px 18px;background:linear-gradient(120deg,var(--primary-50) 0%,#f2f9f7 62%,#fff 100%);border:1px solid #dceeea;box-shadow:var(--sh-1)}
 .me-vip .ic{width:40px;height:40px;flex:none;border-radius:12px;background:var(--primary-700);color:#fff;display:flex;align-items:center;justify-content:center}
@@ -212,7 +212,7 @@ const HUBG_CSS = `
 .me-row .ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .me-row .tx{flex:1;min-width:0}
 .me-row .tx b{display:block;font-size:14px;font-weight:600;color:var(--n-800)}
-.me-row .tx span{display:block;font-size:11.5px;color:var(--n-500);margin-top:1px}
+.me-row .tx span{display:block;font-size:11.5px;color:var(--muted);margin-top:1px}
 .me-row .ar{color:var(--n-400);font-size:17px;flex:none}
 .ln-search{margin:14px 2px 0}
 html[data-theme="dark"] .hg-loginbar .lb-tx span,html[data-theme="dark"] .sec-t span,

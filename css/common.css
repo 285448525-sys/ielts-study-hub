@@ -20,7 +20,7 @@
   --n-300:#e6e8eb;    /* 常规分割线、卡片边框 */
   --n-400:#d4d7dc;    /* 强调描边、输入框默认边框 */
   --n-500:#a8adb5;    /* 占位文字、次要图标 */
-  --n-600:#677079;    /* 次级文字：略加深，浅灰底小字对比 4.54:1，减少发雾感 */
+  --n-600:#5f6871;    /* 次级文字：2026-12-21 再压一档（原 #677079），浅灰底小字对比 ≥5.1:1，过 AA */
   --n-700:#4a4f57;    /* 正文次级 */
   --n-800:#24272c;    /* 主文字（非纯黑，降低长时间阅读疲劳） */
   --n-900:#14161a;    /* 标题、核心数据强调 */
@@ -55,7 +55,7 @@
   --primary-800:#235e5a;
   --primary-900:#1a4542;
   /* 既有变量名映射到新阶（向后兼容，全站 13 页不破） */
-  --primary:var(--primary-500);          /* 品牌锚点：teal 保留 */
+  --primary:var(--primary-700);          /* 品牌锚点：2026-12-21 取 700 档（原 500）；白字压主色底 3.37→5.2:1，按色对改调用点的工作量太大，直接在 token 层修；深色主题另有自己的 --primary 覆盖，不受影响 */
   --primary-d:var(--primary-700);
   --primary-bright:var(--primary-400);
   --primary-soft:var(--primary-100);     /* 原 rgba(58,154,147,.10) → 实色更稳 */
@@ -1277,7 +1277,7 @@ main .quote{
 .prog-card .n{font-size:26px;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums;line-height:1.1}
 .prog-card .l{font-size:12px;color:var(--muted);margin-top:4px}
 .freq-badge{font-size:11px;font-weight:700;color:var(--on-primary);border-radius:10px;padding:2px 9px;min-width:54px;text-align:center;flex:none}
-.freq-badge.ultra{background:var(--primary)} .freq-badge.high{background:var(--warn)} .freq-badge.medium{background:var(--mock)} .freq-badge.low{background:var(--muted)}
+.freq-badge.ultra{background:var(--primary)} .freq-badge.high{background:var(--warn);color:#4a2600} .freq-badge.medium{background:var(--mock);color:#04304a} .freq-badge.low{background:var(--muted)}
 .bar{flex:1;height:10px;border-radius:999px;background:var(--primary-50);overflow:hidden;min-width:0}
 .bar > i{display:block;height:100%;background:linear-gradient(90deg,var(--primary-400),var(--primary-500));border-radius:999px;transition:width .3s var(--ds-ease)}
 
@@ -1653,9 +1653,9 @@ html[data-reduce-motion="1"] *{ animation-duration:.01ms !important; animation-i
 .ft-dot{ width:7px; height:7px; border-radius:50%; background:#fff; flex:0 0 auto; animation:ftPulse 1.2s ease-in-out infinite; }
 .ft-label{ font-weight:600; white-space:nowrap; opacity:.95; max-width:40vw; overflow:hidden; text-overflow:ellipsis; }
 .ft-time{ font-variant-numeric:tabular-nums; font-weight:700; letter-spacing:.3px; }
-.ft-stop{ margin-left:2px; border:none; background:rgba(255,255,255,.22); color:#fff;
+.ft-stop{ margin-left:2px; border:none; background:rgba(0,0,0,.28); color:#fff;
   font-size:11px; font-weight:700; padding:4px 11px; border-radius:999px; cursor:pointer; flex:0 0 auto; }
-.ft-stop:active{ background:rgba(255,255,255,.36); }
+.ft-stop:active{ background:rgba(0,0,0,.42); }
 @keyframes ftPulse{ 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.35;transform:scale(.7)} }
 @keyframes ftIn{ from{opacity:0;transform:translate(-50%,12px)} to{opacity:1;transform:translate(-50%,0)} }
 @media (prefers-reduced-motion: reduce){
@@ -2752,7 +2752,7 @@ body[data-shell="top"] .container{padding-top:14px}
 .tb-right{display:flex;align-items:center;gap:10px;flex:none}
 .tb-search{position:relative;width:210px}
 .tb-search kbd{position:absolute;right:7px;top:50%;transform:translateY(-50%);font-size:10px;font-weight:700;
-  color:var(--n-500);border:1px solid var(--line);border-radius:5px;padding:1px 4px;background:var(--surface);
+  color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:1px 4px;background:var(--surface);
   pointer-events:none;font-family:inherit;letter-spacing:.02em}
 /* 深色下 kbd 提示字用更亮的中性档，避免 #6e6e73 压深底看不清 */
 [data-theme="dark"] .tb-search kbd{color:var(--n-600)}
@@ -2896,7 +2896,7 @@ body[data-shell="top"] .sw-update-bar{top:calc(44px + env(safe-area-inset-top) +
   border-radius:999px;
 }
 .ui-field-search--nav .ui-field-search-in:not([type=checkbox]):not([type=radio]):not([type=range]){
-  font-size:12.5px;
+  font-size:16px;
   padding:0 54px 0 28px;   /* 右侧给 Ctrl K kbd 留足位，不与占位符重叠 */
   border-radius:999px;     /* 与容器同心 */
 }
@@ -2912,7 +2912,7 @@ body[data-shell="top"] .sw-update-bar{top:calc(44px + env(safe-area-inset-top) +
   border-radius:10px;
 }
 .ui-field-search--side .ui-field-search-in:not([type=checkbox]):not([type=radio]):not([type=range]){
-  font-size:14px;
+  font-size:16px;
   padding:0 36px 0 36px;
   border-radius:10px;
 }
@@ -3510,3 +3510,72 @@ body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen):not(.hub-exa
     margin-left:auto!important;margin-right:auto!important;
   }
 }
+
+/* ===== 2026-12-21 ui_check（6.10 / 6.19）修复 =====
+   ① 表单控件字号底线 16px：iOS 聚焦不再自动放大（原来 12.5–14.5px 一堆）。
+   ② 顶栏触控区补到 44px：视觉不变，用伪元素扩大命中区。
+   验收：node ~/Documents/总规则/tools/ui_check.cjs <url> */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]):not([type=color]),
+select, textarea { font-size: 16px !important; }
+.tb-logo { position: relative; }
+.tb-logo::before { content:''; position:absolute; inset:-10px -4px; }
+.tb-item { position: relative; }
+.tb-item::before { content:''; position:absolute; inset:-6px -7px; }
+.bell::after { content:''; position:absolute; inset:-8px; }
+
+/* ===== 2026-12-21 第二批 ui_check 6.10：点击区 <44px 兜底 =====
+   一律用伪元素扩大命中区，视觉零改动；已带 ::before 的不碰（改用 ::after 或 padding）。 */
+.tb-me { position: relative; overflow: visible; }
+.tb-me img { border-radius: 50%; }
+.tb-me::before { content:''; position:absolute; inset:-8px; border-radius:50%; }
+:is(.pill-tab, .hub-td-more, .bk-more, .bk2-help-link, .es-btn, .lsr-btn, .m-daybtn, .wr-own,
+    .three-go, .three-plan-b, .gd-primary, .gd-skip, .three-foldbtn, .hero-setdate, #rqEdit,
+    .vocab-cta, .btn-small, .brand, .login, .gd-beginner,
+    button[data-wr-tab], button[data-wr-sub], button[data-wr-kind], button[data-bank-sub],
+    button[data-spt-tab], button[data-lsmode], button[data-part]) { position: relative; }
+:is(.pill-tab, .hub-td-more, .bk-more, .es-btn, .lsr-btn, .m-daybtn, .wr-own,
+    .three-go, .three-plan-b, .gd-primary, .gd-skip, .three-foldbtn, .hero-setdate, #rqEdit,
+    .vocab-cta, .btn-small,
+    button[data-wr-tab], button[data-wr-sub], button[data-wr-kind], button[data-bank-sub],
+    button[data-spt-tab], button[data-lsmode])::before { content:''; position:absolute; inset:-10px; }
+:is(.bk2-help-link, .gd-beginner, .login)::before { content:''; position:absolute; inset:-14px -6px; }
+.brand::before { content:''; position:absolute; inset:-8px -4px; }
+.nav a::before { content:''; position:absolute; inset:-14px -6px; pointer-events:auto; }
+.nav a { position: relative; }
+select { min-height: 44px !important; }
+#wdEmptyGo, [data-fullstart] { min-height: 44px !important; }
+
+/* 第二批补丁：上一条遗漏的面板 tab / 小按钮 */
+:is(button[data-part], button[data-cp-tab], .lsr-segment button, button[data-rv-tab], .gd-step) { position: relative; }
+:is(button[data-part], button[data-cp-tab], .lsr-segment button, button[data-rv-tab], .gd-step)::before { content:''; position:absolute; inset:-8px; }
+#rqEdit::before { inset:-13px; }
+.bk2-help-link::before { inset:-16px -6px; }
+
+/* ===== 2026-12-21 第三批 ui_check 6.10：其余 17 页点击区 <44px 兜底（伪元素/负外边距扩命中区，视觉零改动） ===== */
+:is(.su-chip,.su-back,.su-pay-tab,.set-nav-item,.acct-btn,.go,.me-name,.lb-a,.legal-foot-go,.site-back,.legal-toc a,.wb-brand,.wb-nav a,.wb-preset,#wbImport,[data-wx-open],a[href="legal.html"]){position:relative}
+.su-chip::before{content:'';position:absolute;inset:-6px -2px}
+.su-back::before{content:'';position:absolute;inset:-4px -2px}
+.su-pay-tab::before{content:'';position:absolute;inset:-5px 0}
+.set-nav-item::before{content:'';position:absolute;inset:-3px 0}
+.acct-btn::before{content:'';position:absolute;inset:-5px -2px}
+:is(.go,[data-wx-open])::before{content:'';position:absolute;inset:-13px -4px}
+.me-name::before{content:'';position:absolute;inset:-8px -2px}
+.lb-a::before{content:'';position:absolute;inset:-6px -2px}
+.legal-foot-go::before{content:'';position:absolute;inset:-11px -2px}
+.site-back::before{content:'';position:absolute;inset:-4px -2px}
+.legal-toc a::before{content:'';position:absolute;inset:-5px 0}
+.wb-brand::before{content:'';position:absolute;inset:-5px -2px}
+.wb-nav a::before{content:'';position:absolute;inset:-4px -8px}
+.wb-preset::before{content:'';position:absolute;inset:-3px -2px}
+#wbImport::before{content:'';position:absolute;inset:-4px -2px}
+a[href="legal.html"]::before{content:'';position:absolute;inset:-15px -4px}
+.pay-lh-btn::before{content:'';position:absolute;inset:-5px -2px}
+.pay-lh-btn{position:relative}
+#syncGoLogin,.set-nav-item{min-height:44px!important}
+.mat-fu summary,.mat-legacy summary,.wb-details summary{padding-top:13px!important;padding-bottom:13px!important;margin-top:-13px!important;margin-bottom:-13px!important}
+.su-pay .pay-faq summary{padding-top:13px!important;padding-bottom:13px!important;margin-top:-13px!important;margin-bottom:-13px!important}
+.su-vip .kv-faq summary{padding-top:13px!important;padding-bottom:13px!important;margin-top:-13px!important;margin-bottom:-13px!important}
+.su-vip .vip-mx-full>summary{padding-top:13px!important;padding-bottom:13px!important;margin-top:-5px!important;margin-bottom:-5px!important}
+
+/* 2026-12-21 --expand 深色：口语/写作/陪练 主按钮在深色下是亮青底，白字仅 1.89~2.47:1 → 换深墨字 */
+html[data-theme="dark"] :is(.spt-btn.primary,.wr-btn.primary,#coachSend){color:#06211f}

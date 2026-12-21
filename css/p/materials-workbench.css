@@ -84,3 +84,5 @@ body.wb-active .top-nav,body.wb-active #bootLoader,body.wb-active #matRoot{displ
 #matWorkbench .wb-toast.show{opacity:1}
 @media(max-width:900px){#matWorkbench .wb-app{grid-template-columns:1fr}#matWorkbench .wb-sidebar{display:none}#matWorkbench .wb-grid{grid-template-columns:1fr}#matWorkbench .wb-aside{display:grid;grid-template-columns:1fr 1fr;gap:24px}#matWorkbench .wb-main{padding:24px}}
 @media(max-width:640px){#matWorkbench .wb-topbar{height:60px;padding:0 18px}#matWorkbench .wb-brand{min-width:0}#matWorkbench .wb-nav,#matWorkbench .wb-user{display:none}#matWorkbench .wb-main{padding:20px 16px 40px}#matWorkbench .wb-card{padding:22px 18px}#matWorkbench .wb-actions{flex-wrap:wrap}#matWorkbench .wb-actions .wb-btn{width:100%}#matWorkbench .wb-aside{display:block}#matWorkbench .wb-title h1{font-size:23px}}
+/* 2026-12-21 ui_check --dark：深色下主色按钮上的白字对比 1.93:1 → 换深墨字 */
+html[data-theme="dark"] #matWorkbench .wb-btn-primary{color:#06211f}
