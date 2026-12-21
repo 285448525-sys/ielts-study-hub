@@ -12,7 +12,31 @@
     {k:'speaking',n:'口语',num:'rvxNumS',sub:'rvxSubS'}
   ];
   var TABS=[{id:'home',n:'总览'},{id:'trend',n:'趋势'},{id:'records',n:'记录'}];
-  var COLORS={teal:'#3a9a93',tealD:'#2f7d76',amber:'#b3792c',line:'#e6e9ea',lineSoft:'#eef1f2',muted:'#71767e',ink:'#1f2328',surface:'#fff'};
+  /* 图表颜色不写死：每次绘制从根元素读当前主题/外观（ink/cool/warm × 浅/深）的 token。 */
+  function cssColor(varName,fallback){
+    var v='';try{v=getComputedStyle(document.documentElement).getPropertyValue(varName).trim()}catch(e){}
+    if(!v)return fallback;
+    try{var d=document.createElement('i');d.style.cssText='position:fixed;left:-9999px;top:-9999px;width:0;height:0;opacity:0;pointer-events:none;color:'+v;(document.body||document.documentElement).appendChild(d);var c=getComputedStyle(d).color;d.remove();return c||fallback}catch(e){return v||fallback}
+  }
+  function withAlpha(color,a){
+    var m=String(color||'').match(/^rgba?\(([^)]+)\)/i);
+    if(!m)return color;
+    var p=m[1].split(/[ ,/]+/).map(parseFloat);
+    return 'rgba('+p[0]+','+p[1]+','+p[2]+','+a+')';
+  }
+  function chartColors(){
+    var primary=cssColor('--primary','#6d785f');
+    return {
+      teal:primary,
+      tealD:cssColor('--primary-800','')||cssColor('--primary-700',primary),
+      amber:cssColor('--warn-ink','#b3792c'),
+      line:cssColor('--line','#e3e6da'),
+      lineSoft:cssColor('--n-100','#f7f6f1'),
+      muted:cssColor('--muted','#6b7062'),
+      ink:cssColor('--ink','#353c32'),
+      surface:cssColor('--surface','#ffffff')
+    };
+  }
   var state=window.__rvFinalState||(window.__rvFinalState={pane:'home',homeRange:'five',subject:'overall',metric:'score',recType:'all',recRange:'five'});
   var fallbackTasks=false;
   var addCounts={whole:null,part:null};
@@ -210,7 +234,7 @@
     var h=Math.max(80,wrap.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom));
     var dpr=window.devicePixelRatio||1;
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);canvas.style.width=w+'px';canvas.style.height=h+'px';
-    var ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+    var ctx=canvas.getContext('2d');var C=chartColors();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
     var compact=!!opt.compact,points=opt.points,metric=opt.metric||'score',showY=!compact||h>=260;
     var padL=showY?34:10,padR=compact?12:18,padT=compact?14:18,padB=compact?25:30;
     var values=points.map(function(p){return Number(p.value)}),minY,maxY;
@@ -230,34 +254,34 @@
     else if(maxY-minY>=6)grid=[0,3,6,9];
     else for(var gv=Math.ceil(minY*2)/2;gv<=maxY+0.001;gv+=.5)grid.push(Math.round(gv*2)/2);
     grid.forEach(function(v){
-      var yy=Y(v);ctx.strokeStyle=COLORS.lineSoft;ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(w-padR,yy);ctx.stroke();
-      if(showY){ctx.fillStyle=COLORS.muted;ctx.font='9.5px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText(v%1===0?String(v):fmt(v),padL-8,yy)}
+      var yy=Y(v);ctx.strokeStyle=C.lineSoft;ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(w-padR,yy);ctx.stroke();
+      if(showY){ctx.fillStyle=C.muted;ctx.font='9.5px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText(v%1===0?String(v):fmt(v),padL-8,yy)}
     });
     if(opt.target!=null){
-      var ty=Y(opt.target);ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='rgba(47,125,118,.55)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(padL,ty);ctx.lineTo(w-padR,ty);ctx.stroke();ctx.restore();
+      var ty=Y(opt.target);ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle=withAlpha(C.tealD,.55);ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(padL,ty);ctx.lineTo(w-padR,ty);ctx.stroke();ctx.restore();
       if(!compact){
-        ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle='rgba(47,125,118,.55)';ctx.beginPath();ctx.moveTo(padL,padT+4);ctx.lineTo(padL+16,padT+4);ctx.stroke();ctx.restore();
-        ctx.fillStyle=COLORS.muted;ctx.font='9.5px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('目标 '+fmt(opt.target),padL+22,padT+4);
+        ctx.save();ctx.setLineDash([4,4]);ctx.strokeStyle=withAlpha(C.tealD,.55);ctx.beginPath();ctx.moveTo(padL,padT+4);ctx.lineTo(padL+16,padT+4);ctx.stroke();ctx.restore();
+        ctx.fillStyle=C.muted;ctx.font='9.5px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('目标 '+fmt(opt.target),padL+22,padT+4);
       }
     }
-    var grad=ctx.createLinearGradient(0,padT,0,h-padB);grad.addColorStop(0,'rgba(58,154,147,.12)');grad.addColorStop(1,'rgba(58,154,147,0)');
+    var grad=ctx.createLinearGradient(0,padT,0,h-padB);grad.addColorStop(0,withAlpha(C.teal,.12));grad.addColorStop(1,withAlpha(C.teal,0));
     ctx.beginPath();points.forEach(function(p,i){var xx=X(i),yy=Y(p.value);if(i===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy)});
     ctx.lineTo(X(points.length-1),h-padB);ctx.lineTo(X(0),h-padB);ctx.closePath();ctx.fillStyle=grad;ctx.fill();
     ctx.beginPath();points.forEach(function(p,i){var xx=X(i),yy=Y(p.value);if(i===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy)});
-    ctx.strokeStyle=COLORS.teal;ctx.lineWidth=2.2;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
+    ctx.strokeStyle=C.teal;ctx.lineWidth=2.2;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
     var step=points.length>8?2:1;
     points.forEach(function(p,i){
       var xx=X(i),yy=Y(p.value),last=i===points.length-1;
-      ctx.beginPath();ctx.arc(xx,yy,last?4:3.2,0,Math.PI*2);ctx.fillStyle=last?COLORS.teal:COLORS.surface;ctx.fill();ctx.strokeStyle=COLORS.teal;ctx.lineWidth=1.8;ctx.stroke();
+      ctx.beginPath();ctx.arc(xx,yy,last?4:3.2,0,Math.PI*2);ctx.fillStyle=last?C.teal:C.surface;ctx.fill();ctx.strokeStyle=C.teal;ctx.lineWidth=1.8;ctx.stroke();
       if(!compact&&(i%step===0||last)){
-        ctx.fillStyle=COLORS.muted;ctx.font='9.5px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';ctx.textBaseline='top';
+        ctx.fillStyle=C.muted;ctx.font='9.5px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';ctx.textBaseline='top';
         ctx.textAlign=i===0?'left':(last?'right':'center');
         ctx.fillText(md(p.date),i===0?padL:(last?w-padR:xx),h-padB+7);
       }
     });
     if(!compact){
       var lp=points[points.length-1];
-      ctx.fillStyle=COLORS.ink;ctx.font='700 11px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';ctx.textAlign='right';ctx.textBaseline='bottom';
+      ctx.fillStyle=C.ink;ctx.font='700 11px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';ctx.textAlign='right';ctx.textBaseline='bottom';
       ctx.fillText(metric==='count'?String(lp.value):fmt(lp.value),X(points.length-1),Math.max(padT+10,Y(lp.value)-7));
     }
     canvas._pts=points.map(function(p,i){return {x:X(i),y:Y(p.value),d:p.date,v:p.value}});
@@ -492,6 +516,14 @@
     window.__rvFinalMerge=function(){setTimeout(renderAll,60)};document.addEventListener('hub:data-merged',window.__rvFinalMerge);
     if(window.__rvFinalResize)window.removeEventListener('resize',window.__rvFinalResize);
     window.__rvFinalResize=resize;window.addEventListener('resize',resize);
+    if(window.__rvThemeObs){try{window.__rvThemeObs.disconnect()}catch(e){}}
+    if(window.MutationObserver){
+      window.__rvThemeObs=new MutationObserver(function(){if(document.getElementById('rvaMini'))resize()});
+      window.__rvThemeObs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-scheme']});
+    }
+    if(window.__rvPageShow)window.removeEventListener('pageshow',window.__rvPageShow);
+    window.__rvPageShow=function(){if(document.getElementById('rvaMini'))resize()};
+    window.addEventListener('pageshow',window.__rvPageShow);
   }
   /* 🔧 11-18 修（回归发现的产品问题）：11-16 重写后 `js/rvx-data.js` 已不再被 review.html 加载，
      它的 deepLink() 一并失效 → 顶栏/侧栏给「轨迹」拼的 `?sub=record` 进来只停在总览块，

@@ -8,7 +8,7 @@
 (function autoCleanOldBank(){try{var key='ielts_study_hub_v1',raw=localStorage.getItem(key);if(!raw)return;var parsed=JSON.parse(raw);if(!parsed||!Array.isArray(parsed.speaking))return;var dirtyIds=['sb_p2_travel','sb_p2_earlymorning'],before=parsed.speaking.length,kept=parsed.speaking.filter(function(s){return !(s&&dirtyIds.indexOf(s.id)>=0)});if(kept.length!==before){parsed.speaking=kept;localStorage.setItem(key,JSON.stringify(parsed))}}catch(e){}})();
 </script>
 <title>回顾 · 雅思备考 Hub</title>
-<link rel="stylesheet" href="css/common.min.css?v=20261221m"><link rel="stylesheet" href="css/p/review.css?v=20261221b"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7"><link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=7"><link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=7"><link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=7"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#3a9a93">
+<link rel="stylesheet" href="css/common.min.css?v=20261221m"><link rel="stylesheet" href="css/p/review.css?v=20261221c"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7"><link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=7"><link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=7"><link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=7"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#3a9a93">
 <script defer src="js/data.js?v=20261221a"></script><script defer src="js/common.js?v=20261221c"></script><script defer src="js/common-ai.js?v=20261215c"></script><script defer src="js/common-sync.js?v=20261215c"></script><script defer src="js/common-merge.js?v=20261215c"></script><script defer src="js/common-cloud.js?v=20261215c"></script><script defer src="js/common-shell.js?v=20261129b"></script><script defer src="js/common-pwa.js?v=20261129b"></script>
 <script defer src="js/feedback.js?v=20261111b"></script><script defer src="js/scores.js?v=20261221a"></script><script defer src="js/history.js?v=20261216b"></script><script defer src="js/rv-record.js?v=20261028a"></script><script defer src="js/mock-report.js?v=20261215c"></script><script defer src="js/mock-history.js?v=20261006b"></script><script defer src="js/rec-all.js?v=20261216b"></script><script defer src="js/mock-summary.js?v=20261116a"></script><script defer src="js/speaking-practice.js?v=20261006a"></script><script defer src="js/progress.js?v=20261024a"></script><script defer src="js/review.js?v=20261023a"></script><script defer src="js/sprint.js?v=20261002a"></script>
 <style id="bootLoaderStyle">#bootLoader{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .18s}#bootLoader.hide{opacity:0;pointer-events:none}</style>
@@ -93,7 +93,7 @@
 .hub-main .rv2-head h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;clip:auto;clip-path:none;position:static;width:auto;height:auto}
 .hub-main .rv2-head p{margin:0;font-size:12.5px;color:var(--muted)}
 .hub-main .rv2-head .rv2-primary{position:static;margin-left:auto}
-.hub-main .rv2-primary{min-height:36px;padding:0 14px;border:0;border-radius:10px;background:var(--teal);color:var(--on-bright-primary);font-size:12.5px;font-weight:700;box-shadow:0 6px 16px -8px rgba(58,143,135,.9)}
+.hub-main .rv2-primary{min-height:36px;padding:0 14px;border:0;border-radius:10px;background:var(--teal);color:var(--on-bright-primary);font-size:12.5px;font-weight:700;box-shadow:0 6px 16px -8px color-mix(in srgb,var(--primary) 55%,transparent)}
 .hub-main .rv2-primary:hover{background:var(--teal-d)}
 .hub-main .rv2-head:has(+ .rv2-summary > .rv2-empty) .rv2-primary{display:none}
 .hub-main #rv2Summary .rv2-empty{padding:34px 18px;text-align:center;color:var(--muted);font-size:12.5px}
@@ -127,19 +127,19 @@
    rve- 前缀，避开既有的 rv2-empty、rv2-chart-empty、rv2-rec-empty、rv-empty 各类名。 */
 .rve{text-align:center}
 .rve--hero{position:relative;padding:30px 24px 24px;background:var(--surface);border:1px solid var(--line);border-radius:var(--rv-radius);box-shadow:var(--rv-shadow);overflow:hidden;animation:rve-in .45s ease-out both}
-.rve--hero::before{content:"";position:absolute;left:50%;top:-120px;width:460px;height:260px;transform:translateX(-50%);background:radial-gradient(ellipse at center,rgba(92,179,171,.13),rgba(92,179,171,0) 70%);pointer-events:none}
+.rve--hero::before{content:"";position:absolute;left:50%;top:-120px;width:460px;height:260px;transform:translateX(-50%);background:radial-gradient(ellipse at center,color-mix(in srgb,var(--primary) 13%,transparent),transparent 70%);pointer-events:none}
 .rve-art{position:relative;width:240px;max-width:100%;margin:2px auto 4px}
 .rve-art svg{width:100%;height:auto;display:block}
 .rve-title{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em;color:var(--ink)}
 .rve-desc{max-width:440px;margin:8px auto 0;font-size:12.5px;line-height:1.75;color:var(--muted)}
-.rve-btn{margin-top:18px;min-height:38px;padding:0 18px;border:0;border-radius:10px;background:var(--teal);color:var(--on-bright-primary);font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer;box-shadow:0 6px 16px -8px rgba(58,143,135,.9)}
+.rve-btn{margin-top:18px;min-height:38px;padding:0 18px;border:0;border-radius:10px;background:var(--teal);color:var(--on-bright-primary);font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer;box-shadow:0 6px 16px -8px color-mix(in srgb,var(--primary) 55%,transparent)}
 .rve-btn:hover{background:var(--teal-d)}
 .rve-after{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid var(--line-2)}
 .rve-after>span{font-size:11px;color:var(--muted-2)}
 .rve-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--teal-50);color:var(--teal-700);font-size:10.5px;font-weight:700}
 .rve-pill i{width:5px;height:5px;border-radius:50%;background:var(--teal);display:inline-block}
 .rve--inline{padding:34px 18px}
-.rve-ic{width:44px;height:44px;border-radius:13px;background:var(--teal-50);color:var(--teal-700);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;box-shadow:inset 0 0 0 1px rgba(92,179,171,.14)}
+.rve-ic{width:44px;height:44px;border-radius:13px;background:var(--teal-50);color:var(--teal-700);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--primary) 14%,transparent)}
 .rve-ic svg{width:21px;height:21px}
 .rve--inline .rve-title{font-size:13.5px;font-weight:750}
 .rve--inline .rve-desc{margin-top:6px;font-size:12px;line-height:1.65;max-width:330px}
@@ -201,17 +201,17 @@ var ICON={
  bars:'<path d="M3 21h18M5 21v-8M10 21V7M15 21v-6M20 21V4"/>'
 };
 var ART='<svg viewBox="0 0 240 132" role="img" aria-label="一条还没开始画的成长曲线">'+
- '<defs><linearGradient id="rveArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cb3ab" stop-opacity=".16"/><stop offset="1" stop-color="#5cb3ab" stop-opacity="0"/></linearGradient></defs>'+
- '<g stroke="#eef1f2" stroke-width="1"><path d="M18 30H222M18 66H222M18 102H222"/><path d="M70 16V112M122 16V112M174 16V112"/></g>'+
- '<path d="M216 16V112" stroke="#cfe6e1" stroke-width="1.4" stroke-dasharray="3 4"/>'+
+ '<defs><linearGradient id="rveArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--primary)" stop-opacity=".16"/><stop offset="1" stop-color="var(--primary)" stop-opacity="0"/></linearGradient></defs>'+
+ '<g stroke="var(--line)" stroke-width="1"><path d="M18 30H222M18 66H222M18 102H222"/><path d="M70 16V112M122 16V112M174 16V112"/></g>'+
+ '<path d="M216 16V112" stroke="var(--primary-200)" stroke-width="1.4" stroke-dasharray="3 4"/>'+
  '<path d="M18 104 C 70 100 96 84 128 74 S 186 44 216 26 L216 112 L18 112 Z" fill="url(#rveArea)"/>'+
- '<path d="M18 104 C 70 100 96 84 128 74 S 186 44 216 26" fill="none" stroke="#3a8f87" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="5 6"/>'+
- '<g fill="#fff" stroke="#5cb3ab" stroke-opacity=".45" stroke-width="1.6"><circle cx="100" cy="88" r="3.2"/><circle cx="168" cy="56" r="3.2"/></g>'+
- '<circle class="rve-halo" cx="18" cy="104" r="17" fill="#5cb3ab" opacity=".12"/>'+
- '<circle cx="18" cy="104" r="9" fill="#5cb3ab" opacity=".16"/>'+
- '<circle cx="18" cy="104" r="4.6" fill="#3a8f87"/>'+
- '<circle cx="216" cy="26" r="5.4" fill="#fff" stroke="#2f7d76" stroke-width="2"/>'+
- '<circle cx="216" cy="26" r="1.8" fill="#2f7d76"/></svg>';
+ '<path d="M18 104 C 70 100 96 84 128 74 S 186 44 216 26" fill="none" stroke="var(--primary-700)" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="5 6"/>'+
+ '<g fill="var(--surface)" stroke="var(--primary)" stroke-opacity=".45" stroke-width="1.6"><circle cx="100" cy="88" r="3.2"/><circle cx="168" cy="56" r="3.2"/></g>'+
+ '<circle class="rve-halo" cx="18" cy="104" r="17" fill="var(--primary)" opacity=".12"/>'+
+ '<circle cx="18" cy="104" r="9" fill="var(--primary)" opacity=".16"/>'+
+ '<circle cx="18" cy="104" r="4.6" fill="var(--primary-700)"/>'+
+ '<circle cx="216" cy="26" r="5.4" fill="var(--surface)" stroke="var(--primary-700)" stroke-width="2"/>'+
+ '<circle cx="216" cy="26" r="1.8" fill="var(--primary-700)"/></svg>';
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function ic(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICON[k]||ICON.grid)+'</svg>'}
 function inline(o){
@@ -559,9 +559,9 @@ summary .chev, details > summary svg, .chev, .tb-more-btn svg{
  </div>
 </div>
 <link rel="stylesheet" href="css/p/hub-shell.css?v=20261221b" />
-<link rel="stylesheet" href="css/p/review-main.css?v=20261221d" />
+<link rel="stylesheet" href="css/p/review-main.css?v=20261221e" />
 <script defer src="js/hub-side-shell.js?v=20261215c"></script>
-<script defer src="js/rv-tabs.js?v=20261221a"></script>
+<script defer src="js/rv-tabs.js?v=20261221b"></script>
   <script defer src="js/es-b.js?v=20261221a"></script>
 </body></html>
 

@@ -36,8 +36,8 @@
 @media(prefers-reduced-motion:reduce){.rv2-wrap *{scroll-behavior:auto!important;transition:none!important}}
 
 /* TREND-AXIS-1 1:1：趋势卡 hint 色按稿子（#6b7f7a），不改全局 --muted */
-.rv2-card .rv2-hint{color:#6b7f7a}
-.rv2-card .rv2-chart-foot{color:#6b7f7a}
+.rv2-card .rv2-hint{color:var(--muted)}
+.rv2-card .rv2-chart-foot{color:var(--muted)}
 
 /* ══════════════════════════════════════════════════════════════════════
    COLOR-LAYER-1 第 6 单（11-05）回顾页配色层次
