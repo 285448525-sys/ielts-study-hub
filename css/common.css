@@ -10,7 +10,7 @@
 :root{
   /* GLOBAL-UI-1 动效 token：一条曲线、三档时长，全站复用（--ds-ease 与 v830 esysIn 同曲线） */
   --ds-ease:cubic-bezier(.23,1,.32,1);
-  --ds-fast:150ms;  --ds-base:220ms;  --ds-slow:300ms;
+  --ds-fast:150ms;
   /* === 中性色阶 11 阶（design/53 清爽专业教育风）===
      明度必须递增不可倒挂：页面 n-200 → 卡片 n-0 → 卡内块 n-50 */
   --n-0:#ffffff;      /* 卡片 / 浮层 / 弹窗 / 输入框 */
@@ -63,8 +63,8 @@
   --primary-soft-2:var(--primary-50);
   --primary-text:var(--primary-900);     /* 原 #1f6f69 加深，提对比度 */
   /* === 辅助色（低饱和；仅用于「数据与状态」，不用于导航激活 / 主按钮） === */
-  --aux-slate-100:#eef2f6;  --aux-slate-400:#8fa9c4;  --aux-slate-500:#6b8caf;  --aux-slate-700:#4a6b8a;
-  --aux-clay-100:#f7f0e8;   --aux-clay-400:#dcb78d;   --aux-clay-500:#c89b6a;   --aux-clay-700:#8a6238;
+  --aux-slate-400:#8fa9c4;  --aux-slate-500:#6b8caf;
+  --aux-clay-400:#dcb78d;   --aux-clay-500:#c89b6a;
   /* === 身份色（模块区分用） === */
   --med:#46a883;
   /* 2026-10-16 补：--med-ink 被 .btn-med:hover 引用但从未定义 →
@@ -81,8 +81,6 @@
   --speak-soft:rgba(255,45,85,.10);
   --speak-text:#c2003b;
   --timer:#af52de;              /* 计时：purple（新增） */
-  --timer-soft:rgba(175,82,222,.10);
-  --timer-text:#6f1fa3;
   --warn:#ff9500;               /* 写作：orange（升级） */
   --warn-ink:#a35c00;           /* orange 在白底文字用深一档，保证 AA */
   --warn-soft:rgba(255,149,0,.12);
@@ -92,7 +90,6 @@
   --danger:#d97877;
   --danger-soft:#fde6e4;
   --danger-text:#a14542;
-  --arrow-hover:rgba(58,154,147,.08);
   /* === 阴影三档：纯黑低透明，比原 teal 阴影更轻 === */
   /* 两段式轻投影：1px 贴边 + 8px 扩散 → 卡片自然"浮"起又不厚重 */
   --shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px -4px rgba(16,24,40,.06);
@@ -118,7 +115,6 @@
   --on-primary:#ffffff;          /* 主色/语义色实底上的反白文字 */
   --on-bright-primary:var(--on-primary); /* 浅色主按钮反白；深色亮青底在深色段改深墨字 */
   --on-lime:#21310b;
-  --on-primary-soft:rgba(255,255,255,.7); /* 主色底上的次级反白（如 fav 星标未选中） */
   /* === P0 反馈语义色：统一 Tailwind 硬编码绿/红 → iOS 系统色 === */
   --ok:       #34c759;              /* 正确/成功：green */
   --ok-bg:    rgba(52,199,89,.12);  /* 正确淡背景 */
@@ -128,13 +124,10 @@
   --err-bg:   rgba(224,52,44,.10);  /* 错误淡背景 */
   --err-soft: rgba(224,52,44,.10);
   --err-text: #a31f18;              /* 错误文字（白底可读，AA） */
-  /* === 趣味性反馈（design/54 新增）：连击/XP 复用既有 --warn 橙，不引入新色相 === */
+  /* === 趣味性反馈（design/54 新增）：连击复用既有 --warn 橙，不引入新色相 === */
   --streak:      var(--warn);       /* 连击高亮 */
   --streak-bg:   var(--warn-soft);  /* 连击淡背景 */
   --streak-text: var(--warn-ink);   /* 连击文字（AA） */
-  --xp:          var(--warn);       /* XP 与连击同源，避免调色盘感 */
-  --xp-bg:       var(--warn-soft);
-  --xp-text:     var(--warn-ink);
 }
 /* =========================================================================
    KIMI-THEME-1（2026-10-26 · A 窗口）· 三套「外观主题」的变量层
@@ -186,7 +179,6 @@
   --primary-800:#293e50;
   --primary-900:#1d2c39;   /* 白底 teal→雾蓝文字用这档（14.27:1） */
   --bg-accent:rgba(84,116,141,.06);
-  --arrow-hover:rgba(84,116,141,.09);
 }
 /* === 纸感暖灰：低饱和苔绿 + 纸张米白 === */
 :root[data-scheme="warm"]:not([data-theme="dark"]){
@@ -212,7 +204,6 @@
   --primary-800:#353c32;
   --primary-900:#262b24;   /* 白底苔绿文字用这档（14.45:1） */
   --bg-accent:rgba(120,131,108,.06);
-  --arrow-hover:rgba(120,131,108,.09);
 }
 [data-theme="dark"]{
   /* 中性阶反向：深色下「背景最深 → 卡片次深」，层次靠明度差 + 加重阴影建立 */
@@ -279,7 +270,6 @@
   --primary-soft-2:rgba(92,179,171,.10);
   --primary-text:#7ccac2;
   --on-bright-primary:#06211f;
-  --arrow-hover:rgba(92,179,171,.14);
   --med:#46a883;
   --med-ink:#5cc396;            /* 2026-10-16 深色下 hover 用亮一档（见浅色主题同名处说明） */
   --med-soft:rgba(16,185,129,.16);
@@ -293,8 +283,6 @@
   --speak-soft:rgba(255,100,136,.16);
   --speak-text:#ff9bb0;
   --timer:#c07cf0;
-  --timer-soft:rgba(192,124,240,.16);
-  --timer-text:#d9a8f5;
   --warn:#ff9500;
   --warn-ink:#e0a85c;
   --warn-soft:rgba(255,149,0,.16);
@@ -325,9 +313,6 @@
   --streak:      var(--warn);
   --streak-bg:   var(--warn-soft);
   --streak-text: var(--warn-ink);
-  --xp:          var(--warn);
-  --xp-bg:       var(--warn-soft);
-  --xp-text:     var(--warn-ink);
 }
 /* 全局强制 hidden 生效：防止 display:flex/grid/block 的类覆盖 UA 的 [hidden] 样式 */
 [hidden]{display:none !important}
@@ -1906,15 +1891,15 @@ body.has-dock main.container{ padding-bottom:0; }
 }
 
 /* ===== 苹果极简 · Layer③ 模块色驱动：[data-mod] 决定每页身份色 --mod ===== */
-[data-mod="teal"]{--mod:var(--primary);--mod-soft:var(--primary-soft)}
-[data-mod="vocab"]{--mod:var(--vocab);--mod-soft:var(--vocab-soft)}
-[data-mod="corpus"]{--mod:var(--corpus);--mod-soft:var(--corpus-soft)}
-[data-mod="speak"]{--mod:var(--speak);--mod-soft:var(--speak-soft)}
-[data-mod="write"]{--mod:var(--warn);--mod-soft:var(--warn-soft)}
-[data-mod="mock"]{--mod:var(--mock);--mod-soft:var(--mock-soft)}
-[data-mod="timer"]{--mod:var(--timer);--mod-soft:var(--timer-soft)}
-[data-mod="ok"]{--mod:var(--ok);--mod-soft:var(--ok-soft)}
-[data-mod="err"]{--mod:var(--err);--mod-soft:var(--err-soft)}
+[data-mod="teal"]{--mod:var(--primary)}
+[data-mod="vocab"]{--mod:var(--vocab)}
+[data-mod="corpus"]{--mod:var(--corpus)}
+[data-mod="speak"]{--mod:var(--speak)}
+[data-mod="write"]{--mod:var(--warn)}
+[data-mod="mock"]{--mod:var(--mock)}
+[data-mod="timer"]{--mod:var(--timer)}
+[data-mod="ok"]{--mod:var(--ok)}
+[data-mod="err"]{--mod:var(--err)}
 [data-mod] .prog-bar-fill{background:var(--mod)}
 [data-mod] .page-title{color:var(--mod);border-left:4px solid var(--mod);padding-left:12px}
 [data-mod] .pill-tab.active,
@@ -3649,12 +3634,6 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,select:focu
 .pill-tab{border-radius:999px;font-weight:650}
 .pill-tab.active,.pill-tab.active:hover{background:var(--pl-gradient-pine);color:#fff;box-shadow:0 6px 14px -8px rgba(20,60,56,.6),inset 0 1px 0 rgba(255,255,255,.18)}
 html[data-theme="dark"] .pill-tab.active,html[data-theme="dark"] .pill-tab.active:hover{color:#fff}
-
-/* ── 顶栏：磨砂玻璃 + 更细的分隔线 ── */
-.hub-topbar{background:color-mix(in srgb,var(--surface) 82%,transparent);border-bottom-color:var(--pl-hair);box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 10px 24px -20px rgba(16,24,40,.28)}
-html[data-theme="dark"] .hub-topbar{background:color-mix(in srgb,#141b19 84%,transparent);box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 10px 24px -18px rgba(0,0,0,.6)}
-.tb-logo i{background:var(--pl-gradient-pine);box-shadow:0 6px 12px -6px rgba(12,54,47,.55)}
-.tb-search{background:color-mix(in srgb,var(--surface) 88%,transparent);border-color:var(--pl-hair);border-radius:12px}
 
 /* ── 侧栏外壳：松石渐变底 + 激活项深松石图标块 ── */
 .hub-side{background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 86%,var(--primary-50)) 0%,var(--surface) 280px);border-right-color:var(--pl-hair)}
