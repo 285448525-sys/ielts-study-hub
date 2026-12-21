@@ -853,6 +853,21 @@ html[data-theme="dark"] .wn-btn.ghost{background:var(--surface);border-color:var
 html[data-theme="dark"] .wn-btn.danger{color:#f08a7e;border-color:#5a2c28}
 html[data-theme="dark"] .wv-stat-bar span{color:var(--muted)}
 
+/* ===== 2026-12-21 单词页桌面布局修复 =====
+   ① 新版学习页已隐藏旧 .wv-study-side，但 #preStart 仍是 1.58fr/.92fr 两列网格
+      → .wv-new-study 被挤在左列，右侧留一大块空白。有 .wv-new-study 时改单列。
+   ② .wn-hero 是 flex 子项但默认 flex-shrink:1 + overflow:hidden，内容一多就被压成一条
+      → 固定 flex:none，让下面的 .wn-grid 去分剩余高度并内部滚动。
+   ③ 统计页 .wv-data 还带着旧版的固定高度 clamp(520..680px)，卡片被压到 240px，
+      「最近 7 天 / 最近 30 天」筛选条溢出卡片底边 → 改回自然高度。 */
+#studyView:not(.wd-exam) #preStart:has(> .wv-new-study:not([hidden])){grid-template-columns:minmax(0,1fr)}
+.wv-new-study .wn-hero{flex:none}
+@media(max-width:900px){
+  #studyView:not(.wd-exam) #preStart:has(> .wv-new-study:not([hidden])){display:flex;flex-direction:column;height:auto;gap:12px}
+}
+/* 统计页在 #bankView 容器里（不在 #studyView），所以按 .wb-pane.wv-data 写 */
+.wb-pane.wv-data{height:auto;min-height:0}
+.wb-pane.wv-data .wn-stat-grid{flex:none;min-height:0}
 /* ===== 2026-12-21 任务3：单词模块深色 / 三外观 / 移动交互修复 ===== */
 #studyView:not(.wd-exam) .wv-new-study .wn-hero{border-color:var(--line);background:radial-gradient(120% 150% at 100% 0%,var(--primary-soft-2) 0%,var(--surface) 54%)}
 .wn-ring{background:conic-gradient(var(--primary) calc(var(--p)*1%),var(--primary-soft-2) 0)}
