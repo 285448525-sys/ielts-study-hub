@@ -91,4 +91,30 @@
       });
     });
   });
+
+  /* 滚动进入：只做轻微位移，不隐藏内容；无脚本或减少动态时保持原样 */
+  var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if ('IntersectionObserver' in window && !prefersReduced) {
+    var revealNodes = [];
+    [
+      '.stats-card', '.pain-list', '.loop-demo', '.module', '.outcome-grid',
+      '.fit-strip', '.free-grid', '.faq-list', '.final-cta .wrap'
+    ].forEach(function (selector) {
+      Array.prototype.forEach.call(document.querySelectorAll(selector), function (el) {
+        el.classList.add('reveal');
+        revealNodes.push(el);
+      });
+    });
+    if (revealNodes.length) {
+      document.documentElement.classList.add('lp-motion');
+      var revealObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add('is-in');
+          revealObserver.unobserve(entry.target);
+        });
+      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+      revealNodes.forEach(function (el) { revealObserver.observe(el); });
+    }
+  }
 })();
