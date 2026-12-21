@@ -716,7 +716,7 @@ function topBarHtml(current){
        外观由 `--nav` 变体承载（28px 胶囊 / 12.5 字号 / 右 46px 让位 Ctrl K），与旧值逐项对齐。 */
     + '<label class="ui-field-search ui-field-search--nav" for="sideSearch">'
     + '<svg class="ui-field-search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>'
-    + '<input class="ui-field-search-in" type="text" id="sideSearch" placeholder="搜索功能、单词、句子" aria-label="搜索" autocomplete="off" title="输入中文搜功能；输入英文单词 AI 查词" />'
+    + '<input class="ui-field-search-in" type="text" id="sideSearch" placeholder="搜索功能、单词" aria-label="搜索" autocomplete="off" title="输入中文搜功能；输入英文单词 AI 查词" />'
     + '<kbd aria-hidden="true">Ctrl K</kbd>'
     + '<div class="ss-panel" id="ssPanel" hidden><div id="ssList"></div></div>'
     + '</label>'

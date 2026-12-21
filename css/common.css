@@ -3713,3 +3713,133 @@ html[data-theme="dark"] .top-nav{background:linear-gradient(180deg,color-mix(in 
 #mkToday .m-fbtn::before{content:'';position:absolute;inset:-7px 0}
 #mkToday .m-task .m-actbtn{position:relative}
 #mkToday .m-task .m-actbtn::before{content:'';position:absolute;inset:-7px}
+
+/* =========================================================================
+   2026-12-21 顶栏视觉升级 · 松石玻璃导航条（PINE & LIME）
+   只改外观：DOM / id / 交互 / 下拉面板 / 44px 高度（各页占位 calc 不动）全都不变。
+   颜色全部走现有 token，浅色、深色、cool / warm 三外观自动跟随。
+   ========================================================================= */
+.hub-topbar{
+  background:
+    radial-gradient(1100px 36px at 50% -8%,color-mix(in srgb,var(--primary-400) 18%,transparent),transparent 72%),
+    linear-gradient(180deg,color-mix(in srgb,var(--surface) 94%,transparent),color-mix(in srgb,var(--surface) 84%,transparent));
+  border-bottom:1px solid color-mix(in srgb,var(--primary-700) 12%,var(--pl-hair));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.72),0 12px 28px -24px rgba(12,54,47,.55);
+  -webkit-backdrop-filter:saturate(170%) blur(22px);
+  backdrop-filter:saturate(170%) blur(22px);
+}
+/* 底边一道极细的松石→青柠高光，做品牌签名但不抢内容 */
+.hub-topbar::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--primary-500) 42%,transparent) 20%,color-mix(in srgb,var(--pl-lime) 72%,var(--primary-400)) 50%,color-mix(in srgb,var(--primary-500) 42%,transparent) 80%,transparent);
+  opacity:.55}
+html[data-theme="dark"] .hub-topbar{
+  background:
+    radial-gradient(1100px 36px at 50% -8%,color-mix(in srgb,var(--primary-500) 16%,transparent),transparent 72%),
+    linear-gradient(180deg,color-mix(in srgb,#101715 94%,transparent),color-mix(in srgb,#141b19 86%,transparent));
+  border-bottom-color:color-mix(in srgb,var(--primary-400) 16%,rgba(255,255,255,.08));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 12px 28px -22px rgba(0,0,0,.7);
+}
+html[data-theme="dark"] .hub-topbar::after{opacity:.32}
+
+/* 品牌区：深松石渐变徽章 + 青柠角点 + HUB 小标 */
+.tb-logo{gap:8px;font-size:13px;font-weight:850;letter-spacing:.12em;color:var(--ink)}
+.tb-logo i{width:28px;height:28px;border-radius:9px;position:relative;
+  background:var(--pl-gradient-pine);color:#fff;
+  box-shadow:0 6px 14px -7px rgba(12,54,47,.7),inset 0 1px 0 rgba(255,255,255,.32)}
+.tb-logo i::after{content:'';position:absolute;right:-2px;bottom:-2px;width:9px;height:9px;border-radius:50%;
+  background:var(--pl-lime);border:2px solid var(--surface);
+  box-shadow:0 2px 5px -1px rgba(12,54,47,.35)}
+.tb-logo::after{content:'HUB';margin-left:1px;padding:2px 6px;border-radius:999px;
+  font-size:9px;font-weight:800;letter-spacing:.12em;line-height:1.25;
+  color:var(--primary-900);background:color-mix(in srgb,var(--pl-lime) 42%,var(--surface));
+  border:1px solid color-mix(in srgb,var(--primary-700) 16%,transparent)}
+html[data-theme="dark"] .tb-logo::after{color:var(--pl-lime);background:color-mix(in srgb,var(--pl-lime) 14%,var(--surface));border-color:color-mix(in srgb,var(--pl-lime) 26%,transparent)}
+
+/* 导航：玻璃托槽 + 药丸页签，当前页深松石渐变实底 */
+.tb-caps{gap:2px;padding:3px;border-radius:999px;
+  background:color-mix(in srgb,var(--primary-50) 52%,var(--surface));
+  border:1px solid color-mix(in srgb,var(--primary-700) 10%,var(--pl-hair));
+  box-shadow:inset 0 1px 2px rgba(16,24,40,.05),inset 0 1px 0 rgba(255,255,255,.65)}
+html[data-theme="dark"] .tb-caps{background:color-mix(in srgb,var(--primary-500) 7%,#141b19);border-color:color-mix(in srgb,var(--primary-400) 14%,rgba(255,255,255,.08));box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.tb-item{padding:6px 12px;border-radius:999px;font-size:13.5px;font-weight:650;color:var(--ink-2);
+  transition:color .18s var(--ds-ease),background .18s var(--ds-ease),box-shadow .18s var(--ds-ease),transform .18s var(--ds-ease)}
+.tb-item:hover{color:var(--primary-900);background:color-mix(in srgb,var(--surface) 82%,transparent)}
+html[data-theme="dark"] .tb-item:hover{color:var(--ink);background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.tb-item.on,.tb-item.on:hover,.tb-caps .tb-item.on.tb-open{color:#fff;background:var(--pl-gradient-pine);
+  box-shadow:0 4px 10px -8px rgba(12,54,47,.75),inset 0 1px 0 rgba(255,255,255,.24)}
+.tb-item.on::after{display:none}
+.tb-caps .tb-item.tb-open{color:var(--primary-900);background:color-mix(in srgb,var(--surface) 82%,transparent)}
+html[data-theme="dark"] .tb-caps .tb-item.tb-open{color:var(--ink);background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.tb-item:focus-visible{outline:none;box-shadow:0 0 0 3px var(--primary-soft)}
+.tb-more-btn svg{opacity:.7}
+
+/* 搜索框：30px 玻璃胶囊 + 主色图标 + 键帽质感 kbd */
+.tb-search{background:transparent;border-radius:0}
+.tb-search .ui-field-search--nav{height:30px;border-radius:999px;
+  background:color-mix(in srgb,var(--surface) 74%,var(--primary-50));
+  border:1px solid color-mix(in srgb,var(--primary-700) 12%,var(--pl-hair));
+  box-shadow:inset 0 1px 2px rgba(16,24,40,.045),0 1px 0 rgba(255,255,255,.55);
+  transition:border-color .18s,box-shadow .18s,background .18s}
+.tb-search .ui-field-search--nav:hover{border-color:color-mix(in srgb,var(--primary-500) 42%,var(--pl-hair));background:var(--surface)}
+.tb-search .ui-field-search--nav:focus-within{border-color:var(--primary-500);background:var(--surface);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--primary-500) 16%,transparent),inset 0 1px 2px rgba(16,24,40,.03)}
+html[data-theme="dark"] .tb-search .ui-field-search--nav{background:color-mix(in srgb,var(--surface) 80%,var(--primary-500) 8%);border-color:color-mix(in srgb,var(--primary-400) 16%,rgba(255,255,255,.08));box-shadow:inset 0 1px 2px rgba(0,0,0,.3)}
+html[data-theme="dark"] .tb-search .ui-field-search--nav:hover,
+html[data-theme="dark"] .tb-search .ui-field-search--nav:focus-within{background:var(--surface-2);border-color:var(--primary-500);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary-500) 18%,transparent)}
+/* 顶栏触屏机本来就不渲染（≤860 且粗指针 → 底部 dock），无需守 16px 防 iOS 放大；用 !important 压过 3528 行全局底线 */
+.tb-search #sideSearch{font-size:12.5px!important;letter-spacing:.01em}
+.tb-search .ui-field-search-in::placeholder{color:var(--muted)}
+html[data-theme="dark"] .tb-search .ui-field-search-in::placeholder{color:var(--n-600)}
+.tb-search .ui-field-search-ic{color:var(--primary-600)}
+html[data-theme="dark"] .tb-search .ui-field-search-ic{color:var(--primary-300)}
+.tb-search kbd{height:18px;display:inline-flex;align-items:center;border-radius:6px;padding:0 5px;
+  border-color:color-mix(in srgb,var(--primary-700) 12%,var(--line));
+  background:color-mix(in srgb,var(--surface) 70%,var(--primary-50));
+  box-shadow:0 1px 0 rgba(16,24,40,.08);color:var(--muted)}
+html[data-theme="dark"] .tb-search kbd{background:var(--surface-2);border-color:rgba(255,255,255,.1);box-shadow:0 1px 0 rgba(0,0,0,.4);color:var(--n-600)}
+
+/* 右侧玻璃圆钮：铃铛 + 渐变环头像 */
+.tb-right{gap:8px}
+.bell{width:30px;height:30px;border-radius:50%;color:var(--ink-2);
+  background:color-mix(in srgb,var(--surface) 72%,var(--primary-50));
+  border:1px solid color-mix(in srgb,var(--primary-700) 10%,var(--pl-hair));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6);
+  transition:transform .16s var(--ds-ease),border-color .16s,background .16s,color .16s}
+.bell:hover{background:var(--surface);color:var(--primary-700);border-color:color-mix(in srgb,var(--primary-500) 45%,var(--pl-hair));transform:translateY(-1px)}
+html[data-theme="dark"] .bell{background:color-mix(in srgb,var(--surface) 82%,var(--primary-500) 7%);border-color:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.05);color:var(--ink-2)}
+html[data-theme="dark"] .bell:hover{background:var(--surface-2);color:var(--primary-300);border-color:color-mix(in srgb,var(--primary-400) 40%,rgba(255,255,255,.1))}
+.bell .dot{top:-2px;right:-2px}
+.tb-me{width:30px;height:30px;border:0;padding:2px;border-radius:50%;
+  background:var(--pl-gradient-pine);
+  box-shadow:0 5px 12px -8px rgba(12,54,47,.65),inset 0 1px 0 rgba(255,255,255,.25);
+  transition:transform .16s var(--ds-ease),box-shadow .16s}
+.tb-me:hover{transform:translateY(-1px);box-shadow:0 8px 16px -8px rgba(12,54,47,.7)}
+.tb-me img{border-radius:50%;background:var(--surface)}
+.tb-me--guest{color:#e9fbf7}
+.tb-me--guest svg{color:#e9fbf7}
+.tb-me[aria-expanded="true"]{box-shadow:0 0 0 3px var(--primary-soft),0 5px 12px -8px rgba(12,54,47,.65)}
+
+/* 窄桌面/窄屏：药丸缩紧，保证 768 宽仍能一屏放下 9 项导航 + 搜索 + 铃铛 + 头像 */
+@media (max-width:1100px){
+  .tb-logo::after{display:none}
+  .tb-caps{gap:2px}
+  .tb-item{padding:5px 8px;font-size:12.5px}
+}
+@media (max-width:860px){
+  .hub-topbar{gap:10px;padding-left:14px;padding-right:14px}
+  .tb-right{gap:8px}
+  .tb-item{padding:5px 7px}
+  .bell,.tb-me{width:28px;height:28px}
+  .tb-search kbd{display:none}
+}
+@media (max-width:740px){
+  .hub-topbar{gap:8px;padding-left:12px;padding-right:12px}
+  .tb-logo i{width:26px;height:26px}
+  .tb-right{gap:6px}
+  .tb-search .ui-field-search--nav{height:28px}
+  .bell,.tb-me{width:28px;height:28px}
+}
+/* 极窄桌面窗口（触屏手机已整条隐藏）：96px 搜索框放不下占位文案 → 只留放大镜，避免半截字 */
+@media (max-width:480px){
+  .tb-search #sideSearch::placeholder{color:transparent}
+}
