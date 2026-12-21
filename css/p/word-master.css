@@ -181,3 +181,9 @@
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 html[data-theme="dark"] .wd-today-card, html[data-theme="dark"] .wv-study-side, html[data-theme="dark"] .wv-current, html[data-theme="dark"] .wv-word, html[data-theme="dark"] .wv-book-list, html[data-theme="dark"] .wv-book-row, html[data-theme="dark"] .wv-book-detail, html[data-theme="dark"] .wv-book-import, html[data-theme="dark"] .wv-stat-panel, html[data-theme="dark"] .wv-modal-card, html[data-theme="dark"] .wv-mode-grid button, html[data-theme="dark"] .wv-step button{background:#202725;color:#dce5e1;border-color:#38443f}
 html[data-theme="dark"] .wv-current, html[data-theme="dark"] .wv-word-open, html[data-theme="dark"] .wv-book-copy h3, html[data-theme="dark"] .wv-book-number b, html[data-theme="dark"] .wv-book-stats b, html[data-theme="dark"] .wv-panel-head, html[data-theme="dark"] .wv-stat-sum b, html[data-theme="dark"] .wv-word-title, html[data-theme="dark"] .wv-setting-row{color:#dce5e1}
+
+/* 2026-12-21 词库商城视图：共用壳原本为全屏书架把 hub-main 内距压成 0，
+   商城网格贴着侧栏和视口右缘。仅商城态补回桌面留白，不影响书架/学习态满高布局。 */
+@media(min-width:861px){
+  main.container:has(> .hub-shell):has(#bankView:not([hidden])):has(#vMall:not([hidden])) .hub-main{padding:20px 24px 24px}
+}
