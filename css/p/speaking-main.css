@@ -482,7 +482,7 @@ html[data-theme="dark"] .spt-mock-part:before{color:rgba(124,202,194,.07)}
    2026-12-21 官网级视觉对齐（口语）：工具栏 44px、板块 20px 圆角、青柠主按钮，
    与落地页/内页首页/写作页统一松石+青柠语言；只覆写外观，不动 DOM/JS 与考场态。
    ========================================================================= */
-body[data-shell="top"] .hub-main{padding:22px 28px 48px}
+body[data-shell="top"] .hub-main{padding:16px 22px 40px}
 #listView .sp-toolbar{gap:12px;margin-bottom:16px}
 #listView .sp-toolbar .sp-part-seg{height:46px;padding:4px;border-radius:13px;background:var(--surface-2)}
 #listView .sp-toolbar .sp-part-seg button,#listView .sp-toolbar .sp-part-seg button+button{height:36px;min-height:36px;min-width:78px;border-radius:9px;font-size:12.5px}

@@ -231,7 +231,7 @@ html[data-theme="dark"] .wr-qstart { color:#06211f; }
    2026-12-21 官网级视觉对齐（写作）：工具栏 44px、列表 20px 圆角、青柠主按钮，
    与落地页/内页首页保持同一套松石+青柠语言；只覆写外观，不动 DOM/JS 与考场态。
    ========================================================================= */
-body[data-shell="top"]:not(.exam-fullscreen) main.container>.hub-shell>.hub-main{padding:22px 28px 48px}
+body[data-shell="top"]:not(.exam-fullscreen) main.container>.hub-shell>.hub-main{padding:16px 22px 40px}
 .wr-seg{padding:4px;border-radius:13px;gap:3px}
 .wr-seg button{min-height:36px;padding:0 16px;border-radius:9px;font-size:12.5px}
 .wr-own,.wr-qsearch,.wr-field-search{min-height:44px;height:44px;border-radius:12px}
@@ -283,7 +283,7 @@ html[data-theme="dark"] .wr-qrow .wr-qstart,html[data-theme="dark"] .wr-qrow:hov
 .wr-empty-actions .wr-btn{min-height:44px;padding:0 18px;border-radius:12px}
 
 @media(max-width:860px){
-  body[data-shell="top"]:not(.exam-fullscreen) main.container>.hub-shell>.hub-main{padding:12px 14px 30px}
+  body[data-shell="top"]:not(.exam-fullscreen) main.container>.hub-shell>.hub-main{padding:12px 12px 30px}
   .wr-mobile-tabs{padding:4px;border-radius:14px;margin-bottom:14px}
   .wr-mobile-tabs button{height:40px;font-size:12.5px;border-radius:10px}
   .wr-qbank-bar{gap:10px}
