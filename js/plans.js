@@ -2194,8 +2194,11 @@ function syncSkeleton(date, isToday, items, done, total, pct){
       var days = cd.daysLeft;
       var ph = (typeof diagPhaseOf === 'function') ? diagPhaseOf(days) : null;
       var week = Math.max(1, Math.ceil(days / 7));
-      if(chip) chip.textContent = ph ? ph.label : '备考中';
-      if(timeEl) timeEl.innerHTML = '距考试 <b>' + days + '</b> 天 · 倒数第 ' + week + ' 周';
+      var examPast = days < 0;
+      if(chip) chip.textContent = examPast ? '考试已结束' : (ph ? ph.label : '备考中');
+      if(timeEl) timeEl.innerHTML = examPast
+        ? '已考完 <b>' + (-days) + '</b> 天 · 可在设置里填下一场考试'
+        : '距考试 <b>' + days + '</b> 天 · 倒数第 ' + week + ' 周';
       /* 本周重点：与 renderPhaseBar 完全同一套（只聚合 AI 生成项，手动项没 module 不参与） */
       if(focusEl){
         var focusTxt = '';
@@ -2621,8 +2624,10 @@ function renderPhaseBar(){
   host.hidden = false;
   host.className = 'phase-bar';
   host.innerHTML = '<div class="pb-line">'
-    + '<span class="pb-badge ph-' + (ph ? ph.k : 'foundation') + '">' + (ph ? ph.label : '备考中') + '</span>'
-    + '<span class="pb-time">距考试 ' + days + ' 天 · 倒数第 ' + week + ' 周</span>'
+    + (days < 0
+      ? '<span class="pb-badge ph-safeguard">考试已结束</span><span class="pb-time">已考完 ' + (-days) + ' 天 · 可在设置里填下一场考试</span>'
+      : '<span class="pb-badge ph-' + (ph ? ph.k : 'foundation') + '">' + (ph ? ph.label : '备考中') + '</span>'
+        + '<span class="pb-time">距考试 ' + days + ' 天 · 倒数第 ' + week + ' 周</span>')
     + focusHtml
     + '</div>';
 }
