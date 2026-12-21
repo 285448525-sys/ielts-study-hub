@@ -19,33 +19,11 @@ body.shell-unify{
   --su-heading:var(--primary-900);
   --su-teal:var(--primary-700);
   --su-teal-2:var(--primary-600);
-  --su-lime:#D7F36A;
-  --su-on-dark:#F7F7F4;
+  --su-lime:var(--pl-lime);
+  --su-on-dark:var(--on-bright-primary);
   --su-warm-soft:var(--primary-50);
   background:var(--su-paper);
   color:var(--su-ink);
-}
-/* 点缀色也随外观收敛：冷色与暖灰不再沿用高亮荧光黄绿。 */
-[data-scheme="cool"] body.shell-unify{--su-lime:#DCE8C8}
-[data-scheme="warm"] body.shell-unify{--su-lime:#E2E7C4}
-html[data-theme="dark"] body.shell-unify{
-  --su-paper:#111512;
-  --su-paper-2:#161B17;
-  --su-card:#1A1F1B;
-  --su-card-2:#222823;
-  --su-ink:#F1F0E7;
-  --su-ink-2:#B9C1B9;
-  --su-muted:#89938A;
-  --su-line:#303831;
-  --su-line-2:#445047;
-  --su-green:#2F7F76;
-  --su-green-2:#256B64;
-  --su-heading:#DFF5EF;
-  --su-teal:#69C4B8;
-  --su-teal-2:#8ED8CD;
-  --su-lime:#C7E85F;
- --su-on-dark:#FFFFFF;   /* 深色下绿底上的反白字，纯白压深绿才够 AA */
-  --su-warm-soft:#1D231D;
 }
 
 /* 五页共用：尺寸完全沿用全站原外壳（44px 顶栏、原 container 宽度与留白）。
@@ -69,7 +47,6 @@ html[data-theme="dark"] body.shell-unify{
   margin:0;font-size:clamp(28px,3.1vw,42px);line-height:1.16;
   font-weight:760;letter-spacing:-.035em;color:var(--su-heading);
 }
-html[data-theme="dark"] .su-page-head h1{color:var(--su-ink)}
 .su-page-head p{
   max-width:720px;margin:10px 0 0;font-size:14px;line-height:1.75;color:var(--su-ink-2);
 }
@@ -87,7 +64,7 @@ html[data-theme="dark"] .su-page-head h1{color:var(--su-ink)}
   border-radius:6px;background:var(--su-card-2);color:var(--su-ink-2);
   font-size:11.5px;font-weight:650;line-height:1.3;
 }
-.su-tag.lime{background:var(--su-lime);color:#21310B}
+.su-tag.lime{background:var(--su-lime);color:var(--on-lime)}
 .su-tag.green{background:var(--su-green);color:var(--su-on-dark)}
 .su-dot{width:6px;height:6px;border-radius:50%;background:var(--su-teal);flex:none}
 .su-dot.lime{background:var(--su-lime)}
@@ -110,11 +87,13 @@ html[data-theme="dark"] .su-page-head h1{color:var(--su-ink)}
 }
 .su-card.dark .su-kicker{color:var(--su-lime)}
 .su-card.dark .su-kicker::before{background:var(--su-lime)}
+[data-theme="dark"] .su-card.dark .su-kicker{color:var(--su-on-dark)}
+[data-theme="dark"] .su-card.dark .su-kicker::before{background:var(--su-on-dark)}
 .su-card.dark h2,.su-card.dark h3{color:var(--su-on-dark)}
-.su-card.dark p,.su-card.dark li{color:rgba(247,246,240,.8)}
-.su-card.dark .su-muted{color:rgba(247,246,240,.62)}
+.su-card.dark p,.su-card.dark li{color:var(--su-on-dark);opacity:.82}
+.su-card.dark .su-muted{color:var(--su-on-dark);opacity:.68}
 .su-card h2{margin:0;font-size:clamp(20px,2vw,26px);line-height:1.25;font-weight:740;letter-spacing:-.025em;color:var(--su-heading)}
-html[data-theme="dark"] .su-card h2{color:var(--su-ink)}
+html[data-theme="dark"] .su-card:not(.dark) h2{color:var(--su-ink)}
 .su-card h3{margin:0;font-size:15px;font-weight:700;color:var(--su-ink)}
 .su-muted{color:var(--su-muted)}
 .su-note{margin:12px 0 0;font-size:12.5px;line-height:1.75;color:var(--su-muted)}
@@ -140,8 +119,8 @@ html[data-theme="dark"] .su-card h2{color:var(--su-ink)}
 .su-btn:active{transform:translateY(1px)}
 .su-btn-primary{background:var(--su-green);border-color:var(--su-heading);color:var(--su-on-dark)}
 .su-btn-primary:hover{background:var(--su-green-2);border-color:var(--su-green-2);color:var(--su-on-dark)}
-.su-btn-lime{background:var(--su-lime);border-color:var(--su-lime);color:#21310B}
-.su-btn-lime:hover{background:#CDEB5A;border-color:#CDEB5A;color:#21310B}
+.su-btn-lime{background:var(--su-lime);border-color:var(--su-lime);color:var(--on-lime)}
+.su-btn-lime:hover{background:#CDEB5A;border-color:#CDEB5A;color:var(--on-lime)}
 .su-btn-ghost{background:transparent}
 .su-btn-block{width:100%}
 .su-btn[disabled]{opacity:.48;cursor:not-allowed;transform:none}
@@ -247,8 +226,8 @@ html[data-theme="dark"] .su-pay-tab.on{color:var(--su-ink)}
 .su-mat .su-mat-right{position:sticky;top:84px}
 .su-mat .su-cta-list{display:grid;gap:10px;margin-top:18px}
 .su-mat .su-cta-list .su-btn{width:100%;min-height:46px;justify-content:space-between;padding:0 14px}
-.su-mat .su-cta-list .su-btn-primary{background:var(--su-lime);border-color:var(--su-lime);color:#21310B}
-.su-mat .su-cta-list .su-btn-primary:hover{background:#CDEB5A;border-color:#CDEB5A;color:#21310B}
+.su-mat .su-cta-list .su-btn-primary{background:var(--su-lime);border-color:var(--su-lime);color:var(--on-lime)}
+.su-mat .su-cta-list .su-btn-primary:hover{background:#CDEB5A;border-color:#CDEB5A;color:var(--on-lime)}
 .su-mat .su-cta-list .su-btn-ghost{border-color:rgba(247,246,240,.22);color:var(--su-on-dark)}
 .su-mat .su-cta-list .su-btn-ghost:hover{border-color:var(--su-lime);color:var(--su-lime)}
 .su-mat .su-cta-list .su-btn svg{width:15px;height:15px;flex:none}
@@ -265,7 +244,7 @@ html[data-theme="dark"] .su-pay-tab.on{color:var(--su-ink)}
 .su-plans .su-task-line{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--su-line);font-size:12.5px;color:var(--su-ink-2)}
 .su-plans .su-task-line:first-child{border-top:0}
 .su-plans .su-task-line .cb{width:18px;height:18px;border-radius:50%;border:1px solid var(--su-line-2);flex:none;display:grid;place-items:center;color:var(--su-teal);font-size:10px}
-.su-plans .su-task-line.done .cb{background:var(--su-lime);border-color:var(--su-lime);color:#21310B}
+.su-plans .su-task-line.done .cb{background:var(--su-lime);border-color:var(--su-lime);color:var(--on-lime)}
 .su-plans .su-task-line.done .tx{text-decoration:line-through;color:var(--su-muted)}
 .su-plans .su-task-line .tx{min-width:0;flex:1;line-height:1.45}
 .su-plans .su-plan-side{display:flex;flex-direction:column;justify-content:space-between;gap:18px}
@@ -320,7 +299,8 @@ html[data-theme="dark"] .su-help .su-chip.on{background:var(--su-teal);border-co
 .su-help .su-help-side{display:grid;gap:14px}
 .su-help .su-help-side .su-card{padding:18px}
 .su-help .su-help-side h2{font-size:20px;margin-bottom:8px}
-.su-help .su-help-side p{font-size:12px;line-height:1.7;color:var(--su-muted);margin:0}
+.su-help .su-help-side p{font-size:12px;line-height:1.7;margin:0}
+.su-help .su-help-side .su-card:not(.dark) p{color:var(--su-muted)}
 .su-help .su-help-side .su-btn{width:100%;margin-top:10px}
 .su-help .su-help-empty{display:none;padding:26px 18px;text-align:center;font-size:12.5px;color:var(--su-muted);border:1px dashed var(--su-line);border-radius:10px}
 
@@ -345,7 +325,7 @@ html[data-theme="dark"] .su-vip .su-vip-status .kv-status div[style*="font-weigh
   padding:20px 18px;
 }
 .su-vip #vipPlans .plan-name{font-size:14px;font-weight:740;color:var(--su-ink)}
-.su-vip #vipPlans .plan-badge{position:absolute;top:-9px;right:12px;background:var(--su-lime);color:#21310B;border-radius:5px;padding:2px 7px;font-size:9.5px;font-weight:800;letter-spacing:.04em}
+.su-vip #vipPlans .plan-badge{position:absolute;top:-9px;right:12px;background:var(--su-lime);color:var(--on-lime);border-radius:5px;padding:2px 7px;font-size:9.5px;font-weight:800;letter-spacing:.04em}
 .su-vip #vipPlans .plan-price{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin:8px 0 0}
 .su-vip #vipPlans .plan-price-num{font-size:26px;line-height:1;font-weight:780;letter-spacing:-.04em;color:var(--su-heading);font-variant-numeric:tabular-nums}
 .su-vip #vipPlans .plan-card--featured .plan-price-num{font-size:32px}

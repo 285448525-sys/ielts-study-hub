@@ -216,24 +216,28 @@ ready(() => {
     var _box = _schemeTabs[0].parentElement;
     if(!_box || _box.__setSchemeBound) return;
     _box.__setSchemeBound = true;
+    function paintSchemeTabs(v){
+      _schemeTabs.forEach(function(x){
+        var on = x.getAttribute('data-scheme') === v;
+        x.classList.toggle('on', on);
+        x.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+    }
     _schemeTabs.forEach(function(b){
       b.addEventListener('click', function(){
         var v = b.getAttribute('data-scheme') || 'ink';
-        _schemeTabs.forEach(function(x){
-          var on = x === b;
-          x.classList.toggle('on', on);
-          x.setAttribute('aria-checked', on ? 'true' : 'false');
-        });
+        paintSchemeTabs(v);
         try{ localStorage.setItem('hub_theme_scheme', v); }catch(e){}
-        try{ document.documentElement.setAttribute('data-scheme', v); }catch(e){}
+        /* 主题属性只由公共 applyScheme 写：ink 删除属性，cool / warm 写属性。
+           页面层不再直接 setAttribute，避免 ink 同时存在两套写入口径。 */
+        try{ if(typeof applyScheme === 'function') applyScheme(); }catch(e){}
         try{ if(typeof toast === 'function') toast('主题外观已切换'); }catch(e){}
       });
     });
-    /* 进页面就应用一次（本机存过才应用，缺省 ink 不写属性 —— 与「老用户零感知」一致） */
+    /* 初始化同时恢复属性所对应的选中态；ink / 非法值统一按缺省 ink。 */
     var _saved = localStorage.getItem('hub_theme_scheme');
-    if(_saved === 'cool' || _saved === 'warm'){
-      document.documentElement.setAttribute('data-scheme', _saved);
-    }
+    if(_saved !== 'cool' && _saved !== 'warm') _saved = 'ink';
+    paintSchemeTabs(_saved);
   })();
 
   /* ═══ SET-1（10-26）· 身份卡「点用户名就地改名」 ═══

@@ -6,55 +6,20 @@
 <meta name="robots" content="noindex, nofollow" />
 <title>站长面板 · 雅思备考站</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-<script>
-/* ===== B-NEW-DARK3b：尽早决定主题，防闪白 =====
-   必须放在 <style> 之前、head 里同步执行 —— 放 body 末尾会先白后黑闪一下。
-   取值口径与站点一致：读 DATA.settings.theme（在 localStorage 的 ielts_study_hub_v1 里），
-   'auto' 才读系统偏好。**不接 common.js**（会带进一堆依赖和副作用，后台自用不值得）。
-   ⚠️ 读不到 key 就按 light 走（后台不该因为前台还没初始化就变深）。 */
-(function(){
-  var t = 'light';
-  try{
-    var d = JSON.parse(localStorage.getItem('ielts_study_hub_v1') || '{}');
-    t = (d && d.settings && d.settings.theme) || 'light';
-  }catch(e){}
-  if(t === 'auto'){
-    try{ t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }catch(e){ t = 'light'; }
-  }
-  if(t !== 'dark') t = 'light';
-  document.documentElement.setAttribute('data-theme', t);
-})();
-</script>
+<script src="js/theme-boot.js?v=20261221a"></script>
+<link rel="stylesheet" href="css/common-theme.css?v=20261221a" />
 <style>
 :root{
-  /* 颜色：只有 teal 一个强调色（按钮/链接/图表线），其余全是中性灰 + 三个状态色 */
-  --teal:#2c7873; --teal-d:#235e5a; --teal-50:#eef7f6; --teal-bd:#cfe8e5;
-  --ink:#141a1c; --ink2:#5b6570; --ink3:#5f6871;
-  --line:#e6eaec; --line2:#dfe4e6; --bg:#f5f7f8; --surface:#fbfcfc;
-  --warn:#8a6318; --warn-bg:#fdf6e7; --warn-bd:#f0e0bd;
-  --bad:#b3352a; --bad-bg:#fdf0ee; --ok:#2e8b57; --ok-bg:#f3faf5;
-  /* B-NEW-DARK3b（10-25）：补「面板次级底 + 三个状态描边」两档。
-     这两个位置原来全是写死的 #fff / 浅灰 / #cfd8dc / #e8c4bf，深色下一个变量都翻不过来。 */
-  --surface-2:#f2f5f6;          /* 表头 / 斑马 / 内嵌面板的次级底 */
-  --panel:#fff;                 /* 原来写死 #fff 的那批（顶栏 / 卡片 / 输入框 / 按钮）——
-                                   浅色必须仍是纯白，不能拿 --surface 顶（那是 #fbfcfc，会整体变灰一档） */
-  --bad-bd:#e8c4bf; --ok-bd:#cfe8d6;
+  /* 颜色全部来自 common.css；后台只保留自己的语义别名与尺寸。 */
+  --teal:var(--primary); --teal-d:var(--primary-800); --teal-50:var(--primary-50); --teal-bd:var(--primary-200);
+  --ink:var(--n-900); --ink2:var(--n-600); --ink3:var(--n-600);
+  --line:var(--n-300); --line2:var(--n-400); --bg:var(--n-200); --surface:var(--n-0);
+  --warn:var(--warn-ink); --warn-bg:var(--warn-soft); --warn-bd:var(--warn);
+  --bad:var(--err-text); --bad-bg:var(--err-bg); --ok:var(--ok-text);
+  --surface-2:var(--n-50);
+  --panel:var(--n-0);
+  --bad-bd:var(--err); --ok-bd:var(--ok);
   --r:10px;
-}
-
-/* ===== B-NEW-DARK3b：深色档 =====
-   只重定义上面这些变量，页面其余 100+ 处 var(--xxx) 一处都不用改。
-   🔴 状态色（warn/bad/ok）在深色下**必须提亮**：照搬浅色的深黄/深红压深底 = 看不见，
-      这是深色改造最常翻车的地方，三档都换成了亮一版的同色相。 */
-[data-theme="dark"]{
-  --teal:#5cb3ab; --teal-d:#7ccac2; --teal-50:#12211f; --teal-bd:#1f3a37;
---ink:#e8eaec; --ink2:#a3aab2; --ink3:#848c95;  /* 深色下面板底上的次级字，#7a828b 差一档到 AA，提亮到 5.1:1 */
-  --line:#2a2e33; --line2:#33383e; --bg:#0e1012; --surface:#181b1e;
-  --surface-2:#1f2327;
-  --panel:#181b1e;
-  --warn:#e0b45c; --warn-bg:#2a2214; --warn-bd:#4a3b1f;
-  --bad:#f08a7e; --bad-bg:#2a1614; --bad-bd:#4a2a26;
-  --ok:#6ec98f; --ok-bg:#122a1a; --ok-bd:#1f4a2e;
 }
 *{box-sizing:border-box}
 body{

@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<script src="js/theme-boot.js?v=20261221a"></script>
+<link rel="stylesheet" href="css/common-theme.css?v=20261221a" />
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; base-uri 'none'" />
 <!-- frame-ancestors 只由 HTTP 响应头下发（CF Pages 根目录 _headers）：按 CSP 规范它写在 meta 里会被浏览器忽略 -->
@@ -11,29 +13,12 @@
 <title>错题本已迁移 · 雅思备考 Hub</title>
 <meta name="robots" content="noindex, follow" />
 <style>
-  /* ── KIMI-P8-8（10-25）：迁移提示页按 Kimi 稿重做 ──
-     样子稿 design/kimi-visual-upgrade-2026-10-25/08-errorbook.html。
-     本页是**纯跳转页**：不引 common.css、不进 SW、无主题的共享脚本，所以无法靠站内的
-     data-theme 翻深色 → 深色档改用 prefers-color-scheme 跟随系统（不让已存在的 token 变死 CSS）。
-     红线：CSP meta / 三个 no-cache meta / noindex / 自动跳转脚本 / 目标地址 corpus.html#eb
-     五件事一个字没改；这里只改这一屏的长相。
-     稿子是设计稿，右下角有「切到深色」按钮 + 视觉说明脚注 + 顶部「样子稿」条 —— 那是给评审用的，
-     不进正式页（正式页没主题开关，也没地方放脚注）。 */
+  /* 纯跳转页仍保留原 CSP / 自动跳转；颜色改由 common-theme.css 的公共变量层提供。 */
   :root{
-    --bg:#f4f5f3;--card:#fff;--soft:#f7f9f8;--line:#e2e6e4;--ink:#263c39;--muted:#62716e;--title:#173e3a;
-    --teal:#3a9a93;--teal-d:#2c7873;--teal-s:#eef7f6;--light:#5cb3ab;
-    /* 按钮字色单独成变量：深色档底是亮青 #7ccac2，白字在上面只有 1.89:1（等于看不见）
-       → 按站内既定「亮青底配深字」口径换 #173e3a（7.22:1）。放在变量里，深浅两档同源同构。 */
-    --on-btn:#ffffff;
-    --shadow:0 1px 2px #173e3a04,0 8px 24px -12px #173e3a14;
-  }
-  @media(prefers-color-scheme:dark){
-    :root{
-      --bg:#101615;--card:#19201f;--soft:#202a28;--line:#34413e;--ink:#e6ecea;--muted:#a1b0ac;--title:#edf4f2;
-      --teal:#5cb3ab;--teal-d:#7ccac2;--teal-s:#223431;--light:#7ccac2;
-      --on-btn:#173e3a;
-      --shadow:0 1px 2px #0003;
-    }
+    --bg:var(--n-200);--card:var(--n-0);--soft:var(--n-50);--line:var(--n-300);--ink:var(--n-800);--muted:var(--n-600);--title:var(--n-900);
+    --teal:var(--primary-500);--teal-d:var(--primary);--teal-s:var(--primary-50);--light:var(--primary-300);
+    --on-btn:var(--on-bright-primary);
+    --shadow:var(--pl-shadow-card);
   }
   *{box-sizing:border-box}
   body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);

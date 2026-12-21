@@ -20,53 +20,24 @@
 <meta name="twitter:image" content="https://yasihub.com/img/landing/plans-demo.png?v=933">
 <link rel="canonical" href="https://yasihub.com/">
 <title>雅思备考 Hub｜今天该练什么，打开就知道</title>
-<script>
-/* 落地页只读取外观与深浅主题；不引入全站脚本，也不改变站内设置。 */
-(function(){
-  try{
-    var s=localStorage.getItem('hub_theme_scheme');
-    if(s==='cool'||s==='warm') document.documentElement.setAttribute('data-scheme',s);
-    var t=null;
-    try{
-      var raw=localStorage.getItem('ielts_study_hub_v1');
-      if(raw){ var d=JSON.parse(raw); if(d&&d.settings&&d.settings.theme) t=d.settings.theme; }
-    }catch(e){}
-    if(t==='dark') document.documentElement.setAttribute('data-theme','dark');
-    else if(t==='auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.setAttribute('data-theme','dark');
-  }catch(e){}
-})();
-</script>
+<script src="js/theme-boot.js?v=20261221a"></script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebSite","name":"雅思备考 Hub","url":"https://yasihub.com/","description":"雅思机考备考站：阅读听力练习、口语题库、写作模板、每日清单、AI 批改和成绩回顾。","inLanguage":"zh-CN"}
 </script>
+<link rel="stylesheet" href="css/common-theme.css?v=20261221a">
 <link rel="stylesheet" href="css/p/landing-fonts.css?v=20261221a">
 <style>
 :root{
-  --pine-950:#08231f;--pine-900:#0c352f;--pine-800:#11443d;--pine-700:#16564e;--pine-600:#1e6c63;
-  --teal:#237c73;--teal-deep:#1b655e;--lime:#d9f277;--lime-2:#e9fb9f;
-  --ink:#0f2f2b;--ink-2:#1f4640;--muted:#546863;
-  --paper:#f5f6f0;--paper-2:#edf2ea;--card:#ffffff;--line:#dfe6dd;--line-2:#cfdad1;--mint:#e8f1e8;
-  --hero-text:#f4fbf8;--hero-muted:#bcd7d0;--hero-faint:#a7c8c0;
+  /* 公共色由 common.css 经 common-theme.css 注入；这里只保留落地页语义别名。 */
+  --pine-950:var(--primary-900);--pine-900:var(--primary-900);--pine-800:var(--primary-800);--pine-700:var(--primary-700);--pine-600:var(--primary-600);
+  --teal:var(--primary);--teal-deep:var(--primary-800);--lime:var(--pl-lime);--lime-2:var(--pl-lime-2);
+  --paper:var(--bg);--paper-2:var(--pl-mint);--card:var(--surface);--line-2:var(--n-400);--mint:var(--pl-mint);
+  --hero-text:var(--pl-hero-text);--hero-muted:var(--pl-hero-muted);--hero-faint:var(--pl-hero-faint);
   --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   --num:"Manrope","Noto Sans SC",system-ui,sans-serif;
   --ease:cubic-bezier(.23,1,.32,1);
-  --shadow-card:0 1px 2px rgba(12,45,40,.04),0 10px 24px -16px rgba(12,45,40,.14),0 32px 64px -44px rgba(12,45,40,.30);
-  --shadow-hover:0 2px 4px rgba(12,45,40,.05),0 18px 34px -18px rgba(12,45,40,.22);
-}
-[data-scheme="cool"]{
-  --ink:#1f3547;--ink-2:#2d475d;--muted:#56656f;--teal:#3f6781;--teal-deep:#355a72;
-  --paper:#f2f5f6;--paper-2:#e8eef2;--line:#d9e3e9;--line-2:#c8d6df;--mint:#e9f0f4;--lime:#d7e5c9;--lime-2:#e4eed6;
-}
-[data-scheme="warm"]{
-  --ink:#2c332a;--ink-2:#414b3b;--muted:#5e6557;--teal:#4f5946;--teal-deep:#424c3c;
-  --paper:#f5f3ec;--paper-2:#ebeee2;--line:#e1e4d7;--line-2:#cfd4c5;--mint:#edefe3;--lime:#e0e6ba;--lime-2:#edf0cf;
-}
-[data-theme="dark"]{
-  --ink:#e9f2ef;--ink-2:#c6d8d3;--muted:#93a8a2;
-  --paper:#0b1211;--paper-2:#101917;--card:#131c1a;--line:#22302d;--line-2:#2d3f3b;--mint:#13221f;
-  --teal:#6cc0b7;--teal-deep:#7bcfc6;
-  --shadow-card:0 1px 2px rgba(0,0,0,.45),0 24px 48px -30px rgba(0,0,0,.8);
-  --shadow-hover:0 2px 4px rgba(0,0,0,.5),0 22px 40px -24px rgba(0,0,0,.85);
+  --shadow-card:var(--pl-shadow-card);
+  --shadow-hover:var(--pl-shadow-hover);
 }
 
 *{box-sizing:border-box}
@@ -86,7 +57,7 @@ h1,h2,h3{text-wrap:balance}
 .btn:hover{transform:translateY(-2px)}
 .btn:hover svg{transform:translateX(3px)}
 .btn:active{transform:translateY(0) scale(.98)}
-.btn-lime{background:linear-gradient(135deg,var(--lime-2) 0%,var(--lime) 62%,#cdee63 100%);color:#0d302b;box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 14px 28px -14px rgba(217,242,119,.6)}
+.btn-lime{background:linear-gradient(135deg,var(--lime-2) 0%,var(--lime) 62%,var(--pl-lime) 100%);color:var(--on-lime);box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 14px 28px -14px rgba(217,242,119,.6)}
 .btn-lime:hover{box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 18px 32px -14px rgba(217,242,119,.75)}
 .btn-dine{background:linear-gradient(135deg,var(--pine-800) 0%,var(--pine-700) 52%,var(--teal) 100%);color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 12px 22px -12px rgba(11,50,44,.6)}
 .btn-dine:hover{box-shadow:0 16px 28px -12px rgba(11,50,44,.72)}
@@ -112,7 +83,7 @@ h1,h2,h3{text-wrap:balance}
   background:
     radial-gradient(1100px 600px at 86% -12%,rgba(217,242,119,.20),transparent 56%),
     radial-gradient(900px 560px at -12% 112%,rgba(35,124,115,.50),transparent 62%),
-    linear-gradient(150deg,#092722 0%,#0d3731 44%,#134c45 76%,#1a6057 100%)}
+    var(--pl-gradient-pine)}
 .hero::before{content:"";position:absolute;inset:0;pointer-events:none;
   background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
   background-size:54px 54px;

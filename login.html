@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#3a9a93" />
 <title>登录 · 雅思备考站</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="css/common-theme.css?v=20261221a" />
 <link rel="stylesheet" href="css/p/login.css?v=20261221b" />
 <meta name="description" content="登录 / 注册：登录后可使用站内 AI 功能，并跨设备同步学习数据。" />
 <link rel="canonical" href="https://yasihub.com/login" />
@@ -14,21 +15,7 @@
 <meta property="og:description" content="登录 / 注册：登录后可使用站内 AI 功能，并跨设备同步学习数据。" />
 <meta property="og:url" content="https://yasihub.com/login" />
 <meta name="twitter:card" content="summary" />
-<script>
-/* 10-24 B-6 小步3：登录页主题（她 16:1x 点头补）。必须最先跑 —— 放在渲染前，
-   否则深色用户会先看到一帧浅色再跳深（闪一下）。键与取值口径同 js/common.js 的 applyTheme。 */
-(function(){
-  try{
-    var t = 'light';
-    var raw = localStorage.getItem('ielts_study_hub_v1');
-    if(raw){ var o = JSON.parse(raw); t = (o && o.settings && o.settings.theme) || 'light'; }
-    if(t === 'auto') t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', t);
-    var tc = document.querySelector('meta[name="theme-color"]');
-    if(tc) tc.setAttribute('content', t === 'dark' ? '#0e1c1b' : '#3a9a93');   // 与 common.js applyTheme 同值
-  }catch(e){}
-})();
-</script>
+<script src="js/theme-boot.js?v=20261221a"></script>
 <style>
 /* P2 登录页 B 定版（11-12 她点头「按所有方案的推荐来做」）：品牌条整块之后加两行主张。
    颜色全走本页主题变量，深浅两档自动跟随，不写死色值。 */

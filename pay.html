@@ -12,7 +12,7 @@
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
 <title>开通会员 · 雅思备考 Hub</title>
-<link rel="stylesheet" href="css/common.min.css?v=20261221f" />
+<link rel="stylesheet" href="css/common.min.css?v=20261221g" />
 <link rel="stylesheet" href="css/p/pay.css?v=20261129b" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7" />
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=7">
@@ -22,21 +22,7 @@
 <meta name="theme-color" content="#3a9a93" />
 <!-- 10-24 B-6 小步3：主题必须最先跑（放在渲染前，否则深色用户会先看到一帧浅色再跳深）。
      键与取值口径同 js/common.js 的 applyTheme（localStorage.theme）。 -->
-<script>
-(function(){
-  try{
-    var K='ielts_study_hub_v1';
-    var raw=localStorage.getItem(K);
-    var t='light';
-    if(raw){ try{ var d=JSON.parse(raw); t=(d&&d.settings&&d.settings.theme)||'light'; }catch(e){} }
-    if(t==='auto'){
-      t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
-    }
-    if(t!=='dark') t='light';
-    document.documentElement.setAttribute('data-theme',t);
-  }catch(e){}
-})();
-</script>
+<script src="js/theme-boot.js?v=20261221a"></script>
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <script defer src="js/data.js?v=20261201a"></script>

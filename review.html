@@ -1,13 +1,14 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="light">
 <head>
+<script src="js/theme-boot.js?v=20261221a"></script>
 <meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.deepseek.com; object-src 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta http-equiv="Cache-Control" content="no-cache,no-store,must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <script>
 (function autoCleanOldBank(){try{var key='ielts_study_hub_v1',raw=localStorage.getItem(key);if(!raw)return;var parsed=JSON.parse(raw);if(!parsed||!Array.isArray(parsed.speaking))return;var dirtyIds=['sb_p2_travel','sb_p2_earlymorning'],before=parsed.speaking.length,kept=parsed.speaking.filter(function(s){return !(s&&dirtyIds.indexOf(s.id)>=0)});if(kept.length!==before){parsed.speaking=kept;localStorage.setItem(key,JSON.stringify(parsed))}}catch(e){}})();
 </script>
 <title>回顾 · 雅思备考 Hub</title>
-<link rel="stylesheet" href="css/common.min.css?v=20261221f"><link rel="stylesheet" href="css/p/review.css?v=20261129b"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7"><link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=7"><link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=7"><link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=7"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#3a9a93">
+<link rel="stylesheet" href="css/common.min.css?v=20261221g"><link rel="stylesheet" href="css/p/review.css?v=20261129b"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7"><link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=7"><link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=7"><link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=7"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#3a9a93">
 <script defer src="js/data.js?v=20261201a"></script><script defer src="js/common.js?v=20261129b"></script><script defer src="js/common-ai.js?v=20261215c"></script><script defer src="js/common-sync.js?v=20261215c"></script><script defer src="js/common-merge.js?v=20261215c"></script><script defer src="js/common-cloud.js?v=20261215c"></script><script defer src="js/common-shell.js?v=20261129b"></script><script defer src="js/common-pwa.js?v=20261129b"></script>
 <script defer src="js/feedback.js?v=20261111b"></script><script defer src="js/scores.js?v=20261103a"></script><script defer src="js/history.js?v=20261216b"></script><script defer src="js/rv-record.js?v=20261028a"></script><script defer src="js/mock-report.js?v=20261215c"></script><script defer src="js/mock-history.js?v=20261006b"></script><script defer src="js/rec-all.js?v=20261216b"></script><script defer src="js/mock-summary.js?v=20261116a"></script><script defer src="js/speaking-practice.js?v=20261006a"></script><script defer src="js/progress.js?v=20261024a"></script><script defer src="js/review.js?v=20261023a"></script><script defer src="js/sprint.js?v=20261002a"></script>
 <style id="bootLoaderStyle">#bootLoader{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .18s}#bootLoader.hide{opacity:0;pointer-events:none}</style>
@@ -18,23 +19,14 @@
    旧 .rv2-* 卡片（彩色四科边 / warn 混色底 / 48px 大号总分）重皮成设计稿那套 teal 精致皮肤，
    补齐设计稿标志细节（可见页头、38px 图标结论条 + 右侧按钮、总览两列）。变量与 .rv-* 组件对齐稿子。*/
 :root{
-  --teal:#2c7873; --teal-d:#235e5a; --teal-700:#2f7d76; --teal-50:#e8f3f1;
-  --bg:#f2f3f5; --surface:#fff; --line:#e6e9ea; --line-2:#eef1f2;
-  --ink:#1f2328; --ink-2:#3f464d; --muted:#5f6871; --muted-2:#9aa0a6;
-  --amber:#b3792c; --amber-50:#fbf1e3; --danger:#bd7364; --danger-50:#f8eeeb;
-  --radius:14px; --shadow:0 1px 2px rgba(24,40,48,.04), 0 6px 18px -12px rgba(24,40,48,.18);
-}
-/* 11-19 全站复检：本页 :root 自带一套浅色变量，会压过 shared [data-theme=dark]，
-   夜间模式下出现「左白右黑」的割裂。用 html[data-theme=dark] 的高一格特异性补齐。 */
-html[data-theme="dark"]{
-  --teal:#5cb3ab; --teal-d:#7ccac2; --teal-700:#7ccac2; --teal-50:rgba(92,179,171,.14);
-  --bg:#0e0e10; --surface:#1a1a1c; --line:#2e2e32; --line-2:#262629;
-  --ink:#f2f2f4; --ink-2:#aeaeb2; --muted:#9a9aa0; --muted-2:#7c7c82;
-  --amber:#d8aa62; --amber-50:rgba(216,170,98,.12); --danger:#e0a093; --danger-50:rgba(224,160,147,.12);
-  --shadow:0 1px 2px rgba(0,0,0,.25), 0 6px 18px -12px rgba(0,0,0,.45);
+  /* 颜色全部引用 common.css；本页只保留私有语义别名和尺寸。 */
+  --teal:var(--primary); --teal-d:var(--primary-800); --teal-700:var(--primary-700); --teal-50:var(--primary-50);
+  --line-2:var(--n-100);
+  --amber:var(--warn-ink); --amber-50:var(--warn-soft); --danger-50:var(--danger-soft);
+  --radius:14px; --shadow:var(--pl-shadow-card);
 }
 #hubSubs{display:none!important}
-.rv-stat.ok{border-color:#cde5e1;background:linear-gradient(180deg,#f4faf9,var(--surface))}
+.rv-stat.ok{border-color:var(--primary-200);background:linear-gradient(180deg,var(--teal-50),var(--surface))}
 .rv-stat .k{font-size:11.5px;color:var(--muted);font-weight:600}
 .rv-stat .v{font-size:26px;font-weight:800;letter-spacing:-.03em;color:var(--ink);line-height:1.25;margin-top:5px}
 .rv-stat .v small{font-size:12px;font-weight:600;color:var(--muted);margin-left:3px}
@@ -51,7 +43,7 @@ html[data-theme="dark"]{
 .rv-callout .btn:hover{border-color:var(--teal);color:var(--teal-700)}
 .rv-fill.weak{background:var(--amber);opacity:.9}
 .rv-radar-legend i.first{border-top:2px dashed var(--muted-2)}
-.rv-heat i.l1{background:#dcefeb}.rv-heat i.l2{background:#b8ded7}.rv-heat i.l3{background:#86c7bd}.rv-heat i.l4{background:var(--teal)}
+.rv-heat i.l1{background:var(--primary-100)}.rv-heat i.l2{background:var(--primary-200)}.rv-heat i.l3{background:var(--primary-300)}.rv-heat i.l4{background:var(--teal)}
 .rv-bar.today i{background:var(--teal-d);opacity:1}
 .rv-mini-row .grow{min-width:0;flex:1}
 .rv-mini-row .t{font-size:13.5px;font-weight:700}
@@ -73,9 +65,9 @@ html[data-theme="dark"]{
 .hub-main .rv2-subject span{font-size:11px;color:var(--muted);font-weight:600}
 .hub-main .rv2-subject b{font-size:19px;font-weight:800;color:var(--ink);line-height:1.2}
 .hub-main .rv2-subject small{font-size:10.5px;color:var(--muted-2)}
-.hub-main .rv2-subject.rvx-ok{border:1px solid #cde5e1;background:var(--teal-50)}
+.hub-main .rv2-subject.rvx-ok{border:1px solid var(--primary-200);background:var(--teal-50)}
 .hub-main .rv2-subject.rvx-ok b{color:var(--teal-700)}
-.hub-main .rv2-subject.rvx-weak{border:1px solid #ecd9b6;background:var(--amber-50)}
+.hub-main .rv2-subject.rvx-weak{border:1px solid var(--warn);background:var(--amber-50)}
 .hub-main .rv2-subject.rvx-weak b{color:var(--amber)}
 .hub-main .rv2-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:0;overflow:hidden;margin-top:14px}
 .hub-main .rv2-card-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:15px 18px 10px;border-bottom:1px solid var(--line-2)}
@@ -88,7 +80,7 @@ html[data-theme="dark"]{
 .hub-main .rv2-chart, .hub-main #recAll, .hub-main .rv2-perf-grid, .hub-main .rv2-more{padding:14px 18px}
 .hub-main .rv2-chart-foot{display:flex;gap:12px;flex-wrap:wrap;padding:0 18px 14px;font-size:11px;color:var(--muted)}
 .hub-main .rv2-insight{background:var(--surface)}
-.hub-main .rv2-weak{background:linear-gradient(100deg,var(--teal-50),#f2f9f7 70%,var(--surface));border-bottom:1px solid var(--line-2);padding:16px 18px}
+.hub-main .rv2-weak{background:linear-gradient(100deg,var(--teal-50),var(--surface) 70%,var(--surface));border-bottom:1px solid var(--line-2);padding:16px 18px}
 .hub-main .rv2-weak>span{font-size:11px;color:var(--muted);font-weight:600}
 .hub-main .rv2-weak h2{margin:4px 0;font-size:18px;font-weight:800;color:var(--ink)}
 .hub-main .rv2-weak p{margin:0;font-size:12px;color:var(--muted)}
@@ -101,7 +93,7 @@ html[data-theme="dark"]{
 .hub-main .rv2-head h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.02em;clip:auto;clip-path:none;position:static;width:auto;height:auto}
 .hub-main .rv2-head p{margin:0;font-size:12.5px;color:var(--muted)}
 .hub-main .rv2-head .rv2-primary{position:static;margin-left:auto}
-.hub-main .rv2-primary{min-height:36px;padding:0 14px;border:0;border-radius:10px;background:var(--teal);color:#fff;font-size:12.5px;font-weight:700;box-shadow:0 6px 16px -8px rgba(58,143,135,.9)}
+.hub-main .rv2-primary{min-height:36px;padding:0 14px;border:0;border-radius:10px;background:var(--teal);color:var(--on-bright-primary);font-size:12.5px;font-weight:700;box-shadow:0 6px 16px -8px rgba(58,143,135,.9)}
 .hub-main .rv2-primary:hover{background:var(--teal-d)}
 .hub-main .rv2-head:has(+ .rv2-summary > .rv2-empty) .rv2-primary{display:none}
 .hub-main #rv2Summary .rv2-empty{padding:34px 18px;text-align:center;color:var(--muted);font-size:12.5px}
@@ -118,12 +110,12 @@ html[data-theme="dark"]{
 .hub-main .rv2-subjects>.rv2-subject>b{font-size:19px;font-weight:800;color:var(--ink)}
 .hub-main .rv2-subjects>.rv2-subject>small{display:block;margin-top:0;padding:0;border-radius:0;background:none;font-size:10.5px;color:var(--muted-2)}
 .hub-main .rv2-subjects>.rv2-subject.rvx-ok>small, .hub-main .rv2-subjects>.rv2-subject.rvx-weak>small{background:none}
-.hub-main .rv2-subjects>.rv2-subject.rvx-ok{border-color:#cde5e1;background:var(--teal-50)}
+.hub-main .rv2-subjects>.rv2-subject.rvx-ok{border-color:var(--primary-200);background:var(--teal-50)}
 .hub-main .rv2-subjects>.rv2-subject.rvx-ok>b{color:var(--teal-700)}
-.hub-main .rv2-subjects>.rv2-subject.rvx-weak{border-color:#ecd9b6;background:var(--amber-50)}
+.hub-main .rv2-subjects>.rv2-subject.rvx-weak{border-color:var(--warn);background:var(--amber-50)}
 .hub-main .rv2-subjects>.rv2-subject.rvx-weak>b{color:var(--amber)}
 @media(max-width:860px){
-  .rv-mobile-tabs button.on{background:var(--teal-50);border-color:#cde5e1;color:var(--teal-700)}
+  .rv-mobile-tabs button.on{background:var(--teal-50);border-color:var(--primary-200);color:var(--teal-700)}
   .hub-main .rv2-summary{grid-template-columns:1fr}
   .hub-main .rv2-subjects{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -140,7 +132,7 @@ html[data-theme="dark"]{
 .rve-art svg{width:100%;height:auto;display:block}
 .rve-title{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em;color:var(--ink)}
 .rve-desc{max-width:440px;margin:8px auto 0;font-size:12.5px;line-height:1.75;color:var(--muted)}
-.rve-btn{margin-top:18px;min-height:38px;padding:0 18px;border:0;border-radius:10px;background:var(--teal);color:#fff;font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer;box-shadow:0 6px 16px -8px rgba(58,143,135,.9)}
+.rve-btn{margin-top:18px;min-height:38px;padding:0 18px;border:0;border-radius:10px;background:var(--teal);color:var(--on-bright-primary);font-size:12.5px;font-weight:700;font-family:inherit;cursor:pointer;box-shadow:0 6px 16px -8px rgba(58,143,135,.9)}
 .rve-btn:hover{background:var(--teal-d)}
 .rve-after{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid var(--line-2)}
 .rve-after>span{font-size:11px;color:var(--muted-2)}
@@ -189,7 +181,7 @@ html[data-theme="dark"]{
    DOM、ID、数据落点、事件绑定一个不删不改；空账号的 :has 隐藏规则在前、display 优先。 */
 .hub-main .rv2-segment{display:inline-flex;gap:5px;flex-wrap:wrap;padding:0;border:0;background:transparent;border-radius:0}
 .hub-main .rv2-segment button{min-height:32px;padding:0 13px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink-2);font-size:12.5px;font-weight:600}
-.hub-main .rv2-segment button.active{background:var(--ink,#1f2328);border-color:var(--ink,#1f2328);color:#fff;font-weight:700;box-shadow:none}
+.hub-main .rv2-segment button.active{background:var(--ink);border-color:var(--ink);color:var(--surface);font-weight:700;box-shadow:none}
 .hub-main .rv2-card-head select, .hub-main .rv2-head-tools select, .hub-main #recordFilter, .hub-main #rv2StatRange{height:36px;padding:0 30px 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:650;appearance:none;-webkit-appearance:none;cursor:pointer;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371767e' stroke-width='2.4' stroke-linecap='round'><path d='M6 9l6 6 6-6'/></svg>");background-repeat:no-repeat;background-position:right 10px center}
 .hub-main .rv2-card, .hub-main .rv2-insight, .hub-main .rv2-performance, .hub-main .rv2-records{border-radius:14px}
 @media(max-width:860px){.hub-main .rv2-card-head{gap:8px}.hub-main .rv2-head-tools{width:100%;margin-left:0}.hub-main .rv2-segment button{padding:0 10px;font-size:12px}}

@@ -1,23 +1,11 @@
-/* KIMI-P6-6（10-26）：登录页专属样式（本页是独立工具页，不加载 common.css，token 自己定义）。
-   样子稿 design/kimi-visual-upgrade-2026-10-25/06-login.html
-   结构原文 _LG-login_结构原文.html（机器导出，前缀 lg-）
-   精确样式 _LG-login_精确样式.css（下面 lg- 块整段来自它，只把私有变量指回本页 token）
-   验收基线 _LG-login_验收基线.json（17 元素；收尾跑 scripts/mockup-1to1-check.cjs） */
+/* 登录页只保留结构样式；颜色与深浅色阶统一继承 common.css。 */
 
 :root{
-  --bg:#f4f5f3; --card:#fff; --surface:#fff; --soft:#f7f9f8; --line:#e2e6e4;
-  --ink:#263c39; --muted:#62716e; --title:#173e3a;
-  --teal:#3a9a93; --teal-d:#2c7873; --teal-s:#eef7f6; --light:#5cb3ab;
-  --danger:#a31f18;
-  --shadow:0 1px 2px #173e3a04,0 8px 24px -12px #173e3a14;
-}
-/* 深色按设计稿 06-login.html 的 [data-theme=dark] 原值 */
-[data-theme="dark"]{
-  --bg:#101615; --card:#19201f; --surface:#19201f; --soft:#202a28; --line:#34413e;
-  --ink:#e6ecea; --muted:#a1b0ac; --title:#edf4f2;
-  --teal:#5cb3ab; --teal-d:#7ccac2; --teal-s:#223431; --light:#7ccac2;
-  --danger:#e8a19a;
-  --shadow:0 1px 2px #0003;
+  --bg:var(--n-200); --card:var(--n-0); --surface:var(--n-0); --soft:var(--n-50); --line:var(--n-300);
+  --ink:var(--n-800); --muted:var(--n-600); --title:var(--n-900);
+  --teal:var(--primary); --teal-d:var(--primary-800); --teal-s:var(--primary-50); --light:var(--primary-300);
+  --danger:var(--err-text);
+  --shadow:var(--pl-shadow-card);
 }
 *{box-sizing:border-box}
 body{
@@ -31,18 +19,10 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 [hidden],.lg-hidden{display:none!important}
 .top{max-width:1040px;margin:auto;padding:16px 24px 0;display:flex;justify-content:space-between;align-items:center;gap:16px}
 
-/* ===== BACK-BTN-PAGES-1（10-31）：返回钮统一基类 .site-back 在本页的作用域副本 =====
-   🔴 为什么要副本：本页是独立工具页，**不加载 css/common.css**（见文件头注释），
-      所以 common.css:535 那份 .site-back 在本页根本不存在 —— 只改 class 名不会有任何视觉变化。
-   🔴 为什么不直接引 common.css：实测引入后 .stage 宽度 1040→945、`.duo` 左移 121px、
-      输入框圆角 10→12px、字号 15→14.5px，整页观感会跟着变。她明早第一眼看站，
-      「统一返回钮」不该顺带重排整张登录卡。
-   🔴 数值**逐条抄** common.css:535 那份（高 36 / 1px 边 / 10px 圆角 / 16px svg / gap 7 /
-      左内距 10 右 12 / 字重 650 / 字号 13），只是把 token 名换成本页这套
-      （--surface→--card、--line→--line、--ink-2→--muted、--primary→--teal、
-        --primary-700→--teal-d、--primary-soft→--teal-s）。
-      common.css 那边以后若改数值，本段要同步改 —— 这是副本的代价，写在这里防忘。
-   🔴 手机可点区：min-height 40px（规范稿要求），桌面 36px。 */
+/* ===== 独立页变量接入 =====
+   common-theme.css 通过 cascade layer 只引入公共 token；本文件未分层的布局规则优先，
+   所以既能共享三套外观与深色，又不会带入公共组件的几何覆盖。
+   .site-back 的数值仍是登录页自己的结构样式，不属于颜色真源。 */
 .site-back{
   display:inline-flex;align-items:center;gap:7px;
   height:36px;padding:0 12px 0 10px;

@@ -16,7 +16,7 @@
   --n-0:#ffffff;      /* 卡片 / 浮层 / 弹窗 / 输入框 */
   --n-50:#fafbfc;     /* 卡内次级区块、表头 */
   --n-100:#f5f6f8;    /* hover 浅底、禁用底、侧栏 hover */
-  --n-200:#f2f3f5;    /* 页面背景（原 #f5f5f7，压深一档与白卡拉开层次） */
+  --n-200:#f3f5f0;    /* 页面背景：PINE 最终默认色，直接并入基础变量层，不再依赖属性缺失 */
   --n-300:#e6e8eb;    /* 常规分割线、卡片边框 */
   --n-400:#d4d7dc;    /* 强调描边、输入框默认边框 */
   --n-500:#a8adb5;    /* 占位文字、次要图标 */
@@ -26,12 +26,13 @@
   --n-900:#14161a;    /* 标题、核心数据强调 */
   /* === 中性层语义映射：全部引用新阶，禁硬编码 === */
   --bg:var(--n-200);
-  /* 10/1 UI v2（她定稿示意稿）：光晕恢复极淡 teal（9/26 曾去 teal 染色，本次按新示意稿覆盖） */
-  --bg-accent:rgba(58,154,147,.06);   /* 右上 teal 光晕：极淡，只做氛围不抢内容 */
+  /* PINE 最终默认色已并入基础变量层；ink 无论是否显式写属性都得到同一背景。 */
+  --bg-accent:rgba(35,124,115,.085);
   --surface:var(--n-0);
   --surface-2:var(--n-50);
   --ink:var(--n-800);
   --muted:var(--n-600);
+  --muted-2:var(--n-600);      /* 次级说明仍需满足普通文字对比度，不再退回 n-500 */
   --line:var(--n-300);
   --ink-2:var(--n-700);
   --neutral:var(--n-400);
@@ -108,6 +109,8 @@
   --radius-lg:22px;
   --radius-sm:12px;
   --on-primary:#ffffff;          /* 主色/语义色实底上的反白文字 */
+  --on-bright-primary:var(--on-primary); /* 浅色主按钮反白；深色亮青底在深色段改深墨字 */
+  --on-lime:#21310b;
   --on-primary-soft:rgba(255,255,255,.7); /* 主色底上的次级反白（如 fav 星标未选中） */
   /* === P0 反馈语义色：统一 Tailwind 硬编码绿/红 → iOS 系统色 === */
   --ok:       #34c759;              /* 正确/成功：green */
@@ -135,9 +138,9 @@
 
    ⚠️ 属性名是 data-scheme，**不是 data-theme** —— 后者被深浅模式占用，
       applyTheme() 每次都会重写它，写在一起会被清掉。
-   ⚠️ 选择器**不许加 html 前缀**：`html[data-scheme="cool"]` 特异性 (0,1,1) 会压过
-      `[data-theme="dark"]` (0,1,0)，深色主题下三套外观就会「盖住深色」。
-      裸属性选择器 (0,1,0) + 本段排在深色段之前 = 深色永远后写胜出（深色不参与三套外观）。
+   ⚠️ 选择器**不许加 html 前缀去覆盖 `[data-theme="dark"]`**。本任务改用
+      `:root[data-scheme="…"]:not([data-theme="dark"])`：只命中根节点、只负责浅色，
+      既不把变量灌进设置按钮自身的 data-scheme 属性，也不改变深色统一档。
    ⚠️ 只覆盖「色阶 + 两个 rgba 字面量 token」：--bg / --surface / --ink / --muted / --line /
       --primary / --primary-text 这些语义名都是 var(--n-…) 和 var(--primary-…) 的引用，
       色阶一换它们自己跟着变，不必重写（重写反而容易漏）。
@@ -153,7 +156,7 @@
          修法是按色对改调用点（B-6 小步3），不在本批；本批零恶化（暖灰 3.99 > 青墨 3.37）。
    ========================================================================= */
 /* === 学术冷色：雾蓝替代 teal，正文仍用深青灰 === */
-[data-scheme="cool"]{
+:root[data-scheme="cool"]:not([data-theme="dark"]){
   --n-0:#ffffff;
   --n-50:#fafbfc;
   --n-100:#f6f8f9;
@@ -179,7 +182,7 @@
   --arrow-hover:rgba(84,116,141,.09);
 }
 /* === 纸感暖灰：低饱和苔绿 + 纸张米白 === */
-[data-scheme="warm"]{
+:root[data-scheme="warm"]:not([data-theme="dark"]){
   --n-0:#ffffff;
   --n-50:#fbfaf7;
   --n-100:#f7f6f1;
@@ -209,7 +212,7 @@
   --n-0:#1a1a1c;
   --n-50:#262629;
   --n-100:#2e2e32;
-  --n-200:#0e0e10;
+  --n-200:#0c1110;
   --n-300:#2e2e32;
   --n-400:#3a3a3c;
   --n-500:#6e6e73;
@@ -217,13 +220,14 @@
   --n-700:#c7c7cc;
   --n-800:#f2f2f4;
   --n-900:#f7f7f9;
-  --bg:#0e0e10;
-  --bg-accent:rgba(255,255,255,.02);
-  --surface:#1a1a1c;
-  --surface-2:#262629;
-  --ink:#f2f2f4;
-  --muted:#9a9aa0;
-  --line:#2e2e32;
+  --bg:var(--n-200);
+  --bg-accent:rgba(92,179,171,.09);
+  --surface:var(--n-0);
+  --surface-2:var(--n-50);
+  --ink:var(--n-800);
+  --muted:var(--n-600);
+  --muted-2:var(--n-600);      /* 次级说明仍需满足普通文字对比度，不再退回 n-500 */
+  --line:var(--n-300);
   --ink-2:#aeaeb2;
   --neutral:#3a3a3c;
   /* 2026-10-16 深色主题同步补三个缺失变量（见浅色主题同名处的说明） */
@@ -267,6 +271,7 @@
   --primary-soft:rgba(92,179,171,.16);
   --primary-soft-2:rgba(92,179,171,.10);
   --primary-text:#7ccac2;
+  --on-bright-primary:#06211f;
   --arrow-hover:rgba(92,179,171,.14);
   --med:#46a883;
   --med-ink:#5cc396;            /* 2026-10-16 深色下 hover 用亮一档（见浅色主题同名处说明） */
@@ -3585,19 +3590,18 @@ html[data-theme="dark"] :is(.spt-btn.primary,.wr-btn.primary,#coachSend){color:#
    2026-12-21 第六轮 · PINE & LIME 高端视觉层（全站通用；只追加覆盖，不改原有结构）
    品牌：深松石绿 + 荧光青柠点缀；目标：更有层次与质感，同时保持 AA 对比度。
    ========================================================================= */
-:root:not([data-scheme]):not([data-theme="dark"]){
-  --n-200:#f3f5f0;            /* 页面底：从冷灰换成微暖松石纸感，卡片更浮 */
-  --bg-accent:rgba(35,124,115,.085);
-}
-[data-theme="dark"]{
-  --n-200:#0c1110;            /* 深色底带一点松石冷绿 */
-  --bg-accent:rgba(92,179,171,.09);
-}
+/* PINE 的页面底色与光晕已并入文件顶部 light / dark 基础变量层。
+   这里只保留品牌渐变和卡片装饰 token，不再按“属性是否存在”二次改页面底色。 */
 :root{
   --pl-gradient-pine:linear-gradient(135deg,var(--primary-900) 0%,var(--primary-800) 50%,var(--primary-700) 100%);
   --pl-gradient-cta:linear-gradient(135deg,var(--primary-800) 0%,var(--primary-700) 52%,var(--primary-600) 100%);
   --pl-gradient-lime:linear-gradient(135deg,#eafb9f 0%,#d3f06a 100%);
   --pl-lime:#d9f277;
+  --pl-lime-2:#e9fb9f;
+  --pl-mint:#edf2ea;
+  --pl-hero-text:#f4fbf8;
+  --pl-hero-muted:#bcd7d0;
+  --pl-hero-faint:#a7c8c0;
   --pl-hair:color-mix(in srgb,var(--ink) 9%,transparent);
   --pl-shadow-card:0 1px 2px rgba(16,24,40,.04),0 6px 18px -10px rgba(16,24,40,.07),0 28px 56px -38px rgba(16,60,56,.26);
   --pl-shadow-hover:0 2px 4px rgba(16,24,40,.05),0 16px 32px -16px rgba(16,60,56,.26);
@@ -3605,6 +3609,7 @@ html[data-theme="dark"] :is(.spt-btn.primary,.wr-btn.primary,#coachSend){color:#
 [data-theme="dark"]{
   --pl-gradient-pine:linear-gradient(135deg,#0a2c27 0%,#10433c 50%,#196258 100%);
   --pl-gradient-cta:linear-gradient(135deg,#155a51 0%,#1e6f66 52%,#29887d 100%);
+  --pl-mint:#13221f;
   --pl-hair:color-mix(in srgb,#ffffff 10%,transparent);
   --pl-shadow-card:0 1px 2px rgba(0,0,0,.45),0 18px 44px -28px rgba(0,0,0,.72);
   --pl-shadow-hover:0 2px 4px rgba(0,0,0,.5),0 16px 36px -20px rgba(0,0,0,.78);

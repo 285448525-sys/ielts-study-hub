@@ -1,5 +1,5 @@
-#matWorkbench{--bg:#f4f7f7;--surface:#fff;--surface-2:#f7f9f9;--ink:#202c2b;--ink-2:#516360;--muted:#62736f;--line:#e2e9e7;--line-2:#d3dfdc;--primary:#287b73;--primary-dark:#1e665f;--primary-soft:#eaf5f2;--radius:16px;--shadow:0 2px 6px rgba(29,55,50,.025);position:fixed;inset:0;z-index:9998;overflow:auto;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
-html[data-theme="dark"] #matWorkbench{--bg:#111817;--surface:#1a2221;--surface-2:#202b29;--ink:#e6eeeb;--ink-2:#b4c4be;--muted:#a3b7af;--line:#2b3835;--line-2:#3b4d47;--primary:#79c9bc;--primary-dark:#9bdbce;--primary-soft:#203c36;--shadow:none}
+/* 工作台直接继承 common.css 的公共 light / dark / scheme 变量，只保留本页特有语义别名。 */
+#matWorkbench{--line-2:var(--n-400);--primary-dark:var(--primary-800);position:fixed;inset:0;z-index:9998;overflow:auto;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
 body.wb-active{overflow:hidden}
 body.wb-active .top-nav,body.wb-active #bootLoader,body.wb-active #matRoot{display:none!important}
 #matWorkbench *{box-sizing:border-box}
@@ -8,12 +8,12 @@ body.wb-active .top-nav,body.wb-active #bootLoader,body.wb-active #matRoot{displ
 #matWorkbench [hidden]{display:none!important}
 #matWorkbench .wb-topbar{height:72px;display:flex;align-items:center;gap:34px;padding:0 28px;background:var(--surface);border-bottom:1px solid var(--line)}
 #matWorkbench .wb-brand{display:flex;align-items:center;gap:11px;font-size:18px;font-weight:750;min-width:174px;color:var(--ink);text-decoration:none}
-#matWorkbench .wb-brand-mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#5cb3ab,#328f87);display:grid;place-items:center;color:#fff}
+#matWorkbench .wb-brand-mark{width:34px;height:34px;border-radius:10px;background:var(--pl-gradient-cta);display:grid;place-items:center;color:var(--on-bright-primary)}
 #matWorkbench .wb-nav{display:flex;gap:30px;height:100%;align-items:center;flex:1}
 #matWorkbench .wb-nav a{height:100%;display:flex;align-items:center;color:var(--ink-2);text-decoration:none;font-weight:550}
 #matWorkbench .wb-nav a.on{color:var(--primary-dark);font-weight:700;border-bottom:3px solid var(--primary)}
 #matWorkbench .wb-user{margin-left:auto;display:flex;align-items:center;gap:14px;color:var(--muted);font-size:12px}
-#matWorkbench .wb-avatar{width:34px;height:34px;border-radius:50%;background:#e9e4de;color:#635a52;display:grid;place-items:center;font-weight:700}
+#matWorkbench .wb-avatar{width:34px;height:34px;border-radius:50%;background:var(--surface-2);color:var(--ink-2);display:grid;place-items:center;font-weight:700}
 #matWorkbench .wb-app{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:calc(100vh - 72px)}
 #matWorkbench .wb-sidebar{border-right:1px solid var(--line);background:var(--surface);padding:28px 18px;display:flex;flex-direction:column;gap:7px}
 #matWorkbench .wb-side{min-height:48px;padding:0 15px;display:flex;align-items:center;gap:12px;border-radius:11px;color:var(--ink-2);text-decoration:none;font-weight:600}
@@ -29,7 +29,7 @@ body.wb-active .top-nav,body.wb-active #bootLoader,body.wb-active #matRoot{displ
 #matWorkbench .wb-step.on{color:var(--primary-dark);background:var(--primary-soft)}
 #matWorkbench .wb-step.done{color:var(--ink-2)}
 #matWorkbench .wb-step .num{width:24px;height:24px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line-2);font-size:12px}
-#matWorkbench .wb-step.on .num{background:var(--primary);border-color:var(--primary);color:#fff}
+#matWorkbench .wb-step.on .num{background:var(--primary);border-color:var(--primary);color:var(--on-bright-primary)}
 #matWorkbench .wb-step.done .num{background:var(--primary-soft);border-color:transparent;color:var(--primary-dark)}
 #matWorkbench .wb-line{height:1px;width:24px;background:var(--line);flex:none}
 #matWorkbench .wb-grid{display:grid;grid-template-columns:minmax(0,1fr) 268px;gap:28px;align-items:start}
@@ -43,7 +43,7 @@ body.wb-active .top-nav,body.wb-active #bootLoader,body.wb-active #matRoot{displ
 #matWorkbench .wb-label{font-size:14px;font-weight:650;display:flex;justify-content:space-between;gap:10px;margin-bottom:10px}
 #matWorkbench .wb-label span{font-size:12px;color:var(--muted);font-weight:400}
 #matWorkbench .wb-editor{width:100%;resize:vertical;min-height:172px;border:1px solid var(--line-2);border-radius:12px;background:var(--surface);color:var(--ink);padding:16px 18px;line-height:1.9;font-size:15px}
-#matWorkbench .wb-editor:focus{outline:0;border-color:var(--primary);box-shadow:0 0 0 3px rgba(49,142,132,.11)}
+#matWorkbench .wb-editor:focus{outline:0;border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 11%,transparent)}
 #matWorkbench .wb-foot{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:12px;margin-top:8px}
 #matWorkbench .wb-presets{border-top:1px solid var(--line);padding-top:20px;margin-top:24px}
 #matWorkbench .wb-presets-title{font-size:13px;color:var(--ink-2);margin-bottom:12px}
@@ -51,12 +51,12 @@ body.wb-active .top-nav,body.wb-active #bootLoader,body.wb-active #matRoot{displ
 #matWorkbench .wb-preset{min-height:38px;padding:0 13px;border-radius:9px;border:1px solid var(--line);background:var(--surface);font-size:12px;color:var(--ink-2)}
 #matWorkbench .wb-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}
 #matWorkbench .wb-note{font-size:12px;color:var(--muted)}
-#matWorkbench .wb-plan-error{margin-top:14px;padding:12px 14px;border:1px solid #d9a441;border-radius:10px;background:rgba(217,164,65,.09);color:var(--ink-2);font-size:13px;line-height:1.7;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#matWorkbench .wb-plan-error{margin-top:14px;padding:12px 14px;border:1px solid var(--warn);border-radius:10px;background:var(--warn-soft);color:var(--ink-2);font-size:13px;line-height:1.7;display:flex;align-items:center;justify-content:space-between;gap:12px}
 #matWorkbench .wb-plan-error[hidden]{display:none}
 #matWorkbench .wb-plan-error button{flex:none;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);border-radius:8px;min-height:36px;padding:0 12px;font-size:12px}
 #matWorkbench .wb-btn[disabled]{opacity:.65;cursor:not-allowed}
 #matWorkbench .wb-btn{border-radius:10px;min-height:44px;padding:0 18px;border:1px solid transparent;font-size:13px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:8px}
-#matWorkbench .wb-btn-primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+#matWorkbench .wb-btn-primary{background:var(--primary);color:var(--on-bright-primary);border-color:var(--primary)}
 #matWorkbench .wb-btn-secondary{background:var(--surface);border-color:var(--line-2);color:var(--ink-2)}
 #matWorkbench .wb-other{display:flex;gap:24px;margin-top:20px}
 #matWorkbench .wb-other button{border:0;background:none;color:var(--ink-2);padding:0;min-height:36px}
@@ -72,7 +72,7 @@ body.wb-active .top-nav,body.wb-active #bootLoader,body.wb-active #matRoot{displ
 #matWorkbench .wb-qlist{display:grid;gap:2px}
 #matWorkbench .wb-qlink{border:0;background:none;text-align:left;display:flex;align-items:flex-start;gap:10px;padding:10px 8px;border-radius:8px;color:var(--ink-2);font-size:12px;line-height:1.6;min-height:44px}
 #matWorkbench .wb-qlink.on{background:var(--primary-soft);color:var(--primary-dark)}
-#matWorkbench .wb-qlink.filled .q-check{background:var(--primary);border-color:var(--primary);color:#fff}
+#matWorkbench .wb-qlink.filled .q-check{background:var(--primary);border-color:var(--primary);color:var(--on-bright-primary)}
 #matWorkbench .wb-cues{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 #matWorkbench .wb-cue{border:1px dashed var(--line-2);background:transparent;color:var(--ink-2);border-radius:8px;padding:8px 11px;font-size:12px;min-height:36px}
 #matWorkbench .wb-result-top{display:flex;align-items:center;gap:14px;margin-bottom:26px}
@@ -84,5 +84,3 @@ body.wb-active .top-nav,body.wb-active #bootLoader,body.wb-active #matRoot{displ
 #matWorkbench .wb-toast.show{opacity:1}
 @media(max-width:900px){#matWorkbench .wb-app{grid-template-columns:1fr}#matWorkbench .wb-sidebar{display:none}#matWorkbench .wb-grid{grid-template-columns:1fr}#matWorkbench .wb-aside{display:grid;grid-template-columns:1fr 1fr;gap:24px}#matWorkbench .wb-main{padding:24px}}
 @media(max-width:640px){#matWorkbench .wb-topbar{height:60px;padding:0 18px}#matWorkbench .wb-brand{min-width:0}#matWorkbench .wb-nav,#matWorkbench .wb-user{display:none}#matWorkbench .wb-main{padding:20px 16px 40px}#matWorkbench .wb-card{padding:22px 18px}#matWorkbench .wb-actions{flex-wrap:wrap}#matWorkbench .wb-actions .wb-btn{width:100%}#matWorkbench .wb-aside{display:block}#matWorkbench .wb-title h1{font-size:23px}}
-/* 2026-12-21 ui_check --dark：深色下主色按钮上的白字对比 1.93:1 → 换深墨字 */
-html[data-theme="dark"] #matWorkbench .wb-btn-primary{color:#06211f}
