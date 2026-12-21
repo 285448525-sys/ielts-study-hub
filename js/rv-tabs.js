@@ -23,6 +23,7 @@
   function dayOffset(n){var d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
   function md(s){s=String(s||'');return s.length>=10?s.slice(5,10):s}
   function num(v){v=Number(v);return isFinite(v)?v:null}
+  function tgt(v){v=num(v);return v!=null&&v>0?v:null}
   function fmt(v){v=num(v);return v==null?'—':(Math.round(v*2)/2).toFixed(1)}
   function overall(x){var a=num(x&&x.listening),b=num(x&&x.reading),c=num(x&&x.writing),d=num(x&&x.speaking);return a==null||b==null||c==null||d==null?null:Math.round((a+b+c+d)/4*2)/2}
   function targets(){var t=(typeof DATA!=='undefined'&&DATA&&DATA.settings&&DATA.settings.targets)||{};return t}
@@ -77,7 +78,7 @@
     $('rvaHomeEmpty').hidden=has;
     $('rvaHomeData').hidden=!has;
     if(!has)return;
-    var last=list[list.length-1],lo=overall(last),t=targets(),to=num(t.overall);
+    var last=list[list.length-1],lo=overall(last),t=targets(),to=tgt(t.overall);
     $('rvxNumAll').textContent=fmt(lo);
     $('rvaLatestDate').textContent=last.date+(last.note?' · '+last.note:'');
     var targetEl=$('rvxSubAll');
@@ -86,7 +87,7 @@
 
     var weak=[];
     SUBS.forEach(function(s){
-      var card=document.querySelector('[data-subject-card="'+s.k+'"]'),v=num(last[s.k]),tg=num(t[s.k]);
+      var card=document.querySelector('[data-subject-card="'+s.k+'"]'),v=num(last[s.k]),tg=tgt(t[s.k]);
       var val=$(s.num),sub=$(s.sub);
       if(val)val.textContent=fmt(v);if(sub)sub.textContent=tg==null?'目标未设':(v>=tg?'已达标':'目标 '+fmt(tg));
       if(card){
@@ -99,11 +100,17 @@
     });
     weak.sort(function(a,b){return b.gap-a.gap});
     var ins=$('rvaInsight');
-    if(to==null&&!Object.keys(t).length){
+    var anyTg=false, allTg=true;
+    SUBS.forEach(function(s){ if(tgt(t[s.k])!=null) anyTg=true; else allTg=false; });
+    if(!anyTg&&to==null){
       ins.innerHTML='<span class="rva-insight-ic">'+icon('warn')+'</span><b>先设四科目标，后面就能直接看差距</b><button class="rva-btn-sm" type="button" data-rv-jump="settings">去设目标</button>';
     }else if(weak.length){
       var w=weak[0];
       ins.innerHTML='<span class="rva-insight-ic">'+icon('warn')+'</span><b>'+w.n+'还差 '+fmt(w.gap)+' 分，先补这一科</b><button class="rva-btn-sm" type="button" data-rv-jump="'+w.k+'">去练'+w.n+'</button>';
+    }else if(!allTg){
+      ins.innerHTML='<span class="rva-insight-ic">'+icon('warn')+'</span><b>目标还没设全，补齐就能看每科差距</b><button class="rva-btn-sm" type="button" data-rv-jump="settings">去设目标</button>';
+    }else if(to!=null&&lo<to){
+      ins.innerHTML='<span class="rva-insight-ic">'+icon('warn')+'</span><b>总分还差 '+fmt(to-lo)+' 分，继续冲一冲</b><button class="rva-btn-sm" type="button" data-rv-jump="bank">继续练习</button>';
     }else{
       ins.innerHTML='<span class="rva-insight-ic is-ok">'+icon('ok')+'</span><b>四科都已达到目标</b><button class="rva-btn-sm" type="button" data-rv-jump="bank">继续练习</button>';
     }
@@ -120,8 +127,8 @@
     if(pts.length<2){c.style.visibility='hidden';empty.hidden=false;foot.hidden=true;return}
     c.style.visibility='visible';empty.hidden=true;foot.hidden=false;
     var t=targets();
-    foot.innerHTML='<span>'+md(pts[0].date)+' · '+fmt(pts[0].value)+'</span><span>'+(num(t.overall)!=null?'目标 '+fmt(t.overall):'目标未设')+'</span><span>'+md(pts[pts.length-1].date)+' · '+fmt(pts[pts.length-1].value)+'</span>';
-    drawChart(c,{points:pts,target:num(t.overall),compact:true,tip:$('rvaMiniTip')});
+    foot.innerHTML='<span>'+md(pts[0].date)+' · '+fmt(pts[0].value)+'</span><span>'+(tgt(t.overall)!=null?'目标 '+fmt(t.overall):'目标未设')+'</span><span>'+md(pts[pts.length-1].date)+' · '+fmt(pts[pts.length-1].value)+'</span>';
+    drawChart(c,{points:pts,target:tgt(t.overall),compact:true,tip:$('rvaMiniTip')});
   }
 
   function subjectPoints(subject){
@@ -157,7 +164,7 @@
   }
   function targetCount(subject){
     if(typeof BAND_TABLE==='undefined'||!BAND_TABLE[subject])return null;
-    var t=num(targets()[subject]);if(t==null)return null;
+    var t=tgt(targets()[subject]);if(t==null)return null;
     var cp=dayRecords()[subject]||{},maxT=0;
     Object.keys(cp).forEach(function(d){if(cp[d].t>maxT)maxT=cp[d].t});
     if(!maxT)return null;
@@ -182,7 +189,7 @@
     });
     if(!has){$('rvaTrendSummary').innerHTML='';$('rv2RangeText').textContent='';$('rv2GoalText').textContent='';return}
     var last=pts[pts.length-1],vals=pts.map(function(p){return p.value}),hi=Math.max.apply(null,vals),avg=vals.reduce(function(a,b){return a+b},0)/vals.length;
-    var tg=state.metric==='count'?targetCount(sub):num(targets()[sub]);
+    var tg=state.metric==='count'?targetCount(sub):tgt(targets()[sub]);
     var unit=state.metric==='count'?' 题':'';
     var delta=pts.length>1?last.value-pts[pts.length-2].value:null;
     var name=sub==='overall'?'总分':({listening:'听力',reading:'阅读',writing:'写作',speaking:'口语'}[sub]||'成绩');
@@ -327,7 +334,7 @@
       var total=overall(raw);
       body.innerHTML='<div class="rva-detail-score"><b>'+fmt(total)+'</b><span>总分 / 9</span></div>'
         +'<div class="rva-detail-sub">'+SUBS.map(function(s){
-          var v=num(raw[s.k]),tg=num(t[s.k]),weak=tg!=null&&v<tg;
+          var v=num(raw[s.k]),tg=tgt(t[s.k]),weak=tg!=null&&v<tg;
           return '<div class="'+(weak?'is-weak':'')+'"><span>'+s.n+'</span><b>'+fmt(v)+'</b><small>'+(tg==null?'目标未设':'目标 '+fmt(tg))+'</small></div>';
         }).join('')+'</div><div class="rva-detail-meta">'+esc(raw.date)+(raw.note?' · '+esc(raw.note):'')+'</div>';
     }else{

@@ -264,7 +264,7 @@ function render(){
       <span class="badge w">写 ${x.writing}</span>
       <span class="badge s">口 ${x.speaking}</span>
       <span class="badge overall">总分 ${lo.toFixed(1)}</span>
-      <span class="badge ${reached ? 'up' : 'down'}">${reached ? '已达标' : '还差 ' + Math.abs(diff).toFixed(1) + ' 分'}</span>
+      ${hasTargets ? `<span class="badge ${reached ? 'up' : 'down'}">${reached ? '已达标' : '还差 ' + Math.abs(diff).toFixed(1) + ' 分'}</span>` : ''}
       ${x.note ? `<span class="muted">${escapeHtml(x.note)}</span>` : ''}
       <button class="plan-del" data-del="${x.id}" title="删除" style="margin-left:auto">✕</button>
     </div>`;

@@ -371,8 +371,8 @@ section('④ CSS 产物与 token 单源（common.css → common-theme.css / comm
     for (const m of r.body.matchAll(/(--[a-zA-Z0-9-]+)\s*:/g)) globalTokens.add(m[1]);
   }
 
-  /* 过渡期白名单：同名但值不同、留到所属批次迁（admin 第5批，review 第4批） */
-  const ALLOW = { 'admin.html': ['--ink', '--warn', '--ok'], 'review.html': ['--radius', '--shadow'] };
+  /* 过渡期白名单：已清零；保留空表供后续接入 */
+  const ALLOW = {};
   const offenders = [];
   const scanRoot = (label, text) => {
     const clean = builder.stripComments(text);
@@ -391,7 +391,7 @@ section('④ CSS 产物与 token 单源（common.css → common-theme.css / comm
   }
   offenders.length
     ? red('页面样式在 :root 里覆盖了全局 token（应直接用公共变量）', offenders.slice(0, 8).join(' · '))
-    : ok('页面 CSS / 内联样式没有 :root 级全局 token 覆盖（白名单 2 页待所属批次清）');
+    : ok('页面 CSS / 内联样式没有 :root 级全局 token 覆盖（白名单已清零）');
 
   const redline = [];
   const scanRed = (label, text) => { if (/html\[data-scheme/.test(text)) redline.push(label); };

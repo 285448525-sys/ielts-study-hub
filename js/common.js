@@ -758,6 +758,28 @@ function bindTopBar(){
       }
     });
   }
+  /* 2026-12-21 窄桌面顶栏：.tb-caps 是横滚条，鼠标没有横向滚动入口 → 滚轮转横向，并把当前页项滚进可视区 */
+  if(!window.__hubCapsWheelBound){
+    window.__hubCapsWheelBound = true;
+    document.addEventListener('wheel', (e) => {
+      const caps = e.target && e.target.closest ? e.target.closest('.tb-caps') : null;
+      if(!caps || caps.scrollWidth <= caps.clientWidth + 2) return;
+      if(Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const before = caps.scrollLeft;
+      caps.scrollLeft += e.deltaY;
+      if(caps.scrollLeft !== before) e.preventDefault();
+    }, { passive: false });
+  }
+  try{
+    const capsEl = document.querySelector('.tb-caps');
+    const onEl = capsEl && capsEl.querySelector('.tb-item.on');
+    if(capsEl && onEl && capsEl.scrollWidth > capsEl.clientWidth + 2){
+      const cr = capsEl.getBoundingClientRect(), ar = onEl.getBoundingClientRect();
+      if(ar.left < cr.left || ar.right > cr.right){
+        capsEl.scrollLeft += (ar.left + ar.width / 2) - (cr.left + cr.width / 2);
+      }
+    }
+  }catch(_){}
   bindTopBarSub();
   bindTopBarMe();
   const btn = document.getElementById('tbMoreBtn');
