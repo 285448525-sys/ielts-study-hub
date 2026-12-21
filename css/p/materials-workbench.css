@@ -10,7 +10,7 @@ body.wb-active .top-nav,body.wb-active #bootLoader,body.wb-active #matRoot{displ
 #matWorkbench .wb-brand{display:flex;align-items:center;gap:11px;font-size:18px;font-weight:750;min-width:174px;color:var(--ink);text-decoration:none}
 #matWorkbench .wb-brand-mark{width:34px;height:34px;border-radius:10px;background:var(--pl-gradient-cta);display:grid;place-items:center;color:var(--on-bright-primary)}
 #matWorkbench .wb-nav{display:flex;gap:30px;height:100%;align-items:center;flex:1}
-#matWorkbench .wb-nav a{height:100%;display:flex;align-items:center;color:var(--ink-2);text-decoration:none;font-weight:550}
+#matWorkbench .wb-nav a{height:100%;display:flex;align-items:center;color:var(--ink-2);text-decoration:none;font-weight:550;white-space:nowrap}
 #matWorkbench .wb-nav a.on{color:var(--primary-dark);font-weight:700;border-bottom:3px solid var(--primary)}
 #matWorkbench .wb-user{margin-left:auto;display:flex;align-items:center;gap:14px;color:var(--muted);font-size:12px}
 #matWorkbench .wb-avatar{width:34px;height:34px;border-radius:50%;background:var(--surface-2);color:var(--ink-2);display:grid;place-items:center;font-weight:700}
@@ -82,5 +82,6 @@ body.wb-active .top-nav,body.wb-active #bootLoader,body.wb-active #matRoot{displ
 #matWorkbench .wb-story p{font-size:14px;line-height:1.95;color:var(--ink-2);margin:0}
 #matWorkbench .wb-toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#253b37;color:#fff;padding:12px 20px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10000}
 #matWorkbench .wb-toast.show{opacity:1}
-@media(max-width:900px){#matWorkbench .wb-app{grid-template-columns:1fr}#matWorkbench .wb-sidebar{display:none}#matWorkbench .wb-grid{grid-template-columns:1fr}#matWorkbench .wb-aside{display:grid;grid-template-columns:1fr 1fr;gap:24px}#matWorkbench .wb-main{padding:24px}}
+@media(max-width:900px){#matWorkbench .wb-topbar{gap:16px;padding:0 18px}#matWorkbench .wb-brand{min-width:0}#matWorkbench .wb-nav{gap:18px;min-width:0;overflow-x:auto;scrollbar-width:none}#matWorkbench .wb-nav::-webkit-scrollbar{display:none}#matWorkbench .wb-nav a{flex:none}#matWorkbench .wb-app{grid-template-columns:1fr}#matWorkbench .wb-sidebar{display:none}#matWorkbench .wb-grid{grid-template-columns:1fr}#matWorkbench .wb-aside{display:grid;grid-template-columns:1fr 1fr;gap:24px}#matWorkbench .wb-main{padding:24px}}
 @media(max-width:640px){#matWorkbench .wb-topbar{height:60px;padding:0 18px}#matWorkbench .wb-brand{min-width:0}#matWorkbench .wb-nav,#matWorkbench .wb-user{display:none}#matWorkbench .wb-main{padding:20px 16px 40px}#matWorkbench .wb-card{padding:22px 18px}#matWorkbench .wb-actions{flex-wrap:wrap}#matWorkbench .wb-actions .wb-btn{width:100%}#matWorkbench .wb-aside{display:block}#matWorkbench .wb-title h1{font-size:23px}}
+@media(max-width:480px){#matWorkbench .wb-stepper{padding:4px;gap:2px}#matWorkbench .wb-line{display:none}#matWorkbench .wb-step{min-width:0;flex:1 1 0;gap:5px;padding:0 2px;font-size:12px}#matWorkbench .wb-step .num{width:20px;height:20px;flex:none}}

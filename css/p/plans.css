@@ -398,7 +398,7 @@ body:has(#plBoard) .hub-td-plain .hub-tx b{display:block;font-size:12px;font-wei
   #ptabToday .m-maincol{align-self:start}
   #ptabToday .m-maincol>.m-plancard{height:auto;min-height:0}
   #ptabToday .m-maincol>.m-plancard>.m-tasksec{min-height:220px;padding-bottom:12px}
-  #ptabToday .m-tasklist .m-task .m-act{display:flex!important;visibility:visible!important;opacity:1!important;width:64px!important}
+  #ptabToday .m-tasklist .m-task .m-act{display:flex!important;visibility:visible!important;opacity:1!important;width:auto!important}
   #ptabToday .m-tasklist .m-task .m-actbtn{display:grid!important;visibility:visible!important;opacity:1!important;width:30px!important;height:30px!important}
   #ptabWeek .pl-week{gap:10px}
   #ptabWeek .pl-week-grid{gap:6px}
@@ -522,3 +522,7 @@ body:has(#plBoard) .hub-td-plain .hub-tx b{display:block;font-size:12px;font-wei
 @media(prefers-reduced-motion:reduce){
   .vip-gate-mask,.vip-gate-card{animation:none}
 }
+
+/* 2026-12-21 验收修复 B-05：筛选按钮与编辑/删除按钮命中区补到 44px。
+   用伪元素向外扩 7px，视觉尺寸不变；操作区按钮间距放到 14px，避免两个伪元素命中区重叠误点删除。 */
+#mkToday .m-task .m-act{gap:14px}
