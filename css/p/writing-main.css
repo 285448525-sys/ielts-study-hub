@@ -226,3 +226,75 @@ html[data-theme="dark"] .wr-mobile-tabs button.on, html[data-theme="dark"] #wrQK
 
 /* 2026-12-21 深色主题：深色下 --primary 是亮青 #5cb3ab，白字压上去只有 2.47:1 → 改深墨字（和 .btn-primary 深色口径一致） */
 html[data-theme="dark"] .wr-qstart { color:#06211f; }
+
+/* =========================================================================
+   2026-12-21 官网级视觉对齐（写作）：工具栏 44px、列表 20px 圆角、青柠主按钮，
+   与落地页/内页首页保持同一套松石+青柠语言；只覆写外观，不动 DOM/JS 与考场态。
+   ========================================================================= */
+body[data-shell="top"]:not(.exam-fullscreen) main.container>.hub-shell>.hub-main{padding:22px 28px 48px}
+.wr-seg{padding:4px;border-radius:13px;gap:3px}
+.wr-seg button{min-height:36px;padding:0 16px;border-radius:9px;font-size:12.5px}
+.wr-own,.wr-qsearch,.wr-field-search{min-height:44px;height:44px;border-radius:12px}
+.wr-own{padding:0 15px;font-size:12.5px}
+.wr-qsearch{padding:0 14px}
+.wr-qsearch input,.wr-field-search input{font-size:13px}
+.wr-qsubs{gap:7px;padding:4px 0 12px}
+.wr-qsubs button{min-height:36px;padding:0 15px;font-size:12.5px}
+.wr-qlist{border-radius:20px;box-shadow:0 1px 2px rgba(16,24,40,.03),0 20px 44px -34px rgba(10,40,35,.32)}
+.wr-qrow{min-height:88px;padding:16px 22px;gap:22px;transition:background .16s ease}
+.wr-qrow-en{font-size:14.5px;line-height:1.52}
+.wr-qrow-cn{font-size:12px}
+.wr-qstart{min-width:96px;min-height:44px;border-radius:999px;background:var(--pl-gradient-cta);color:#fff;font-size:13px;font-weight:750;box-shadow:0 12px 24px -16px rgba(12,54,47,.6);transition:filter .16s ease,transform .16s var(--ds-ease)}
+.wr-qrow:hover .wr-qstart{background:var(--pl-gradient-cta);filter:brightness(1.05)}
+html[data-theme="dark"] .wr-qrow .wr-qstart,html[data-theme="dark"] .wr-qrow:hover .wr-qstart{background:var(--pl-lime);color:var(--on-lime);box-shadow:0 12px 26px -16px rgba(217,242,119,.42)}
+
+#tplPanel .card,#bankPanel>section.card,#scorePanel .card{border-radius:20px;box-shadow:0 1px 2px rgba(16,24,40,.03),0 20px 44px -34px rgba(10,40,35,.3)}
+#tplPanel .tpl-search-row{padding:12px 0 12px 16px}
+#tplPanel .tpl-search-row .ui-field-search{height:44px;border-radius:12px}
+.wr-tpl-filters{padding:12px 16px 12px 12px;gap:10px}
+.wr-tpl-filters label{flex-basis:124px}
+.wr-tpl-filters select{height:42px;min-height:42px;border-radius:11px;font-size:12.5px}
+#tplPanel #tplList.tpl-list .tl-row{min-height:62px;padding:13px 22px;grid-template-columns:minmax(0,1fr) 24px;transition:background .16s ease}
+#tplPanel #tplList.tpl-list .tl-row .tl-t{font-size:14.5px}
+#tplPanel #tplList.tpl-list .tl-go:after{font-size:22px}
+#tplPanel #detailCard{padding:22px 24px;border-radius:20px}
+#tplPanel .dtl-nm{font-size:20px}
+#tplPanel .tpl-guide{border-radius:12px}
+#bankPanel>section.card>.form-row{padding:12px 16px;gap:12px}
+#bankPanel>section.card>.form-row>#bankFilter{height:44px;min-height:44px;border-radius:12px;font-size:12.5px}
+#bankPanel>section.card>.form-row>#bankAddBtn{height:44px;min-height:44px;border-radius:12px;font-size:12.5px}
+#bankPanel .bank-table td{padding:12px 22px}
+#bankPanel .bank-td-en{font-size:14px}
+#bankPanel .bank-td-cn{font-size:13px}
+#scorePanel #scoreBtn{min-height:44px;border-radius:12px}
+#scorePanel #scoreHistList{border-radius:20px}
+
+.wr-record-summary{padding:20px 24px;border-radius:20px;box-shadow:0 1px 2px rgba(16,24,40,.03),0 20px 44px -34px rgba(10,40,35,.3)}
+.wr-record-summary b{font-size:30px}
+.wr-record-list,.wr-record-trend{border-radius:20px}
+.wr-record-row{min-height:78px;padding:13px 22px;gap:16px}
+.wr-record-score{width:46px;height:46px;border-radius:13px;font-size:19px}
+.wr-record-copy b{font-size:13.5px}
+.wr-empty{border-radius:22px;padding:54px 24px}
+.wr-empty-ic{width:52px;height:52px;border-radius:16px;background:var(--pl-gradient-pine);color:#fff}
+.wr-empty-ic svg{width:24px;height:24px}
+.wr-empty b{font-size:18px}
+.wr-empty-actions{margin-top:22px}
+.wr-empty-actions .wr-btn{min-height:44px;padding:0 18px;border-radius:12px}
+
+@media(max-width:860px){
+  body[data-shell="top"]:not(.exam-fullscreen) main.container>.hub-shell>.hub-main{padding:12px 14px 30px}
+  .wr-mobile-tabs{padding:4px;border-radius:14px;margin-bottom:14px}
+  .wr-mobile-tabs button{height:40px;font-size:12.5px;border-radius:10px}
+  .wr-qbank-bar{gap:10px}
+  .wr-own{min-height:44px;border-radius:12px}
+  .wr-qsearch{height:44px;border-radius:12px}
+  .wr-qsubs{padding:6px 0 12px}
+  .wr-qsubs button{min-height:36px;padding:0 12px}
+  .wr-qrow{min-height:92px;padding:14px;gap:12px}
+  .wr-qrow-en{font-size:13.5px}
+  .wr-qstart{min-width:80px;min-height:44px;border-radius:999px;padding:0 12px}
+  .wr-record-summary{padding:17px 18px;border-radius:18px}
+  .wr-record-row{padding:12px 16px}
+  .wr-empty{border-radius:20px}
+}
