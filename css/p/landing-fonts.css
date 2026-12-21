@@ -136,3 +136,13 @@
   src:url(/assets/fonts/landing/noto-sans-sc-f367ce142198.woff2) format('woff2');
   unicode-range:U+20-22, U+4e, U+201c-201d, U+3010-3011, U+4e48, U+4e5f, U+4ea4, U+4eab, U+4ece, U+4ed6, U+4efb, U+505a, U+514d, U+5171, U+5177, U+518c, U+522b, U+52a9, U+5305, U+5355, U+5373, U+539f, U+53bb, U+53d6, U+53e3, U+5458, U+56db, U+573a, U+590d, U+5b8c, U+5bb9, U+5bfc, U+5c11, U+5c31, U+5c55, U+5df2, U+5e38, U+5e94, U+611f, U+624d, U+6253, U+6392, U+6599, U+6761, U+6807, U+6848, U+6ca1, U+6e05, U+76ee, U+771f, U+793a, U+7a7a, U+7ae0, U+7b2c, U+7ed3, U+7ed9, U+7f6e, U+800c, U+8272, U+8282, U+89e3, U+8ba1, U+8ba4, U+8bb0, U+8bbe, U+8bc1, U+8bfb, U+8d39, U+8d77, U+9009, U+90fd, U+91cc-91cd, U+91cf, U+9650, U+9891, U+ff1f;
 }
+
+/* 2026-12-21 补齐：第六轮新文案里 14 个字原字库缺字形（会回退系统字体），按同款子集补一份 */
+@font-face{
+  font-family:'Noto Sans SC';
+  font-style:normal;
+  font-weight:100 900;
+  font-display:swap;
+  src:url(/assets/fonts/landing/noto-sans-sc-6b2431c77f47.woff2) format('woff2');
+  unicode-range:U+53cd, U+578b, U+5e2e, U+5f80, U+6863, U+6b3e, U+7559, U+7a3f, U+7acb, U+8868, U+8fbe, U+949f, U+966a, U+9988;
+}
