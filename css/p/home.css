@@ -574,3 +574,103 @@ body.hub-home .w7 .c{font-variant-numeric:tabular-nums;font-feature-settings:"tn
 /* 2026-12-21 深色主题：hero-setdate 原来写死白底（深色下白胶囊 + 浅灰字 2.8:1）；主色按钮白字压亮青 1.89:1 → 深墨字 */
 [data-theme="dark"] .countdown .hero-setdate{background:var(--surface);border-color:var(--line)}
 [data-theme="dark"] .three-go,[data-theme="dark"] .gd-primary{color:#06211f}
+
+/* =========================================================================
+   2026-12-21 第六轮 · PINE & LIME 首页驾驶舱升级
+   深松石 hero 带 + 青柠高光 + 分层卡片；不改任何 DOM / id。
+   ========================================================================= */
+body.hub-home{
+  background-image:radial-gradient(1100px 560px at 100% -8%,color-mix(in srgb,var(--primary-500) 10%,transparent),transparent 60%),
+    radial-gradient(900px 480px at -8% 104%,color-mix(in srgb,#d9f277 14%,transparent),transparent 58%);
+}
+html[data-theme="dark"] body.hub-home{
+  background-image:radial-gradient(1100px 560px at 100% -8%,color-mix(in srgb,var(--primary-500) 12%,transparent),transparent 60%);
+}
+body.hub-home .hero{
+  border:0;border-radius:22px;padding:22px 26px;color:#fff;
+  background:var(--pl-gradient-pine);
+  box-shadow:0 22px 46px -28px rgba(12,54,47,.72),inset 0 1px 0 rgba(255,255,255,.14);
+}
+body.hub-home .hero::before{
+  display:block;content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);
+  background-size:46px 46px;
+  -webkit-mask-image:radial-gradient(130% 130% at 88% 6%,#000 6%,transparent 70%);
+  mask-image:radial-gradient(130% 130% at 88% 6%,#000 6%,transparent 70%);
+}
+body.hub-home .hero::after{
+  right:-50px;top:-110px;width:340px;height:340px;
+  background:radial-gradient(circle,rgba(217,242,119,.30),rgba(217,242,119,0) 66%);
+}
+body.hub-home .hero .eyebrow{color:#b9e4da;letter-spacing:.12em;font-weight:800}
+body.hub-home .hero h1{color:#fff;font-size:30px;letter-spacing:-.03em;font-weight:800}
+body.hub-home .hero .streak-chip{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.26);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+body.hub-home .hero .vip-chip.free{color:#cfe7e2}
+body.hub-home .hero .vip-chip.vip{color:#f4e6a6}
+body.hub-home .hero .countdown{color:#fff}
+body.hub-home .hero .countdown b{color:var(--pl-lime);text-shadow:0 8px 24px rgba(217,242,119,.25)}
+body.hub-home .hero .countdown span{color:#cfe7e2}
+body.hub-home .hero .countdown .hero-setdate{background:var(--pl-gradient-lime);border-color:transparent;color:#123a35;font-weight:800;box-shadow:0 8px 18px -10px rgba(0,0,0,.45)}
+body.hub-home .hero .countdown .hero-setdate:hover{filter:brightness(1.03)}
+body.hub-home .hero .countdown .hero-setdate .hs-t,body.hub-home .hero .countdown .hero-setdate .hs-a{color:#123a35}
+html[data-theme="dark"] body.hub-home .hero .countdown .hero-setdate{background:var(--pl-gradient-lime);border-color:transparent;color:#123a35}
+
+/* 四格指标卡 */
+body.hub-home .metrics{gap:12px}
+body.hub-home .metric{
+  border:1px solid var(--pl-hair);border-radius:18px;
+  background:linear-gradient(180deg,var(--surface) 0%,color-mix(in srgb,var(--surface) 90%,var(--primary-50)) 100%);
+  box-shadow:var(--pl-shadow-card);
+  transition:transform .2s var(--ds-ease),box-shadow .2s ease,border-color .2s ease;
+}
+body.hub-home .metric:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--primary-400) 55%,transparent);box-shadow:var(--pl-shadow-hover)}
+body.hub-home .metric .label svg{color:var(--primary-600)}
+body.hub-home .metric .value{font-size:30px;color:var(--ink)}
+body.hub-home .metric .track{height:5px;background:color-mix(in srgb,var(--primary-100) 60%,var(--n-100))}
+body.hub-home .metric .track i{background:linear-gradient(90deg,var(--primary-400),var(--primary-700))}
+
+/* 今日任务 / 三件事 / 开工三步 */
+body.hub-home .dash-tasks,body.hub-home .three-card{border-color:var(--pl-hair);border-radius:18px;box-shadow:var(--pl-shadow-card);background:var(--surface)}
+body.hub-home .three-h{padding:14px 20px 9px}
+body.hub-home .three-h h3{font-size:15px}
+body.hub-home .three-row{padding:12px 20px;border-top-color:var(--pl-hair)}
+body.hub-home .three-row:hover{background:color-mix(in srgb,var(--primary-50) 72%,var(--surface))}
+body.hub-home .three-ic{background:var(--pl-gradient-pine);color:#fff;box-shadow:0 8px 16px -10px rgba(12,54,47,.55)}
+body.hub-home .three-row:hover .three-ic{background:var(--pl-gradient-cta);color:#fff}
+body.hub-home .three-go{background:var(--pl-gradient-cta);border-color:transparent;color:#fff}
+html[data-theme="dark"] body.hub-home .three-go{color:#fff}
+body.hub-home .gd-card{border-color:var(--pl-hair);border-radius:16px;box-shadow:var(--pl-shadow-card)}
+body.hub-home .gd-primary{background:var(--pl-gradient-cta);color:#fff}
+body.hub-home .gd-bar i{background:linear-gradient(90deg,var(--primary-400),var(--primary-700))}
+
+/* 常用模块 2×2 */
+body.hub-home .hmod{
+  border-color:var(--pl-hair);border-radius:16px;
+  background:linear-gradient(180deg,var(--surface) 0%,color-mix(in srgb,var(--surface) 90%,var(--primary-50)) 100%);
+  box-shadow:var(--pl-shadow-card);
+  transition:transform .2s var(--ds-ease),box-shadow .2s ease,border-color .2s ease;
+}
+body.hub-home .hmod:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--primary-400) 55%,transparent);box-shadow:var(--pl-shadow-hover)}
+body.hub-home .hmod .ic{background:var(--pl-gradient-pine);color:#fff;box-shadow:0 8px 16px -10px rgba(12,54,47,.55)}
+body.hub-home .hmod .arrow{color:var(--muted)}
+body.hub-home .hmod:hover .arrow{color:var(--primary-600)}
+
+/* 右侧轨 */
+body.hub-home .rail-card,body.hub-home .rail-quick{
+  border-color:var(--pl-hair);border-radius:18px;box-shadow:var(--pl-shadow-card);background:var(--surface);
+}
+body.hub-home .rc-cap{font-weight:750;letter-spacing:.06em}
+body.hub-home .rq-edit{color:var(--primary-700);font-weight:750}
+body.hub-home .rc-sub b{color:var(--primary-700)}
+html[data-theme="dark"] body.hub-home .rc-sub b{color:var(--warn)}
+
+@media(max-width:860px){
+  body.hub-home .hero{flex-direction:column;align-items:flex-start;gap:12px;padding:18px 18px;border-radius:18px}
+  body.hub-home .hero .countdown{text-align:left}
+  body.hub-home .hero h1{font-size:24px}
+  body.hub-home .hero .countdown b{font-size:32px}
+}
+@media(prefers-reduced-motion:reduce){
+  body.hub-home .metric,body.hub-home .hmod{transition:none!important}
+  body.hub-home .metric:hover,body.hub-home .hmod:hover{transform:none!important}
+}

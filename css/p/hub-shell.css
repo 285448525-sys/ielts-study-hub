@@ -131,3 +131,29 @@ main.container:has(> .hub-shell){
   .hub-task{padding:5px 2px}
 }
 
+
+/* =========================================================================
+   2026-12-21 第六轮 · PINE & LIME 侧栏外壳（覆盖 hub-shell.css 内原规则）
+   ========================================================================= */
+.hub-side{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 84%,var(--primary-50)) 0%,var(--surface) 300px);
+  border-right-color:var(--pl-hair,var(--line));
+}
+.hub-sub{border-radius:14px;transition:background .18s ease,border-color .18s ease,transform .18s var(--ds-ease)}
+.hub-sub:hover{transform:translateX(2px)}
+.hub-sub.on{
+  background:linear-gradient(135deg,color-mix(in srgb,var(--primary-400) 16%,var(--surface)),var(--surface) 86%);
+  border-color:color-mix(in srgb,var(--primary-400) 34%,transparent);
+  box-shadow:0 8px 16px -14px rgba(20,60,56,.45);
+}
+.hub-sub.on:before{width:3px;border-radius:0 3px 3px 0;background:linear-gradient(180deg,var(--primary-400),var(--primary-700))}
+.hub-sub-ic{border-radius:10px;transition:background .18s ease,color .18s ease,border-color .18s ease}
+.hub-sub.on .hub-sub-ic{background:var(--pl-gradient-pine,var(--primary-700))!important;border-color:transparent!important;color:#fff!important}
+.hub-sub.on .hub-sub-ic svg{color:#fff}
+.hub-td{
+  border-radius:14px;border-color:var(--pl-hair,var(--line));
+  background:linear-gradient(160deg,color-mix(in srgb,var(--primary-50) 60%,var(--surface)),var(--surface));
+}
+.hub-main::-webkit-scrollbar,.hub-side::-webkit-scrollbar{width:8px}
+.hub-main::-webkit-scrollbar-thumb,.hub-side::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--ink) 14%,transparent);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+@media(prefers-reduced-motion:reduce){.hub-sub{transition:none!important}.hub-sub:hover{transform:none!important}}
