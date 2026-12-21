@@ -2399,7 +2399,7 @@ window.addEventListener('pagehide', saveSideScroll);
 
 /* 图表/状态栏配色：深浅第一位、三套外观第二位（THEME-2，10-26）。
    ink 就是品牌青墨（与 manifest.json 的 theme_color 一致，缺省态靠它兜底）。 */
-var SCHEME_TC = { ink: '#3a9a93', cool: '#54748d', warm: '#6d785f' };
+var SCHEME_TC = { ink: '#235f57', cool: '#325269', warm: '#864a37' };
 function schemeNow(){
   try{ return document.documentElement.getAttribute('data-scheme') || 'ink'; }catch(e){ return 'ink'; }
 }
@@ -2499,7 +2499,7 @@ function syncSchemeThemeColor(){
         var t = mq.matches ? 'dark' : 'light';
         document.documentElement.setAttribute('data-theme', t);
         var tc2 = document.querySelector('meta[name="theme-color"]');
-        if(tc2) tc2.setAttribute('content', t === 'dark' ? '#0e1c1b' : '#3a9a93');
+        if(tc2) tc2.setAttribute('content', t === 'dark' ? '#0e1c1b' : '#235f57');
       }catch(e){}
     };
     if(mq.addEventListener) mq.addEventListener('change', onChange);

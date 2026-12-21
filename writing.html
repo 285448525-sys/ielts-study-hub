@@ -30,26 +30,26 @@
 })();
 </script>
 <title>写作 · 雅思备考 Hub</title>
-<link rel="stylesheet" href="css/common.min.css?v=20261221m" />
+<link rel="stylesheet" href="css/common.min.css?v=20261221n" />
 <link rel="stylesheet" href="css/p/writing.css?v=20261129b" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7" />
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=7">
 <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=7">
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=7">
 <link rel="manifest" href="/manifest.json" />
-<meta name="theme-color" content="#3a9a93" />
+<meta name="theme-color" content="#235f57" />
 
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <script defer src="js/data.js?v=20261221a"></script>
-  <script defer src="js/common.js?v=20261221c"></script>
+  <script defer src="js/common.js?v=20261221d"></script>
   <script defer src="js/common-ai.js?v=20261215c"></script>
   <script defer src="js/common-sync.js?v=20261215c"></script>
 <script defer src="js/common-merge.js?v=20261215c"></script>
   <script defer src="js/common-cloud.js?v=20261215c"></script>
   <script defer src="js/common-shell.js?v=20261129b"></script>
   <script defer src="js/common-pwa.js?v=20261129b"></script>
-  <script defer src="js/feedback.js?v=20261111b"></script>
+  <script defer src="js/feedback.js?v=20261111c"></script>
   <script defer src="js/factory-writing.js?v=20261023b"></script>
 <script defer src="js/writing_prompts.js?v=20260903ab"></script>
 <script defer src="js/exam-timer.js?v=20261102c"></script>
@@ -465,7 +465,7 @@
   .exam-item .ei-chart img{width:100%;height:140px;object-fit:contain;display:block}
   .eq-charts{display:flex;flex-direction:column;gap:12px;margin-bottom:14px}
   .eq-charts img{max-width:100%;border-radius:var(--radius);border:1px solid var(--line);background:#fff}
-  .exam-timer{position:absolute;right:10px;bottom:8px;display:inline-flex;align-items:center;gap:4px;background:var(--primary);color:#fff;border-radius:20px;padding:4px 12px;font-weight:700;font-size:14px;box-shadow:0 2px 8px rgba(58,154,147,.25)}
+  .exam-timer{position:absolute;right:10px;bottom:8px;display:inline-flex;align-items:center;gap:4px;background:var(--primary);color:#fff;border-radius:20px;padding:4px 12px;font-weight:700;font-size:14px;box-shadow:0 2px 8px color-mix(in srgb,var(--primary) 25%,transparent)}
   .exam-timer #examTimerBtn{color:#fff}
   /* 9/30 考场模式：底部栏改为「词数 | 考场模式开关 | 计时」。计时器原本只有 CSS 没有 DOM（点了开始却看不见），一并补回。 */
   .exam-a-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-start;padding:10px 2px 14px}
@@ -627,7 +627,7 @@ body.exam-fullscreen .hub-topbar{display:none !important}
 .wr-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
 .wr-stat{padding:15px 16px;border:1px solid var(--wt-line);border-radius:var(--wt-radius);
   background:var(--wt-surface);box-shadow:var(--wt-shadow)}
-.wr-stat.ok{background:linear-gradient(135deg,var(--wt-teal-50),var(--wt-surface) 72%);border-color:#d5ebe7}
+.wr-stat.ok{background:linear-gradient(135deg,var(--wt-teal-50),var(--wt-surface) 72%);border-color:var(--primary-200)}
 .wr-stat .k{font-size:11.5px;color:var(--wt-muted);font-weight:600}
 .wr-stat .v{margin:6px 0 2px;font-size:26px;font-weight:800;letter-spacing:-.03em;color:var(--wt-ink);line-height:1.1}
 .wr-stat .v.teal{color:var(--wt-teal-700)}
@@ -719,7 +719,7 @@ html[data-theme="dark"] .full-card .btn-primary:hover{background:#f0faf9}
 .wrt-chip{font:inherit;font-size:13px;font-weight:600;line-height:1;padding:6px 11px;border:0;border-radius:8px;cursor:pointer;background:none;color:var(--muted);transition:color .15s,background .15s;white-space:nowrap}
 .wrt-chip:hover{color:var(--ink);background:var(--n-50)}
 .wrt-chip.active{color:var(--primary-700);background:var(--primary-50);font-weight:700}
-.wrt-chip:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(58,154,147,.25)}
+.wrt-chip:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 25%,transparent)}
 @media (max-width:560px){.wrt-chip{font-size:12.5px;padding:6px 9px}}
 
 
@@ -813,7 +813,7 @@ html[data-theme="dark"] .full-card .btn-primary:hover{background:#f0faf9}
 #dictationPanel #wtDictInput:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);outline:none}
 </style>
 <style id="bootLoaderStyle">
-#bootLoader{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(1100px 560px at 100% -8%,rgba(58,154,147,.05),transparent 60%),var(--bg,#f6f9fb);opacity:1;pointer-events:auto;transition:opacity .18s ease}
+#bootLoader{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(1100px 560px at 100% -8%,color-mix(in srgb,var(--primary) 5%,transparent),transparent 60%),var(--bg,#f6f9fb);opacity:1;pointer-events:auto;transition:opacity .18s ease}
 #bootLoader.hide{opacity:0;pointer-events:none}
 #bootLoader .ui-loader{margin-bottom:8px}
 @media (prefers-reduced-motion: reduce){#bootLoader .ui-loader-dot, #bootLoader .ui-loader-shadow{animation:none}#bootLoader .ui-loader-dot{top:20px;height:20px;border-radius:50%;transform:none}#bootLoader .ui-loader-shadow{opacity:.5;transform:scaleX(1)}}
@@ -1280,7 +1280,7 @@ html[data-theme="dark"] :is(.wr-btn.primary){color:#06211f}
     <section id="examPractice" hidden></section>
   </div>
 </main>
-<link rel="stylesheet" href="css/p/hub-shell.css?v=20261221b" />
+<link rel="stylesheet" href="css/p/hub-shell.css?v=20261221c" />
   <link rel="stylesheet" href="css/p/writing-main.css?v=20261221d" />
 <script defer src="js/hub-side-shell.js?v=20261215c"></script>
 <script defer src="js/wr-tabs.js?v=20261118a"></script>

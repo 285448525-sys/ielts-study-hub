@@ -77,9 +77,9 @@
 .set-seg.set-theme-tabs .set-seg-btn{ height:30px; flex:none; }
 /* 色块小方点（她 07:3x 看样子稿点头的那颗） */
 .set-sw{ width:10px; height:10px; border-radius:3px; display:inline-block; flex:none; }
-.set-sw[data-s="ink"]{ background:#3a9a93; }
-.set-sw[data-s="cool"]{ background:#54748d; }
-.set-sw[data-s="warm"]{ background:#6d785f; }
+.set-sw[data-s="ink"]{ background:#235f57; }
+.set-sw[data-s="cool"]{ background:#325269; }
+.set-sw[data-s="warm"]{ background:#864a37; }
 
 /* ═══ SET-LAB-1（10-27）· 口语自评 band 组框下常驻小标签 ═══
    标签原来只挂 placeholder —— 框一填值 placeholder 消失，就看不出哪边是哪边（她 10:2x 报）。

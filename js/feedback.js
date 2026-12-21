@@ -173,7 +173,7 @@
       +     '<button class="btn btn-sm" id="fbSubmit" type="button">发给站长</button>'
       +   '</div>'
       +   '<div class="fb-done" id="fbDone">'
-      +     '<div class="fb-tick"><svg viewBox="0 0 24 24" fill="none" stroke="#3a9a93" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>'
+      +     '<div class="fb-tick"><svg viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>'
       +     '<h3>记下了，谢谢</h3>'
       +     '<p>这条已经进了「要改的清单」，我会和其它反馈一起看。</p>'
       +     '<div class="fb-loop"><b>你的这句我记下来了</b> —— 会和其它反馈一起归到「要改的清单」，重复的归一类、排先后；改好了会在「更新日志」里说一声。</div>'

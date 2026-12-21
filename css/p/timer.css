@@ -18,14 +18,14 @@
 */
 
 .kt-page{
-  --kt-line:#e2e6e4;
+  --kt-line:var(--line);
   --kt-sh:0 2px 8px rgba(23,62,58,.035);
-  --kt-pd:#276f69;
-  --kt-p:#2c7873;
-  --kt-muted:#626f6b;
-  --kt-ink:#173e3a;
-  --kt-soft:#f7f9f7;
-  --kt-text:#31423f;
+  --kt-pd:var(--primary-800);
+  --kt-p:var(--primary-700);
+  --kt-muted:var(--muted);
+  --kt-ink:var(--ink);
+  --kt-soft:var(--surface-2);
+  --kt-text:var(--ink-2);
   font-size:15px;
   line-height:1.65;
   font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;

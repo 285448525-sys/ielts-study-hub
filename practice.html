@@ -32,35 +32,35 @@
 })();
 </script>
 <title>单词 · 雅思备考 Hub</title>
-<link rel="preload" as="script" href="js/practice.js?v=20261214a" /> <!-- W1-PRELOAD-1 (168KB)：与下方 defer 同串防双下载 -->
+<link rel="preload" as="script" href="js/practice.js?v=20261221a" /> <!-- W1-PRELOAD-1 (168KB)：与下方 defer 同串防双下载 -->
 <link rel="preload" as="script" href="js/words.js?v=20261201a" /> <!-- W1-PRELOAD-1 (90KB)：与下方 defer 同串防双下载 -->
 <link rel="preload" as="script" href="js/common-shell.js?v=20261129b" /> <!-- W1-PRELOAD-1 (113KB)：与下方 defer 同串防双下载 -->
-<link rel="stylesheet" href="css/common.min.css?v=20261221m" />
-<link rel="stylesheet" href="css/p/practice.css?v=20261221c" />
+<link rel="stylesheet" href="css/common.min.css?v=20261221n" />
+<link rel="stylesheet" href="css/p/practice.css?v=20261221d" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7" />
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=7">
 <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=7">
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=7">
 <link rel="manifest" href="/manifest.json" />
-<meta name="theme-color" content="#3a9a93" />
+<meta name="theme-color" content="#235f57" />
 
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
   <script defer src="js/data.js?v=20261221a"></script>
   <script defer src="js/analytics.js?v=20261215a"></script>
-  <script defer src="js/common.js?v=20261221c"></script>
+  <script defer src="js/common.js?v=20261221d"></script>
   <script defer src="js/common-ai.js?v=20261215c"></script>
   <script defer src="js/common-sync.js?v=20261215c"></script>
   <script defer src="js/common-merge.js?v=20261215c"></script>
   <script defer src="js/common-cloud.js?v=20261215c"></script>
   <script defer src="js/common-shell.js?v=20261129b"></script>
   <script defer src="js/common-pwa.js?v=20261129b"></script>
-  <script defer src="js/feedback.js?v=20261111b"></script>
+  <script defer src="js/feedback.js?v=20261111c"></script>
   <!-- design/78 双词库适配层：必须在 dhp_policy.js / practice.js / words.js 之前（defer 按文档序执行） -->
   <script defer src="js/wordbank.js?v=20261126c"></script>
   <!-- design/77 DHP+SSP-MMC 策略表：必须在 practice.js 之前（defer 按文档序执行，表未加载时 practice.js 有回退兜底） -->
   <script defer src="js/dhp_policy.js?v=20260921a"></script>
-  <script src="js/practice.js?v=20261214a" defer></script>
+  <script src="js/practice.js?v=20261221a" defer></script>
   <script src="js/words.js?v=20261201a" defer></script>
   <script src="js/wd-dict.js?v=20261117e" defer></script>
 <style>
@@ -77,7 +77,7 @@
    深色下改用 800→900（两档深色主题块没有重定义，继承浅色深值，是真正的深绿底 + 白字，
    与深色版 .hero 的写法一致）。浅色主题完全不变。 */
 .wb-today{background:linear-gradient(135deg,var(--primary-700),var(--primary-900));border-radius:var(--radius);
-  padding:15px 17px;margin:0 0 12px;box-shadow:0 4px 16px rgba(44,120,115,.26);color:#fff}
+  padding:15px 17px;margin:0 0 12px;box-shadow:0 4px 16px color-mix(in srgb,var(--primary) 26%,transparent);color:#fff}
 html[data-theme="dark"] .wb-today{background:linear-gradient(135deg,var(--primary-800),var(--primary-900))}
 .wb-today-top{display:flex;align-items:center;gap:11px;margin-bottom:12px}
 .wb-today-ic{width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.16);
@@ -423,7 +423,7 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
 }
 
 /* WORDBOOK-UX-1（11-10 样子稿 1:1）：设置页新控件 + 背词页自评三档/撤销/音标 */
-.pill-new{font-size:10px;font-weight:700;color:#2f7d76;background:#e8f3f1;border-radius:20px;padding:2px 7px;margin-left:5px;vertical-align:1px}
+.pill-new{font-size:10px;font-weight:700;color:var(--primary-700);background:var(--primary-50);border-radius:20px;padding:2px 7px;margin-left:5px;vertical-align:1px}
 .wb-ratio{display:inline-flex;background:var(--surface-2,#eef2f3);border-radius:10px;padding:3px;gap:2px;flex:0 0 auto}
 .wb-ratio button{border:0;background:transparent;border-radius:8px;padding:7px 12px;font-size:12.5px;color:var(--muted,#5f6871);cursor:pointer}
 .wb-ratio button.on{background:var(--surface,#fff);color:var(--primary-700,#2f7d76);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -475,7 +475,7 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
 .wb-bopen{min-height:44px;padding:8px 16px;border-radius:20px;border:1px solid var(--line,#e6e9ea);background:var(--surface,#fff);color:var(--ink,#1f2328);font:inherit;font-size:13px;cursor:pointer;flex:0 0 auto}
 .wb-bopen:hover{border-color:var(--primary,#5cb3ab);color:var(--primary-700,#2f7d76)}
 .wb-bimport{width:100%;margin-top:14px;min-height:52px;border-style:dashed;border-color:#cddedb;color:var(--primary-700,#2f7d76);background:var(--primary-50,#e8f3f1);font-weight:650}
-.wb-bimport:hover{background:#d5ebe7}
+.wb-bimport:hover{background:var(--primary-100)}
 @media (max-width:860px){
   .wb-brow{gap:8px}
   .wb-bmt{flex-basis:100%;order:3}
@@ -560,9 +560,9 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
 .wb-pane .wb-bopen{ border-radius:11px; font-weight:700; }
 .wb-pane .wb-btn.primary{
   background:var(--primary,#5cb3ab); border-color:transparent; color:#fff;
-  box-shadow:0 6px 16px -8px rgba(58,143,135,.9);
+  box-shadow:0 6px 16px -8px color-mix(in srgb,var(--primary) 90%,transparent);
 }
-.wb-pane .wb-btn.primary:hover{ background:#3a8f87; color:#fff; }
+.wb-pane .wb-btn.primary:hover{ background:var(--primary-600); color:var(--on-bright-primary); }
 .wb-pane .wb-btn:not(.primary):hover{ border-color:var(--primary,#5cb3ab); color:var(--primary-700,#2f7d76); }
 .wb-pane .wb-bimport{
   border:1px dashed #cddedb; border-radius:14px; min-height:56px;
@@ -642,7 +642,7 @@ body:not(.word-fullscreen) #practiceBody.practice-body-fit .practice-word-area{
 }
 </style>
 <style id="bootLoaderStyle">
-#bootLoader{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(1100px 560px at 100% -8%,rgba(58,154,147,.05),transparent 60%),var(--bg,#f6f9fb);opacity:1;pointer-events:auto;transition:opacity .18s ease}
+#bootLoader{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(1100px 560px at 100% -8%,color-mix(in srgb,var(--primary) 5%,transparent),transparent 60%),var(--bg,#f6f9fb);opacity:1;pointer-events:auto;transition:opacity .18s ease}
 #bootLoader.hide{opacity:0;pointer-events:none}
 #bootLoader .ui-loader{margin-bottom:8px}
 @media (prefers-reduced-motion: reduce){#bootLoader .ui-loader-dot,#bootLoader .ui-loader-shadow{animation:none}#bootLoader .ui-loader-dot{top:20px;height:20px;border-radius:50%;transform:none}#bootLoader .ui-loader-shadow{opacity:.5;transform:scaleX(1)}}
@@ -696,7 +696,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
   box-shadow:0 1px 2px rgba(28,55,48,.04);
 }
 .wn-ring{--p:0;width:118px;height:118px;border-radius:50%;display:grid;place-items:center;position:relative;
-  background:conic-gradient(#2c7873 calc(var(--p)*1%),#e5efed 0);flex:none}
+  background:conic-gradient(var(--primary-700) calc(var(--p)*1%),var(--n-100) 0);flex:none}
 .wn-ring:after{content:"";position:absolute;inset:11px;background:#fff;border-radius:50%}
 .wn-ring-in{position:relative;text-align:center;z-index:1;line-height:1.2}
 .wn-ring-in b{font-size:25px;font-weight:800;letter-spacing:-.02em}
@@ -709,10 +709,10 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
 .wn-pills{display:flex;gap:10px;flex-wrap:wrap}
 .wn-pill{background:#fff;border:1px solid var(--line,#e6e9ea);border-radius:11px;padding:8px 13px;font-size:12.5px;color:var(--muted,#5f6871)}
 .wn-pill b{font-size:16px;color:var(--ink,#1f2328);margin-left:5px;font-variant-numeric:tabular-nums}
-.wn-pill.rev b{color:#2f7d76}.wn-pill.new b{color:#0a5bbf}.wn-pill.wrong b{color:#b23b32}
+.wn-pill.rev b{color:var(--primary-700)}.wn-pill.new b{color:#0a5bbf}.wn-pill.wrong b{color:#b23b32}
 .wn-hero-foot{display:flex;gap:12px;margin-top:10px;font-size:11.5px;color:#5a7a75}
-.wn-primary{border:0;border-radius:12px;background:#2c7873;color:#fff;font:inherit;font-weight:800;padding:14px 24px;font-size:14.5px;cursor:pointer;box-shadow:0 6px 16px rgba(50,142,134,.2);white-space:nowrap}
-.wn-primary:hover{background:#235e5a}
+.wn-primary{border:0;border-radius:12px;background:var(--primary);color:var(--on-bright-primary);font:inherit;font-weight:800;padding:14px 24px;font-size:14.5px;cursor:pointer;box-shadow:0 6px 16px color-mix(in srgb,var(--primary) 20%,transparent);white-space:nowrap}
+.wn-primary:hover{background:var(--primary-800)}
 .wn-primary:disabled{opacity:.5;cursor:default}
 .wn-primary.wn-wide{width:100%;margin-top:12px}
 .wn-btn{border:1px solid #cfe3df;border-radius:10px;background:#fff;color:#287e77;font:inherit;font-weight:750;font-size:12.5px;padding:8px 14px;cursor:pointer}
@@ -752,7 +752,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
 .wn-mini span{font-size:12px;color:var(--muted,#5f6871)}
 .wn-filter{display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex:none}
 .wn-filter button{border:1px solid var(--line,#e6e9ea);border-radius:10px;background:#fff;color:var(--muted,#5f6871);font:inherit;font-size:12.5px;font-weight:700;padding:7px 12px;cursor:pointer}
-.wn-filter button.on{background:#e8f3f1;border-color:#cde5e1;color:#1f6b64}
+.wn-filter button.on{background:var(--primary-50);border-color:var(--primary-200);color:var(--primary-700)}
 .wn-filter button b{font-variant-numeric:tabular-nums}
 .wn-filter-note{margin-left:auto;font-size:12px;color:var(--muted,#5f6871)}
 .wn-wrong-card{flex:1;min-height:0}
@@ -766,7 +766,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
 .wn-dist{display:flex;align-items:center;gap:24px;flex:1;justify-content:center}
 .wn-legend{display:flex;flex-direction:column;gap:10px;font-size:12.5px;color:var(--muted,#5f6871)}
 .wn-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
-.wn-legend .l1{background:#2c7873}.wn-legend .l2{background:#7fc7bd}.wn-legend .l3{background:#dfe9e6}
+.wn-legend .l1{background:var(--primary-700)}.wn-legend .l2{background:var(--primary-300)}.wn-legend .l3{background:var(--n-100)}
 .wn-books-progress{flex:none}.wn-books-progress .wn-list{max-height:230px}
 .wn-bookgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;align-content:start;flex:1}
 .wn-book{display:block;width:100%;text-align:left;border:1px solid var(--line,#e6e9ea);border-radius:14px;background:var(--surface,#fff);padding:16px;cursor:pointer;font:inherit;transition:.15s}
@@ -774,14 +774,14 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
 .wn-book.cur{border-color:var(--primary-300,#a9d4cf);background:linear-gradient(180deg,rgba(40,126,119,.08),transparent),var(--surface,#fff)}
 .wn-book.add{border-style:dashed;color:var(--muted,#5f6871);display:grid;place-items:center;min-height:170px}
 .wn-book-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
-.wn-tag{font-size:10.5px;font-weight:800;letter-spacing:.08em;color:#1f6b64;background:#e8f3f1;border-radius:7px;padding:3px 8px}
+.wn-tag{font-size:10.5px;font-weight:800;letter-spacing:.08em;color:var(--primary-700);background:var(--primary-50);border-radius:7px;padding:3px 8px}
 .wn-tag.rd{color:#0a5bbf;background:#e8f1fd}.wn-tag.li{color:#7a4bbd;background:#f1ecfb}
 .wn-book h3{margin:12px 0 2px;font-size:15px;font-weight:750;color:var(--ink,#1f2328)}
 .wn-book p{margin:0;font-size:12px;color:var(--muted,#5f6871);min-height:32px}
 .wn-book-num{font-size:25px;font-weight:800;margin:10px 0 2px;color:var(--ink,#1f2328);font-variant-numeric:tabular-nums}
 .wn-book-num small{font-size:11.5px;font-weight:600;color:var(--muted,#5f6871)}
 .wn-book-bar{height:6px;border-radius:6px;background:var(--line,#eef2f1);overflow:hidden;margin-top:9px}
-.wn-book-bar i{display:block;height:100%;background:linear-gradient(90deg,#5bb3aa,#2c7873);border-radius:6px}
+.wn-book-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--primary-400),var(--primary-700));border-radius:6px}
 .wn-setgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;flex:1;align-items:stretch}
 .wn-set-card{padding:19px 20px}
 .wn-set-card h4{margin:0 0 4px;font-size:13px;font-weight:800;letter-spacing:.08em;color:#5a7a75}
@@ -795,7 +795,7 @@ body[data-shell="top"] main.container:has(> .hub-shell) .hub-main{
 .wn-seg button.on{background:#fff;color:#287e77;box-shadow:0 1px 2px rgba(0,0,0,.07)}
 .wn-switch{width:44px;height:25px;border-radius:20px;border:0;background:#d7dee0;position:relative;cursor:pointer;flex:none;transition:.2s}
 .wn-switch:after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.2s}
-.wn-switch.on{background:#2c7873}.wn-switch.on:after{left:22px}
+.wn-switch.on{background:var(--primary-700)}.wn-switch.on:after{left:22px}
 .wn-actions{display:flex;gap:8px}
 .wb-nav-grp{font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--muted);padding:14px 12px 6px}
 .wb-nav-grp:first-child{padding-top:4px}
@@ -2826,9 +2826,9 @@ html[data-theme="dark"] .wv-stat-bar span{color:var(--muted)}
 })();
 </script>
 
-<link rel="stylesheet" href="css/p/hub-shell.css?v=20261221b" />
+<link rel="stylesheet" href="css/p/hub-shell.css?v=20261221c" />
 <script defer src="js/hub-side-shell.js?v=20261215c"></script>
-<link rel="stylesheet" href="css/p/word-master.css?v=20261221b" />
+<link rel="stylesheet" href="css/p/word-master.css?v=20261221c" />
   <link rel="stylesheet" href="css/p/phrase-drill.css?v=20261221b" />
 <script defer src="js/wb-tabs.js?v=20261214a"></script>
 <script defer src="js/phrase-drill.js?v=20261202a"></script>

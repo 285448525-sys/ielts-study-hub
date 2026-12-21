@@ -7,12 +7,12 @@
 <title>站长面板 · 雅思备考站</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
 <script src="js/theme-boot.js?v=20261221a"></script>
-<link rel="stylesheet" href="css/common-theme.css?v=20261221c" />
+<link rel="stylesheet" href="css/common-theme.css?v=20261221d" />
 <style>
 :root{
   /* 颜色全部来自 common.css；后台只保留自己的语义别名与尺寸（私有前缀，不做全局 token 覆盖）。 */
   --teal:var(--primary); --teal-d:var(--primary-800); --teal-50:var(--primary-50); --teal-bd:var(--primary-200);
-  --teal-deep:#2c7873; --on:#ffffff;
+  --teal-deep:var(--primary-700, #235f57); --on:#ffffff;
   --ad-ink:var(--n-900); --ink2:var(--n-600); --ink3:var(--n-600);
   --line2:var(--n-400);
   --ad-warn:var(--warn-ink); --warn-bg:var(--warn-soft); --warn-bd:var(--ad-warn);
@@ -23,7 +23,7 @@
   --sh-toast:0 8px 24px rgba(0,0,0,.18);
   --r:14px;
 }
-[data-theme="dark"]{ --teal-deep:#6bc0b8; --on:#101a1a; }
+[data-theme="dark"]{ --teal-deep:var(--primary-700, #7ccac2); --on:#101a1a; }
 
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}

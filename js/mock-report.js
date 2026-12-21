@@ -10,7 +10,7 @@
     v = Number(v);
     if(isNaN(v)) return 'var(--muted)';
     if(v >= 7) return '#2e9e5b';
-    if(v >= 6) return '#3a9a93';
+    if(v >= 6) return 'var(--primary)';
     if(v >= 5) return '#e0a32e';
     return '#d9534f';
   }

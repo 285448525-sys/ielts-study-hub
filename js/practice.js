@@ -1637,7 +1637,7 @@ function wddLogInjectCss(){
     + '[data-theme="dark"] .wddl-head,[data-theme="dark"] .wddl-row{border-color:#2e2e32}'
     + '[data-theme="dark"] .wddl-day{background:#1b1b1b}'
     + '[data-theme="dark"] .wddl-x:hover{background:#262626;color:#f2f2f4}'
-    + '[data-theme="dark"] .wddl-ok .wddl-flag{background:rgba(58,154,147,.2);color:#7fd6ce}'
+    + '[data-theme="dark"] .wddl-ok .wddl-flag{background:color-mix(in srgb,var(--primary) 20%,transparent);color:#7fd6ce}'
     + '@media(max-width:640px){.wddl-card{max-height:78dvh}.wddl-en{font-size:14px}}';
   document.head.appendChild(st);
 }

@@ -11,7 +11,7 @@ body .su-head-row{align-items:center}
    原 vip.js 内联样式 11+22 处全部搬到这里；DOM class 与原渲染结果等价（零视觉变化）。
    ⚠️ 10/11 嵌套注释事故：CSS 注释里绝不再写注释（外层被提前闭合会吞掉整个 :root）。 */
 .plan-card{flex:1;min-width:180px;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--radius);padding:18px 16px;position:relative;background:var(--surface)}
-.plan-card--featured{border:2px solid var(--primary);background:var(--primary-soft);box-shadow:0 3px 14px rgba(58,154,147,.16)}
+.plan-card--featured{border:2px solid var(--primary);background:var(--primary-soft);box-shadow:0 3px 14px color-mix(in srgb,var(--primary) 16%,transparent)}
 .plan-card--free{border-style:dashed}
 .plan-badge{position:absolute;top:-10px;right:12px;background:var(--surface-2);color:inherit;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
 .plan-card--featured .plan-badge{background:var(--primary);color:var(--on-bright-primary)}
@@ -32,15 +32,15 @@ body .su-head-row{align-items:center}
 .qr-item figcaption{font-size:12px;font-weight:700;color:var(--ink-2);margin-top:8px}
 
 .kv-page{
-  --kv-teal-d:#2c7873;
-  --kv-title:#173e3a;
-  --kv-line:#e2e6e4;
+  --kv-teal-d:var(--primary-700);
+  --kv-title:var(--ink);
+  --kv-line:var(--line);
   --kv-shadow:0 1px 2px #173e3a04,0 8px 24px -12px #173e3a14;
-  --kv-teal-s:#eef7f6;
-  --kv-teal:#3a9a93;
-  --kv-muted:#62716e;
-  --kv-ink:#243d3a;
-  --kv-soft:#f7f9f8;
+  --kv-teal-s:var(--primary-50);
+  --kv-teal:var(--primary-500);
+  --kv-muted:var(--muted);
+  --kv-ink:var(--ink);
+  --kv-soft:var(--surface-2);
   font-size:14px;
   line-height:1.65;
   font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;

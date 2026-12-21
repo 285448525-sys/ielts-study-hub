@@ -824,14 +824,14 @@ html[data-theme="dark"] .rw-row + .rw-row{ border-top-color:rgba(255,255,255,.14
    🔴 只作用于本页「答题态头部」这一行；答题卡本体与判题/SRS 链一律没碰。
    ═══════════════════════════════════════════════════════════════════ */
 .ws-page{
-  --ws-line:#e2e6e4;
-  --ws-title:#173e3a;
-  --ws-muted:#68736e;
-  --ws-p:#2c7873;
-  --ws-soft:#dcece8;
-  --ws-pl:#eef7f6;
-  --ws-ink:#202825;
-  --ws-sub:#f7f8f7;
+  --ws-line:var(--line);
+  --ws-title:var(--ink);
+  --ws-muted:var(--muted);
+  --ws-p:var(--primary-700);
+  --ws-soft:var(--primary-100);
+  --ws-pl:var(--primary-50);
+  --ws-ink:var(--ink);
+  --ws-sub:var(--surface-2);
   font-size:14px;
   line-height:1.7;
 }

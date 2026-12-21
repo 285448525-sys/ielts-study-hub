@@ -337,7 +337,7 @@ body:has(> main > .hub-shell > .hub-main > #bankRoot) .hub-main{padding:16px 22p
 .hub-main #bankRoot .full-card .bk-m > span{font-size:11.5px;color:var(--muted)}
 .hub-main #bankRoot .full-card .fc-last{order:2;margin:0;font-size:10.5px;text-align:right;line-height:1.45}
 .hub-main #bankRoot .full-card .fc-last b{display:block;font-size:15px;color:var(--ink)}
-.hub-main #bankRoot .full-card .btn-primary{order:3;margin:0;min-height:38px;padding:0 14px;border-radius:10px;font-size:12.5px;box-shadow:0 7px 16px -10px rgba(58,154,147,.8)}
+.hub-main #bankRoot .full-card .btn-primary{order:3;margin:0;min-height:38px;padding:0 14px;border-radius:10px;font-size:12.5px;box-shadow:0 7px 16px -10px color-mix(in srgb,var(--primary) 80%,transparent)}
 .hub-main #bankRoot #bankList,.hub-main #bankRoot #listenList{order:4;min-height:0;padding-bottom:24px}
 .hub-main #bankRoot .bank-item{display:flex;align-items:center;gap:12px;min-height:54px;padding:11px 18px}
 .hub-main #bankRoot .bi-tt{flex:1;min-width:0;display:block}
@@ -417,7 +417,7 @@ body:has(> main > .hub-shell > .hub-main > #bankRoot) .hub-main{padding:16px 22p
 .hub-main .br-bar{grid-template-columns:92px minmax(0,1fr) 74px;gap:10px;min-height:34px;padding:0;border-bottom:0}
 .hub-main .br-bar .lb{font-size:11.5px}
 .hub-main .br-track{height:7px;border-radius:99px;background:#eef2f1}
-.hub-main .br-track i{border-radius:99px;background:linear-gradient(90deg,#6dbfb6,#3a9a93)}
+.hub-main .br-track i{border-radius:99px;background:linear-gradient(90deg,var(--primary-400),var(--primary-700))}
 .hub-main .br-bar.weak .br-track i{background:linear-gradient(90deg,#e3b875,#c98b3b)}
 .hub-main .br-bar .lb em{font-size:9px;padding:1px 4px;border-radius:4px}
 .hub-main .br-bar .vv b{font-size:12.5px}

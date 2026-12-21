@@ -30,7 +30,7 @@
 })();
 </script>
 <title>计划 · 雅思备考 Hub</title>
-<link rel="stylesheet" href="css/common.min.css?v=20261221m" />
+<link rel="stylesheet" href="css/common.min.css?v=20261221n" />
   <link rel="stylesheet" href="css/p/plans.css?v=20261221c" />
 <link rel="stylesheet" href="css/p/route.css?v=20261221b" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7" />
@@ -38,22 +38,22 @@
 <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=7">
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=7">
 <link rel="manifest" href="/manifest.json" />
-<meta name="theme-color" content="#3a9a93" />
+<meta name="theme-color" content="#235f57" />
 
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <script defer src="js/data.js?v=20261221a"></script>
-  <script defer src="js/common.js?v=20261221c"></script>
+  <script defer src="js/common.js?v=20261221d"></script>
   <script defer src="js/common-ai.js?v=20261215c"></script>
   <script defer src="js/common-sync.js?v=20261215c"></script>
   <script defer src="js/common-merge.js?v=20261215c"></script>
   <script defer src="js/common-cloud.js?v=20261215c"></script>
   <script defer src="js/common-shell.js?v=20261129b"></script>
   <script defer src="js/common-pwa.js?v=20261129b"></script>
-  <script defer src="js/feedback.js?v=20261111b"></script>
+  <script defer src="js/feedback.js?v=20261111c"></script>
 <script src="js/plans.js?v=20261201g" defer></script>
 <style id="bootLoaderStyle">
-#bootLoader{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(1100px 560px at 100% -8%,rgba(58,154,147,.05),transparent 60%),var(--bg,#f6f9fb);opacity:1;pointer-events:auto;transition:opacity .18s ease}
+#bootLoader{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(1100px 560px at 100% -8%,color-mix(in srgb,var(--primary) 5%,transparent),transparent 60%),var(--bg,#f6f9fb);opacity:1;pointer-events:auto;transition:opacity .18s ease}
 #bootLoader.hide{opacity:0;pointer-events:none}
 #bootLoader .ui-loader{margin-bottom:8px}
 @media (prefers-reduced-motion: reduce){#bootLoader .ui-loader-dot,#bootLoader .ui-loader-shadow{animation:none}#bootLoader .ui-loader-dot{top:20px;height:20px;border-radius:50%;transform:none}#bootLoader .ui-loader-shadow{opacity:.5;transform:scaleX(1)}}
@@ -128,7 +128,7 @@
 #diagOverlay .dg-slot-gl{width:48px;font-size:12px;color:var(--muted);flex:none}
 #diagOverlay .dg-slot{display:inline-flex;align-items:center;gap:5px;padding:7px 11px;border:1px solid var(--line);border-radius:999px;font-size:13px;cursor:pointer;background:var(--surface);color:var(--ink)}
 #diagOverlay .dg-slot input{width:16px;height:16px;margin:0;accent-color:var(--primary)}
-#diagOverlay .dg-slot:has(input:checked){border-color:var(--primary);background:rgba(58,154,147,.09);color:var(--primary);font-weight:600}
+#diagOverlay .dg-slot:has(input:checked){border-color:var(--primary);background:color-mix(in srgb,var(--primary) 9%,transparent);color:var(--primary);font-weight:600}
 #diagOverlay .dg-verdict-lg{margin:0 0 12px;font-size:14.5px}
 #diagOverlay .dg-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
 #diagOverlay .dg-mini{padding:10px 8px;margin:0;text-align:center}
@@ -144,17 +144,17 @@
 #diagOverlay .dg-bullets li{font-size:13.5px;line-height:1.8;margin-bottom:6px}
 #diagOverlay .dg-bullets a{color:var(--primary)}
 /* ===== AI 个性化评定区（commit2）：teal 同色系，全部 #dgAi id 作用域 ===== */
-#diagOverlay #dgAi.dg-ai{background:rgba(58,154,147,.06);border-color:rgba(58,154,147,.28)}
+#diagOverlay #dgAi.dg-ai{background:color-mix(in srgb,var(--primary) 6%,transparent);border-color:color-mix(in srgb,var(--primary) 28%,transparent)}
 #diagOverlay .dg-ai-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 #diagOverlay .dg-ai-badge{background:var(--primary);color:var(--on-bright-primary);font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;letter-spacing:.5px}
-#diagOverlay .dg-ai-free{margin-left:auto;font-size:11px;color:var(--primary);background:rgba(58,154,147,.12);border-radius:999px;padding:2px 9px;font-weight:700;white-space:nowrap}
+#diagOverlay .dg-ai-free{margin-left:auto;font-size:11px;color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,transparent);border-radius:999px;padding:2px 9px;font-weight:700;white-space:nowrap}
 #diagOverlay .dg-ai-loading{color:var(--muted);font-size:13.5px;display:flex;align-items:center;gap:9px;line-height:1.6}
-#diagOverlay .dg-spinner{width:15px;height:15px;border:2px solid rgba(58,154,147,.25);border-top-color:var(--primary);border-radius:50%;animation:dgs .8s linear infinite;flex:none}
+#diagOverlay .dg-spinner{width:15px;height:15px;border:2px solid color-mix(in srgb,var(--primary) 25%,transparent);border-top-color:var(--primary);border-radius:50%;animation:dgs .8s linear infinite;flex:none}
 @keyframes dgs{to{transform:rotate(360deg)}}
 #diagOverlay .dg-ai-msg{color:var(--muted);font-size:13.5px;line-height:1.7;margin:4px 0 6px}
 #diagOverlay .dg-ai-verdict{font-size:14.5px;line-height:1.8;color:var(--ink);margin:2px 0 12px}
 #diagOverlay .dg-ai-focus{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
-#diagOverlay .dg-ai-fchip{font-size:12px;background:var(--surface);border:1px solid rgba(58,154,147,.4);color:var(--primary);border-radius:999px;padding:3px 11px;font-weight:600}
+#diagOverlay .dg-ai-fchip{font-size:12px;background:var(--surface);border:1px solid color-mix(in srgb,var(--primary) 40%,transparent);color:var(--primary);border-radius:999px;padding:3px 11px;font-weight:600}
 #diagOverlay .dg-ai-bands{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
 #diagOverlay .dg-ai-band{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px}
 #diagOverlay .dg-ai-band-lab{font-size:12px;color:var(--muted);display:block}
@@ -170,7 +170,7 @@
 #diagOverlay .dg-pro-sec-t::after{content:'';flex:1;height:1px;background:var(--line)}
 #diagOverlay .dg-pro-tag{display:inline-block;font-size:10.5px;font-weight:800;color:var(--on-bright-primary);background:var(--primary-500);border-radius:6px;padding:2px 8px;margin-bottom:8px}
 /* ① 老师评语：一整段，左侧 teal 条 + 浅底 —— 刻意不做成条目列表 */
-#diagOverlay .dg-pro-verdict{border-left:3px solid var(--primary);background:rgba(58,154,147,.06);border-radius:0 var(--radius-sm) var(--radius-sm) 0;padding:12px 14px;margin:0 0 4px}
+#diagOverlay .dg-pro-verdict{border-left:3px solid var(--primary);background:color-mix(in srgb,var(--primary) 6%,transparent);border-radius:0 var(--radius-sm) var(--radius-sm) 0;padding:12px 14px;margin:0 0 4px}
 #diagOverlay .dg-pro-verdict p{margin:0;font-size:14.5px;line-height:1.85;color:var(--ink)}
 #diagOverlay .dg-pro-oldnote{font-size:12.5px;color:var(--warn-ink);background:var(--warn-soft);border:1px solid var(--warn);border-radius:var(--radius-sm);padding:8px 11px;margin:0 0 12px}
 /* ② 分项诊断：一行一段（标签+数字固定宽，说明文字占满） */
@@ -207,22 +207,22 @@
 #diagOverlay .dg-ai-weekly-h{font-size:13px;font-weight:700;color:var(--primary-700);flex:none;width:56px;font-variant-numeric:tabular-nums}
 #diagOverlay .dg-ai-weekly-why{font-size:12.5px;color:var(--muted);line-height:1.6;min-width:0}
 #diagOverlay .dg-ai-ts{font-size:11px;color:var(--muted);margin-top:8px}
-#diagRoot .dg-sum-ai{display:inline-block;font-size:11px;color:var(--primary);background:rgba(58,154,147,.12);border-radius:999px;padding:2px 9px;margin-left:8px;font-weight:700;vertical-align:middle}
+#diagRoot .dg-sum-ai{display:inline-block;font-size:11px;color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,transparent);border-radius:999px;padding:2px 9px;margin-left:8px;font-weight:700;vertical-align:middle}
 /* ===== 完整备考计划区（commit3）：与 dgAi 同 teal 色系，#dgPlan / #diagRoot id 作用域 ===== */
-#diagOverlay #dgPlan.dg-plan{background:rgba(58,154,147,.06);border-color:rgba(58,154,147,.28)}
+#diagOverlay #dgPlan.dg-plan{background:color-mix(in srgb,var(--primary) 6%,transparent);border-color:color-mix(in srgb,var(--primary) 28%,transparent)}
 #diagOverlay .dg-plan-badge{background:#b8860b;color:#fff;font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;letter-spacing:.5px}
 #diagOverlay .dg-plan-done{font-size:13.5px;line-height:1.8;color:var(--ink);background:var(--ok-soft);border-radius:var(--radius-sm);padding:9px 12px;margin-bottom:12px}
 #diagOverlay .dg-plan-lock-msg{font-size:13.5px;line-height:1.7;margin:2px 0 8px}
 #diagOverlay .dg-plan-perks{margin:0 0 12px;padding-left:20px}
 #diagOverlay .dg-plan-perks li{font-size:13px;line-height:1.75;color:var(--ink);margin-bottom:5px}
 #diagOverlay .dg-plan-note{font-size:11.5px;color:var(--muted);text-align:center;margin-top:8px;line-height:1.6}
-#diagRoot .dg-planline{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px;color:var(--ink);background:rgba(58,154,147,.08);border:1px solid rgba(58,154,147,.25);border-radius:var(--radius-sm);padding:8px 12px;margin:0 0 12px}
+#diagRoot .dg-planline{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px;color:var(--ink);background:color-mix(in srgb,var(--primary) 8%,transparent);border:1px solid color-mix(in srgb,var(--primary) 25%,transparent);border-radius:var(--radius-sm);padding:8px 12px;margin:0 0 12px}
 #diagRoot .dg-planline-ic{flex:none}
 #diagRoot .dg-planline-txt{flex:1 1 auto;min-width:0}
 /* 10/3 P0 修「按钮交互不了」：.dg-text-btn 基类 width:100%（第62行），进flex 行后抢满整行
    宽度 → 文字被挤到第一行、按钮自己wrap 到第二行居中，25px 高灰字下划线，完全不像可点。
    改回内容宽 + 44px 触控命中区 + 不换行，视觉上与「查看完整诊断报告」明确区分。 */
-#diagRoot .dg-planline .dg-text-btn{flex:none;width:auto;margin:0 0 0 auto;padding:0 14px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap;border-radius:var(--radius-sm);background:var(--surface);color:var(--primary-700);border:1px solid rgba(58,154,147,.4);text-decoration:none;font-weight:600}
+#diagRoot .dg-planline .dg-text-btn{flex:none;width:auto;margin:0 0 0 auto;padding:0 14px;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap;border-radius:var(--radius-sm);background:var(--surface);color:var(--primary-700);border:1px solid color-mix(in srgb,var(--primary) 40%,transparent);text-decoration:none;font-weight:600}
 #diagRoot .dg-planline .dg-text-btn:hover{background:var(--primary-50)}
 #diagRoot .dg-planline .dg-text-btn:active{background:var(--primary-100)}
 @media (max-width:420px){
@@ -304,7 +304,7 @@
 /* 四科目卡：居中 + 科目色点 + 分数主信息加重 + 差距/达标改胶囊徽章（原左对齐三行灰卡太素） */
 #diagRoot .dg-chip{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;
   padding:13px 10px;border-radius:12px;transition:border-color .15s ease}
-#diagRoot .dg-chip:hover{border-color:rgba(58,154,147,.4)}
+#diagRoot .dg-chip:hover{border-color:color-mix(in srgb,var(--primary) 40%,transparent)}
 #diagRoot .dg-chip-lab{display:inline-flex;align-items:center;gap:6px;font-size:12.5px}
 #diagRoot .dg-chip-lab::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--primary)}
 #diagRoot .dg-chip-bands{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}
@@ -318,18 +318,18 @@
 .dg-v-no{border-left-color:var(--danger-text)}
 .dg-v-unknown{border-left-color:var(--muted)}
 /* 「已生成 N 天计划」行：裸行 + emoji → 浅 teal 卡 + 线性日历图标 + 实心小按钮 */
-#diagRoot .dg-planline{display:flex;align-items:center;gap:10px;background:rgba(58,154,147,.07);
-  border:1px solid rgba(58,154,147,.25);border-radius:12px;padding:10px 12px 10px 14px;margin-bottom:14px}
+#diagRoot .dg-planline{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--primary) 7%,transparent);
+  border:1px solid color-mix(in srgb,var(--primary) 25%,transparent);border-radius:12px;padding:10px 12px 10px 14px;margin-bottom:14px}
 #diagRoot .dg-planline-ic{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;
-  background:rgba(58,154,147,.14);color:var(--primary)}
+  background:color-mix(in srgb,var(--primary) 14%,transparent);color:var(--primary)}
 #diagRoot .dg-planline-ic svg{width:16px;height:16px}
 #diagRoot .dg-planline-txt{flex:1;min-width:0;font-size:13.5px;color:var(--ink);line-height:1.6}
 #diagRoot .dg-planline .dg-text-btn{width:auto;margin:0;flex:none;text-decoration:none;font-weight:700;
-  color:var(--primary);background:rgba(58,154,147,.12);border-radius:999px;padding:7px 14px}
-#diagRoot .dg-planline .dg-text-btn:hover{background:rgba(58,154,147,.2)}
+  color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,transparent);border-radius:999px;padding:7px 14px}
+#diagRoot .dg-planline .dg-text-btn:hover{background:color-mix(in srgb,var(--primary) 20%,transparent)}
 @media(max-width:420px){#diagRoot .dg-planline{flex-wrap:wrap}#diagRoot .dg-planline .dg-text-btn{width:100%}}
 /* 完整报告大按钮：轻投影提层次 */
-#diagRoot .dg-summary .dg-block-btn{box-shadow:0 2px 10px rgba(58,154,147,.2)}
+#diagRoot .dg-summary .dg-block-btn{box-shadow:0 2px 10px color-mix(in srgb,var(--primary) 20%,transparent)}
 </style>
 <meta name="description" content="学习计划：按考试日期倒排每日任务，今日 / 规划 / 历史三个视图。" />
 <link rel="canonical" href="https://yasihub.com/plans" />
@@ -501,7 +501,7 @@
   border:1px solid var(--n-300);border-radius:9px;background:var(--surface);color:var(--n-700);
   font-size:17px;line-height:1;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
 .pt-daynav:hover{background:var(--primary-50);color:var(--primary-700);border-color:var(--primary-300)}
-.pt-daynav:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(58,154,147,.25)}
+.pt-daynav:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 25%,transparent)}
 .pt-daymain{flex:1;min-width:0}
 .pt-daylab{font-size:17px;font-weight:700;color:var(--ink);letter-spacing:-.01em;line-height:1.25}
 /* ⚠️ 副标用 --ink-2 不用 --muted：--muted 深色 = #9a9aa0，压在 --n-50(#262629) 上实测 4.41，
@@ -518,7 +518,7 @@
   border:1px solid var(--n-300);border-radius:9px;background:var(--surface);color:var(--n-700);
   font:inherit;font-size:15px;line-height:1;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
 .m-daybtn:hover{background:var(--primary-50);color:var(--primary-700);border-color:var(--primary-300)}
-.m-daybtn:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(58,154,147,.25)}
+.m-daybtn:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 25%,transparent)}
 .m-daybtn.m-daytoday{font-size:12.5px;font-weight:600;color:var(--primary-700)}
 /* 添加区：输入框 + 两枚按钮，一行能放就一行，放不下自动换行 */
 .m-addrow{display:block}
@@ -899,7 +899,7 @@
 </main>
 
 
-<link rel="stylesheet" href="css/p/hub-shell.css?v=20261221b" />
+<link rel="stylesheet" href="css/p/hub-shell.css?v=20261221c" />
 <script defer src="js/hub-side-shell.js?v=20261215c"></script>
 </body>
 </html>

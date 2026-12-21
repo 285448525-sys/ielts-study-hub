@@ -21,14 +21,14 @@
 <title>机经 · 雅思备考 Hub</title>
 <link rel="preload" as="script" href="js/bank.js?v=20261221a" /> <!-- W1-PRELOAD-1 (373KB)：与下方 defer 同串防双下载 -->
 <link rel="preload" as="script" href="js/common-shell.js?v=20261129b" /> <!-- W1-PRELOAD-1 (113KB)：与下方 defer 同串防双下载 -->
-<link rel="stylesheet" href="css/common.min.css?v=20261221m" />
-<link rel="stylesheet" href="css/p/bank.css?v=20261129b" />
+<link rel="stylesheet" href="css/common.min.css?v=20261221n" />
+<link rel="stylesheet" href="css/p/bank.css?v=20261221c" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7" />
 <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=7">
 <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=7">
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=7">
 <link rel="manifest" href="/manifest.json" />
-<meta name="theme-color" content="#3a9a93" />
+<meta name="theme-color" content="#235f57" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="description" content="雅思阅读、听力机经：按来源和题型选一篇，或随机练一套，做完自动留下记录。" />
@@ -61,7 +61,7 @@
   border:1px solid var(--primary-200);background:var(--primary-50);
   padding:6px 16px;border-radius:999px;cursor:pointer;transition:background .15s}
 .bk-more:hover{background:var(--primary-100)}
-.bk-more:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(58,154,147,.25)}
+.bk-more:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 25%,transparent)}
 .full-row .l b{font-size:15.5px;font-weight:700}
 .full-row .l span{display:block;color:var(--muted);font-size:13px;margin-top:3px}
 .btn-primary{appearance:none;border:none;background:var(--primary);color:#fff;font-weight:700;font-size:14px;
@@ -517,7 +517,7 @@ html[data-theme="dark"] .full-card{background:var(--surface);border-color:var(--
      但雅思匹配题**同一个字母可以重复用**（全库 123 组 matching 里 23 组答案字母有重复，占 18.7%），
      一旦禁用就等于那 18.7% 永远答不对。改成「用过」的轻提示：虚线边框 + 浅底，仍可再选。 */
   .ex-chip.used{background:var(--n-50);border-style:dashed;border-color:#9aa0a8}
-.ex-chip.sel{border-color:var(--primary);box-shadow:0 0 0 3px rgba(58,154,147,.22)}
+.ex-chip.sel{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 22%,transparent)}
 .ex-chip.dragging{opacity:.28}
 .ex-chip.ghost{position:fixed;z-index:9999;pointer-events:none;background:#fff;
   box-shadow:0 8px 22px rgba(16,24,40,.22);transform:rotate(-1.5deg)}
@@ -1251,7 +1251,7 @@ html[data-theme="dark"] .full-card{background:var(--surface);border-color:var(--
 }
 .wrt-chip:hover{color:var(--ink);background:var(--n-50)}
 .wrt-chip.active{color:var(--primary-700);background:var(--primary-50);font-weight:700}
-.wrt-chip:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(58,154,147,.25)}
+.wrt-chip:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 25%,transparent)}
 @media (max-width:560px){
   .wrt-chip{font-size:12.5px;padding:6px 9px}
 }
@@ -2298,7 +2298,7 @@ body.exam-fullscreen #examPanel > #examPractice{flex:1 1 auto;min-height:0;displ
   content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px 2px 0 0;
   background:var(--primary);
 }
-#mockTabs .pill-tab:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(58,154,147,.25)}
+#mockTabs .pill-tab:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 25%,transparent)}
 /* 篇数计数：小、次要色、等宽数字，不抢主标签 */
 #mockTabs .mt-n{font-size:11.5px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
 #mockTabs .pill-tab.active .mt-n{color:var(--primary-700);opacity:.85}
@@ -2320,7 +2320,7 @@ body.exam-fullscreen #examPanel > #examPractice{flex:1 1 auto;min-height:0;displ
   content:'';position:absolute;left:0;right:0;bottom:-1px;height:1.5px;border-radius:1.5px 1.5px 0 0;
   background:var(--primary);
 }
-.partbar .pill-tab:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(58,154,147,.25)}
+.partbar .pill-tab:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 25%,transparent)}
 /* 篇数计数：与科目 tab 同款（复用 #listenPartTabs .pt-n 的既有定义，见下方 1306 行） */
 .partbar .pt-n{font-size:11px;font-weight:500;opacity:.7;font-variant-numeric:tabular-nums;margin-left:3px}
 
@@ -2380,7 +2380,7 @@ main.container:has(> .hub-shell){
   font:inherit;color:inherit;text-align:left;cursor:pointer;position:relative;
   transition:background .16s,border-color .16s}
 .hub-sub:hover{background:var(--surface-2,#fafcfc);border-color:var(--line,#e6e9ea)}
-.hub-sub.on{background:var(--primary-50,#e8f3f1);border-color:#cde5e1}
+.hub-sub.on{background:var(--primary-50,#e8f3f1);border-color:var(--primary-200)}
 .hub-sub.on:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;
   border-radius:0 3px 3px 0;background:var(--primary,#5cb3ab)}
 .hub-sub-ic{width:34px;height:34px;border-radius:9px;background:var(--surface-2,#fafcfc);
@@ -2488,7 +2488,7 @@ main.container:has(> .hub-shell){
 @media(max-width:640px){#examRoot .ex-pause-mask b{font-size:21px}#examRoot .ex-pause-mask span{padding:20px}}
 </style>
 <style id="bootLoaderStyle">
-#bootLoader{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(1100px 560px at 100% -8%,rgba(58,154,147,.05),transparent 60%),var(--bg,#f6f9fb);opacity:1;pointer-events:auto;transition:opacity .18s ease}
+#bootLoader{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(1100px 560px at 100% -8%,color-mix(in srgb,var(--primary) 5%,transparent),transparent 60%),var(--bg,#f6f9fb);opacity:1;pointer-events:auto;transition:opacity .18s ease}
 #bootLoader.hide{opacity:0;pointer-events:none}
 #bootLoader .ui-loader{margin-bottom:8px}
 @media (prefers-reduced-motion: reduce){#bootLoader .ui-loader-dot, #bootLoader .ui-loader-shadow{animation:none}#bootLoader .ui-loader-dot{top:20px;height:20px;border-radius:50%;transform:none}#bootLoader .ui-loader-shadow{opacity:.5;transform:scaleX(1)}}
@@ -2812,7 +2812,7 @@ html[data-theme="dark"] .bk2-mobile button.on{background:var(--primary-50);borde
 .hub-main #bankRoot .full-card .fc-last{order:2;flex:none;margin:0;font-size:10.5px;color:var(--muted);text-align:right;line-height:1.45;font-variant-numeric:tabular-nums}
 .hub-main #bankRoot .full-card .fc-last b{display:block;font-size:15px;font-weight:750;color:var(--ink)}
 .hub-main #bankRoot .full-card .fc-last.is-none{display:none!important}
-.hub-main #bankRoot .full-card .btn-primary{order:3;flex:none;margin:0;min-height:44px;padding:0 14px;border:1px solid var(--primary);border-radius:10px;background:var(--primary);color:#fff;font-size:12.5px;font-weight:700;box-shadow:0 7px 16px -10px rgba(58,154,147,.8);white-space:nowrap}
+.hub-main #bankRoot .full-card .btn-primary{order:3;flex:none;margin:0;min-height:44px;padding:0 14px;border:1px solid var(--primary);border-radius:10px;background:var(--primary);color:#fff;font-size:12.5px;font-weight:700;box-shadow:0 7px 16px -10px color-mix(in srgb,var(--primary) 80%,transparent);white-space:nowrap}
 .hub-main #bankRoot .full-card .btn-primary:hover{background:var(--primary-600);border-color:var(--primary-600)}
 html[data-theme="dark"] .hub-main #bankRoot .full-card .btn-primary{color:#123f3a}
 
@@ -2969,7 +2969,7 @@ html[data-theme="dark"] .bk2-empty .bk2-empty-act{color:#06211f}
 .bk2-bar-label{font-size:11.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bk2-bar-label em{font-style:normal;font-size:9px;color:var(--warn);background:var(--warn-soft);border:1px solid var(--line);border-radius:4px;padding:1px 4px;margin-left:4px;vertical-align:1px}
 .bk2-bar-track{height:7px;border-radius:99px;background:var(--surface-2);overflow:hidden}
-.bk2-bar-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#6dbfb6,#3a9a93)}
+.bk2-bar-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--primary-400),var(--primary-700))}
 .bk2-bar.weak .bk2-bar-track i{background:linear-gradient(90deg,#e3b875,#c98b3b)}
 .bk2-bar-val{font-size:11px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bk2-bar-val b{font-size:12.5px;font-weight:750;color:var(--ink)}
@@ -3196,7 +3196,7 @@ html[data-theme="dark"] .bk2-empty .bk2-empty-act{color:#06211f}
 
 <script defer src="js/data.js?v=20261221a"></script>
 <script defer src="js/analytics.js?v=20261215a"></script>
-<script defer src="js/common.js?v=20261221c"></script>
+<script defer src="js/common.js?v=20261221d"></script>
 <script defer src="js/common-ai.js?v=20261215c"></script>
 <script defer src="js/common-sync.js?v=20261215c"></script>
 <script defer src="js/common-merge.js?v=20261215c"></script>

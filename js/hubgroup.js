@@ -85,7 +85,7 @@ const HUBG_CSS = `
 }
 .hg-card:active{transform:scale(.985)}
 .hg-card:hover{border-color:var(--primary-200);background:var(--primary-50);box-shadow:var(--sh-2)}
-.hg-card:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(58,154,147,.25)}
+.hg-card:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 25%,transparent)}
 .hg-card.cur{background:var(--primary-50);border-color:var(--primary-200)}
 .hg-card.cur .hg-ic{background:var(--primary-200);color:var(--primary-800)}
 .hg-card.accent{border-color:var(--primary-200)}
@@ -131,7 +131,7 @@ const HUBG_CSS = `
   display:flex;align-items:center;gap:9px;padding:0 14px;height:44px;
   background:var(--n-0);border:1px solid var(--n-300);border-radius:12px;box-shadow:var(--sh-1);
 }
-.hg-search .hs-box:focus-within{border-color:var(--primary-400);box-shadow:0 0 0 3px rgba(58,154,147,.16)}
+.hg-search .hs-box:focus-within{border-color:var(--primary-400);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 16%,transparent)}
 .hg-search .hs-box svg{width:17px;height:17px;flex:none;color:var(--n-400)}
 .hg-search input{
   flex:1;min-width:0;border:0;background:none;outline:none;font:inherit;font-size:14px;color:var(--ink);
@@ -163,7 +163,7 @@ const HUBG_CSS = `
    study 用 Today 屏（问候 + 距考试 + 今日目标 + 接着练 + 双列入口），
    me 用个人中心（身份区 + 会员卡 + 单列常用列表）。
    只用本文件已注入的站点变量与字面色，不新增外部依赖。 */
-.ln-hero{position:relative;overflow:hidden;border-radius:18px;padding:20px 18px 18px;margin:2px 2px 14px;color:#fff;background:linear-gradient(155deg,#3a8f87 0%,#2f7d76 58%,#256a64 100%);box-shadow:0 12px 26px -14px rgba(47,125,118,.7)}
+.ln-hero{position:relative;overflow:hidden;border-radius:18px;padding:20px 18px 18px;margin:2px 2px 14px;color:#fff;background:var(--pl-gradient-pine);box-shadow:0 12px 26px -14px color-mix(in srgb,var(--primary) 70%,transparent)}
 .ln-hero::after{content:"";position:absolute;right:-50px;top:-60px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.10)}
 .ln-date{font-size:11.5px;letter-spacing:.04em;opacity:.85;position:relative}
 .ln-hi{font-size:22px;font-weight:750;letter-spacing:-.02em;margin:6px 0 3px;position:relative}

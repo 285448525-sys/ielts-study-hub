@@ -221,7 +221,7 @@
       + '</svg></div>';
   }
 
-  const LV_COLORS = ['#d3ebe8', '#a8d7d2', '#7ccac2', '#56b3ab', '#3a9a93', '#2f867f', '#2c7873', '#235e5a'];
+  const LV_COLORS = ['var(--primary-100)', 'var(--primary-200)', 'var(--primary-300)', 'var(--primary-400)', 'var(--primary-500)', 'var(--primary-600)', 'var(--primary-700)', 'var(--primary-800)'];
 
   function vocabHtml(v) {
     const total = Math.max(1, Number(v.total) || 0);
@@ -245,11 +245,11 @@
       + '</div>'
       + '<div class="tch-vbar">' + bar + '</div>'
       + '<div class="tch-vleg">'
-      + '<span><i style="background:#d3ebe8"></i>新词</span>'
-      + '<span><i style="background:#7ccac2"></i>1-2 档</span>'
-      + '<span><i style="background:#3a9a93"></i>3-4 档</span>'
-      + '<span><i style="background:#2f867f"></i>5-6 档</span>'
-      + '<span><i style="background:#235e5a"></i>长期记住</span>'
+      + '<span><i style="background:var(--primary-100)"></i>新词</span>'
+      + '<span><i style="background:var(--primary-300)"></i>1-2 档</span>'
+      + '<span><i style="background:var(--primary-500)"></i>3-4 档</span>'
+      + '<span><i style="background:var(--primary-600)"></i>5-6 档</span>'
+      + '<span><i style="background:var(--primary-800)"></i>长期记住</span>'
       + '</div>'
       + (v.dueToday > 0
         ? '<div class="tch-vdue"><svg viewBox="0 0 24 24" fill="none" stroke="#b7791f" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>今天有 <b>' + v.dueToday + ' 个</b>词到期待复习</div>'

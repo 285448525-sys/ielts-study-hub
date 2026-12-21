@@ -43,7 +43,7 @@ body.hub-home .hero::before{ display:none; }
   box-shadow:0 1px 2px rgba(16,24,40,.04),0 18px 40px -30px rgba(16,24,40,.28)}
 /* 12-10：光晕改用 ::after（common.css 的 .hero::before 仍按 HOME-GLOW-1 关着） */
 .hero::after{content:"";position:absolute;right:-70px;top:-90px;width:260px;height:260px;border-radius:50%;
-  background:radial-gradient(circle,rgba(58,154,147,.18),rgba(58,154,147,0) 68%);pointer-events:none}
+  background:radial-gradient(circle,color-mix(in srgb,var(--primary) 18%,transparent),transparent 68%);pointer-events:none}
 .hero>div:first-child{position:relative;z-index:1;min-width:0}
 .hero .eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--primary-700);
   font-weight:700;margin-bottom:5px}
@@ -133,7 +133,7 @@ body.hub-home .hero::before{ display:none; }
 .three-go{font-size:12.5px;font-weight:750;color:var(--on-bright-primary);background:var(--primary-700);
   border:1px solid var(--primary-700);border-radius:999px;padding:7px 16px;white-space:nowrap;text-decoration:none;
   display:inline-flex;align-items:center;gap:5px;flex:none;
-  box-shadow:0 6px 14px -8px rgba(58,154,147,.8);transition:background .16s,transform .16s}
+  box-shadow:0 6px 14px -8px color-mix(in srgb,var(--primary) 80%,transparent);transition:background .16s,transform .16s}
 .three-row:hover .three-go{background:var(--primary-800);border-color:var(--primary-800);transform:translateY(-1px)}
 /* 收起态 */
 .three-fold{display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;
@@ -602,7 +602,7 @@ body.hub-home .hero::after{
   right:-50px;top:-110px;width:340px;height:340px;
   background:radial-gradient(circle,rgba(217,242,119,.30),rgba(217,242,119,0) 66%);
 }
-body.hub-home .hero .eyebrow{color:#b9e4da;letter-spacing:.12em;font-weight:800}
+body.hub-home .hero .eyebrow{color:var(--pl-hero-muted);letter-spacing:.12em;font-weight:800}
 body.hub-home .hero h1{color:#fff;font-size:30px;letter-spacing:-.03em;font-weight:800}
 body.hub-home .hero .streak-chip{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.26);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 body.hub-home .hero .vip-chip.free{color:#cfe7e2}
