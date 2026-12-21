@@ -3467,7 +3467,7 @@ body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen):not(.hub-exa
 }
 /* 主按钮统一高度，真实链接与事件保持原样。 */
 :is(#wdEmptyState .es-actions,#sptRecordsBody>.spt-record-empty,.wr-empty-actions,.bk2-empty,.tch-state,.hub-state-card) :is(.btn-primary,.spt-btn,.wr-btn,.bk2-empty-act,.tch-btn,.btn-med){
-  min-height:42px;border-radius:10px;font-size:13px;line-height:1.2;
+  min-height:44px;border-radius:10px;font-size:13px;line-height:1.2;
 }
 :is(#wdEmptyState .es-actions,.wr-empty-actions,.tch-state .acts){margin-top:0;gap:10px}
 /* 机经「即将上线」去掉独立渐变与大圆装饰，和普通空态同一张卡。 */
@@ -3539,6 +3539,7 @@ select, textarea { font-size: 16px !important; }
     button[data-wr-tab], button[data-wr-sub], button[data-wr-kind], button[data-bank-sub],
     button[data-spt-tab], button[data-lsmode])::before { content:''; position:absolute; inset:-10px; }
 :is(.bk2-help-link, .gd-beginner, .login)::before { content:''; position:absolute; inset:-14px -6px; }
+#bankRoot .partbar .pill-tab::before { inset:-12px -6px; }
 .brand::before { content:''; position:absolute; inset:-8px -4px; }
 .nav a::before { content:''; position:absolute; inset:-14px -6px; pointer-events:auto; }
 .nav a { position: relative; }

@@ -300,7 +300,7 @@ body:has(#plBoard) .hub-td-plain .hub-tx b{display:block;font-size:12px;font-wei
 #ptabWeek .pl-week{display:grid;gap:12px}
 #ptabWeek .pl-week-bar{display:flex;align-items:center;gap:10px}
 #ptabWeek .pl-week-nav{display:inline-flex;align-items:center;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
-#ptabWeek .pl-week-step{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:0;background:transparent;color:var(--muted);cursor:pointer}
+#ptabWeek .pl-week-step{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:0;background:transparent;color:var(--muted);cursor:pointer}
 #ptabWeek .pl-week-step:hover{background:var(--surface-2);color:var(--ink)}
 #ptabWeek .pl-week-step svg{width:16px;height:16px}
 #ptabWeek .pl-week-range{display:flex;align-items:baseline;gap:8px;padding:0 4px;white-space:nowrap}
