@@ -40,3 +40,6 @@ node tools/rag_eval.cjs       # 30 条评测集检索/拒答评测 → data/rag-
 ## 版本与缓存
 
 `sw.js` 的 `CACHE` 版本修改时同步追加一行到 `sw-版本注记.md`；页面引用本地 CSS/JS 带 `?v=YYYYMMDDx`，同一资源全站版本需一致（`npm test` 会检查）。
+
+
+作者作品集：<https://runzhi-product-portfolio.pages.dev/>（AI 应用与产品方向，含本项目的产品案例）
