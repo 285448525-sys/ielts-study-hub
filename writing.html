@@ -893,7 +893,7 @@ html[data-theme="dark"] :is(.wr-btn.primary){color:#06211f}
 .wr-btn::before{content:'';position:absolute;inset:-2px -2px}
 </style>
 <link rel="stylesheet" href="css/exam-shell.css?v=20261127a" />
-<link rel="stylesheet" href="css/rag-qa.css?v=20261222a" />
+<link rel="stylesheet" href="css/rag-qa.css?v=20261222b" />
 </head>
 <body data-shell="top">
 <div id="bootLoader" class="hub-loader show" aria-hidden="true"><div class="ui-loader" role="status" aria-label="Loading"><span class="ui-loader-dot"></span><span class="ui-loader-dot m2"></span><span class="ui-loader-dot m3"></span><span class="ui-loader-shadow"></span><span class="ui-loader-shadow m2"></span><span class="ui-loader-shadow m3"></span></div></div>
@@ -916,6 +916,9 @@ html[data-theme="dark"] :is(.wr-btn.primary){color:#06211f}
     </aside>
     <div class="hub-main">
       <div class="wr-mobile-tabs" id="wrMobileTabs"></div>
+  <div class="rag-topbar">
+  <button type="button" class="rag-entry" data-rag-open aria-haspopup="dialog" aria-label="打开 AI 答疑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg><span>问 AI</span></button>
+  </div>
       <div class="wr-pane" data-wr-pane="home" id="wrPaneHome" hidden>
         <div class="wr-vhead">
           <div><h1>写作</h1><span>看清四项标准的短板，也知道下一篇练什么</span></div>
@@ -1280,7 +1283,6 @@ html[data-theme="dark"] :is(.wr-btn.primary){color:#06211f}
     <section id="examHome" hidden></section>
     <section id="examPractice" hidden></section>
   </div>
-  <button type="button" class="rag-entry rag-entry--float" data-rag-open aria-haspopup="dialog" aria-label="打开 AI 答疑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg><span>问 AI</span></button>
 </main>
 <link rel="stylesheet" href="css/p/hub-shell.css?v=20261221c" />
   <link rel="stylesheet" href="css/p/writing-main.css?v=20261221g" />
