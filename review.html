@@ -439,110 +439,104 @@ summary .chev, details > summary svg, .chev, .tb-more-btn svg{
  <div id="mkAddWrap" class="rv2-form" hidden><div class="rv2-form-grid"><label>粒度<select id="mkGran"><option value="part">单项</option><option value="whole">整卷</option></select></label><label>科目<select id="mkType"><option value="listening">听力</option><option value="reading">阅读</option><option value="speaking">口语</option><option value="writing">写作</option></select></label><label>日期<input type="date" id="mkDate"></label></div><div id="mkPartPick"><label>选择 Part<select id="mkPart"></select></label></div><div id="mkPartInputWrap"><label for="mkPartInput" id="mkPartInputLabel">答对题数</label><input type="number" id="mkPartInput" min="0" placeholder="0"></div><div id="mkParts" hidden></div><button type="button" class="rv2-primary" id="mkAdd">保存分项</button></div>
 </form></dialog>
 <dialog id="rv2DetailDialog" class="rv2-dialog"><div class="rv2-dialog-shell"><div class="rv2-dialog-head"><h2>记录详情</h2><button class="rv2-close" data-close-detail aria-label="关闭">×</button></div><div id="rv2DetailBody"></div></div></dialog>
- <!-- 页头：PAGEHEAD-SLIM-1 第 2 笔（11-04，她点头定版《页头精简》第 5 节回顾页那行）
-      原来这一条是「回顾」大标题 + 副标语 + 右侧「录入成绩」，实测 60px 高 + 20px 下边距。
-      现在只藏文字、不删节点：
-      · <h1> 保留（本页唯一 h1，删了丢页面标题语义），用 1px + clip-path 视觉隐藏；
-      · 副标语是纯装饰，一起藏；
-      · 「录入成绩」是功能按钮（打开 #rv2AddDialog），绑定在 js/rvx-data.js:221 的
-        document 级事件委托里，靠 el.closest('[data-rv2-add]') 认，跟它在哪无关。
-        所以 DOM 原地不动、只在 CSS 里把它定位到概览卡右上角，data-rv2-add 一字不改。
-      · 空账号时 js/rvx-data.js:18 会把 #rv2Summary 整块重写成 .rv2-empty（自带一枚同样的
-        data-rv2-add 按钮）。那种情况下这枚定位到空的概览卡上会悬空 —— CSS 用
-        `.rv2-head:has(+ .rv2-summary > .rv2-empty)` 在空态把它收掉，功能由空态卡里那枚承担。 -->
     <div class="rva-mobile-tabs" id="rvMobileTabs" role="tablist" aria-label="回顾页面"></div>
+    <div class="rvp-topbar"><button class="rvp-btn rvp-btn-primary" type="button" data-rv2-add>＋ 录入成绩</button></div>
 
     <section class="rva-page" data-rv-pane="home">
-      <section class="rva-panel rva-empty-panel" id="rvaHomeEmpty" hidden>
-        <div class="rva-empty">
-          <span class="rva-empty-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 2 5-6"/></svg></span>
-          <b>还没有成绩</b>
-          <p>录入一次真题或模考，之后这里会显示四科与目标差。</p>
-          <button class="rva-primary" type="button" data-rv2-add>录入成绩</button>
+      <div class="rvp-ov-grid">
+        <div class="rvp-ov-col">
+          <section class="rvp-panel rvp-latest" id="rv2Summary"></section>
+          <section class="rvp-panel rvp-insight" id="rvaInsight"></section>
         </div>
-      </section>
-      <div id="rvaHomeData">
-        <section class="rva-panel rva-current" id="rv2Summary">
-          <div class="rva-current-top">
-            <div class="rva-latest">
-              <span class="rva-kicker">最近一次</span>
-              <div class="rva-score"><b id="rvxNumAll">—</b><small>/ 9</small></div>
-              <div class="rva-latest-date" id="rvaLatestDate">还没有成绩</div>
-              <div class="rva-latest-target" id="rvxSubAll">录入后显示目标差</div>
+        <div class="rvp-ov-col">
+          <section class="rvp-panel rvp-weekly" id="rvaWeekly"></section>
+          <section class="rvp-panel rvp-recent-panel">
+            <div class="rvp-recent-head">
+              <div><h2 class="rvp-panel-title">最近录入</h2><p class="rvp-panel-sub">按时间倒序 · 只显示最近 3 条</p></div>
             </div>
-            <div class="rva-subjects">
-              <div class="rva-subject" data-subject-card="listening"><div class="rva-subject-top"><span>听力</span><b id="rvxNumL">—</b></div><div class="rva-bar"><i></i><em hidden></em></div><div class="rva-subject-foot" id="rvxSubL">—</div></div>
-              <div class="rva-subject" data-subject-card="reading"><div class="rva-subject-top"><span>阅读</span><b id="rvxNumR">—</b></div><div class="rva-bar"><i></i><em hidden></em></div><div class="rva-subject-foot" id="rvxSubR">—</div></div>
-              <div class="rva-subject" data-subject-card="writing"><div class="rva-subject-top"><span>写作</span><b id="rvxNumW">—</b></div><div class="rva-bar"><i></i><em hidden></em></div><div class="rva-subject-foot" id="rvxSubW">—</div></div>
-              <div class="rva-subject" data-subject-card="speaking"><div class="rva-subject-top"><span>口语</span><b id="rvxNumS">—</b></div><div class="rva-bar"><i></i><em hidden></em></div><div class="rva-subject-foot" id="rvxSubS">—</div></div>
-            </div>
-          </div>
-          <div class="rva-insight" id="rvaInsight"></div>
-        </section>
-        <section class="rva-panel rva-mini-panel">
-          <div class="rva-panel-head">
-            <h2>最近变化</h2>
-            <div class="rva-seg" data-home-range role="group" aria-label="最近变化范围">
-              <button type="button" class="active" data-range="five">最近 5 次</button>
-              <button type="button" data-range="days">最近 10 天</button>
-            </div>
-            <button class="rva-link" type="button" data-go="trend">看全部 <span>›</span></button>
-          </div>
-          <div class="rva-chart-wrap rva-chart-mini">
-            <canvas id="rvaMini" role="img" aria-label="最近总分变化"></canvas>
-            <div class="rva-chart-empty" id="rvaMiniEmpty" hidden><span class="rva-empty-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m6 15 4-5 3 3 5-7"/></svg></span><b>两次成绩后就有趋势线</b><p>真题和模考成绩都会计入。</p></div>
-            <div class="rva-tip" id="rvaMiniTip"></div>
-          </div>
-          <div class="rva-mini-foot" id="rvaMiniFoot"><span></span><span></span><span></span></div>
-        </section>
+            <div class="rvp-recent-list" id="rvaRecentList"></div>
+            <div class="rvp-recent-all"><button class="rvp-link" type="button" data-go="records">查看全部记录 →</button></div>
+          </section>
+        </div>
       </div>
     </section>
 
     <section class="rva-page" data-rv-pane="trend" hidden>
-      <div class="rva-summary" id="rvaTrendSummary"></div>
-      <section class="rva-panel rva-trend-panel">
-        <div class="rva-panel-head" id="rvaTrendTools">
-          <div class="rva-seg rva-seg-scroll" id="rvxTrendChips" role="group" aria-label="选择科目">
-            <button type="button" class="active" data-k="overall">总分</button>
-            <button type="button" data-k="listening">听力</button>
-            <button type="button" data-k="reading">阅读</button>
-            <button type="button" data-k="writing">写作</button>
-            <button type="button" data-k="speaking">口语</button>
-          </div>
-          <div class="rva-seg" id="rvxTrendView" role="group" aria-label="按分数或对题数">
+      <div class="rvp-panel rvp-trend-tools">
+        <div class="rvp-seg rvp-seg-scroll" id="rvxTrendChips" role="group" aria-label="选择科目">
+          <button type="button" class="active" data-k="overall">总分</button>
+          <button type="button" data-k="listening">听力</button>
+          <button type="button" data-k="reading">阅读</button>
+          <button type="button" data-k="writing">写作</button>
+          <button type="button" data-k="speaking">口语</button>
+        </div>
+        <div class="rvp-tools-right">
+          <div class="rvp-seg" id="rvxTrendView" role="group" aria-label="按分数或对题数">
             <button type="button" class="active" data-view="score">分数</button>
             <button type="button" data-view="count">对题数</button>
           </div>
+          <select class="rvp-select" id="rvxTrendRange" aria-label="趋势时间范围">
+            <option value="all">全部时间</option>
+            <option value="10">最近 10 次</option>
+            <option value="30d">近 30 天</option>
+          </select>
         </div>
-        <div class="rva-chart-wrap rva-chart-lg">
+      </div>
+      <div class="rvp-trend-summary" id="rvaTrendSummary"></div>
+      <section class="rvp-panel rvp-chart-panel">
+        <div class="rvp-chart-head">
+          <div>
+            <h2 class="rvp-panel-title" id="rvaChartTitle">总分走势</h2>
+            <p class="rvp-panel-sub" id="rvaChartSub">还没有成绩</p>
+          </div>
+          <span class="rvp-chip rvp-chip-teal" id="rvaChartTargetChip">目标未设</span>
+        </div>
+        <div class="rvp-chart-wrap">
           <canvas id="rv2TrendCanvas" role="img" aria-label="成绩趋势图"></canvas>
-          <div class="rva-chart-empty" id="rvaTrendEmpty" hidden><span class="rva-empty-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m6 15 4-5 3 3 5-7"/></svg></span><b>两次成绩后就有趋势线</b><p>录入成绩后，这里按日期连成一条线。</p><button class="rva-primary" type="button" data-rv2-add>录入成绩</button></div>
-          <div class="rva-tip" id="rvaTrendTip"></div>
+          <div class="rvp-chart-empty" id="rvaTrendEmpty" hidden>
+            <span class="rvp-empty-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m6 15 4-5 3 3 5-7"/></svg></span>
+            <b>两次成绩后就有趋势线</b>
+            <p>再录一次整卷成绩，就能看到变化。</p>
+            <button class="rvp-btn rvp-btn-primary" type="button" data-rv2-add>录入成绩</button>
+          </div>
+          <div class="rvp-chart-tip" id="rvaTrendTip"></div>
         </div>
-        <div class="rva-chart-foot"><span id="rv2RangeText"></span><span id="rv2GoalText"></span></div>
+        <div class="rvp-chart-foot"><span id="rv2RangeText"></span><span id="rv2GoalText"></span></div>
       </section>
+      <section class="rvp-panel rvp-compare-panel">
+        <div class="rvp-panel-head">
+          <div><h2 class="rvp-panel-title">四科走势对照</h2><p class="rvp-panel-sub">点任一科，切换上方主图</p></div>
+          <span class="rvp-chip rvp-chip-neutral" id="rvaCompareCount">近 6 次</span>
+        </div>
+        <div class="rvp-compare-grid" id="rvaCompareGrid"></div>
+      </section>
+      <section class="rvp-panel rvp-trend-insight" id="rvaTrendInsight"></section>
     </section>
 
     <section class="rva-page" data-rv-pane="records" hidden>
-      <div class="rva-rec-tools" id="rvaRecTools">
-        <div class="rva-seg rva-seg-scroll" id="recAllChips" role="group" aria-label="按类型筛选">
+      <div class="rvp-panel rvp-rec-tools">
+        <div class="rvp-seg rvp-seg-scroll" id="recAllChips" role="group" aria-label="按类型筛选">
           <button type="button" class="active" data-k="all">全部</button>
           <button type="button" data-k="whole">整卷</button>
           <button type="button" data-k="part">分项</button>
           <button type="button" data-k="speaking">口语</button>
         </div>
-        <label class="rva-select"><select id="recordFilter" aria-label="记录范围"><option value="five">最近 5 次</option><option value="days">最近 10 天</option><option value="all">全部</option></select></label>
-        <button class="rva-rec-add" type="button" data-rv2-add>录入成绩</button>
-      </div>
-      <section class="rva-panel rva-rec-panel">
-        <div class="rva-rec-head"><span>日期</span><span>类型</span><span>内容</span><span>分数</span><span></span></div>
-        <div id="recAll"></div>
-        <div class="rva-empty rva-empty-list" id="rvaRecEmpty" hidden>
-          <span class="rva-empty-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 9v11"/></svg></span>
-          <b>还没有记录</b>
-          <p>整卷、分项和口语模考都会汇总到这里，按日期排列。</p>
-          <button class="rva-primary" type="button" data-rv2-add>录入成绩</button>
+        <div class="rvp-tools-right">
+          <select class="rvp-select" id="recordFilter" aria-label="记录时间范围">
+            <option value="all">全部时间</option>
+            <option value="10d">近 10 天</option>
+            <option value="30d">近 30 天</option>
+          </select>
         </div>
+      </div>
+      <div class="rvp-rec-summary" id="rvaRecSummary"></div>
+      <div id="recAll"></div>
+      <section class="rvp-panel rvp-empty rvp-rec-empty" id="rvaRecEmpty" hidden>
+        <span class="rvp-empty-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 9v11"/></svg></span>
+        <b id="rvaRecEmptyTitle">还没有记录</b>
+        <p id="rvaRecEmptyText">整卷、分项和口语模考都会汇总到这里，按日期排列。</p>
+        <button class="rvp-btn rvp-btn-primary" type="button" data-rv2-add id="rvaRecEmptyAdd">录入成绩</button>
+        <button class="rvp-btn rvp-btn-secondary" type="button" id="rvaRecClear" hidden>清除筛选</button>
       </section>
     </section>
     </div><!-- /.hub-main -->
@@ -559,9 +553,9 @@ summary .chev, details > summary svg, .chev, .tb-more-btn svg{
  </div>
 </div>
 <link rel="stylesheet" href="css/p/hub-shell.css?v=20261221c" />
-<link rel="stylesheet" href="css/p/review-main.css?v=20261221e" />
+<link rel="stylesheet" href="css/p/review-main.css?v=20261222a" />
 <script defer src="js/hub-side-shell.js?v=20261215c"></script>
-<script defer src="js/rv-tabs.js?v=20261221b"></script>
+<script defer src="js/rv-tabs.js?v=20261222a"></script>
   <script defer src="js/es-b.js?v=20261221a"></script>
 </body></html>
 

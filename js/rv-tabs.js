@@ -37,7 +37,13 @@
       surface:cssColor('--surface','#ffffff')
     };
   }
-  var state=window.__rvFinalState||(window.__rvFinalState={pane:'home',homeRange:'five',subject:'overall',metric:'score',recType:'all',recRange:'five'});
+  var state=window.__rvFinalState||(window.__rvFinalState={});
+  state.pane=(state.pane==='home'||state.pane==='trend'||state.pane==='records')?state.pane:'home';
+  state.subject=state.subject||'overall';
+  state.metric=state.metric||'score';
+  state.trendRange=(state.trendRange==='10'||state.trendRange==='30d')?state.trendRange:'all';
+  state.recType=state.recType||'all';
+  state.recRange=(state.recRange==='10d'||state.recRange==='30d')?state.recRange:'all';
   var fallbackTasks=false;
   var addCounts={whole:null,part:null};
 
@@ -97,62 +103,147 @@
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
   }
 
+  function signed(v){var n=Number(v)||0;return (n>0?'+':'')+fmt(n)}
+  function fmtPoint(v,isCount){return isCount?String(Math.round(Number(v)||0)):fmt(v)}
+  function signedPoint(v,isCount){var n=Number(v)||0;return (n>0?'+':'')+fmtPoint(n,isCount)}
+  function subjectName(k){return k==='overall'?'总分':({listening:'听力',reading:'阅读',writing:'写作',speaking:'口语'}[k]||'成绩')}
+  function shortOf(k){return ({listening:'L',reading:'R',writing:'W',speaking:'S'}[k]||'')}
+  function rawScore(id){var arr=(typeof DATA!=='undefined'&&DATA&&Array.isArray(DATA.scores))?DATA.scores:[];for(var i=0;i<arr.length;i++)if(String(arr[i].id)===String(id))return arr[i];return null}
+  function rawMock(id){var arr=mockRecords();for(var i=0;i<arr.length;i++)if(String(arr[i].id)===String(id))return arr[i];return null}
+  function kindLabel(k){return k==='whole'?'整卷':k==='part'?'分项':k==='speaking'?'口语':'记录'}
+  function kindClass(k){return k==='whole'?'kind-whole':k==='part'?'kind-part':'kind-speaking'}
+  function recordTitle(r){
+    if(!r)return '';
+    if(r.kind==='whole'){var raw=rawScore(r.id);return (raw&&raw.note)?raw.note:'整卷模考';}
+    return r.title||kindLabel(displayKind(r));
+  }
+  function recordSub(r){
+    if(!r)return '';
+    if(r.kind==='whole'){
+      var raw=rawScore(r.id);
+      if(raw)return SUBS.map(function(s){return shortOf(s.k)+' '+fmt(num(raw[s.k]))}).join(' · ');
+      return r.title||'';
+    }
+    if(r.kind==='part'){
+      var rawPart=rawMock(r.id);
+      if(rawPart&&Array.isArray(rawPart.parts)){
+        var c=0,t=0,hs=false;
+        rawPart.parts.forEach(function(pt){var cc=num(pt&&pt.correct),tt=num(pt&&pt.total);if(cc!=null&&tt!=null){c+=cc;t+=tt}if(num(pt&&pt.score)!=null)hs=true;});
+        var mod=({listening:'听力',reading:'阅读',writing:'写作',speaking:'口语'}[rawPart.type]||'');
+        if(t>0)return '答对 '+c+'/'+t+' · 正确率 '+Math.round(c/t*100)+'%';
+        if(hs)return '均分 '+r.main;
+      }
+      return r.title||'';
+    }
+    if(r.kind==='speaking'){
+      var rawSp=rawMock(r.id);
+      if(rawSp&&rawSp.dims){
+        var out=[],seen={},map=[['fluency','流利'],['lexical','词汇'],['vocabulary','词汇'],['grammar','语法']];
+        map.forEach(function(m){if(!seen[m[1]]&&num(rawSp.dims[m[0]])!=null){seen[m[1]]=1;out.push(m[1]+' '+fmt(rawSp.dims[m[0]]))}});
+        if(out.length)return out.join(' · ');
+      }
+      return '口语模考 · 总分 '+r.main;
+    }
+    return r.title||'';
+  }
+  function weekStats(){
+    var to=today(),from=dayOffset(-6),sec=0,days={},done=0,total=0;
+    var sessions=(typeof DATA!=='undefined'&&DATA&&Array.isArray(DATA.sessions))?DATA.sessions:[];
+    sessions.forEach(function(x){if(!x)return;var d=String(x.date||'').slice(0,10);if(d<from||d>to)return;var ds=Number(x.durationSec)||0;sec+=ds;if(ds>0)days[d]=1});
+    var plans=(typeof DATA!=='undefined'&&DATA&&Array.isArray(DATA.plans))?DATA.plans:[];
+    plans.forEach(function(p){if(!p)return;var d=String(p.date||'').slice(0,10);if(d<from||d>to)return;if(Array.isArray(p.items))p.items.forEach(function(it){if(!it)return;total++;if(it.done){done++;days[d]=1}})});
+    var mins=Math.round(sec/60),h=Math.floor(mins/60),m=mins%60;
+    return {from:from,to:to,hours:h,mins:m,done:done,total:total,days:Object.keys(days).length,hasAny:mins>0||total>0};
+  }
+  function renderWeekly(){
+    var box=$('rvaWeekly');if(!box)return;
+    var w=weekStats();
+    var dur=w.hours>0?(w.hours+'<small>h</small> '+w.mins+'<small>m</small>'):(w.mins+'<small>m</small>');
+    var note=w.hasAny?'目标不是每天满勤，保持节奏比一次学很久更有用。':'本周还没有学习记录，去计划里排一件小事开始。';
+    box.innerHTML='<div class="rvp-panel-head"><div><h2 class="rvp-panel-title">本周投入</h2><p class="rvp-panel-sub">'+esc(md(w.from))+' 至 '+esc(md(w.to))+' · 只读计时与计划完成</p></div><span class="rvp-chip rvp-chip-neutral">本周</span></div>'
+      +'<div class="rvp-week-stats">'
+      +'<div class="rvp-week-stat"><b>'+dur+'</b><span>学习时长</span></div>'
+      +'<div class="rvp-week-stat"><b>'+w.done+'<small>/'+w.total+'</small></b><span>完成任务</span></div>'
+      +'<div class="rvp-week-stat"><b>'+w.days+'<small>天</small></b><span>活跃天数</span></div>'
+      +'</div><p class="rvp-week-note">'+note+'</p>';
+  }
+  function renderRecent(items){
+    var box=$('rvaRecentList');if(!box)return;
+    var recent=(items||[]).slice(0,3);
+    if(!recent.length){box.innerHTML='<div class="rvp-recent-empty">还没有录入记录</div>';return}
+    box.innerHTML=recent.map(function(r){
+      var dk=displayKind(r);
+      return '<button class="rvp-recent-row" type="button" data-rv-record="'+esc(r.id)+'" data-kind="'+esc(r.kind)+'">'
+        +'<span class="rvp-recent-date">'+esc(md(r.date))+'</span>'
+        +'<span class="rvp-tag '+kindClass(dk)+'">'+esc(kindLabel(dk))+'</span>'
+        +'<span class="rvp-recent-title">'+esc(recordTitle(r))+'</span>'
+        +'<span class="rvp-recent-score">'+esc(r.main)+'<small>'+esc(r.mainLabel)+'</small></span>'
+        +'</button>';
+    }).join('');
+  }
   function renderHome(){
-    var list=scores(),has=list.length>0;
-    $('rvaHomeEmpty').hidden=has;
-    $('rvaHomeData').hidden=!has;
-    if(!has)return;
-    var last=list[list.length-1],lo=overall(last),t=targets(),to=tgt(t.overall);
-    $('rvxNumAll').textContent=fmt(lo);
-    $('rvaLatestDate').textContent=last.date+(last.note?' · '+last.note:'');
-    var targetEl=$('rvxSubAll');
-    targetEl.classList.toggle('is-weak',to!=null&&lo<to);
-    targetEl.textContent=to==null?'目标未设':'目标 '+fmt(to)+(lo>=to?' · 已达标':' · 差 '+fmt(to-lo));
-
+    var list=scores(),items=recItems();
+    renderWeekly();
+    renderRecent(items);
+    var ins=$('rvaInsight');
+    if(!list.length){
+      ins.hidden=true;ins.innerHTML='';
+      if(items.length){
+        $('rv2Summary').innerHTML='<div class="rvp-no-whole"><span class="rvp-empty-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 2 5-6"/></svg></span><b>还没有整卷成绩</b><p>已录入 '+items.length+' 条分项/口语记录，可以先去看分项趋势，或补一套整卷成绩。</p><div class="rvp-no-whole-actions"><button class="rvp-btn rvp-btn-primary" type="button" data-rv2-add>录入整卷成绩</button><button class="rvp-btn rvp-btn-secondary" type="button" data-go="records">查看记录</button><button class="rvp-btn rvp-btn-secondary" type="button" data-go="trend">看分项趋势</button></div></div>';
+      }else{
+        $('rv2Summary').innerHTML='<div class="rvp-empty"><span class="rvp-empty-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 2 5-6"/></svg></span><b>还没有成绩</b><p>录入一次真题或模考，之后这里会显示四科与目标差。</p><button class="rvp-btn rvp-btn-primary" type="button" data-rv2-add>录入成绩</button></div>';
+      }
+      return;
+    }
+    ins.hidden=false;
+    var last=list[list.length-1],prev=list[list.length-2],lo=overall(last),t=targets(),to=tgt(t.overall);
+    var diff=to==null?null:lo-to;
+    var delta=prev?lo-overall(prev):null;
+    var targetChip=to==null?'<span class="rvp-chip rvp-chip-neutral">目标未设</span>':(diff>=0?'<span class="rvp-chip rvp-chip-ok">目标 '+fmt(to)+' · 已达标</span>':'<span class="rvp-chip rvp-chip-warn">目标 '+fmt(to)+' · 差 '+fmt(-diff)+'</span>');
+    var deltaChip=delta==null?'<span class="rvp-chip rvp-chip-neutral">首次记录</span>':(delta>0?'<span class="rvp-chip rvp-chip-ok">较上次 +'+fmt(delta)+'</span>':delta<0?'<span class="rvp-chip rvp-chip-warn">较上次 '+fmt(delta)+'</span>':'<span class="rvp-chip rvp-chip-neutral">较上次 持平</span>');
     var weak=[];
     SUBS.forEach(function(s){
-      var card=document.querySelector('[data-subject-card="'+s.k+'"]'),v=num(last[s.k]),tg=tgt(t[s.k]);
-      var val=$(s.num),sub=$(s.sub);
-      if(val)val.textContent=fmt(v);if(sub)sub.textContent=tg==null?'目标未设':(v>=tg?'已达标':'目标 '+fmt(tg));
-      if(card){
-        var isWeak=tg!=null&&v<tg;card.classList.toggle('is-weak',isWeak);
-        var bar=card.querySelector('.rva-bar i'),mark=card.querySelector('.rva-bar em');
-        if(bar)bar.style.width=Math.max(0,Math.min(100,(v||0)/9*100))+'%';
-        if(mark){if(tg==null)mark.hidden=true;else{mark.hidden=false;mark.style.left=Math.min(100,tg/9*100)+'%'}}
-      }
+      var v=num(last[s.k]);if(v==null)v=0;var tg=tgt(t[s.k]);
       if(tg!=null&&v<tg)weak.push({k:s.k,n:s.n,gap:tg-v});
     });
     weak.sort(function(a,b){return b.gap-a.gap});
-    var ins=$('rvaInsight');
-    var anyTg=false, allTg=true;
-    SUBS.forEach(function(s){ if(tgt(t[s.k])!=null) anyTg=true; else allTg=false; });
+    var priority=weak.length?weak[0].k:null;
+    var cards=SUBS.map(function(s){
+      var v=num(last[s.k]);if(v==null)v=0;var tg=tgt(t[s.k]),isWeak=tg!=null&&v<tg;
+      var pct=Math.max(0,Math.min(100,v/9*100));
+      var mark=tg==null?'':Math.min(100,tg/9*100);
+      var foot= tg==null?'目标未设':(isWeak?'目标 '+fmt(tg)+' · 差 '+fmt(tg-v)+' 分':'目标 '+fmt(tg)+' · 已达标');
+      return '<button class="rvp-subj-card'+(isWeak?' is-weak':'')+'" type="button" data-rv-goto-subject="'+s.k+'" data-subject-card="'+s.k+'">'
+        +'<div class="rvp-subj-top"><span class="rvp-subj-name">'+s.n+'</span>'+(s.k===priority?'<span class="rvp-subj-badge">优先补</span>':'')+'</div>'
+        +'<div class="rvp-subj-score"><b>'+fmt(v)+'</b><small>/ 9</small></div>'
+        +'<div class="rvp-subj-bar"><i style="width:'+pct+'%"></i>'+(mark!==''?'<em style="left:'+mark+'%"></em>':'')+'</div>'
+        +'<div class="rvp-subj-foot">'+foot+'</div>'
+        +'</button>';
+    }).join('');
+    $('rv2Summary').innerHTML='<div class="rvp-latest-top">'
+      +'<div><div class="rvp-kicker">最近一次 · '+esc(md(last.date))+'</div>'
+      +'<div class="rvp-latest-score"><b id="rvxNumAll">'+fmt(lo)+'</b><small>/ 9</small></div>'
+      +'<div class="rvp-latest-meta">'+esc(last.note||'整卷模考')+'</div>'
+      +'<div class="rvp-latest-target" id="rvxSubAll">'+targetChip+deltaChip+'</div></div>'
+      +'<div class="rvp-latest-side"><b>四科诊断</b>'+SUBS.map(function(s){return s.n+' '+fmt(num(last[s.k]))}).join(' · ')+'</div>'
+      +'</div><div class="rvp-subject-grid">'+cards+'</div>';
+
+    var anyTg=false,allTg=true;
+    SUBS.forEach(function(s){if(tgt(t[s.k])!=null)anyTg=true;else allTg=false});
     if(!anyTg&&to==null){
-      ins.innerHTML='<span class="rva-insight-ic">'+icon('warn')+'</span><b>先设四科目标，后面就能直接看差距</b><button class="rva-btn-sm" type="button" data-rv-jump="settings">去设目标</button>';
+      ins.innerHTML='<span class="rvp-insight-ic">'+icon('warn')+'</span><div class="rvp-insight-main"><b>先设四科目标，后面就能直接看差距</b><span>设置目标分后，总览会标出最弱科和下一步动作。</span></div><button class="rvp-btn rvp-btn-primary" type="button" data-rv-jump="settings">去设目标</button>';
     }else if(weak.length){
       var w=weak[0];
-      ins.innerHTML='<span class="rva-insight-ic">'+icon('warn')+'</span><b>'+w.n+'还差 '+fmt(w.gap)+' 分，先补这一科</b><button class="rva-btn-sm" type="button" data-rv-jump="'+w.k+'">去练'+w.n+'</button>';
+      var spread=weak.filter(function(x){return Math.abs(x.gap-w.gap)<0.01}).map(function(x){return x.n});
+      var text=(spread.length>1?spread.join('、')+'各差 '+fmt(w.gap)+' 分，先补'+w.n:w.n+'还差 '+fmt(w.gap)+' 分，先补这一科');
+      ins.innerHTML='<span class="rvp-insight-ic">'+icon('warn')+'</span><div class="rvp-insight-main"><b>'+esc(text)+'</b><span>下一步只做一件事：按建议去练最弱科，练完回来补录一次成绩。</span></div><button class="rvp-btn rvp-btn-primary" type="button" data-rv-jump="'+w.k+'">去练'+w.n+' →</button>';
     }else if(!allTg){
-      ins.innerHTML='<span class="rva-insight-ic">'+icon('warn')+'</span><b>目标还没设全，补齐就能看每科差距</b><button class="rva-btn-sm" type="button" data-rv-jump="settings">去设目标</button>';
+      ins.innerHTML='<span class="rvp-insight-ic">'+icon('warn')+'</span><div class="rvp-insight-main"><b>目标还没设全，补齐就能看每科差距</b><span>四科目标都填上，总览会直接标出最需要补的一科。</span></div><button class="rvp-btn rvp-btn-primary" type="button" data-rv-jump="settings">去设目标</button>';
     }else if(to!=null&&lo<to){
-      ins.innerHTML='<span class="rva-insight-ic">'+icon('warn')+'</span><b>总分还差 '+fmt(to-lo)+' 分，继续冲一冲</b><button class="rva-btn-sm" type="button" data-rv-jump="bank">继续练习</button>';
+      ins.innerHTML='<span class="rvp-insight-ic">'+icon('warn')+'</span><div class="rvp-insight-main"><b>总分还差 '+fmt(to-lo)+' 分，继续冲一冲</b><span>四科都在目标附近，优先补最弱科最容易提总分。</span></div><button class="rvp-btn rvp-btn-primary" type="button" data-rv-jump="bank">继续练习</button>';
     }else{
-      ins.innerHTML='<span class="rva-insight-ic is-ok">'+icon('ok')+'</span><b>四科都已达到目标</b><button class="rva-btn-sm" type="button" data-rv-jump="bank">继续练习</button>';
+      ins.innerHTML='<span class="rvp-insight-ic is-ok">'+icon('ok')+'</span><div class="rvp-insight-main"><b>四科都已达到目标</b><span>保持节奏，下次整套模考看看稳定性。</span></div><button class="rvp-btn rvp-btn-secondary" type="button" data-go="trend">看趋势详情 →</button>';
     }
-    renderMini();
-  }
-
-  function renderMini(){
-    var list=scores(),pts;
-    if(state.homeRange==='days'){
-      var from=dayOffset(-10);
-      pts=list.filter(function(x){return x.date>=from}).map(function(x){return {date:x.date,value:overall(x)}});
-    }else pts=list.slice(-5).map(function(x){return {date:x.date,value:overall(x)}});
-    var c=$('rvaMini'),empty=$('rvaMiniEmpty'),foot=$('rvaMiniFoot');
-    if(pts.length<2){c.style.visibility='hidden';empty.hidden=false;foot.hidden=true;return}
-    c.style.visibility='visible';empty.hidden=true;foot.hidden=false;
-    var t=targets();
-    foot.innerHTML='<span>'+md(pts[0].date)+' · '+fmt(pts[0].value)+'</span><span>'+(tgt(t.overall)!=null?'目标 '+fmt(t.overall):'目标未设')+'</span><span>'+md(pts[pts.length-1].date)+' · '+fmt(pts[pts.length-1].value)+'</span>';
-    drawChart(c,{points:pts,target:tgt(t.overall),compact:true,tip:$('rvaMiniTip')});
   }
 
   function subjectPoints(subject){
@@ -196,36 +287,118 @@
     return null;
   }
 
+  function filterTrendRange(pts){
+    if(state.trendRange==='30d'){var from=dayOffset(-30);return pts.filter(function(p){return String(p.date||'').slice(0,10)>=from})}
+    if(state.trendRange==='10')return pts.slice(-10);
+    return pts;
+  }
+  function sparkSvg(vals){
+    if(!vals.length)return '';
+    var w=100,h=28,pad=2,min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);
+    if(max-min<0.01){max+=0.5;min-=0.5}
+    var pts=vals.map(function(v,i){
+      var x=vals.length===1?w/2:pad+(w-pad*2)*i/(vals.length-1);
+      var y=pad+(h-pad*2)*(1-(v-min)/(max-min));
+      return x.toFixed(1)+','+y.toFixed(1);
+    }).join(' ');
+    var last=vals[vals.length-1],lx=vals.length===1?w/2:w-pad,ly=pad+(h-pad*2)*(1-(last-min)/(max-min));
+    return '<svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="'+pts+'" fill="none" style="stroke:var(--primary)" stroke-width="1.8" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+lx.toFixed(1)+'" cy="'+ly.toFixed(1)+'" r="2.3" style="fill:var(--primary)"/></svg>';
+  }
+  function renderCompare(){
+    var box=$('rvaCompareGrid');if(!box)return;
+    var maxN=0,html=SUBS.map(function(s){
+      var pts=subjectPoints(s.k),vals=pts.map(function(p){return p.value});
+      maxN=Math.max(maxN,vals.length);
+      if(!vals.length){
+        return '<button class="rvp-mini-card'+(state.subject===s.k?' active':'')+'" type="button" data-rv-goto-subject="'+s.k+'"><div class="rvp-mini-top"><span class="rvp-mini-name">'+s.n+'</span><span class="rvp-mini-delta flat">—</span></div><div class="rvp-mini-score"><b>—</b><small>/ 9</small></div><div class="rvp-mini-spark"></div><div class="rvp-mini-foot">还没有记录</div></button>';
+      }
+      var last=vals[vals.length-1],prev=vals[vals.length-2],delta=prev==null?null:last-prev;
+      var tg=tgt(targets()[s.k]),dcls=delta==null?'flat':(delta>0?'up':delta<0?'down':'flat');
+      var dtext=delta==null?'—':(Math.abs(delta)<0.001?'持平':signed(delta));
+      var foot=tg==null?'目标未设':(last>=tg?'目标 '+fmt(tg)+' · 已达标':'目标 '+fmt(tg)+' · 差 '+fmt(tg-last));
+      var footCls=tg==null?'':(last>=tg?'ok':'warn');
+      return '<button class="rvp-mini-card'+(state.subject===s.k?' active':'')+'" type="button" data-rv-goto-subject="'+s.k+'">'
+        +'<div class="rvp-mini-top"><span class="rvp-mini-name">'+s.n+'</span><span class="rvp-mini-delta '+dcls+'">'+dtext+'</span></div>'
+        +'<div class="rvp-mini-score"><b>'+fmt(last)+'</b><small>/ 9</small></div>'
+        +'<div class="rvp-mini-spark">'+sparkSvg(vals.slice(-6))+'</div>'
+        +'<div class="rvp-mini-foot '+footCls+'">'+foot+'</div></button>';
+    }).join('');
+    box.innerHTML=html;
+    var countEl=$('rvaCompareCount');if(countEl)countEl.textContent='近 '+Math.max(1,Math.min(6,maxN||6))+' 次';
+  }
+  function renderTrendInsight(){
+    var box=$('rvaTrendInsight');if(!box)return;
+    var diffs={},flats=[];
+    SUBS.forEach(function(s){
+      var vals=subjectPoints(s.k).map(function(p){return p.value});
+      diffs[s.k]=vals.length>1?vals[vals.length-1]-vals[0]:0;
+      if(vals.length>1&&Math.abs(diffs[s.k])<0.001)flats.push(s.n);
+    });
+    var op=subjectPoints('overall').map(function(p){return p.value});
+    if(op.length<2){box.innerHTML='';return}
+    var best=SUBS.slice().sort(function(a,b){return diffs[b.k]-diffs[a.k]})[0];
+    var overallChg=op[op.length-1]-op[0];
+    var bestChg=diffs[best.k];
+    var verb=bestChg>0?'进步最大':'变化最大';
+    var text='近 '+op.length+' 次总分从 '+fmt(op[0])+' 到 '+fmt(op[op.length-1])+'（'+signed(overallChg)+'）；'+best.n+verb+' '+signed(bestChg)+(flats.length?'；'+flats.join('、')+'持平':'')+'。';
+    box.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.5.4.8 1 .8 1.7h6.4c0-.7.3-1.3.8-1.7A7 7 0 0 0 12 2z"/></svg><span>'+esc(text)+'</span>';
+  }
   function renderTrend(){
     var sub=state.subject;
     if(state.metric==='count'&&sub!=='listening'&&sub!=='reading')state.metric='score';
-    var pts=state.metric==='count'?countPoints(sub):subjectPoints(sub),has=pts.length>0;
-    var panel=document.querySelector('.rva-trend-panel');
-    panel.classList.toggle('is-empty',!has);
-    $('rvaTrendTools').hidden=!has;
-    $('rvaTrendSummary').hidden=!has;
-    $('rvaTrendEmpty').hidden=has;
-    $('rv2TrendCanvas').style.visibility=has?'visible':'hidden';
+    var allPts=state.metric==='count'?countPoints(sub):subjectPoints(sub);
+    var pts=filterTrendRange(allPts),has=pts.length>0,canChart=pts.length>=2;
     $$('#rvxTrendChips button').forEach(function(b){b.classList.toggle('active',b.dataset.k===sub)});
     $$('#rvxTrendView button').forEach(function(b){
       b.classList.toggle('active',b.dataset.view===state.metric);
       b.disabled=b.dataset.view==='count'&&sub!=='listening'&&sub!=='reading';
     });
-    if(!has){$('rvaTrendSummary').innerHTML='';$('rv2RangeText').textContent='';$('rv2GoalText').textContent='';return}
-    var last=pts[pts.length-1],vals=pts.map(function(p){return p.value}),hi=Math.max.apply(null,vals),avg=vals.reduce(function(a,b){return a+b},0)/vals.length;
-    var tg=state.metric==='count'?targetCount(sub):tgt(targets()[sub]);
-    var unit=state.metric==='count'?' 题':'';
-    var delta=pts.length>1?last.value-pts[pts.length-2].value:null;
-    var name=sub==='overall'?'总分':({listening:'听力',reading:'阅读',writing:'写作',speaking:'口语'}[sub]||'成绩');
-    $('rvaTrendSummary').innerHTML=[
-      ['最近',fmt(last.value)+unit,delta==null?'首条记录':(delta>=0?'较上次 +':'较上次 ')+fmt(delta)+unit],
-      ['最高',fmt(hi)+unit,'共 '+pts.length+' 次'],
-      ['平均',fmt(avg)+unit,'共 '+pts.length+' 次'],
-      ['目标',tg==null?'未设':fmt(tg)+unit,tg==null?'去设置里填写':(last.value>=tg?'已达标':'差 '+fmt(tg-last.value)+unit)]
-    ].map(function(x){return '<div><span>'+x[0]+'</span><b>'+x[1]+'</b><em>'+x[2]+'</em></div>'}).join('');
-    $('rv2RangeText').textContent=name+' · '+md(pts[0].date)+' 至 '+md(last.date);
-    $('rv2GoalText').textContent=tg==null?'目标未设':'目标 '+fmt(tg)+unit;
-    drawChart($('rv2TrendCanvas'),{points:pts,target:tg,metric:state.metric,compact:false,tip:$('rvaTrendTip')});
+    var rangeSel=$('rvxTrendRange');if(rangeSel)rangeSel.value=state.trendRange;
+    var cv=$('rv2TrendCanvas'),empty=$('rvaTrendEmpty');
+    if(empty){
+      empty.hidden=canChart;
+      if(!canChart){
+        var eb=empty.querySelector('b'),ep=empty.querySelector('p');
+        if(eb)eb.textContent=has?'再录一次成绩就有趋势线':'还没有趋势数据';
+        if(ep)ep.textContent=has?'当前只有 1 个数据点，再录一次同科目成绩就能连成趋势。':'先录入成绩，之后这里会显示变化。';
+        var ebtn=empty.querySelector('[data-rv2-add]');if(ebtn)ebtn.hidden=!has;
+      }
+    }
+    if(cv)cv.style.visibility=canChart?'visible':'hidden';
+    var name=subjectName(sub),isCount=state.metric==='count',unit=isCount?' 题':'';
+    var target=isCount?null:tgt(targets()[sub]);
+    var vals=pts.map(function(p){return p.value});
+    var firstV=vals.length?vals[0]:null,lastV=vals.length?vals[vals.length-1]:null;
+    var delta=vals.length>1?lastV-firstV:null;
+    var maxV=vals.length?Math.max.apply(null,vals):null,minV=vals.length?Math.min.apply(null,vals):null;
+    var avg=vals.length?vals.reduce(function(a,b){return a+b},0)/vals.length:null;
+    var dcls=delta==null?'flat':(delta>0?'up':delta<0?'down':'flat');
+    var dtext=delta==null?'—':signedPoint(delta,isCount);
+    var summary=$('rvaTrendSummary');
+    if(vals.length){
+      summary.hidden=false;
+      var items=[
+        {k:'区间变化',v:dtext,s:fmtPoint(firstV,isCount)+' → '+fmtPoint(lastV,isCount)+unit,cls:dcls},
+        {k:'最高 / 最低',v:fmtPoint(maxV,isCount)+' / '+fmtPoint(minV,isCount),s:'共 '+pts.length+' 次',cls:''},
+        {k:'平均',v:(avg==null?'—':(Math.round(avg*10)/10).toFixed(1))+unit,s:'区间平均',cls:''},
+        {k:'目标达成',v:target==null?(isCount?'按分数看':'未设'):(lastV>=target?'已达标':'差 '+fmt(target-lastV)+unit),s:target==null?'':( '目标 '+fmt(target)+unit),cls:target==null?'':(lastV>=target?'up':'warn')}
+      ];
+      summary.innerHTML=items.map(function(x){return '<div class="rvp-panel rvp-trend-stat"><div class="k">'+x.k+'</div><div class="v '+(x.cls||'')+'">'+x.v+'</div><div class="s">'+x.s+'</div></div>'}).join('');
+    }else{
+      summary.hidden=true;summary.innerHTML='';
+    }
+    $('rvaChartTitle').textContent=name+(isCount?' · 对题数走势':'走势');
+    $('rvaChartSub').textContent=pts.length?(md(pts[0].date)+' 至 '+md(pts[pts.length-1].date)+' · 共 '+pts.length+' 个点'):'还没有数据';
+    $('rvaChartTargetChip').textContent=target==null?'目标未设':'目标 '+fmt(target);
+    $('rv2RangeText').textContent=pts.length?(name+' · '+md(pts[0].date)+' 至 '+md(pts[pts.length-1].date)):name;
+    $('rv2GoalText').textContent=target==null?'':('目标 '+fmt(target));
+    if(canChart){
+      drawChart(cv,{points:pts,target:target,metric:state.metric,compact:false,tip:$('rvaTrendTip')});
+    }else if(cv){
+      try{var ctx=cv.getContext('2d');if(ctx)ctx.clearRect(0,0,cv.width,cv.height)}catch(e){}
+    }
+    renderCompare();
+    renderTrendInsight();
   }
 
   function drawChart(canvas,opt){
@@ -301,37 +474,49 @@
   }
 
   function renderRecords(){
-    var all=recItems(),typed=all.filter(function(r){return state.recType==='all'||displayKind(r)===state.recType});
-    var list=typed;
-    if(state.recRange==='days'){var from=dayOffset(-10);list=typed.filter(function(r){return String(r.date||'')>=from})}
-    else if(state.recRange==='five')list=typed.slice(0,5);
-    $('rvaRecTools').hidden=!all.length;
-    document.querySelector('.rva-rec-head').hidden=!list.length;
-    $('rvaRecEmpty').hidden=!!list.length;
+    var all=recItems();
+    var list=all.filter(function(r){return state.recType==='all'||displayKind(r)===state.recType});
+    if(state.recRange==='10d'||state.recRange==='30d'){
+      var from=dayOffset(state.recRange==='10d'?-10:-30);
+      list=list.filter(function(r){return String(r.date||'').slice(0,10)>=from});
+    }
     $$('#recAllChips button').forEach(function(b){b.classList.toggle('active',b.dataset.k===state.recType)});
-    $('recordFilter').value=state.recRange;
+    var sel=$('recordFilter');if(sel)sel.value=state.recRange;
+    var latest=all[0];
+    $('rvaRecSummary').innerHTML='<span>共 '+list.length+' 条'+(list.length!==all.length?' · 已筛选（全部 '+all.length+' 条）':'')+' · 最近录入 '+(latest?esc(md(latest.date)):'—')+'</span><span>按时间倒序 · 点击查看详情</span>';
+    var box=$('recAll'),empty=$('rvaRecEmpty');
     if(!list.length){
-      $('recAll').innerHTML='';
-      if(all.length){
-        $('rvaRecEmpty').querySelector('b').textContent='这一栏还没有记录';
-        $('rvaRecEmpty').querySelector('p').textContent='换个类型或范围看看。';
-        $('rvaRecEmpty').querySelector('.rva-primary').hidden=true;
+      box.innerHTML='';empty.hidden=false;
+      var addBtn=$('rvaRecEmptyAdd'),clearBtn=$('rvaRecClear'),title=$('rvaRecEmptyTitle'),text=$('rvaRecEmptyText');
+      if(!all.length){
+        if(title)title.textContent='还没有记录';
+        if(text)text.textContent='整卷、分项和口语模考都会汇总到这里，按日期排列。';
+        if(addBtn)addBtn.hidden=false;if(clearBtn)clearBtn.hidden=true;
       }else{
-        $('rvaRecEmpty').querySelector('b').textContent='还没有记录';
-        $('rvaRecEmpty').querySelector('p').textContent='整卷、分项和口语模考都会汇总到这里，按日期排列。';
-        $('rvaRecEmpty').querySelector('.rva-primary').hidden=false;
+        if(title)title.textContent='这一栏还没有记录';
+        if(text)text.textContent='换个类型或时间范围看看。';
+        if(addBtn)addBtn.hidden=true;if(clearBtn)clearBtn.hidden=false;
       }
       return;
     }
-    var labels={whole:'整卷',part:'分项',speaking:'口语'};
-    $('recAll').innerHTML=list.map(function(r){
-      var shownKind=displayKind(r),rawKind=esc(r.kind);
-      return '<button class="rva-rec-row" type="button" data-rv-record="'+esc(r.id)+'" data-kind="'+rawKind+'">'
-        +'<span class="rva-rec-date">'+esc(md(r.date))+'</span>'
-        +'<span class="rva-tag '+esc(shownKind)+'">'+esc(labels[shownKind]||'记录')+'</span>'
-        +'<span class="rva-rec-title">'+esc(r.title)+'</span>'
-        +'<span class="rva-rec-score">'+esc(r.main)+'<small>'+esc(r.mainLabel)+'</small></span>'
-        +'<span class="rva-rec-arrow">›</span></button>';
+    empty.hidden=true;
+    var groups={},order=[];
+    list.forEach(function(r){var mk=String(r.date||'').slice(0,7)||'未知';if(!groups[mk]){groups[mk]=[];order.push(mk)}groups[mk].push(r)});
+    order.sort(function(a,b){return b.localeCompare(a)});
+    box.innerHTML=order.map(function(mk){
+      var arr=groups[mk];
+      var title=mk!=='未知'?(mk.slice(0,4)+' 年 '+parseInt(mk.slice(5,7),10)+' 月'):'未知日期';
+      return '<section class="rvp-panel rvp-rec-group"><div class="rvp-rec-month"><b>'+esc(title)+'</b><span>'+arr.length+' 条</span></div>'
+        +arr.map(function(r){
+          var dk=displayKind(r);
+          return '<button class="rvp-rec-row" type="button" data-rv-record="'+esc(r.id)+'" data-kind="'+esc(r.kind)+'">'
+            +'<span class="rvp-rec-date">'+esc(md(r.date))+'</span>'
+            +'<span class="rvp-tag '+kindClass(dk)+'">'+esc(kindLabel(dk))+'</span>'
+            +'<span class="rvp-rec-main"><span class="rvp-rec-title">'+esc(recordTitle(r))+'</span><span class="rvp-rec-sub">'+esc(recordSub(r))+'</span></span>'
+            +'<span class="rvp-rec-score">'+esc(r.main)+'<small>'+esc(r.mainLabel)+'</small></span>'
+            +'<span class="rvp-rec-arrow">›</span>'
+            +'</button>';
+        }).join('')+'</section>';
     }).join('');
   }
 
@@ -454,6 +639,12 @@
     if(tab){e.preventDefault();show(tab.dataset.rvTab);return}
     var go=t.closest('[data-go]');
     if(go){e.preventDefault();show(go.dataset.go);return}
+    var gotoSub=t.closest('[data-rv-goto-subject]');
+    if(gotoSub){
+      e.preventDefault();state.subject=gotoSub.dataset.rvGotoSubject;
+      if(state.metric==='count'&&state.subject!=='listening'&&state.subject!=='reading')state.metric='score';
+      show('trend');return;
+    }
     var jump=t.closest('[data-rv-jump]');
     if(jump){
       e.preventDefault();var k=jump.dataset.rvJump;
@@ -476,9 +667,8 @@
       var task=t.closest('.hub-task[data-hub-todo]');
       if(task){e.preventDefault();toggleTask(task.dataset.hubTodo);return}
     }
-    if(t.closest('[data-home-range] button')){
-      var r=t.closest('[data-home-range] button');state.homeRange=r.dataset.range;
-      $$('[data-home-range] button').forEach(function(b){b.classList.toggle('active',b===r)});renderMini();return;
+    if(t.closest('#rvaRecClear')){
+      e.preventDefault();state.recType='all';state.recRange='all';renderRecords();return;
     }
     if(t.closest('#rvxTrendChips button')){
       var sb=t.closest('#rvxTrendChips button');state.subject=sb.dataset.k;
@@ -493,7 +683,9 @@
     }
   }
   function onChange(e){
-    if(e.target&&e.target.id==='recordFilter'){state.recRange=e.target.value;renderRecords()}
+    if(!e.target)return;
+    if(e.target.id==='recordFilter'){state.recRange=e.target.value;renderRecords();return}
+    if(e.target.id==='rvxTrendRange'){state.trendRange=e.target.value;renderTrend();return}
   }
   function hashPane(){
     var h=(location.hash||'').replace('#','');if(h.indexOf('rv=')===0)h=h.slice(3);
@@ -501,7 +693,7 @@
   }
   function resize(){
     clearTimeout(window.__rvResizeT);
-    window.__rvResizeT=setTimeout(function(){if(state.pane==='home')renderMini();else if(state.pane==='trend')renderTrend()},120);
+    window.__rvResizeT=setTimeout(function(){if(state.pane==='trend')renderTrend()},120);
   }
   function bind(){
     if(window.__rvFinalClick)document.removeEventListener('click',window.__rvFinalClick);
@@ -518,11 +710,11 @@
     window.__rvFinalResize=resize;window.addEventListener('resize',resize);
     if(window.__rvThemeObs){try{window.__rvThemeObs.disconnect()}catch(e){}}
     if(window.MutationObserver){
-      window.__rvThemeObs=new MutationObserver(function(){if(document.getElementById('rvaMini'))resize()});
+      window.__rvThemeObs=new MutationObserver(function(){if(document.getElementById('rv2TrendCanvas'))resize()});
       window.__rvThemeObs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-scheme']});
     }
     if(window.__rvPageShow)window.removeEventListener('pageshow',window.__rvPageShow);
-    window.__rvPageShow=function(){if(document.getElementById('rvaMini'))resize()};
+    window.__rvPageShow=function(){if(document.getElementById('rv2TrendCanvas'))resize()};
     window.addEventListener('pageshow',window.__rvPageShow);
   }
   /* 🔧 11-18 修（回归发现的产品问题）：11-16 重写后 `js/rvx-data.js` 已不再被 review.html 加载，
@@ -553,8 +745,8 @@
     renderTasks(false);
     var pane=subPane()||hashPane()||'home';
     if(pane==='records'){
-      var f=$('recordFilter');
-      if(f&&!location.search.match(/[?&]rec=/))f.value='all';
+      if(!location.search.match(/[?&]rec=/)){state.recRange='all';}
+      var f=$('recordFilter');if(f)f.value=state.recRange;
     }
     show(pane,{silent:true});
     if(subPane())deepLinkScroll(pane);
