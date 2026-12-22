@@ -4073,3 +4073,193 @@ html[data-theme="dark"] .bell:hover{background:var(--surface-2);color:var(--prim
     flex:0 0 14px !important;
   }
 }
+
+/* ===== 2026-12-22 · 电脑端侧栏统一规范（≥861，hub-shell / 素材 / 设置侧栏）=====
+   之前各页侧栏各写一套：计划 44px/10px 圆角/13px、回顾 52px/12px 圆角/单独 margin、
+   机经整栏纯白底 + 52px/12px 圆角/实色激活底、口语/写作/单词/句子 52px/14px 圆角，
+   且口语/句子空任务时直接隐藏「今日任务」，单词/机经/回顾的任务卡底色又各不相同。
+   这里统一为同一套左栏规范：264px 宽、浅松石渐变底、悬停/激活同一渐变胶囊 + 左侧 3px 竖条、
+   52px 高 / 14px 圆角 / 34px 图标块 / 13.5px 标签，今日任务卡全页同一规格且空态也显示。 */
+@media (min-width:861px){
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side,
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .set-layout.set-shell > .hub-side,
+  #matWorkbench .wb-sidebar{
+    background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 86%,var(--primary-50)) 0%,var(--surface) 280px) !important;
+    border-right:1px solid var(--pl-hair,var(--line)) !important;
+  }
+  /* 统一侧栏分组容器留白（保持各页隐藏空容器原逻辑，不强行 display） */
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-subs,
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .set-layout.set-shell > .hub-side .hub-subs{
+    padding:16px 10px 0 !important;
+    margin:0 !important;
+    flex:none !important;
+  }
+  /* 统一导航项：计划 / 回顾 / 机经 / 口语 / 写作 / 单词 / 句子 / 设置 */
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-sub,
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .set-layout.set-shell > .hub-side .set-nav-item,
+  #matWorkbench .wb-sidebar .wb-side{
+    display:flex !important;
+    align-items:center !important;
+    gap:11px !important;
+    box-sizing:border-box !important;
+    width:100% !important;
+    min-height:52px !important;
+    height:auto !important;
+    margin:0 0 2px !important;
+    padding:8px 11px !important;
+    border:1px solid transparent !important;
+    border-radius:14px !important;
+    background:transparent !important;
+    color:var(--ink) !important;
+    font-family:inherit !important;
+    font-size:13.5px !important;
+    font-weight:650 !important;
+    line-height:1.35 !important;
+    text-align:left !important;
+    text-decoration:none !important;
+    cursor:pointer !important;
+    position:relative !important;
+    transition:background .18s ease,border-color .18s ease,transform .18s var(--ds-ease) !important;
+  }
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-sub:hover,
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .set-layout.set-shell > .hub-side .set-nav-item:hover,
+  #matWorkbench .wb-sidebar .wb-side:hover{
+    background:var(--surface-2) !important;
+    border-color:var(--line) !important;
+    transform:translateX(2px) !important;
+  }
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-sub.on,
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .set-layout.set-shell > .hub-side .set-nav-item.on,
+  #matWorkbench .wb-sidebar .wb-side.on{
+    background:linear-gradient(135deg,color-mix(in srgb,var(--primary-400) 16%,var(--surface)),var(--surface) 86%) !important;
+    border-color:color-mix(in srgb,var(--primary-400) 34%,transparent) !important;
+    color:var(--primary-700) !important;
+    box-shadow:0 8px 16px -14px rgba(20,60,56,.45) !important;
+  }
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-sub.on::before,
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .set-layout.set-shell > .hub-side .set-nav-item.on::before,
+  #matWorkbench .wb-sidebar .wb-side.on::before{
+    content:"" !important;
+    display:block !important;
+    position:absolute !important;
+    left:0 !important;
+    top:12px !important;
+    bottom:12px !important;
+    width:3px !important;
+    border-radius:0 3px 3px 0 !important;
+    background:linear-gradient(180deg,var(--primary-400),var(--primary-700)) !important;
+  }
+  /* 图标块与标签 */
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-sub .hub-sub-ic,
+  #matWorkbench .wb-sidebar .wb-side .hub-sub-ic{
+    display:grid !important;
+    place-items:center !important;
+    flex:none !important;
+    width:34px !important;
+    height:34px !important;
+    border:1px solid var(--line) !important;
+    border-radius:10px !important;
+    background:var(--surface-2) !important;
+    color:var(--primary-700) !important;
+  }
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-sub.on .hub-sub-ic,
+  #matWorkbench .wb-sidebar .wb-side.on .hub-sub-ic{
+    background:var(--pl-gradient-pine,var(--primary-700)) !important;
+    border-color:transparent !important;
+    color:#fff !important;
+  }
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-sub .hub-sub-ic svg,
+  #matWorkbench .wb-sidebar .wb-side .hub-sub-ic svg{
+    width:17px !important;
+    height:17px !important;
+    color:currentColor !important;
+  }
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-sub .hub-sub-nm,
+  #matWorkbench .wb-sidebar .wb-side .hub-sub-nm{
+    flex:1 !important;
+    min-width:0 !important;
+    color:var(--ink) !important;
+    font-size:13.5px !important;
+    font-weight:650 !important;
+    line-height:1.35 !important;
+  }
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-sub.on .hub-sub-nm,
+  #matWorkbench .wb-sidebar .wb-side.on .hub-sub-nm{
+    color:var(--primary-700) !important;
+  }
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-sub .hub-sub-n{
+    flex:none !important;
+    font-size:12px !important;
+    color:var(--muted) !important;
+    font-variant-numeric:tabular-nums !important;
+  }
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-sub.on .hub-sub-n{
+    color:var(--primary-700) !important;
+    font-weight:700 !important;
+  }
+  /* 设置页桌面左栏继续用 set-nav 原类名，外观并入同一套（无图标） */
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .set-layout.set-shell > .hub-side .set-nav{
+    display:flex !important;
+    flex-direction:column !important;
+    gap:2px !important;
+    padding:0 !important;
+  }
+  /* 分隔线与今日任务卡：所有带侧栏页面用同一张渐变卡；空态也保留（口语/句子不再隐藏） */
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-side-div{
+    height:1px !important;
+    margin:10px 18px 0 !important;
+    background:var(--line) !important;
+    flex:none !important;
+  }
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-td{
+    display:block !important;
+    box-sizing:border-box !important;
+    margin:12px 18px 0 !important;
+    padding:11px 12px 9px !important;
+    border:1px solid var(--pl-hair,var(--line)) !important;
+    border-radius:14px !important;
+    background:linear-gradient(160deg,color-mix(in srgb,var(--primary-50) 60%,var(--surface)),var(--surface)) !important;
+    flex:none !important;
+  }
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-td-head b{
+    font-size:11.5px !important;
+    font-weight:750 !important;
+    color:var(--ink) !important;
+  }
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-td-count{
+    padding:1px 7px !important;
+    border:1px solid var(--line) !important;
+    border-radius:999px !important;
+    background:var(--surface) !important;
+    font-size:10px !important;
+    font-weight:700 !important;
+    color:var(--muted) !important;
+  }
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-td-empty{
+    padding:4px 2px 6px !important;
+    font-size:11.5px !important;
+    color:var(--muted) !important;
+  }
+  body:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen) .hub-shell > .hub-side .hub-td-more{
+    display:flex !important;
+    align-items:center !important;
+    justify-content:space-between !important;
+    margin-top:5px !important;
+    padding:7px 2px 2px !important;
+    border-top:1px solid var(--line) !important;
+    font-size:10.5px !important;
+    font-weight:650 !important;
+    color:var(--primary-700) !important;
+    text-decoration:none !important;
+  }
+  /* 素材页侧栏底部提示与其余侧栏同色系 */
+  #matWorkbench .wb-sidebar{padding:16px 10px !important;gap:2px !important}
+  #matWorkbench .wb-sidebar .wb-side-foot{
+    margin-top:auto !important;
+    border-top:1px solid var(--line) !important;
+    padding:16px 8px 0 !important;
+    color:var(--muted) !important;
+    font-size:11.5px !important;
+    line-height:1.6 !important;
+  }
+}
