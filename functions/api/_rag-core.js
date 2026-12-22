@@ -173,8 +173,8 @@ export function retrieve(kb, query, opts) {
   const contextual = /这题|这道|本题|当前/.test(qNorm) && ctxIds.length > 0;
   const lvMatch = (qNorm.match(/(\d(?:\.\d)?)\s*分/) || [])[1] || '';
   const qPart = (qNorm.match(/\bp([123])\b/) || [])[1] || '';
-  const wantsGuideTpl = (intent === 'template' && !catHit && !lvMatch && /哪个|哪些|怎么选|选什么|该用|推荐/.test(qNorm))
-    || (intent === 'template' && /有哪些|清单|全部|列表|分别|各有哪些/.test(qNorm));
+  const listGuideTpl = intent === 'template' && /有哪些|清单|全部|列表|分别|各有哪些/.test(qNorm);
+  const wantsGuideTpl = (intent === 'template' && !catHit && !lvMatch && /哪个|哪些|怎么选|选什么|该用|推荐/.test(qNorm)) || listGuideTpl;
 
   const prelim = [];
   for (const item of idx.chunks) {
@@ -195,7 +195,7 @@ export function retrieve(kb, query, opts) {
     if (intent === 'chuan' && c.type === 'speaking_p2') typeBoost += 0.08;
     if (intent === 'template' && c.type === 'writing_template') typeBoost += 0.13;
     if (intent === 'template' && c.id === 'guide_template_choice') typeBoost += 0.1;
-    if (wantsGuideTpl && c.id === 'guide_template_choice') typeBoost += 0.3;
+    if (wantsGuideTpl && c.id === 'guide_template_choice') typeBoost += listGuideTpl ? 0.52 : 0.3;
     if (intent === 'template' && catHit && c.type === 'writing_template' && String((c.meta && c.meta.category) || '').toLowerCase().includes(catHit.toLowerCase())) typeBoost += 0.24;
     if (intent === 'template' && lvMatch && c.type === 'writing_template' && c.meta && String(c.meta.level || '') && Math.abs(Number(c.meta.level) - Number(lvMatch)) < 0.01) typeBoost += 0.26;
     if (intent === 'speaking' && String(c.type).startsWith('speaking_')) typeBoost += 0.1;
@@ -277,7 +277,7 @@ export function buildMessages(question, retrieval, context) {
     '5) 口语题怎么答：按题卡里的 questions 或 You should say 四条 bullet 给答题框架，并给 1–2 句不涉及个人真实经历的英文示范开头；结尾附原题链接。',
     '6) P2 怎么串题：说明用同一段真实经历适配多道题，按不同题的 4 个 bullet 调整细节，并列出可串的 P2 题卡；不要替用户编造个人经历。',
     '7) 写作模板：给出模板名、档位、适用题型和一句使用要点，并附链接；不要整篇照抄模板。',
-    '8) 词库问题：词义/释义只照抄片段里给出的中文，不要补充片段没有的译名、百科或例句；指出所属词库章节。',
+    '8) 词库问题：词义/释义只能照抄片段里已经出现的中文词，禁止把英文词自行翻译成新的中文名称（片段没写的动物名/学名/别名/百科一律不写）；指出所属词库章节。',
     '回答一般控制在 280 字以内，列表题可放宽到 360 字；说人话、给下一步。'
   ].join('\n');
   const user = ctxLine + `问题：${String(question || '').trim()}\n\n【知识片段】\n` + blocks.join('\n\n');
