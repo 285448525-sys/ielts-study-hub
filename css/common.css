@@ -3949,3 +3949,127 @@ html[data-theme="dark"] .bell:hover{background:var(--surface-2);color:var(--prim
   }
   #matWorkbench .wb-main{ padding-top:14px !important; }
 }
+
+/* ===== 2026-12-22 · 手机端顶部页签栏统一规范（触屏手机 ≤860）=====
+   之前计划/回顾/机经/口语/写作/单词/句子各自一套高度（40~62px）、圆角、字号和激活态，
+   在手机端切换页面视觉跳变明显。这里统一为同一套分段控件：
+   容器 52px 高（3px 内边距 + 1px 边框 + 44px 触控按钮）、圆角 14px、surface-2 底、line 描边；
+   激活项白色 surface 胶囊 + 1px 描边 + 轻投影 + primary-700 字重 750。
+   设置页卡片内导航 .set-nav 也复用同一外观，避免「同一种切换栏两种长相」。 */
+@media (max-width:860px) and (hover:none) and (pointer:coarse){
+  body.has-dock main.container :is(#planTabs.pill-tabs,.rva-mobile-tabs,.bk2-mobile,.spt-mobile-tabs,.wr-mobile-tabs,.wb-mobile-tabs,.cp-mobile-tabs),
+  body.has-dock .set-layout .set-nav{
+    display:flex !important;
+    align-items:stretch !important;
+    gap:2px !important;
+    box-sizing:border-box !important;
+    width:100% !important;
+    max-width:none !important;
+    height:52px !important;
+    min-height:52px !important;
+    margin:0 0 12px !important;
+    padding:3px !important;
+    border:1px solid var(--line) !important;
+    border-radius:14px !important;
+    background:var(--surface-2) !important;
+    box-shadow:0 1px 2px rgba(28,55,48,.035) !important;
+    position:sticky !important;
+    top:0 !important;
+    z-index:16 !important;
+    overflow:visible !important;
+  }
+  body.has-dock .set-layout .set-nav{
+    position:static !important;
+    margin:0 !important;
+  }
+  body.has-dock .plan-tabsbar{ margin-bottom:0 !important; }
+  body.has-dock main.container :is(#planTabs.pill-tabs,.rva-mobile-tabs,.bk2-mobile,.spt-mobile-tabs,.wr-mobile-tabs,.wb-mobile-tabs,.cp-mobile-tabs) > button,
+  body.has-dock .set-layout .set-nav > .set-nav-item{
+    flex:1 1 0 !important;
+    display:inline-flex !important;
+    flex-direction:row !important;
+    align-items:center !important;
+    justify-content:center !important;
+    gap:4px !important;
+    box-sizing:border-box !important;
+    min-width:0 !important;
+    width:auto !important;
+    height:44px !important;
+    min-height:44px !important;
+    max-height:44px !important;
+    margin:0 !important;
+    padding:0 4px !important;
+    border:1px solid transparent !important;
+    border-radius:10px !important;
+    background:transparent !important;
+    color:var(--muted) !important;
+    font:inherit !important;
+    font-family:inherit !important;
+    font-size:12.5px !important;
+    font-weight:650 !important;
+    line-height:1.1 !important;
+    letter-spacing:0 !important;
+    white-space:nowrap !important;
+    text-align:center !important;
+    box-shadow:none !important;
+    transform:none !important;
+    cursor:pointer !important;
+  }
+  body.has-dock main.container :is(#planTabs.pill-tabs,.rva-mobile-tabs,.bk2-mobile,.spt-mobile-tabs,.wr-mobile-tabs,.wb-mobile-tabs,.cp-mobile-tabs) > button.on,
+  body.has-dock main.container :is(#planTabs.pill-tabs,.rva-mobile-tabs,.bk2-mobile,.spt-mobile-tabs,.wr-mobile-tabs,.wb-mobile-tabs,.cp-mobile-tabs) > button.active,
+  body.has-dock .set-layout .set-nav > .set-nav-item.on{
+    background:var(--surface) !important;
+    border-color:var(--line) !important;
+    color:var(--primary-700) !important;
+    font-weight:750 !important;
+    box-shadow:0 1px 2px rgba(16,24,40,.06) !important;
+  }
+  /* 激活态自带描边，不保留各页原有的顶部/底部指示条与淡色底 */
+  body.has-dock main.container :is(#planTabs.pill-tabs,.rva-mobile-tabs,.bk2-mobile,.spt-mobile-tabs,.wr-mobile-tabs,.wb-mobile-tabs,.cp-mobile-tabs) > button::before,
+  body.has-dock main.container :is(#planTabs.pill-tabs,.rva-mobile-tabs,.bk2-mobile,.spt-mobile-tabs,.wr-mobile-tabs,.wb-mobile-tabs,.cp-mobile-tabs) > button::after,
+  body.has-dock .set-layout .set-nav > .set-nav-item::before,
+  body.has-dock .set-layout .set-nav > .set-nav-item::after{ display:none !important; content:none !important; }
+  /* 单词页 5 个带图标页签：与其余页面统一为单行「图标 + 文字」 */
+  body.has-dock .wb-mobile-tabs > button > svg{
+    width:16px !important;
+    height:16px !important;
+    flex:0 0 16px !important;
+    opacity:.82;
+  }
+  body.has-dock .wb-mobile-tabs > button.on > svg{ opacity:1; }
+  body.has-dock .wb-mobile-tabs > button > span{
+    min-width:0 !important;
+    overflow:hidden !important;
+    text-overflow:ellipsis !important;
+  }
+  /* 设置页移动端导航外层留白与其余页面首屏内容一致，不再额外加粗分隔 */
+  body.has-dock .set-layout .hub-subs{ padding:10px 10px 10px !important; }
+  body.has-dock .set-layout .hub-side{ border-bottom:0 !important; }
+}
+
+/* ===== 2026-12-22 · 手机端主卡片圆角统一（≤860 触屏）=====
+   体检发现主卡片圆角分散在 11 / 12 / 14 / 15 / 18 / 20px（su 系 11、timer/review 14、
+   writing/settings 20、speaking 18）。手机端统一收口到 16px，与 plans/me/首页卡片观感一致；
+   卡片内嵌的小胶囊/步骤条/标签保持各自小圆角，不做牵连。 */
+@media (max-width:860px) and (hover:none) and (pointer:coarse){
+  body.has-dock main.container :is(
+    .su-card,.es-box,.kt-card,.cp2-samples,.lsr-composer,.empty-state,.sp-panel,.sp-card,
+    .wr-qlist,.set-card,.bn-sec,.bn-nav,.bank-items,.m-plancard,.m-addcard,.me-id,.me-list,
+    .hub-state-card,.tch-state
+  ){ border-radius:16px !important; }
+  body.has-dock main.container .su-search{ border-radius:12px !important; }
+}
+/* 320 极窄屏：5 个带图标页签收紧图标/字号，避免单词页标签被截成「学…」 */
+@media (max-width:360px) and (hover:none) and (pointer:coarse){
+  body.has-dock main.container :is(#planTabs.pill-tabs,.rva-mobile-tabs,.bk2-mobile,.spt-mobile-tabs,.wr-mobile-tabs,.wb-mobile-tabs,.cp-mobile-tabs) > button,
+  body.has-dock .set-layout .set-nav > .set-nav-item{
+    padding:0 2px !important;
+    gap:3px !important;
+    font-size:12px !important;
+  }
+  body.has-dock .wb-mobile-tabs > button > svg{
+    width:14px !important;
+    height:14px !important;
+    flex:0 0 14px !important;
+  }
+}
