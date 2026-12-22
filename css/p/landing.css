@@ -589,3 +589,8 @@ html[data-theme="dark"] .pill-dark{background:var(--lp-teal);color:var(--on-brig
   .final-cta{ padding-bottom:calc(64px + env(safe-area-inset-bottom, 0px)); }
   .site-footer{ padding-bottom:calc(20px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* 2026-12-22 · 手机端容器左右间隙与内页首页统一为 16px（原 14px） */
+@media(max-width:760px){
+  .wrap{width:calc(100% - 32px)}
+}

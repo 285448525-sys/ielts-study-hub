@@ -3892,3 +3892,81 @@ html[data-theme="dark"] .bell:hover{background:var(--surface-2);color:var(--prim
 @media (max-width:480px){
   .tb-search #sideSearch::placeholder{color:transparent}
 }
+
+/* ===== 2026-12-22 · 手机端内容间隙全站统一（以首页 home 为准：左右 16px、顶部 14px）=====
+   之前三套口径并存：首页 16px；计划/设置/计时/会员/支付等 12px；
+   回顾/机经/口语/写作/单词因为 .hub-main 又叠了 12px 变成 24px（外加各自的 margin:12px）。
+   这里只在触屏手机断点统一收口：main 统一 16px 左右 + 14px 顶部，内部包装层不再二次加横向边距。 */
+@media (max-width:860px) and (hover:none) and (pointer:coarse){
+  body.has-dock main.container:not(.home){
+    padding-left:16px !important;
+    padding-right:16px !important;
+    padding-top:14px !important;
+  }
+  body.has-dock main.container.home{
+    padding-left:16px;
+    padding-right:16px;
+    padding-top:14px;
+  }
+  body.has-dock .hub-main{
+    padding-left:0 !important;
+    padding-right:0 !important;
+    padding-top:0 !important;
+  }
+  body.has-dock .rva-mobile-tabs,
+  body.has-dock .rva-page,
+  body.has-dock .wb-mobile-tabs,
+  body.has-dock .cp-mobile-tabs,
+  body.has-dock .ln-hero{
+    margin-left:0 !important;
+    margin-right:0 !important;
+  }
+  #matWorkbench .wb-main{ padding-top:14px; }
+}
+
+/* 手机端间隙统一 · 二次收口：压过各页后加载的 !important 边距/固定 48px 空态宽度 */
+@media (max-width:860px) and (hover:none) and (pointer:coarse){
+  body.has-dock main.container .hub-main{
+    padding-left:0 !important;
+    padding-right:0 !important;
+    padding-top:0 !important;
+  }
+  body.has-dock :is(.es-box,.bk2-empty,.bk2-soon,.cp-coming,.tch-state,#wdEmptyState,#sptRecordsBody>.spt-record-empty,#wrRecordsBody>.wr-empty,#mDays .esys,.hub-state-card){
+    width:auto !important;
+    max-width:none !important;
+    margin-left:0 !important;
+    margin-right:0 !important;
+  }
+  body.has-dock .empty-state{
+    width:auto !important;
+    max-width:none !important;
+    margin-left:0 !important;
+    margin-right:0 !important;
+  }
+  body.has-dock .me-id, body.has-dock .me-vip{
+    margin-left:0 !important;
+    margin-right:0 !important;
+  }
+  #matWorkbench .wb-main{ padding-top:14px !important; }
+  /* 粘顶 tab 条与首页首卡同顶：初始顶部间隙统一 14px */
+  body.has-dock .bk2-mobile,
+  body.has-dock .rva-mobile-tabs,
+  body.has-dock .spt-mobile-tabs.spt-mobile-tabs,
+  body.has-dock .wr-mobile-tabs,
+  body.has-dock .cp-mobile-tabs{
+    margin-top:0 !important;
+  }
+}
+
+/* 手机端间隙统一 · 三次收口：压过旧版「空态卡固定 48px 两侧」高权重规则（回顾/教师/单词空态等） */
+@media (max-width:860px) and (hover:none) and (pointer:coarse){
+  html body.has-dock:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen):not(.hub-exam-locked) main.container :is(
+    .es-box,.bk2-empty,.bk2-soon,.cp-coming,.tch-state,#wdEmptyState,
+    #sptRecordsBody>.spt-record-empty,#wrRecordsBody>.wr-empty,#mDays .esys,.hub-state-card
+  ){
+    width:auto !important;
+    max-width:none !important;
+    margin-left:0 !important;
+    margin-right:0 !important;
+  }
+}
