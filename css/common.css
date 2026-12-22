@@ -3970,3 +3970,14 @@ html[data-theme="dark"] .bell:hover{background:var(--surface-2);color:var(--prim
     margin-right:0 !important;
   }
 }
+
+/* 手机端间隙统一 · 四次收口：粘顶 tab 条初始顶部也对齐首页 14px（原 sticky top:6 多出 6px） */
+@media (max-width:860px) and (hover:none) and (pointer:coarse){
+  body.has-dock .bk2-mobile,
+  body.has-dock .rva-mobile-tabs,
+  body.has-dock .spt-mobile-tabs.spt-mobile-tabs,
+  body.has-dock .wr-mobile-tabs,
+  body.has-dock .cp-mobile-tabs{
+    top:0 !important;
+  }
+}
