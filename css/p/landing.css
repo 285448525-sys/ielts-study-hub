@@ -4,7 +4,6 @@
 :root{
   --lp-wrap:1320px;
   --lp-gutter:clamp(18px,4vw,44px);
-  --lp-radius:16px;
   --lp-radius-lg:24px;
   --lp-radius-xl:32px;
   --lp-sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
@@ -24,7 +23,6 @@
   --lp-lime:var(--pl-lime);
   --lp-lime-2:var(--pl-lime-2);
   --lp-shadow:var(--pl-shadow-card);
-  --lp-shadow-hover:var(--pl-shadow-hover);
   --lp-hero-text:var(--pl-hero-text);
   --lp-hero-muted:var(--pl-hero-muted);
   --lp-hero-faint:var(--pl-hero-faint);

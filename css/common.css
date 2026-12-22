@@ -105,13 +105,8 @@
   --radius:16px;
   --radius-lg:22px;
   --radius-sm:12px;
-  /* === 2026-12-21 第1批：补齐间距 / 字号 / 圆角最小刻度（只新增，不改旧值；由各页迁移时逐页取用） === */
+  /* === 2026-12-21 第1批：圆角最小刻度（仅保留全站已使用的 token；未用的间距/字号/胶囊刻度已清） === */
   --radius-xs:10px;
-  --radius-pill:999px;
-  --space-1:2px;  --space-2:4px;  --space-3:6px;  --space-4:8px;  --space-5:10px;
-  --space-6:12px; --space-7:16px; --space-8:20px; --space-9:24px; --space-10:32px;
-  --fs-1:11px; --fs-2:12px; --fs-3:13px; --fs-4:14px; --fs-5:15px;
-  --fs-6:16px; --fs-7:18px; --fs-8:22px; --fs-9:28px;
   --on-primary:#ffffff;          /* 主色/语义色实底上的反白文字 */
   --on-bright-primary:var(--on-primary); /* 浅色主按钮反白；深色亮青底在深色段改深墨字 */
   --on-lime:#21310b;
@@ -3893,10 +3888,10 @@ html[data-theme="dark"] .bell:hover{background:var(--surface-2);color:var(--prim
   .tb-search #sideSearch::placeholder{color:transparent}
 }
 
-/* ===== 2026-12-22 · 手机端内容间隙全站统一（以首页 home 为准：左右 16px、顶部 14px）=====
-   之前三套口径并存：首页 16px；计划/设置/计时/会员/支付等 12px；
-   回顾/机经/口语/写作/单词因为 .hub-main 又叠了 12px 变成 24px（外加各自的 margin:12px）。
-   这里只在触屏手机断点统一收口：main 统一 16px 左右 + 14px 顶部，内部包装层不再二次加横向边距。 */
+/* ===== 2026-12-22 · 手机端统一间隙规范（触屏手机 ≤860，以 home.html 首页为准）=====
+   统一口径：内容左右各 16px、顶部 14px；内部 .hub-main / 页面包装层不再二次叠加横向边距；
+   空态卡（旧规则固定左右 48px）与粘顶 tab 条（旧 sticky top:6px）一并收口到同一规范。
+   仅在 (hover:none)+(pointer:coarse) 生效，桌面 ≥861 与鼠标窄窗口零影响。 */
 @media (max-width:860px) and (hover:none) and (pointer:coarse){
   body.has-dock main.container:not(.home){
     padding-left:16px !important;
@@ -3908,7 +3903,8 @@ html[data-theme="dark"] .bell:hover{background:var(--surface-2);color:var(--prim
     padding-right:16px;
     padding-top:14px;
   }
-  body.has-dock .hub-main{
+  /* 内部包装层不再二次加横向/顶部边距（压过各页 CSS 后加载的 !important） */
+  body.has-dock main.container .hub-main{
     padding-left:0 !important;
     padding-right:0 !important;
     padding-top:0 !important;
@@ -3921,17 +3917,20 @@ html[data-theme="dark"] .bell:hover{background:var(--surface-2);color:var(--prim
     margin-left:0 !important;
     margin-right:0 !important;
   }
-  #matWorkbench .wb-main{ padding-top:14px; }
-}
-
-/* 手机端间隙统一 · 二次收口：压过各页后加载的 !important 边距/固定 48px 空态宽度 */
-@media (max-width:860px) and (hover:none) and (pointer:coarse){
-  body.has-dock main.container .hub-main{
-    padding-left:0 !important;
-    padding-right:0 !important;
-    padding-top:0 !important;
+  /* 粘顶 tab 条初始位置也对齐首页 14px（top:0 消除旧 sticky top:6 多出的 6px） */
+  body.has-dock .bk2-mobile,
+  body.has-dock .rva-mobile-tabs,
+  body.has-dock .spt-mobile-tabs.spt-mobile-tabs,
+  body.has-dock .wr-mobile-tabs,
+  body.has-dock .cp-mobile-tabs{
+    margin-top:0 !important;
+    top:0 !important;
   }
-  body.has-dock :is(.es-box,.bk2-empty,.bk2-soon,.cp-coming,.tch-state,#wdEmptyState,#sptRecordsBody>.spt-record-empty,#wrRecordsBody>.wr-empty,#mDays .esys,.hub-state-card){
+  /* 旧「空态卡左右固定 48px」规则权重高，这里用同结构更高权重收回到内容同宽 */
+  html body.has-dock:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen):not(.hub-exam-locked) main.container :is(
+    .es-box,.bk2-empty,.bk2-soon,.cp-coming,.tch-state,#wdEmptyState,
+    #sptRecordsBody>.spt-record-empty,#wrRecordsBody>.wr-empty,#mDays .esys,.hub-state-card
+  ){
     width:auto !important;
     max-width:none !important;
     margin-left:0 !important;
@@ -3943,41 +3942,10 @@ html[data-theme="dark"] .bell:hover{background:var(--surface-2);color:var(--prim
     margin-left:0 !important;
     margin-right:0 !important;
   }
-  body.has-dock .me-id, body.has-dock .me-vip{
+  body.has-dock .me-id,
+  body.has-dock .me-vip{
     margin-left:0 !important;
     margin-right:0 !important;
   }
   #matWorkbench .wb-main{ padding-top:14px !important; }
-  /* 粘顶 tab 条与首页首卡同顶：初始顶部间隙统一 14px */
-  body.has-dock .bk2-mobile,
-  body.has-dock .rva-mobile-tabs,
-  body.has-dock .spt-mobile-tabs.spt-mobile-tabs,
-  body.has-dock .wr-mobile-tabs,
-  body.has-dock .cp-mobile-tabs{
-    margin-top:0 !important;
-  }
-}
-
-/* 手机端间隙统一 · 三次收口：压过旧版「空态卡固定 48px 两侧」高权重规则（回顾/教师/单词空态等） */
-@media (max-width:860px) and (hover:none) and (pointer:coarse){
-  html body.has-dock:not(.exam-fullscreen):not(.mock-immerse):not(.word-fullscreen):not(.hub-exam-locked) main.container :is(
-    .es-box,.bk2-empty,.bk2-soon,.cp-coming,.tch-state,#wdEmptyState,
-    #sptRecordsBody>.spt-record-empty,#wrRecordsBody>.wr-empty,#mDays .esys,.hub-state-card
-  ){
-    width:auto !important;
-    max-width:none !important;
-    margin-left:0 !important;
-    margin-right:0 !important;
-  }
-}
-
-/* 手机端间隙统一 · 四次收口：粘顶 tab 条初始顶部也对齐首页 14px（原 sticky top:6 多出 6px） */
-@media (max-width:860px) and (hover:none) and (pointer:coarse){
-  body.has-dock .bk2-mobile,
-  body.has-dock .rva-mobile-tabs,
-  body.has-dock .spt-mobile-tabs.spt-mobile-tabs,
-  body.has-dock .wr-mobile-tabs,
-  body.has-dock .cp-mobile-tabs{
-    top:0 !important;
-  }
 }
