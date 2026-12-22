@@ -174,6 +174,7 @@ js/data.js.bak_*
 /docs/*
 # 12-15 DATA-01：恢复文档只描述流程，不含密钥；_redirects 已阻断 /docs/* 外部访问。
 !/docs/backup-restore.md
+!/docs/RAG答疑-方案与评测.md
 
 # 10/19 追加：维护脚本目录（站点运行不需要，10/19 已除名；防将来误 add）
 # 12-15 DATA-01/OBS-01：备份与健康检查脚本需入库以便复现；_redirects 已阻断 /scripts/* 外部访问。
