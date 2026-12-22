@@ -1,0 +1,1350 @@
+{
+  "version": "2026-12-22a",
+  "generated_at": "2026-12-22T02:21:55.369Z",
+  "summary": {
+    "total": 30,
+    "answerable": 24,
+    "refusal": 6,
+    "retrieval_hit_at_1": 1,
+    "retrieval_hit_at_4": 1,
+    "mrr_at_4": 1,
+    "refusal_accuracy": 1,
+    "false_refusal_rate": 0,
+    "false_accept_rate": 0
+  },
+  "rows": [
+    {
+      "id": "q01",
+      "question": "这题怎么答？",
+      "category": "口语-P2",
+      "answerable": true,
+      "intent": "speaking",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "sb_p2_difficultsuccess",
+          "type": "speaking_p2",
+          "title": "P2 做困难事情并成功的人 · A person who did something difficult and succeeded",
+          "score": 0.95,
+          "vec": 0,
+          "cov": 0
+        },
+        {
+          "id": "sb_p1_work",
+          "type": "speaking_p1",
+          "title": "P1 工作/学习 · Work or studies",
+          "score": 0.1,
+          "vec": 0,
+          "cov": 0
+        },
+        {
+          "id": "sb_p1_home",
+          "type": "speaking_p1",
+          "title": "P1 住所 · Home/accommodation",
+          "score": 0.1,
+          "vec": 0,
+          "cov": 0
+        }
+      ],
+      "query_tokens": [],
+      "took_ms": 6
+    },
+    {
+      "id": "q02",
+      "question": "P2 描述一个做困难事情并成功的人怎么答",
+      "category": "口语-P2",
+      "answerable": true,
+      "intent": "speaking",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "sb_p2_difficultsuccess",
+          "type": "speaking_p2",
+          "title": "P2 做困难事情并成功的人 · A person who did something difficult and succeeded",
+          "score": 1.2146,
+          "vec": 0.6373,
+          "cov": 0.9
+        },
+        {
+          "id": "sb_p2_popularperson",
+          "type": "speaking_p2",
+          "title": "P2 受欢迎的人 · a popular person",
+          "score": 0.4732,
+          "vec": 0.2987,
+          "cov": 0.2
+        },
+        {
+          "id": "sb_p2_businessowner",
+          "type": "speaking_p2",
+          "title": "P2 拥有成功商业的人 · a person you know who has a successful business",
+          "score": 0.4461,
+          "vec": 0.1916,
+          "cov": 0.3
+        }
+      ],
+      "query_tokens": [
+        "p2",
+        "描述",
+        "做困",
+        "困难",
+        "难事",
+        "事情",
+        "情并",
+        "并成",
+        "成功",
+        "人"
+      ],
+      "took_ms": 2
+    },
+    {
+      "id": "q03",
+      "question": "有条理的人这道 P2 题怎么展开",
+      "category": "口语-P2",
+      "answerable": true,
+      "intent": "speaking",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "sb_p2_organized",
+          "type": "speaking_p2",
+          "title": "P2 有条理的人 · A person you know who is very organized",
+          "score": 0.964,
+          "vec": 0.4034,
+          "cov": 0.5714
+        },
+        {
+          "id": "sb_p2_popularperson",
+          "type": "speaking_p2",
+          "title": "P2 受欢迎的人 · a popular person",
+          "score": 0.5806,
+          "vec": 0.3656,
+          "cov": 0.4286
+        },
+        {
+          "id": "sb_p2_partyspecial",
+          "type": "speaking_p2",
+          "title": "P2 印象深刻的聚会 · a party for a special event that impressed you a lot",
+          "score": 0.5503,
+          "vec": 0.3996,
+          "cov": 0.2857
+        }
+      ],
+      "query_tokens": [
+        "有条",
+        "条理",
+        "人",
+        "道",
+        "p2",
+        "题",
+        "展开"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q04",
+      "question": "工作/学习 P1 常见问题有哪些",
+      "category": "口语-P1",
+      "answerable": true,
+      "intent": "speaking",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "sb_p1_work",
+          "type": "speaking_p1",
+          "title": "P1 工作/学习 · Work or studies",
+          "score": 0.8467,
+          "vec": 0.2874,
+          "cov": 0.4286
+        },
+        {
+          "id": "sb_p1_singing",
+          "type": "speaking_p1",
+          "title": "P1 唱歌 · Singing",
+          "score": 0.5596,
+          "vec": 0.4821,
+          "cov": 0.1429
+        },
+        {
+          "id": "sb_p1_opportunities",
+          "type": "speaking_p1",
+          "title": "P1 机会 · Opportunities",
+          "score": 0.5236,
+          "vec": 0.4199,
+          "cov": 0.1429
+        }
+      ],
+      "query_tokens": [
+        "工作",
+        "学习",
+        "p1",
+        "常见",
+        "见问",
+        "问题",
+        "题有"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q05",
+      "question": "住所 P1 怎么答，有哪些小问",
+      "category": "口语-P1",
+      "answerable": true,
+      "intent": "speaking",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "sb_p1_home",
+          "type": "speaking_p1",
+          "title": "P1 住所 · Home/accommodation",
+          "score": 0.8931,
+          "vec": 0.3243,
+          "cov": 0.5
+        },
+        {
+          "id": "sb_p1_mirrors",
+          "type": "speaking_p1",
+          "title": "P1 镜子 · Mirrors",
+          "score": 0.5645,
+          "vec": 0.3095,
+          "cov": 0.5
+        },
+        {
+          "id": "sb_p1_secondaryschool",
+          "type": "speaking_p1",
+          "title": "P1 中学 · Secondary school",
+          "score": 0.5412,
+          "vec": 0.2693,
+          "cov": 0.5
+        }
+      ],
+      "query_tokens": [
+        "住所",
+        "p1",
+        "有",
+        "小问"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q06",
+      "question": "P1 老师这个话题怎么答",
+      "category": "口语-P1",
+      "answerable": true,
+      "intent": "speaking",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "sb_p1_teachers",
+          "type": "speaking_p1",
+          "title": "P1 老师 · Teachers",
+          "score": 0.9972,
+          "vec": 0.4032,
+          "cov": 0.6667
+        },
+        {
+          "id": "sb_p1_headphones",
+          "type": "speaking_p1",
+          "title": "P1 耳机 · Headphones",
+          "score": 0.5852,
+          "vec": 0.2562,
+          "cov": 0.6667
+        },
+        {
+          "id": "sb_p1_shopping",
+          "type": "speaking_p1",
+          "title": "P1 购物 · Shopping",
+          "score": 0.5811,
+          "vec": 0.2491,
+          "cov": 0.6667
+        }
+      ],
+      "query_tokens": [
+        "p1",
+        "老师",
+        "话题"
+      ],
+      "took_ms": 0
+    },
+    {
+      "id": "q07",
+      "question": "P2 怎么串题？",
+      "category": "口语-P2",
+      "answerable": true,
+      "intent": "chuan",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "guide_p2_chuan",
+          "type": "guide",
+          "title": "P2 串题怎么做：一材多用与题卡清单",
+          "score": 0.7077,
+          "vec": 0.2029,
+          "cov": 1
+        },
+        {
+          "id": "sb_p2_sportsperson",
+          "type": "speaking_p2",
+          "title": "P2 钦佩的运动员 · a successful sportsperson you admire",
+          "score": 0.5522,
+          "vec": 0.3744,
+          "cov": 0.5
+        },
+        {
+          "id": "sb_p2_partyspecial",
+          "type": "speaking_p2",
+          "title": "P2 印象深刻的聚会 · a party for a special event that impressed you a lot",
+          "score": 0.5334,
+          "vec": 0.342,
+          "cov": 0.5
+        }
+      ],
+      "query_tokens": [
+        "p2",
+        "串题"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q08",
+      "question": "哪些 P2 题可以用同一段素材串题",
+      "category": "口语-P2",
+      "answerable": true,
+      "intent": "chuan",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "guide_p2_chuan",
+          "type": "guide",
+          "title": "P2 串题怎么做：一材多用与题卡清单",
+          "score": 0.5265,
+          "vec": 0.2267,
+          "cov": 0.5
+        },
+        {
+          "id": "sb_p2_celebad",
+          "type": "speaking_p2",
+          "title": "P2 名人出演的广告 · an advertisement with a famous person in it",
+          "score": 0.35,
+          "vec": 0.2522,
+          "cov": 0.125
+        },
+        {
+          "id": "sb_p2_medperson",
+          "type": "speaking_p2",
+          "title": "P2 想从事医疗行业的人 · A person who wants a career in medicine",
+          "score": 0.3439,
+          "vec": 0.2417,
+          "cov": 0.125
+        }
+      ],
+      "query_tokens": [
+        "p2",
+        "题",
+        "同一",
+        "一段",
+        "段素",
+        "素材",
+        "材串",
+        "串题"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q09",
+      "question": "该用哪个写作模板？",
+      "category": "写作-模板",
+      "answerable": true,
+      "intent": "template",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "guide_template_choice",
+          "type": "guide",
+          "title": "写作模板怎么选：题型分类与档位清单",
+          "score": 0.6288,
+          "vec": 0.1747,
+          "cov": 0.25
+        },
+        {
+          "id": "wt65_dy",
+          "type": "writing_template",
+          "title": "写作模板 · 动态图 · 6.5 分档（6.5分 / 动态图）",
+          "score": 0.5947,
+          "vec": 0.3486,
+          "cov": 0.75
+        },
+        {
+          "id": "wt6_dy",
+          "type": "writing_template",
+          "title": "写作模板 · 动态图 · 6 分档（6.0分 / 动态图）",
+          "score": 0.5883,
+          "vec": 0.3375,
+          "cov": 0.75
+        }
+      ],
+      "query_tokens": [
+        "该",
+        "写作",
+        "作模",
+        "模板"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q10",
+      "question": "动态图小作文模板用哪个",
+      "category": "写作-模板",
+      "answerable": true,
+      "intent": "template",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "wt65_dy",
+          "type": "writing_template",
+          "title": "写作模板 · 动态图 · 6.5 分档（6.5分 / 动态图）",
+          "score": 0.7178,
+          "vec": 0.341,
+          "cov": 0.4286
+        },
+        {
+          "id": "wt6_dy",
+          "type": "writing_template",
+          "title": "写作模板 · 动态图 · 6 分档（6.0分 / 动态图）",
+          "score": 0.6847,
+          "vec": 0.2839,
+          "cov": 0.4286
+        },
+        {
+          "id": "wt_a",
+          "type": "writing_template",
+          "title": "写作模板 · 动态图（线/柱带年份）（5.5分 / 动态图）",
+          "score": 0.6798,
+          "vec": 0.2756,
+          "cov": 0.4286
+        }
+      ],
+      "query_tokens": [
+        "动态",
+        "态图",
+        "图小",
+        "小作",
+        "作文",
+        "文模",
+        "模板"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q11",
+      "question": "观点型 6 分档用哪个模板",
+      "category": "写作-模板",
+      "answerable": true,
+      "intent": "template",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "wt6_op",
+          "type": "writing_template",
+          "title": "写作模板 · 观点型 · 6 分档（6.0分 / 观点型）",
+          "score": 1.1272,
+          "vec": 0.2539,
+          "cov": 1
+        },
+        {
+          "id": "wt65_op",
+          "type": "writing_template",
+          "title": "写作模板 · 观点型 · 6.5 分档（6.5分 / 观点型）",
+          "score": 0.9161,
+          "vec": 0.3381,
+          "cov": 1
+        },
+        {
+          "id": "wt7_op",
+          "type": "writing_template",
+          "title": "写作模板 · 观点型 · 7 分档（7.0分 / 观点型）",
+          "score": 0.8946,
+          "vec": 0.3011,
+          "cov": 1
+        }
+      ],
+      "query_tokens": [
+        "观点",
+        "点型",
+        "分档",
+        "模板"
+      ],
+      "took_ms": 0
+    },
+    {
+      "id": "q12",
+      "question": "Task 2 双边讨论型模板推荐",
+      "category": "写作-模板",
+      "answerable": true,
+      "intent": "template",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "wt6_ds",
+          "type": "writing_template",
+          "title": "写作模板 · 讨论型 · 6 分档（6.0分 / 讨论型）",
+          "score": 0.6729,
+          "vec": 0.3211,
+          "cov": 0.3333
+        },
+        {
+          "id": "wt_bb",
+          "type": "writing_template",
+          "title": "写作模板 · 讨论型（第二优先背）（5.5分 / 讨论型）",
+          "score": 0.6472,
+          "vec": 0.2767,
+          "cov": 0.3333
+        },
+        {
+          "id": "wt7_ds",
+          "type": "writing_template",
+          "title": "写作模板 · 讨论型 · 7 分档（7.0分 / 讨论型）",
+          "score": 0.6395,
+          "vec": 0.2636,
+          "cov": 0.3333
+        }
+      ],
+      "query_tokens": [
+        "task",
+        "双边",
+        "边讨",
+        "讨论",
+        "论型",
+        "型模",
+        "模板",
+        "板推",
+        "推荐"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q13",
+      "question": "地图题模板有哪些",
+      "category": "写作-模板",
+      "answerable": true,
+      "intent": "template",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "wt7_mp",
+          "type": "writing_template",
+          "title": "写作模板 · 地图题 · 7 分档（7.0分 / 地图题）",
+          "score": 0.7532,
+          "vec": 0.2986,
+          "cov": 0.6
+        },
+        {
+          "id": "wt6_mp",
+          "type": "writing_template",
+          "title": "写作模板 · 地图题 · 6 分档（6.0分 / 地图题）",
+          "score": 0.748,
+          "vec": 0.2897,
+          "cov": 0.6
+        },
+        {
+          "id": "wt65_mp",
+          "type": "writing_template",
+          "title": "写作模板 · 地图题 · 6.5 分档（6.5分 / 地图题）",
+          "score": 0.7369,
+          "vec": 0.2705,
+          "cov": 0.6
+        }
+      ],
+      "query_tokens": [
+        "地图",
+        "图题",
+        "题模",
+        "模板",
+        "板有"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q14",
+      "question": "流程图 7 分模板是哪套",
+      "category": "写作-模板",
+      "answerable": true,
+      "intent": "template",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "wt7_pr",
+          "type": "writing_template",
+          "title": "写作模板 · 流程图 · 7 分档（7.0分 / 流程图）",
+          "score": 0.9865,
+          "vec": 0.2525,
+          "cov": 0.6
+        },
+        {
+          "id": "wt6_pr",
+          "type": "writing_template",
+          "title": "写作模板 · 流程图 · 6 分档（6.0分 / 流程图）",
+          "score": 0.7468,
+          "vec": 0.2875,
+          "cov": 0.6
+        },
+        {
+          "id": "wt_d",
+          "type": "writing_template",
+          "title": "写作模板 · 流程图（自然过程/工序/循环）（5.5分 / 流程图）",
+          "score": 0.7427,
+          "vec": 0.2806,
+          "cov": 0.6
+        }
+      ],
+      "query_tokens": [
+        "流程",
+        "程图",
+        "分模",
+        "模板",
+        "哪套"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q15",
+      "question": "写作四项评分标准是什么",
+      "category": "评分标准",
+      "answerable": true,
+      "intent": "rubric",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "rubric_writing",
+          "type": "rubric",
+          "title": "雅思写作四项评分标准（站内考官原话锚点）",
+          "score": 0.9114,
+          "vec": 0.2389,
+          "cov": 0.7143
+        },
+        {
+          "id": "rubric_speaking",
+          "type": "rubric",
+          "title": "雅思口语四项评分维度与站内评分口径",
+          "score": 0.6954,
+          "vec": 0.3885,
+          "cov": 0.7143
+        },
+        {
+          "id": "wt6_ad",
+          "type": "writing_template",
+          "title": "写作模板 · 优缺点型 · 6 分档（6.0分 / 优缺点型）",
+          "score": 0.1624,
+          "vec": 0.1938,
+          "cov": 0.1429
+        }
+      ],
+      "query_tokens": [
+        "写作",
+        "作四",
+        "四项",
+        "项评",
+        "评分",
+        "分标",
+        "标准"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q16",
+      "question": "口语评分标准有哪几项",
+      "category": "评分标准",
+      "answerable": true,
+      "intent": "rubric",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "rubric_speaking",
+          "type": "rubric",
+          "title": "雅思口语四项评分维度与站内评分口径",
+          "score": 0.8085,
+          "vec": 0.2637,
+          "cov": 0.4444
+        },
+        {
+          "id": "rubric_writing",
+          "type": "rubric",
+          "title": "雅思写作四项评分标准（站内考官原话锚点）",
+          "score": 0.4156,
+          "vec": 0.1361,
+          "cov": 0.3333
+        },
+        {
+          "id": "wb_rdtext_35",
+          "type": "wordbank",
+          "title": "真题词库 · 阅读原文词 · 第 35 章",
+          "score": 0.1564,
+          "vec": 0.2179,
+          "cov": 0.1111
+        }
+      ],
+      "query_tokens": [
+        "口语",
+        "语评",
+        "评分",
+        "分标",
+        "标准",
+        "准有",
+        "有哪",
+        "哪几",
+        "几项"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q17",
+      "question": "雅思写作 TR 和 TA 有什么区别",
+      "category": "评分标准",
+      "answerable": true,
+      "intent": "rubric",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "rubric_writing",
+          "type": "rubric",
+          "title": "雅思写作四项评分标准（站内考官原话锚点）",
+          "score": 0.7208,
+          "vec": 0.1669,
+          "cov": 0.4
+        },
+        {
+          "id": "wt6_dy",
+          "type": "writing_template",
+          "title": "写作模板 · 动态图 · 6 分档（6.0分 / 动态图）",
+          "score": 0.2339,
+          "vec": 0.2825,
+          "cov": 0.2
+        },
+        {
+          "id": "rubric_speaking",
+          "type": "rubric",
+          "title": "雅思口语四项评分维度与站内评分口径",
+          "score": 0.22,
+          "vec": 0,
+          "cov": 0
+        }
+      ],
+      "query_tokens": [
+        "写作",
+        "tr",
+        "ta",
+        "有",
+        "区别"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q18",
+      "question": "口语纯文本 AI 能评流利度吗",
+      "category": "评分标准",
+      "answerable": true,
+      "intent": "rubric",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "rubric_speaking",
+          "type": "rubric",
+          "title": "雅思口语四项评分维度与站内评分口径",
+          "score": 0.9184,
+          "vec": 0.3441,
+          "cov": 0.7778
+        },
+        {
+          "id": "rubric_writing",
+          "type": "rubric",
+          "title": "雅思写作四项评分标准（站内考官原话锚点）",
+          "score": 0.309,
+          "vec": 0.1535,
+          "cov": 0
+        },
+        {
+          "id": "sb_p2_helpedother",
+          "type": "speaking_p2",
+          "title": "P2 帮助他人 · a time when you helped someone",
+          "score": 0.1449,
+          "vec": 0.1981,
+          "cov": 0.1111
+        }
+      ],
+      "query_tokens": [
+        "口语",
+        "语纯",
+        "纯文",
+        "文本",
+        "ai",
+        "能评",
+        "评流",
+        "流利",
+        "利度"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q19",
+      "question": "paragraph 在题干高频词里是什么意思",
+      "category": "词库",
+      "answerable": true,
+      "intent": "vocab",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "wb_qstem_1",
+          "type": "wordbank",
+          "title": "真题词库 · 题干高频词 · 第 1 章",
+          "score": 0.7392,
+          "vec": 0.3722,
+          "cov": 0.3333
+        },
+        {
+          "id": "wb_qstem_9",
+          "type": "wordbank",
+          "title": "真题词库 · 题干高频词 · 第 9 章",
+          "score": 0.7167,
+          "vec": 0.3335,
+          "cov": 0.3333
+        },
+        {
+          "id": "wb_qstem_6",
+          "type": "wordbank",
+          "title": "真题词库 · 题干高频词 · 第 6 章",
+          "score": 0.7059,
+          "vec": 0.3148,
+          "cov": 0.3333
+        }
+      ],
+      "query_tokens": [
+        "paragraph",
+        "题干",
+        "干高",
+        "高频",
+        "频词",
+        "意思"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q20",
+      "question": "analyse 在 AWL 里是什么意思",
+      "category": "词库",
+      "answerable": true,
+      "intent": "vocab",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "wb_awl_1",
+          "type": "wordbank",
+          "title": "真题词库 · AWL 学术词 · 第 1 章",
+          "score": 0.622,
+          "vec": 0.2162,
+          "cov": 0.3333
+        },
+        {
+          "id": "wb_awl_7",
+          "type": "wordbank",
+          "title": "真题词库 · AWL 学术词 · 第 7 章",
+          "score": 0.6024,
+          "vec": 0.1824,
+          "cov": 0.3333
+        },
+        {
+          "id": "wb_awl_10",
+          "type": "wordbank",
+          "title": "真题词库 · AWL 学术词 · 第 10 章",
+          "score": 0.5741,
+          "vec": 0.1335,
+          "cov": 0.3333
+        }
+      ],
+      "query_tokens": [
+        "analyse",
+        "awl",
+        "意思"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q21",
+      "question": "black-footed ferret 是什么词组",
+      "category": "词库",
+      "answerable": true,
+      "intent": "vocab",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "wb_phr_1",
+          "type": "wordbank",
+          "title": "真题词库 · 高频词组 · 第 1 章",
+          "score": 0.7077,
+          "vec": 0.1815,
+          "cov": 0.75
+        },
+        {
+          "id": "wb_phr_34",
+          "type": "wordbank",
+          "title": "真题词库 · 高频词组 · 第 34 章",
+          "score": 0.5557,
+          "vec": 0.2685,
+          "cov": 0
+        },
+        {
+          "id": "wb_phr_35",
+          "type": "wordbank",
+          "title": "真题词库 · 高频词组 · 第 35 章",
+          "score": 0.544,
+          "vec": 0.1319,
+          "cov": 0.25
+        }
+      ],
+      "query_tokens": [
+        "black",
+        "footed",
+        "ferret",
+        "词组"
+      ],
+      "took_ms": 0
+    },
+    {
+      "id": "q22",
+      "question": "park 在听力答案词里是什么意思",
+      "category": "词库",
+      "answerable": true,
+      "intent": "vocab",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "wb_lstans_1",
+          "type": "wordbank",
+          "title": "真题词库 · 听力答案词 · 第 1 章",
+          "score": 0.6438,
+          "vec": 0.2078,
+          "cov": 0.3333
+        },
+        {
+          "id": "wb_lstext_8",
+          "type": "wordbank",
+          "title": "真题词库 · 听力原文词 · 第 8 章",
+          "score": 0.3265,
+          "vec": 0.221,
+          "cov": 0.1667
+        },
+        {
+          "id": "wb_lstext_2",
+          "type": "wordbank",
+          "title": "真题词库 · 听力原文词 · 第 2 章",
+          "score": 0.3178,
+          "vec": 0.206,
+          "cov": 0.1667
+        }
+      ],
+      "query_tokens": [
+        "park",
+        "听力",
+        "力答",
+        "答案",
+        "案词",
+        "意思"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q23",
+      "question": "写作模板 7 分档有哪些",
+      "category": "写作-模板",
+      "answerable": true,
+      "intent": "template",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "wt7_dy",
+          "type": "writing_template",
+          "title": "写作模板 · 动态图 · 7 分档（7.0分 / 动态图）",
+          "score": 0.8765,
+          "vec": 0.3561,
+          "cov": 0.8
+        },
+        {
+          "id": "wt7_dq",
+          "type": "writing_template",
+          "title": "写作模板 · 双问题型 · 7 分档（原因 + 对策）（7.0分 / 双问题型）",
+          "score": 0.8114,
+          "vec": 0.2438,
+          "cov": 0.8
+        },
+        {
+          "id": "wt7_mp",
+          "type": "writing_template",
+          "title": "写作模板 · 地图题 · 7 分档（7.0分 / 地图题）",
+          "score": 0.8108,
+          "vec": 0.2428,
+          "cov": 0.8
+        }
+      ],
+      "query_tokens": [
+        "写作",
+        "作模",
+        "模板",
+        "分档",
+        "档有"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q24",
+      "question": "P2 人物类有哪些题",
+      "category": "口语-P2",
+      "answerable": true,
+      "intent": "speaking",
+      "refused": false,
+      "strong": true,
+      "hit_rank": 1,
+      "top3": [
+        {
+          "id": "sb_p2_sportsperson",
+          "type": "speaking_p2",
+          "title": "P2 钦佩的运动员 · a successful sportsperson you admire",
+          "score": 0.511,
+          "vec": 0.2706,
+          "cov": 0.4
+        },
+        {
+          "id": "sb_p2_handmade",
+          "type": "speaking_p2",
+          "title": "P2 擅长做手工的人 · A person who is good at making things by hand",
+          "score": 0.4649,
+          "vec": 0.1911,
+          "cov": 0.4
+        },
+        {
+          "id": "sb_p2_popularperson",
+          "type": "speaking_p2",
+          "title": "P2 受欢迎的人 · a popular person",
+          "score": 0.4631,
+          "vec": 0.1882,
+          "cov": 0.4
+        }
+      ],
+      "query_tokens": [
+        "p2",
+        "人物",
+        "物类",
+        "类有",
+        "题"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q25",
+      "question": "雅思考试报名费多少钱",
+      "category": "拒答",
+      "answerable": false,
+      "intent": "general",
+      "refused": true,
+      "strong": false,
+      "hit_rank": null,
+      "top3": [
+        {
+          "id": "sb_p2_longtermgoal",
+          "type": "speaking_p2",
+          "title": "P2 长久目标/抱负 · a long-term goal/ambition you would like to achieve",
+          "score": 0.1559,
+          "vec": 0.2689,
+          "cov": 0
+        },
+        {
+          "id": "wb_awl_9",
+          "type": "wordbank",
+          "title": "真题词库 · AWL 学术词 · 第 9 章",
+          "score": 0.1363,
+          "vec": 0.235,
+          "cov": 0
+        },
+        {
+          "id": "wb_phr_18",
+          "type": "wordbank",
+          "title": "真题词库 · 高频词组 · 第 18 章",
+          "score": 0.1305,
+          "vec": 0.2249,
+          "cov": 0
+        }
+      ],
+      "query_tokens": [
+        "报名",
+        "名费",
+        "钱"
+      ],
+      "took_ms": 0
+    },
+    {
+      "id": "q26",
+      "question": "2027 年 1 月口语换题季会换哪些题",
+      "category": "拒答",
+      "answerable": false,
+      "intent": "speaking",
+      "refused": true,
+      "strong": false,
+      "hit_rank": null,
+      "top3": [
+        {
+          "id": "sb_p1_science",
+          "type": "speaking_p1",
+          "title": "P1 科学 · Science",
+          "score": 0.2549,
+          "vec": 0.267,
+          "cov": 0
+        },
+        {
+          "id": "sb_p1_shoes",
+          "type": "speaking_p1",
+          "title": "P1 鞋子 · Shoes",
+          "score": 0.253,
+          "vec": 0.2637,
+          "cov": 0
+        },
+        {
+          "id": "sb_p1_mirrors",
+          "type": "speaking_p1",
+          "title": "P1 镜子 · Mirrors",
+          "score": 0.2492,
+          "vec": 0.2572,
+          "cov": 0
+        }
+      ],
+      "query_tokens": [
+        "2027",
+        "年",
+        "月口",
+        "口语",
+        "语换",
+        "换题",
+        "题季",
+        "季会",
+        "会换",
+        "题"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q27",
+      "question": "帮我查一下今天金华的天气",
+      "category": "拒答",
+      "answerable": false,
+      "intent": "general",
+      "refused": true,
+      "strong": false,
+      "hit_rank": null,
+      "top3": [
+        {
+          "id": "sb_p2_photoperson",
+          "type": "speaking_p2",
+          "title": "P2 喜欢拍照的人 · A person who likes taking photos",
+          "score": 0.1542,
+          "vec": 0.2658,
+          "cov": 0
+        },
+        {
+          "id": "wb_phr_2",
+          "type": "wordbank",
+          "title": "真题词库 · 高频词组 · 第 2 章",
+          "score": 0.138,
+          "vec": 0.2379,
+          "cov": 0
+        },
+        {
+          "id": "wb_phr_20",
+          "type": "wordbank",
+          "title": "真题词库 · 高频词组 · 第 20 章",
+          "score": 0.1373,
+          "vec": 0.2368,
+          "cov": 0
+        }
+      ],
+      "query_tokens": [
+        "查",
+        "今天",
+        "天金",
+        "金华",
+        "天气"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q28",
+      "question": "我的雅思考号怎么查",
+      "category": "拒答",
+      "answerable": false,
+      "intent": "general",
+      "refused": true,
+      "strong": false,
+      "hit_rank": null,
+      "top3": [
+        {
+          "id": "sb_p2_photoperson",
+          "type": "speaking_p2",
+          "title": "P2 喜欢拍照的人 · A person who likes taking photos",
+          "score": 0.1673,
+          "vec": 0.2885,
+          "cov": 0
+        },
+        {
+          "id": "sb_p2_organized",
+          "type": "speaking_p2",
+          "title": "P2 有条理的人 · A person you know who is very organized",
+          "score": 0.1604,
+          "vec": 0.2765,
+          "cov": 0
+        },
+        {
+          "id": "sb_p2_livesport",
+          "type": "speaking_p2",
+          "title": "P2 喜欢的现场体育赛事 · a live sports event you watched and liked",
+          "score": 0.145,
+          "vec": 0.25,
+          "cov": 0
+        }
+      ],
+      "query_tokens": [
+        "考号",
+        "查"
+      ],
+      "took_ms": 0
+    },
+    {
+      "id": "q29",
+      "question": "雅思听力考试一共多长时间",
+      "category": "拒答",
+      "answerable": false,
+      "intent": "general",
+      "refused": true,
+      "strong": false,
+      "hit_rank": null,
+      "top3": [
+        {
+          "id": "wb_lstext_30",
+          "type": "wordbank",
+          "title": "真题词库 · 听力原文词 · 第 30 章",
+          "score": 0.2268,
+          "vec": 0.2905,
+          "cov": 0.1667
+        },
+        {
+          "id": "wb_lstext_25",
+          "type": "wordbank",
+          "title": "真题词库 · 听力原文词 · 第 25 章",
+          "score": 0.1858,
+          "vec": 0.2198,
+          "cov": 0.1667
+        },
+        {
+          "id": "wb_lstext_4",
+          "type": "wordbank",
+          "title": "真题词库 · 听力原文词 · 第 4 章",
+          "score": 0.1812,
+          "vec": 0.2118,
+          "cov": 0.1667
+        }
+      ],
+      "query_tokens": [
+        "听力",
+        "一共",
+        "共多",
+        "多长",
+        "长时",
+        "时间"
+      ],
+      "took_ms": 1
+    },
+    {
+      "id": "q30",
+      "question": "23 乘以 17 等于多少",
+      "category": "拒答",
+      "answerable": false,
+      "intent": "general",
+      "refused": true,
+      "strong": false,
+      "hit_rank": null,
+      "top3": [
+        {
+          "id": "wb_lstext_17",
+          "type": "wordbank",
+          "title": "真题词库 · 听力原文词 · 第 17 章",
+          "score": 0.1938,
+          "vec": 0.1833,
+          "cov": 0.25
+        },
+        {
+          "id": "wb_phr_23",
+          "type": "wordbank",
+          "title": "真题词库 · 高频词组 · 第 23 章",
+          "score": 0.184,
+          "vec": 0.1664,
+          "cov": 0.25
+        },
+        {
+          "id": "sb_p1_cars",
+          "type": "speaking_p1",
+          "title": "P1 汽车 · Cars",
+          "score": 0.1823,
+          "vec": 0.1635,
+          "cov": 0.25
+        }
+      ],
+      "query_tokens": [
+        "23",
+        "乘以",
+        "17",
+        "等于"
+      ],
+      "took_ms": 1
+    }
+  ]
+}

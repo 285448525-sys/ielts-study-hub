@@ -9,7 +9,7 @@
      SW 不参与离线态的判定与渲染，缓存策略本文件零改动。
      本文件 activate 时发的 `SW_UPDATED` 消费端也在 common.js（maybeShowSwUpdatePrompt，
      design/78）：页面收到后只弹提示条，**是否刷新由用户点击决定，SW 侧绝不自动 reload**。 */
-const CACHE = 'ielts-hub-v1041'; // 版本历史见 sw-版本注记.md（原长注释已迁移）
+const CACHE = 'ielts-hub-v1042'; // 版本历史见 sw-版本注记.md（原长注释已迁移）
 /* 核心壳预缓存清单（Node 脚本枚举目录生成，2026-09-20；与 14 页实际引用核对无遗漏）。
    不含 js/vendor/xlsx.full.min.js（861KB 体积大 → 走运行时 SWR 缓存）。 */
   /* SW-INSTALL-SLIM-1（11-04 夜，领头牛终裁 47 条/2504KB 版）：install 只装 47 条，按「掉了最疼」排序——
@@ -195,6 +195,7 @@ self.addEventListener('activate', e => {
    单条失败同会话内退避最多 3 次。
 */
 const IDLE_PRECACHE = [
+  '/js/rag-qa.js', '/css/rag-qa.css',   // 12-22 AI 答疑（RAG）共享入口与对话框，离线兜底
   '/js/teacher.js', '/css/p/teacher.css', '/css/p/materials-workbench.css', '/css/p/landing-fonts.css', '/css/p/landing.css', '/js/landing.js',   // 12-21 落地页升级：专属样式与交互，离线兜底
   '/js/bank-records.js', '/js/bank-side.js',   // 11-13 BANK-EXTEND-1 第 1 期：机经三板块增强模块，离线兜底；上方 92 条 / 139 条为 v764 当时账面，不篡改历史叙述
   '/js/es-b.js',   // 11-12 笔8 新增：空状态 B 共享增强模块，离线兜底；上方 92 条 / 139 条为 v764 当时账面，不篡改历史叙述
