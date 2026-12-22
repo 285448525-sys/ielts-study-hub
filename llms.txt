@@ -1,0 +1,39 @@
+# 雅思备考 Hub
+
+> 雅思机考备考站：627 篇阅读与听力练习、89 条当季口语题卡、42 套写作模板、4389 个真题高频词，加上每日学习清单、AI 批改、成绩回顾与模考计时。学习功能免费，不用注册也能先试用。
+
+站点：https://yasihub.com
+语言：简体中文（雅思学术类机考）
+
+## 核心页面
+
+- [首页](https://yasihub.com/)：学习闭环、产品模块、免费权益与常见问题
+- [第一次考雅思](https://yasihub.com/beginner)：考试流程、报名、机考与纸笔区别、需要考几分
+- [题库（机经）](https://yasihub.com/bank)：阅读、听力真题与练习
+- [口语](https://yasihub.com/speaking)：当季口语 Part 1/2/3 题卡与练习
+- [写作](https://yasihub.com/writing)：大小作文模板与 AI 批改
+- [语料](https://yasihub.com/corpus)：真题高频词与写作语料
+- [练习](https://yasihub.com/practice)：每日练习与单词
+- [每日计划](https://yasihub.com/plans)：备考路线与每日任务清单
+- [计时器](https://yasihub.com/timer)：模考与练习计时
+- [成绩回顾](https://yasihub.com/review)：学习记录与复盘
+- [资料](https://yasihub.com/materials)：备考资料合集
+- [会员](https://yasihub.com/vip)：会员权益说明
+- [帮助](https://yasihub.com/help)：常见问题（账号、会员、学习、数据同步）
+- [公告](https://yasihub.com/announce)：站点更新公告
+- [服务条款与隐私](https://yasihub.com/legal)
+
+## 功能要点
+
+- 阅读与听力：627 篇练习，机考界面，即时判分与解析
+- 口语：89 条当季题卡，支持录音自查与 AI 反馈
+- 写作：42 套 Task 1 / Task 2 模板，支持 AI 批改
+- 词汇：4389 个真题高频词
+- 计划与回顾：今日清单、模考计时、学习记录与成绩趋势
+- 账号：学习记录默认留在本机；登录后可开启云同步与数据导出
+
+## 关于
+
+- 站点名称：雅思备考 Hub
+- 主体：杭州市上城区知渡人工智能应用服务工作室（个体工商户）
+- 联系方式与协议：见 https://yasihub.com/legal

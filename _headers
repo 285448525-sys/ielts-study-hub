@@ -13,6 +13,7 @@
 
 /*
   Content-Security-Policy: frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
@@ -38,6 +39,10 @@
   X-Robots-Tag: noindex
 /login
   X-Robots-Tag: noindex
+
+/llms.txt
+  Cache-Control: public, max-age=3600, must-revalidate
+  Content-Type: text/plain; charset=utf-8
 
 /robots.txt
   Cache-Control: public, max-age=3600, must-revalidate
