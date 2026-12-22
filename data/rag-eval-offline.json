@@ -1,13 +1,13 @@
 {
   "version": "2026-12-22a",
-  "generated_at": "2026-12-22T02:21:55.369Z",
+  "generated_at": "2026-12-22T02:32:34.619Z",
   "summary": {
     "total": 30,
     "answerable": 24,
     "refusal": 6,
-    "retrieval_hit_at_1": 1,
+    "retrieval_hit_at_1": 0.9583,
     "retrieval_hit_at_4": 1,
-    "mrr_at_4": 1,
+    "mrr_at_4": 0.9792,
     "refusal_accuracy": 1,
     "false_refusal_rate": 0,
     "false_accept_rate": 0
@@ -49,7 +49,7 @@
         }
       ],
       "query_tokens": [],
-      "took_ms": 6
+      "took_ms": 10
     },
     {
       "id": "q02",
@@ -98,7 +98,7 @@
         "成功",
         "人"
       ],
-      "took_ms": 2
+      "took_ms": 4
     },
     {
       "id": "q03",
@@ -144,7 +144,7 @@
         "题",
         "展开"
       ],
-      "took_ms": 1
+      "took_ms": 2
     },
     {
       "id": "q04",
@@ -190,7 +190,7 @@
         "问题",
         "题有"
       ],
-      "took_ms": 1
+      "took_ms": 2
     },
     {
       "id": "q05",
@@ -233,7 +233,7 @@
         "有",
         "小问"
       ],
-      "took_ms": 1
+      "took_ms": 2
     },
     {
       "id": "q06",
@@ -275,7 +275,7 @@
         "老师",
         "话题"
       ],
-      "took_ms": 0
+      "took_ms": 1
     },
     {
       "id": "q07",
@@ -363,7 +363,7 @@
         "材串",
         "串题"
       ],
-      "took_ms": 1
+      "took_ms": 2
     },
     {
       "id": "q09",
@@ -452,7 +452,7 @@
         "文模",
         "模板"
       ],
-      "took_ms": 1
+      "took_ms": 9
     },
     {
       "id": "q11",
@@ -495,7 +495,7 @@
         "分档",
         "模板"
       ],
-      "took_ms": 0
+      "took_ms": 1
     },
     {
       "id": "q12",
@@ -543,7 +543,7 @@
         "板推",
         "推荐"
       ],
-      "took_ms": 1
+      "took_ms": 2
     },
     {
       "id": "q13",
@@ -553,8 +553,16 @@
       "intent": "template",
       "refused": false,
       "strong": true,
-      "hit_rank": 1,
+      "hit_rank": 2,
       "top3": [
+        {
+          "id": "guide_template_choice",
+          "type": "guide",
+          "title": "写作模板怎么选：题型分类与档位清单",
+          "score": 0.762,
+          "vec": 0.3173,
+          "cov": 0.6
+        },
         {
           "id": "wt7_mp",
           "type": "writing_template",
@@ -569,14 +577,6 @@
           "title": "写作模板 · 地图题 · 6 分档（6.0分 / 地图题）",
           "score": 0.748,
           "vec": 0.2897,
-          "cov": 0.6
-        },
-        {
-          "id": "wt65_mp",
-          "type": "writing_template",
-          "title": "写作模板 · 地图题 · 6.5 分档（6.5分 / 地图题）",
-          "score": 0.7369,
-          "vec": 0.2705,
           "cov": 0.6
         }
       ],
@@ -631,7 +631,7 @@
         "模板",
         "哪套"
       ],
-      "took_ms": 1
+      "took_ms": 2
     },
     {
       "id": "q15",
@@ -677,7 +677,7 @@
         "分标",
         "标准"
       ],
-      "took_ms": 1
+      "took_ms": 3
     },
     {
       "id": "q16",
@@ -725,7 +725,7 @@
         "哪几",
         "几项"
       ],
-      "took_ms": 1
+      "took_ms": 5
     },
     {
       "id": "q17",
@@ -769,7 +769,7 @@
         "有",
         "区别"
       ],
-      "took_ms": 1
+      "took_ms": 8
     },
     {
       "id": "q18",
@@ -862,7 +862,7 @@
         "频词",
         "意思"
       ],
-      "took_ms": 1
+      "took_ms": 2
     },
     {
       "id": "q20",
@@ -904,7 +904,7 @@
         "awl",
         "意思"
       ],
-      "took_ms": 1
+      "took_ms": 4
     },
     {
       "id": "q21",
@@ -947,7 +947,7 @@
         "ferret",
         "词组"
       ],
-      "took_ms": 0
+      "took_ms": 1
     },
     {
       "id": "q22",
@@ -1122,7 +1122,7 @@
         "名费",
         "钱"
       ],
-      "took_ms": 0
+      "took_ms": 1
     },
     {
       "id": "q26",
@@ -1171,7 +1171,7 @@
         "会换",
         "题"
       ],
-      "took_ms": 1
+      "took_ms": 4
     },
     {
       "id": "q27",
@@ -1215,7 +1215,7 @@
         "金华",
         "天气"
       ],
-      "took_ms": 1
+      "took_ms": 2
     },
     {
       "id": "q28",
@@ -1256,7 +1256,7 @@
         "考号",
         "查"
       ],
-      "took_ms": 0
+      "took_ms": 1
     },
     {
       "id": "q29",
@@ -1344,7 +1344,7 @@
         "17",
         "等于"
       ],
-      "took_ms": 1
+      "took_ms": 2
     }
   ]
 }

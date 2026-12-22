@@ -141,7 +141,7 @@ export async function onRequest(context) {
         model: model,
         messages: messages,
         temperature: 0.2,
-        max_tokens: 700,
+        max_tokens: 800,
         stream: false,
         /* 12-22：站点上游已切到百炼 qwen3.x（默认开思考模式，reasoning_tokens 会拖到 25s+ 超时），
            与 functions/api/ai.js 同口径固定关闭思考，只让模型直接输出 JSON 答案。 */

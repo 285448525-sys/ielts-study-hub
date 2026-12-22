@@ -173,7 +173,8 @@ export function retrieve(kb, query, opts) {
   const contextual = /这题|这道|本题|当前/.test(qNorm) && ctxIds.length > 0;
   const lvMatch = (qNorm.match(/(\d(?:\.\d)?)\s*分/) || [])[1] || '';
   const qPart = (qNorm.match(/\bp([123])\b/) || [])[1] || '';
-  const wantsGuideTpl = intent === 'template' && !catHit && /哪个|哪些|怎么选|选什么|该用|推荐/.test(qNorm);
+  const wantsGuideTpl = (intent === 'template' && !catHit && !lvMatch && /哪个|哪些|怎么选|选什么|该用|推荐/.test(qNorm))
+    || (intent === 'template' && /有哪些|清单|全部|列表|分别|各有哪些/.test(qNorm));
 
   const prelim = [];
   for (const item of idx.chunks) {
@@ -271,12 +272,13 @@ export function buildMessages(question, retrieval, context) {
     '硬规则：',
     '1) 每个结论/事实必须能对应到片段；answer 中用 [1][2] 标注来源编号；cited_ids 只能填你实际使用的片段 id。',
     '2) 如果片段与问题无关、或片段不足以回答，refused=true，answer 必须以「知识库里没有」开头，并给用户站内入口（口语题库 speaking.html / 写作模板 writing.html?sub=tpl / 单词词库 practice.html）。',
-    '3) 不许编题号、模板名、分数、官方原话或任何片段里没有的数字；评分标准只引用片段里的原话。',
-    '4) 口语题怎么答：按题卡里的 questions 或 You should say 四条 bullet 给答题框架，并给 1–2 句不涉及个人真实经历的英文示范开头；结尾附原题链接。',
-    '5) P2 怎么串题：说明用同一段真实经历适配多道题，按不同题的 4 个 bullet 调整细节，并列出可串的 P2 题卡；不要替用户编造个人经历。',
-    '6) 写作模板：给出模板名、档位、适用题型和一句使用要点，并附链接；不要整篇照抄模板。',
-    '7) 词库问题：直接解释词义/搭配并指出所属词库章节；找不到就说没有。',
-    '回答控制在 280 字以内，说人话、给下一步。'
+    '3) 不许编题号、模板编号、模板名、分数、数量或任何片段里没有的数字；列表题如果片段只列出了部分，必须说「命中的几项包括…」而不是说「共 N 种 / 全部只有 N 个」；片段给全清单时才可列全。',
+    '4) 评分标准：优先保留片段里的英文原话（加引号时必须是英文原文）；可以用中文解释，但不要用中文引号把自己的转述伪装成官方原话。',
+    '5) 口语题怎么答：按题卡里的 questions 或 You should say 四条 bullet 给答题框架，并给 1–2 句不涉及个人真实经历的英文示范开头；结尾附原题链接。',
+    '6) P2 怎么串题：说明用同一段真实经历适配多道题，按不同题的 4 个 bullet 调整细节，并列出可串的 P2 题卡；不要替用户编造个人经历。',
+    '7) 写作模板：给出模板名、档位、适用题型和一句使用要点，并附链接；不要整篇照抄模板。',
+    '8) 词库问题：词义/释义只照抄片段里给出的中文，不要补充片段没有的译名、百科或例句；指出所属词库章节。',
+    '回答一般控制在 280 字以内，列表题可放宽到 360 字；说人话、给下一步。'
   ].join('\n');
   const user = ctxLine + `问题：${String(question || '').trim()}\n\n【知识片段】\n` + blocks.join('\n\n');
   return [{ role: 'system', content: sys }, { role: 'user', content: user }];
@@ -305,6 +307,15 @@ export function validateAnswer(rawText, retrieval) {
     refused = /^知识库里没有/.test(answer);
   }
   if (!answer) answer = '知识库里没有找到可以直接回答这个问题的内容。';
+  /* 回答正文里出现的 [1][2] 标记也映射到对应检索片段，避免「正文引了 [2] 但出处卡只有 1 张」 */
+  if (!refused && answer) {
+    const refRe = /\[([1-4])\]/g;
+    let m;
+    while ((m = refRe.exec(answer))) {
+      const idx = parseInt(m[1], 10) - 1;
+      if (retrieval.hits[idx]) cited.push(retrieval.hits[idx].id);
+    }
+  }
   /* 去重、限长 */
   cited = [...new Set(cited)].slice(0, 4);
   /* 回答必须附出处：非拒答且模型漏给 cited_ids 时，按片段编号兜底到最强命中（只附已检索片段，不编造）。 */
